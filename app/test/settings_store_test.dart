@@ -408,6 +408,32 @@ void main() {
     },
   );
 
+  test('audio transcription can be turned off and stays off', () async {
+    api.capabilities = (
+      semanticSearch: false,
+      audioTranscription: true,
+      imageOcr: false,
+      passwordReset: false,
+      ssoName: null,
+      passwordLogin: true,
+      serverVersion: 'test-server',
+    );
+    await settings.load();
+    expect(settings.transcribeAudio, isTrue);
+    expect(settings.transcribesAudio, isTrue);
+
+    settings.setTranscribeAudio(false);
+    expect(settings.transcribesAudio, isFalse);
+    await settleSave();
+    expect(api.settings['transcribe_audio'], isFalse);
+
+    final other = SettingsStore(api: api);
+    await other.load();
+    expect(other.transcribeAudio, isFalse);
+    expect(other.transcribesAudio, isFalse);
+    other.dispose();
+  });
+
   test('llm config persists and roundtrips', () async {
     api.capabilities = (
       semanticSearch: true,

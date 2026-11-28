@@ -188,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final transcriptionAvailable = context
         .read<SettingsStore>()
-        .audioTranscriptionCapable;
+        .transcribesAudio;
     final labelIds = _composeLabelIds;
     final clip = await RecordingSheet.show(context);
     if (clip == null) {

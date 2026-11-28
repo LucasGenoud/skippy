@@ -196,7 +196,7 @@ fn init_file_store(uploads: &str) -> anyhow::Result<Arc<dyn FileStore>> {
 }
 
 /// Audio transcription wiring: a self-hosted Whisper service, enabled by
-/// WHISPER_URL. Unset or unreachable -> feature stays off.
+/// WHISPER_URL. Unset -> feature stays off; unreachable only warns.
 async fn init_transcription() -> Option<Arc<dyn Transcriber>> {
     let url = std::env::var("WHISPER_URL").ok()?;
     match WhisperService::connect(&url).await {

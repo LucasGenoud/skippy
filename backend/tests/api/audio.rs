@@ -137,3 +137,53 @@ async fn transcribe_reports_unavailable_when_disabled() {
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }
+
+#[tokio::test]
+async fn audio_upload_skips_transcription_when_turned_off() {
+    let app = build_app(state_with_transcription().await);
+    let (token, _) = register(&app, "ada").await;
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/settings",
+        Some(&token),
+        Some(json!({"transcribe_audio": false})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let note = create_note(&app, &token, json!({"kind": "audio"})).await;
+    let id = note["id"].as_str().unwrap().to_string();
+
+    // The clip is stored but nobody asked for a transcript.
+    let (status, _) = upload(&app, &token, &id, "audio/webm", b"fake-audio-bytes").await;
+    assert_eq!(status, StatusCode::CREATED);
+    settle_index().await;
+    let refreshed = &list_notes(&app, &token).await[0];
+    assert_eq!(refreshed["transcript_status"], json!("none"));
+    assert_eq!(refreshed["content"], json!(""));
+
+    // Retry stays available as the way to transcribe one clip on demand.
+    let (status, _) = send(
+        &app,
+        "POST",
+        &format!("/api/notes/{id}/transcribe"),
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    settle_index().await;
+    let refreshed = &list_notes(&app, &token).await[0];
+    assert_eq!(refreshed["transcript_status"], json!("done"));
+}
+
+#[tokio::test]
+async fn whisper_still_starting_keeps_transcription_wired() {
+    // Whisper loading a large model is not up when the server starts; the
+    // service must still be wired so recordings transcribe once it is.
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", closed.local_addr().unwrap());
+    drop(closed);
+    let service = sticky_notes_server::transcribe::WhisperService::connect(&url).await;
+    assert!(service.is_ok());
+}

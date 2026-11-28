@@ -154,7 +154,7 @@ class _NewNoteFabsState extends State<NewNoteFabs>
       if (offers(NoteKind.audio))
         _AudioNoteFab(
           labelIds: widget.labelIds,
-          transcriptionAvailable: settings.audioTranscriptionCapable,
+          transcriptionAvailable: settings.transcribesAudio,
           onRecord: () => _setOpen(false),
         ),
       if (offers(NoteKind.tracker))

@@ -881,6 +881,9 @@ class _EditorScreenState extends State<EditorScreen> {
                         onAddToHomeScreen: HomeWidgets.supported && can.canEdit
                             ? _addToHomeScreen
                             : null,
+                        onTranscribe: _canTranscribe(note, can)
+                            ? () => _store.retranscribe(_noteId!)
+                            : null,
                         onConvert: can.canEdit ? _convertKind : null,
                         onRewrite: can.canRewrite ? _rewriteWithAi : null,
                         rewriteTasks: can.rewriteTasks,
@@ -1553,6 +1556,17 @@ class _EditorScreenState extends State<EditorScreen> {
 
   void _editMarkdownFromPreview() {
     _setMarkdownPreview(false);
+  }
+
+  /// Whether the menu offers to run Whisper again: an editable audio note
+  /// with a clip, on a server that transcribes, not already transcribing.
+  bool _canTranscribe(Note? note, NoteAvailability can) {
+    if (note == null || note.trashed || !can.canEdit) {
+      return false;
+    }
+    return note.audioClip != null &&
+        !note.transcribing &&
+        _settings.audioTranscriptionCapable;
   }
 
   /// Audio note: the clip player on top, then the transcript, a live

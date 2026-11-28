@@ -302,6 +302,16 @@ class SettingsPageBody extends StatelessWidget {
       ),
       if (settings.semanticSearchCapable) const EmbeddingStatsTile(),
       const Divider(height: 32),
+      const SectionHeader('Audio notes'),
+      _FeatureToggle(
+        icon: Icons.mic_none,
+        title: 'Transcribe recordings',
+        available: 'Whisper writes out each new audio note',
+        capable: settings.audioTranscriptionCapable,
+        value: settings.transcribeAudio,
+        onChanged: settings.setTranscribeAudio,
+      ),
+      const Divider(height: 32),
       const SectionHeader('Your AI provider'),
       const _Hint(
         'Runs labeling, chat, and editing in the workspaces you own, for '

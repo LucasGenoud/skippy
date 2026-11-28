@@ -280,6 +280,11 @@ class SettingsStore extends ChangeNotifier {
       semanticSearchCapable && semanticSearchEnabled;
   bool get audioNotesAvailable => true;
 
+  /// Whether a new recording is transcribed without asking. Read by the
+  /// server from `transcribe_audio`; retrying a clip still transcribes it.
+  bool transcribeAudio = true;
+  bool get transcribesAudio => audioTranscriptionCapable && transcribeAudio;
+
   // LLM integration (OpenAI-compatible endpoint; Ollama works via its /v1
   // API). Unlike the features above there is no server capability: each user
   // brings their own endpoint/key/model, and the backend reads these same
@@ -505,6 +510,7 @@ class SettingsStore extends ChangeNotifier {
     // server also advertises the capability).
     semanticSearchEnabled = json['semantic_search'] != false;
     semanticRanking = json['semantic_ranking'] == true;
+    transcribeAudio = json['transcribe_audio'] != false;
     llmBaseUrl = ((json['llm_base_url'] as String?) ?? '').trim();
     llmApiKey = ((json['llm_api_key'] as String?) ?? '').trim();
     llmModel = ((json['llm_model'] as String?) ?? '').trim();
@@ -604,6 +610,7 @@ class SettingsStore extends ChangeNotifier {
     },
     'semantic_search': semanticSearchEnabled,
     'semantic_ranking': semanticRanking,
+    'transcribe_audio': transcribeAudio,
     'llm_base_url': llmBaseUrl,
     'llm_api_key': llmApiKey,
     'llm_model': llmModel,
@@ -732,6 +739,7 @@ class SettingsStore extends ChangeNotifier {
   void setSemanticSearchEnabled(bool value) =>
       _mutate(() => semanticSearchEnabled = value);
   void setSemanticRanking(bool value) => _mutate(() => semanticRanking = value);
+  void setTranscribeAudio(bool value) => _mutate(() => transcribeAudio = value);
 
   void setLlmConfig({
     required String baseUrl,

@@ -51,6 +51,9 @@ class NoteActionsButton extends StatelessWidget {
   final ValueChanged<NoteMoveTarget>? onMove;
   final VoidCallback? onHistory;
   final VoidCallback? onAddToHomeScreen;
+
+  /// Runs Whisper on an audio note's clip again, replacing its transcript.
+  final VoidCallback? onTranscribe;
   final void Function(NoteKind target)? onConvert;
   final ValueChanged<NoteRewriteTask>? onRewrite;
   final List<NoteRewriteTask> rewriteTasks;
@@ -77,6 +80,7 @@ class NoteActionsButton extends StatelessWidget {
     this.onMove,
     this.onHistory,
     this.onAddToHomeScreen,
+    this.onTranscribe,
     this.onConvert,
     this.onRewrite,
     this.rewriteTasks = kDefaultNoteRewriteTasks,
@@ -165,6 +169,13 @@ class NoteActionsButton extends StatelessWidget {
   ];
 
   List<_NoteAction> get _rows => [
+    if (onTranscribe != null && kind == NoteKind.audio)
+      const _NoteAction(
+        value: 'transcribe',
+        icon: Icons.graphic_eq,
+        label: 'Transcribe again',
+        hint: 'Replaces the transcript',
+      ),
     if (_offersMove)
       moveTargets.length == 1
           ? _NoteAction(
@@ -224,6 +235,7 @@ class NoteActionsButton extends StatelessWidget {
     if (value == 'duplicate') onDuplicate?.call();
     if (value == 'history') onHistory?.call();
     if (value == 'homescreen') onAddToHomeScreen?.call();
+    if (value == 'transcribe') onTranscribe?.call();
     for (final target in NoteMoveTarget.values) {
       if (value == 'move:${target.name}') onMove?.call(target);
     }

@@ -74,10 +74,12 @@ pub async fn upload_attachment(
         }
         // An audio clip dropped onto an audio note kicks off transcription:
         // mark pending now (synchronously, so any refetch sees it) and run
-        // Whisper in the background. No-op when transcription is disabled.
+        // Whisper in the background. No-op when transcription is disabled
+        // on the server or turned off by the person recording.
         if state.transcribe.is_some()
             && record.kind == KIND_AUDIO
             && attachment.mime.starts_with("audio/")
+            && wants_transcription(&state, &user_id).await?
         {
             state
                 .repo
@@ -100,6 +102,18 @@ pub async fn upload_attachment(
         return Ok((StatusCode::CREATED, Json(attachment)));
     }
     Err(ApiError::BadRequest("no file field in upload".to_string()))
+}
+
+/// The uploader's `transcribe_audio` setting, on unless they turned it off.
+/// It only stops the automatic run; a retry still transcribes on request.
+async fn wants_transcription(state: &AppState, user_id: &str) -> ApiResult<bool> {
+    const KEY: &str = "transcribe_audio";
+    let doc = state.repo.settings_for_user(user_id).await?;
+    let wanted = doc
+        .and_then(|doc| serde_json::from_str::<serde_json::Value>(&doc).ok())
+        .and_then(|doc| doc.get(KEY).and_then(serde_json::Value::as_bool))
+        .unwrap_or(true);
+    Ok(wanted)
 }
 
 /// Re-run transcription on an audio note's most recent audio clip. Powers the

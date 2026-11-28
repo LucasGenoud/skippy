@@ -22,6 +22,7 @@ void main() {
     VoidCallback? onDelete,
     VoidCallback? onShare,
     bool rewriting = false,
+    VoidCallback? onTranscribe,
   }) => MaterialApp(
     home: Scaffold(
       appBar: AppBar(
@@ -43,6 +44,7 @@ void main() {
             onRewrite: onRewrite,
             onGridSpan: onGridSpan,
             rewriting: rewriting,
+            onTranscribe: onTranscribe,
           ),
         ],
       ),
@@ -190,5 +192,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Delete'), findsNothing);
     expect(find.text('Share'), findsOneWidget);
+  });
+
+  testWidgets('an audio note can be transcribed again on demand', (
+    tester,
+  ) async {
+    var transcribed = false;
+    await tester.pumpWidget(
+      menu(kind: NoteKind.audio, onTranscribe: () => transcribed = true),
+    );
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Transcribe again'));
+    await tester.pumpAndSettle();
+    expect(transcribed, isTrue);
   });
 }
