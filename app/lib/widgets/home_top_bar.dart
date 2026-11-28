@@ -16,6 +16,7 @@ import '../state/settings_store.dart';
 import '../util/motion.dart';
 import 'screen_width.dart';
 import 'app_icon_button.dart';
+import 'user_avatar.dart';
 
 /// The top bar displays the active setting, matching Settings → Appearance.
 /// Tapping still cycles to the next choice.
@@ -26,7 +27,7 @@ import 'app_icon_button.dart';
       ThemeMode.dark => (icon: Icons.dark_mode_outlined, label: 'Dark'),
     };
 
-enum _SelectionAction { stage, label, share, color, pin }
+enum _SelectionAction { stage, label, share, copy, color, pin }
 
 /// What the selection bar shows and does: how many notes are picked, and what
 /// the open view lets you do to them. The home screen owns the selection and
@@ -58,6 +59,9 @@ class SelectionActions {
   final VoidCallback onPin;
   final VoidCallback onShare;
 
+  /// Puts every selected note on the clipboard as plain text.
+  final VoidCallback onCopy;
+
   const SelectionActions({
     required this.count,
     required this.allSelected,
@@ -77,6 +81,7 @@ class SelectionActions {
     required this.onSetColor,
     required this.onPin,
     required this.onShare,
+    required this.onCopy,
   });
 }
 
@@ -193,6 +198,9 @@ class HomeTopBar extends StatelessWidget {
   /// as above and below them: (50px pill - 40px button pad) / 2.
   static const double _narrowPillInset = 5;
 
+  /// Pads the 18px search spinner to the width of the toggle it replaces.
+  static const double _busyInset = 14;
+
   static const _selectingKey = ValueKey('selecting');
   static const _browsingKey = ValueKey('browsing');
 
@@ -217,15 +225,19 @@ class HomeTopBar extends StatelessWidget {
           const SizedBox(width: kSpaceSm),
           const AppLogo(size: _logoSize),
           const SizedBox(width: kSpaceMd),
-          // The view's name, cross-faded as you move between views.
+          // The view's name rolls as you move between views: the old one
+          // slides up and out, the new one up and in from below.
           Expanded(
             child: AnimatedSwitcher(
               duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-              switchInCurve: Motion.standard,
-              switchOutCurve: Motion.standard,
               layoutBuilder: (current, previous) => Stack(
                 alignment: Alignment.centerLeft,
                 children: [...previous, ?current],
+              ),
+              transitionBuilder: (child, animation) => _TitleRoll(
+                animation: animation,
+                incoming: child.key == ValueKey(title),
+                child: child,
               ),
               child: Text(
                 title,
@@ -240,69 +252,74 @@ class HomeTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: kSpaceLg),
-          // Twice the title's share, so the field grows with the window.
-          Flexible(
+          // Twice the title's share, so the field grows with the window. The
+          // slot takes its whole share even once the field stops growing, so
+          // the actions after it stay at the end of the bar.
+          Expanded(
             flex: 2,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _searchWidth),
-              child: _SearchPill(
-                focusNode: focusNode,
-                height: _pillHeight,
-                // The pill's buttons hover smaller than a toolbar's, keeping
-                // their shape off its edges.
-                child: IconButtonTheme(
-                  data: IconButtonThemeData(
-                    style: IconButton.styleFrom(
-                      fixedSize: const Size.square(_pillButtonSize),
-                      minimumSize: const Size.square(_pillButtonSize),
-                      padding: EdgeInsets.zero,
-                    ).merge(IconButtonTheme.of(context).style),
-                  ),
-                  child: Row(
-                    children: [
-                      const SizedBox(width: kSpaceMd),
-                      Icon(
-                        Icons.search,
-                        color: scheme.onSurfaceVariant,
-                        size: 18,
-                      ),
-                      const SizedBox(width: kSpaceSm),
-                      Expanded(
-                        child: TextField(
-                          controller: controller,
-                          focusNode: focusNode,
-                          onChanged: onQuery,
-                          textInputAction: TextInputAction.search,
-                          style: Theme.of(context).textTheme.bodyMedium,
-                          decoration: InputDecoration(
-                            hintText: 'Search',
-                            hintStyle: TextStyle(
-                              color: scheme.onSurfaceVariant,
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _searchWidth),
+                child: _SearchPill(
+                  focusNode: focusNode,
+                  height: _pillHeight,
+                  // The pill's buttons hover smaller than a toolbar's, keeping
+                  // their shape off its edges.
+                  child: IconButtonTheme(
+                    data: IconButtonThemeData(
+                      style: IconButton.styleFrom(
+                        fixedSize: const Size.square(_pillButtonSize),
+                        minimumSize: const Size.square(_pillButtonSize),
+                        padding: EdgeInsets.zero,
+                      ).merge(IconButtonTheme.of(context).style),
+                    ),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: kSpaceMd),
+                        Icon(
+                          Icons.search,
+                          color: scheme.onSurfaceVariant,
+                          size: 18,
+                        ),
+                        const SizedBox(width: kSpaceSm),
+                        Expanded(
+                          child: TextField(
+                            controller: controller,
+                            focusNode: focusNode,
+                            onChanged: onQuery,
+                            textInputAction: TextInputAction.search,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              hintText: 'Search',
+                              hintStyle: TextStyle(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              border: InputBorder.none,
+                              isCollapsed: true,
                             ),
-                            border: InputBorder.none,
-                            isCollapsed: true,
                           ),
                         ),
-                      ),
-                      ValueListenableBuilder<TextEditingValue>(
-                        valueListenable: controller,
-                        builder: (context, value, _) => _fadeScale(
-                          child: value.text.isEmpty
-                              ? const SizedBox.shrink()
-                              : AppIconButton(
-                                  icon: const Icon(Icons.close, size: 18),
-                                  tooltip: 'Clear search',
-                                  onPressed: () {
-                                    controller.clear();
-                                    onQuery('');
-                                  },
-                                ),
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: controller,
+                          builder: (context, value, _) => _fadeScale(
+                            child: value.text.isEmpty
+                                ? const SizedBox.shrink()
+                                : AppIconButton(
+                                    icon: const Icon(Icons.close, size: 18),
+                                    tooltip: 'Clear search',
+                                    onPressed: () {
+                                      controller.clear();
+                                      onQuery('');
+                                    },
+                                  ),
+                          ),
                         ),
-                      ),
-                      _filtersControl(),
-                      if (semanticAvailable) _semanticControl(scheme),
-                      const SizedBox(width: _pillButtonInset),
-                    ],
+                        _filtersControl(),
+                        if (semanticAvailable) _semanticControl(scheme),
+                        const SizedBox(width: _pillButtonInset),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -365,7 +382,7 @@ class HomeTopBar extends StatelessWidget {
                 onPressed: () =>
                     Navigator.of(context).push(SettingsScreen.route()),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: kSpaceInline),
               _UserAvatarMenu(onShareView: onShareView),
               const SizedBox(width: kSpaceXs),
             ],
@@ -389,7 +406,7 @@ class HomeTopBar extends StatelessWidget {
       child: semanticBusy
           ? const Padding(
               key: ValueKey('busy'),
-              padding: EdgeInsets.symmetric(horizontal: 14),
+              padding: EdgeInsets.symmetric(horizontal: _busyInset),
               child: SizedBox(
                 width: 18,
                 height: 18,
@@ -423,7 +440,10 @@ class HomeTopBar extends StatelessWidget {
       height: barHeight,
       // Tighter than the desktop bar's inset on purpose: the pill here holds
       // real buttons, and this leaves them their full 48px touch target.
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpaceMd,
+        vertical: _narrowPillInset,
+      ),
       color: scheme.surface,
       child: _SearchPill(
         focusNode: focusNode,
@@ -530,7 +550,8 @@ class HomeTopBar extends StatelessWidget {
           enabled: selection.count > 0,
           tooltip: 'More selected-note actions',
           onSelected: (action) async {
-            if (action != _SelectionAction.pin) {
+            if (action != _SelectionAction.pin &&
+                action != _SelectionAction.copy) {
               await Motion.waitForMenuDismissal(context);
               if (!context.mounted) return;
             }
@@ -541,6 +562,8 @@ class HomeTopBar extends StatelessWidget {
                 selection.onMoveToStage();
               case _SelectionAction.share:
                 selection.onShare();
+              case _SelectionAction.copy:
+                selection.onCopy();
               case _SelectionAction.color:
                 selection.onSetColor();
               case _SelectionAction.pin:
@@ -565,6 +588,13 @@ class HomeTopBar extends StatelessWidget {
               child: MenuRow(
                 icon: Icons.person_add_alt_outlined,
                 label: 'Share',
+              ),
+            ),
+            const PopupMenuItem(
+              value: _SelectionAction.copy,
+              child: MenuRow(
+                icon: Icons.content_copy_outlined,
+                label: 'Copy to clipboard',
               ),
             ),
             const PopupMenuItem(
@@ -606,6 +636,11 @@ class HomeTopBar extends StatelessWidget {
           icon: const Icon(Icons.person_add_alt_outlined),
           tooltip: 'Share selected notes',
           onPressed: selection.count == 0 ? null : selection.onShare,
+        ),
+        AppIconButton(
+          icon: const Icon(Icons.content_copy_outlined),
+          tooltip: 'Copy selected notes',
+          onPressed: selection.count == 0 ? null : selection.onCopy,
         ),
         AppIconButton(
           icon: const Icon(Icons.palette_outlined),
@@ -745,13 +780,57 @@ class _SelectionBar extends StatelessWidget {
   }
 }
 
+/// One half of the title's roll. Both halves travel upward, so they never
+/// cross: the switcher plays an outgoing child's animation in reverse, which
+/// is why the direction is chosen per half rather than by the animation.
+///
+///   old  ↑ out, fading early
+///   new  ↑ in from below, fading in late
+class _TitleRoll extends StatelessWidget {
+  final Animation<double> animation;
+  final bool incoming;
+  final Widget child;
+
+  const _TitleRoll({
+    required this.animation,
+    required this.incoming,
+    required this.child,
+  });
+
+  /// How far each half travels, as a share of the title's height.
+  static const double _travel = 0.6;
+
+  @override
+  Widget build(BuildContext context) {
+    final eased = animation.drive(CurveTween(curve: Motion.emphasized));
+    final direction = incoming ? 1.0 : -1.0;
+    return SlideTransition(
+      position: eased.drive(
+        Tween(begin: Offset(0, _travel * direction), end: Offset.zero),
+      ),
+      child: FadeTransition(
+        // The old title is gone by the time the new one is half visible, so
+        // the two never read as one blurred word.
+        opacity: animation.drive(
+          CurveTween(
+            curve: incoming
+                ? const Interval(0.3, 1, curve: Motion.standard)
+                : const Interval(0.4, 1),
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Fade + scale between two states of a small control; the standard
 /// transition for icons that appear, disappear, or swap inside the bar.
 Widget _fadeScale({required Widget child}) {
   return AnimatedSwitcher(
     duration: Motion.fast,
-    switchInCurve: Curves.easeOut,
-    switchOutCurve: Curves.easeIn,
+    switchInCurve: Motion.standard,
+    switchOutCurve: Motion.standard,
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation,
       child: ScaleTransition(scale: animation, child: child),
@@ -823,7 +902,8 @@ class _UserAvatarMenu extends StatelessWidget {
     final auth = context.watch<AuthStore>();
     final settings = context.watch<SettingsStore>();
     final scheme = Theme.of(context).colorScheme;
-    final name = auth.user?.name ?? '';
+    final user = auth.user;
+    final name = user?.name ?? '';
     final initial = name.isNotEmpty ? name.substring(0, 1).toUpperCase() : '?';
     final syncStatus = context.select<NotesStore, SyncStatus>(
       (s) => s.syncStatus,
@@ -853,11 +933,13 @@ class _UserAvatarMenu extends StatelessWidget {
           enabled: false,
           child: Row(
             children: [
-              CircleAvatar(
+              UserAvatar(
+                userId: user?.id,
+                version: user?.avatar,
                 radius: 18,
                 backgroundColor: scheme.primaryContainer,
                 foregroundColor: scheme.onPrimaryContainer,
-                child: Text(
+                fallback: Text(
                   initial,
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
@@ -1008,15 +1090,17 @@ class _UserAvatarMenu extends StatelessWidget {
         }
       },
       child: Padding(
-        padding: const EdgeInsets.all(6.0),
+        padding: const EdgeInsets.all(kSpaceInline),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            CircleAvatar(
+            UserAvatar(
+              userId: user?.id,
+              version: user?.avatar,
               radius: 18,
               backgroundColor: scheme.primaryContainer,
               foregroundColor: scheme.onPrimaryContainer,
-              child: Text(
+              fallback: Text(
                 initial,
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
@@ -1146,7 +1230,7 @@ class _SyncBadgeState extends State<_SyncBadge>
     with SingleTickerProviderStateMixin {
   late final AnimationController _spin = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: Motion.pulse,
   );
 
   @override

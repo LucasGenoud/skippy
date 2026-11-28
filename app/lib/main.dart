@@ -13,6 +13,7 @@ import 'screens/public_share_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'screens/widget_config_screen.dart';
 import 'state/auth_store.dart';
+import 'state/avatar_cache.dart';
 import 'state/home_widget_bridge.dart';
 import 'state/link_preview_cache.dart';
 import 'state/location_reminder_scheduler.dart';
@@ -23,12 +24,15 @@ import 'state/settings_store.dart';
 import 'state/share_intake.dart';
 import 'theme.dart';
 import 'util/app_fonts.dart';
+import 'util/app_intent_launches.dart';
 import 'util/home_widgets.dart';
+import 'util/launch_action.dart';
 import 'util/local_notifications.dart';
 import 'util/motion.dart';
 import 'util/note_routes.dart';
 import 'util/public_route.dart';
 import 'util/snack.dart';
+import 'util/sso_browser.dart';
 import 'widgets/background_guard.dart';
 import 'widgets/screen_width.dart';
 
@@ -50,6 +54,7 @@ class _SkippyAppState extends State<SkippyApp> {
   /// Link previews can include metadata from private URLs, so this cache lives
   /// only for one authenticated server/user session.
   LinkPreviewCache? _linkPreviews;
+  AvatarCache? _avatars;
 
   /// Receives content shared into the app from the OS share sheet (mobile) and
   /// creates a note for it. Long-lived so a share that arrives before sign-in
@@ -66,7 +71,17 @@ class _SkippyAppState extends State<SkippyApp> {
   /// it, and taps on a widget arrive through it here.
   late final HomeWidgets _homeWidgets = HomeWidgets();
 
-  StreamSubscription<WidgetTap?>? _widgetTaps;
+  StreamSubscription<LaunchAction?>? _widgetLaunches;
+
+  /// Siri, Shortcuts and Control Center actions (iOS only).
+  late final AppIntentLaunches _intentLaunches = AppIntentLaunches();
+
+  StreamSubscription<LaunchAction>? _intentActions;
+
+  /// A note someone asked to start from outside the app, waiting for the home
+  /// screen to open it. Held here because the request can arrive before sign-in
+  /// has finished and the home screen exists.
+  final ValueNotifier<LaunchNoteKind?> _newNoteRequest = ValueNotifier(null);
 
   /// Lets a notification tap push the editor from outside the widget tree
   /// that built it (the tap callback has no BuildContext of its own).
@@ -94,24 +109,28 @@ class _SkippyAppState extends State<SkippyApp> {
   void initState() {
     super.initState();
     _auth.addListener(_onAuthChanged);
-    _auth.loadSavedUrls().then((_) => _auth.restore());
+    // Taken before anything awaits, so the address bar is cleaned up at once.
+    final ssoReturn = takeSsoReturn();
+    _auth.loadSavedUrls().then((_) async {
+      await _auth.restore();
+      // Back from the identity provider (web): finish signing in, unless a
+      // saved session already did the job.
+      if (ssoReturn != null && _auth.status == AuthStatus.signedOut) {
+        await _auth.completeSsoReturn(ssoReturn);
+      }
+    });
     _shareIntake.start();
     // Set up early (not gated on sign-in) so a tap that launched the app
     // fresh from a terminated state is captured before anything else runs.
     _localNotifications.ensureInitialized();
     _localNotifications.tappedNoteId.addListener(_onNotificationTap);
-    // Same reasoning for a home-screen widget: the stream only carries taps
-    // that arrive while the app runs, so a cold launch is asked about directly.
-    _widgetTaps = _homeWidgets.tappedNotes.listen((tap) {
-      if (tap != null) {
-        _requestOpenNote(tap.noteId, addChecklistItem: tap.addItem);
-      }
-    });
-    _homeWidgets.initialTap().then((tap) {
-      if (tap != null && mounted) {
-        _requestOpenNote(tap.noteId, addChecklistItem: tap.addItem);
-      }
-    });
+    // Same reasoning for a home-screen widget, tile or shortcut: the stream
+    // only carries links that arrive while the app runs, so a cold launch is
+    // asked about directly.
+    _widgetLaunches = _homeWidgets.launches.listen(_onLaunch);
+    _homeWidgets.initialLaunch().then(_onLaunch);
+    _intentActions = _intentLaunches.actions.listen(_onLaunch);
+    _intentLaunches.start().then((pending) => pending.forEach(_onLaunch));
     // Android only: the launcher opened us to ask which note a newly added
     // widget should show, and is holding that widget until we answer.
     _homeWidgets.pendingConfigureWidgetId().then((id) {
@@ -163,6 +182,20 @@ class _SkippyAppState extends State<SkippyApp> {
   /// the one that handed out the page, so ask that one. Caught in the browser,
   /// where a server on a non-default port left the page asking localhost:8787.
   late final ApiClient _publicApi = ApiClient(baseUrl: Uri.base.origin);
+
+  void _onLaunch(LaunchAction? action) {
+    if (!mounted) {
+      return;
+    }
+    switch (action) {
+      case OpenNoteAction(:final noteId, :final addItem):
+        _requestOpenNote(noteId, addChecklistItem: addItem);
+      case NewNoteAction(:final kind):
+        _newNoteRequest.value = kind;
+      case null:
+        return;
+    }
+  }
 
   void _onNotificationTap() {
     final noteId = _localNotifications.tappedNoteId.value;
@@ -268,6 +301,7 @@ class _SkippyAppState extends State<SkippyApp> {
       _reminders?.dispose();
       _locationReminders?.dispose();
       _linkPreviews = LinkPreviewCache(api: _api);
+      _avatars = AvatarCache(api: _api);
       _settings = SettingsStore(api: _api)..load();
       final settings = _settings!;
       _store =
@@ -322,6 +356,7 @@ class _SkippyAppState extends State<SkippyApp> {
       _locationReminders = null;
       _widgets = null;
       _linkPreviews = null;
+      _avatars = null;
       _shareIntake.setStore(null);
       setState(() {});
     }
@@ -331,7 +366,10 @@ class _SkippyAppState extends State<SkippyApp> {
   void dispose() {
     _auth.removeListener(_onAuthChanged);
     _localNotifications.tappedNoteId.removeListener(_onNotificationTap);
-    _widgetTaps?.cancel();
+    _widgetLaunches?.cancel();
+    _intentActions?.cancel();
+    _intentLaunches.dispose();
+    _newNoteRequest.dispose();
     _shareIntake.dispose();
     _store?.dispose();
     _settings?.dispose();
@@ -357,6 +395,7 @@ class _SkippyAppState extends State<SkippyApp> {
         Provider<LocalNotifications>.value(value: _localNotifications),
         if (_linkPreviews != null)
           Provider<LinkPreviewCache>.value(value: _linkPreviews!),
+        if (_avatars != null) Provider<AvatarCache>.value(value: _avatars!),
         if (store != null) ChangeNotifierProvider.value(value: store),
         if (settings != null) ChangeNotifierProvider.value(value: settings),
       ],
@@ -464,6 +503,7 @@ class _SkippyAppState extends State<SkippyApp> {
                                   key: ValueKey(
                                     '${_api.baseUrl}:${store.currentUserId}',
                                   ),
+                                  newNoteRequest: _newNoteRequest,
                                 ),
                       },
                     );

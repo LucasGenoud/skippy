@@ -114,6 +114,18 @@ abstract class Api {
   /// Redeem an emailed link. Returns the address the link was sent to, so the
   /// sign-in form can be filled in for the person who just used it.
   Future<String> resetPassword(String token, String password);
+
+  /// Where to send the browser to start single sign-on. The server hands the
+  /// result to [returnTo] as `sso_code`, collected with [ssoExchange] and the
+  /// verifier behind [codeChallenge].
+  Uri ssoStartUri({required String returnTo, required String codeChallenge});
+
+  /// Trade a single sign-on handoff code for a session. [created] is true
+  /// when this sign-in made the account.
+  Future<({String token, AuthUser user, bool created})> ssoExchange(
+    String code,
+    String codeVerifier,
+  );
   Future<AuthUser> me();
   Future<void> deleteAccount(String currentPassword);
   Future<AuthUser> updateAccount({
@@ -122,6 +134,14 @@ abstract class Api {
     String? currentPassword,
     String? newPassword,
   });
+
+  /// Make [png] the account's profile picture.
+  Future<AuthUser> setAvatar(Uint8List png);
+  Future<AuthUser> removeAvatar();
+
+  /// [userId]'s picture at [version]; null when there is none this account
+  /// may see.
+  Future<Uint8List?> fetchAvatar(String userId, int version);
 
   // workspaces
   /// Every workspace the user owns or was invited to, default first.
@@ -211,7 +231,12 @@ abstract class Api {
   Future<List<ApiToken>> fetchApiTokens();
 
   /// Create a token; the result carries its secret, which is never sent again.
-  Future<CreatedApiToken> createApiToken(String name, TokenScope scope);
+  /// A token reaching every workspace, or only [workspaceId].
+  Future<CreatedApiToken> createApiToken(
+    String name,
+    TokenScope scope, {
+    String? workspaceId,
+  });
 
   /// Revoke a token. A client using it is refused from its next request.
   Future<void> deleteApiToken(String id);
@@ -277,6 +302,9 @@ abstract class Api {
   /// authorized); falls back to the bare path for older servers.
   String attachmentUrl(Attachment attachment);
 
+  /// An attachment's bytes, loaded through its signed URL.
+  Future<Uint8List> attachmentBytes(Attachment attachment);
+
   /// Origin of the server this client talks to, for building links a person
   /// can paste elsewhere (see [publicShareUrl]).
   String get baseUrl;
@@ -296,14 +324,16 @@ abstract class Api {
 
   /// Which optional, service-backed features this server has enabled. Drives
   /// semantic-search availability, whether audio recordings are transcribed,
-  /// whether uploaded pictures are read for text, and whether the login screen
-  /// offers a password reset.
+  /// whether uploaded pictures are read for text, and what the login screen
+  /// offers: a password reset, single sign-on, the password form.
   Future<
     ({
       bool semanticSearch,
       bool audioTranscription,
       bool imageOcr,
       bool passwordReset,
+      String? ssoName,
+      bool passwordLogin,
       String? serverVersion,
     })
   >
@@ -370,13 +400,19 @@ abstract class Api {
   /// One notes-chat turn: sends [message] with prior [history] and emits the
   /// server's frames (sources, streamed deltas, then done/error). The stream
   /// closes after the terminal event. [workspaceId] scopes retrieval, and any
-  /// note the turn writes, to the workspace the user has open.
+  /// note the turn writes, to the workspace the user has open; [collectionId]
+  /// is where new notes go. A [readOnly] turn answers and never writes.
   Stream<ChatEvent> chat(
     String message,
     List<ChatMessage> history, {
     String? workspaceId,
+    String? collectionId,
+    bool readOnly = false,
   });
 }
+
+/// HTTP 404, which a profile-picture fetch reads as "no picture".
+const int _kNotFound = 404;
 
 class ApiClient extends _ApiTransport implements Api {
   static const connectionProbeTimeout = Duration(seconds: 3);
@@ -385,6 +421,9 @@ class ApiClient extends _ApiTransport implements Api {
   /// short enough that a dead connection is a fast failure rather than a hang.
   /// Attachment uploads bypass it (see [_uploadClient]).
   static const requestTimeout = Duration(seconds: 15);
+
+  /// Longest wait for one attachment's bytes, as a backup reads every file.
+  static const _attachmentTimeout = Duration(seconds: 60);
 
   /// Ceiling on a request a model answers: a rewrite or a page summary. A
   /// model on a home server can take most of a minute, and the server gives
@@ -456,6 +495,37 @@ class ApiClient extends _ApiTransport implements Api {
   ) => _authCall('/auth/login', {'email': email, 'password': password});
 
   @override
+  Uri ssoStartUri({required String returnTo, required String codeChallenge}) =>
+      _uri('/auth/sso/start').replace(
+        queryParameters: {
+          'return_to': returnTo,
+          'code_challenge': codeChallenge,
+        },
+      );
+
+  @override
+  Future<({String token, AuthUser user, bool created})> ssoExchange(
+    String code,
+    String codeVerifier,
+  ) async {
+    final data =
+        _decode(
+              await _client.post(
+                _uri('/auth/sso/exchange'),
+                headers: {'content-type': 'application/json'},
+                body: jsonEncode({'code': code, 'code_verifier': codeVerifier}),
+              ),
+              authed: false,
+            )
+            as Map<String, dynamic>;
+    return (
+      token: data['token'] as String,
+      user: AuthUser.fromJson(data['user'] as Map<String, dynamic>),
+      created: data['created'] == true,
+    );
+  }
+
+  @override
   Future<void> requestPasswordReset(String email) async {
     _decode(
       await _client.post(
@@ -525,6 +595,40 @@ class ApiClient extends _ApiTransport implements Api {
     if (newPassword != null) body['new_password'] = newPassword;
     final data = await _patch('/auth/me', body);
     return AuthUser.fromJson(data as Map<String, dynamic>);
+  }
+
+  @override
+  Future<AuthUser> setAvatar(Uint8List png) async {
+    _decode(
+      await _client.put(
+        _uri('/auth/me/avatar'),
+        headers: {..._headers(json: false), 'content-type': 'image/png'},
+        body: png,
+      ),
+    );
+    return me();
+  }
+
+  @override
+  Future<AuthUser> removeAvatar() async {
+    await _delete('/auth/me/avatar');
+    return me();
+  }
+
+  @override
+  Future<Uint8List?> fetchAvatar(String userId, int version) async {
+    final response = await _client.get(
+      _uri('/users/${Uri.encodeComponent(userId)}/avatar?v=$version'),
+      headers: _headers(json: false),
+    );
+    if (response.statusCode == _kNotFound) {
+      return null;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      // Raises the error, and signs out on a refused session, like any call.
+      _decode(response);
+    }
+    return response.bodyBytes;
   }
 
   // -- workspaces ------------------------------------------------------------
@@ -788,8 +892,16 @@ class ApiClient extends _ApiTransport implements Api {
   }
 
   @override
-  Future<CreatedApiToken> createApiToken(String name, TokenScope scope) async {
-    final data = await _post('/tokens', {'name': name, 'scope': scope.wire});
+  Future<CreatedApiToken> createApiToken(
+    String name,
+    TokenScope scope, {
+    String? workspaceId,
+  }) async {
+    final data = await _post('/tokens', {
+      'name': name,
+      'scope': scope.wire,
+      'workspace_id': ?workspaceId,
+    });
     return CreatedApiToken.fromJson(data as Map<String, dynamic>);
   }
 
@@ -974,6 +1086,19 @@ class ApiClient extends _ApiTransport implements Api {
     return fileUrl(attachment.id);
   }
 
+  @override
+  Future<Uint8List> attachmentBytes(Attachment attachment) async {
+    // The signed URL is the capability; no session header is needed. Not
+    // through [_client]: a large file outlasts the ordinary request timeout.
+    final response = await _uploadClient
+        .get(Uri.parse(attachmentUrl(attachment)))
+        .timeout(_attachmentTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(response.statusCode, response.body);
+    }
+    return response.bodyBytes;
+  }
+
   // -- settings -----------------------------------------------------------------
 
   @override
@@ -1047,6 +1172,8 @@ class ApiClient extends _ApiTransport implements Api {
       bool audioTranscription,
       bool imageOcr,
       bool passwordReset,
+      String? ssoName,
+      bool passwordLogin,
       String? serverVersion,
     })
   >
@@ -1063,6 +1190,13 @@ class ApiClient extends _ApiTransport implements Api {
       imageOcr: map['image_ocr'] == true,
       // Absent on servers older than the reset feature, which reads as off.
       passwordReset: map['password_reset'] == true,
+      // Null when the server offers no single sign-on, or predates it.
+      ssoName: switch (map['sso']) {
+        {'name': final Object name} => name.toString(),
+        _ => null,
+      },
+      // Absent on servers older than the switch, which always allowed it.
+      passwordLogin: map['password_login'] != false,
       // Older servers do not advertise their version; leave it unavailable
       // rather than treating a missing field as a malformed response.
       serverVersion: map['server_version']?.toString(),
@@ -1237,6 +1371,8 @@ class ApiClient extends _ApiTransport implements Api {
     String message,
     List<ChatMessage> history, {
     String? workspaceId,
+    String? collectionId,
+    bool readOnly = false,
   }) {
     // One WebSocket per turn: the server answers a single request per
     // connection, which keeps both ends free of reconnect bookkeeping. A
@@ -1295,6 +1431,9 @@ class ApiClient extends _ApiTransport implements Api {
             'history': [for (final m in history) m.toJson()],
             if (workspaceId != null && workspaceId.isNotEmpty)
               'workspace_id': workspaceId,
+            if (collectionId != null && collectionId.isNotEmpty)
+              'collection_id': collectionId,
+            if (readOnly) 'read_only': true,
           }),
         );
       } catch (_) {

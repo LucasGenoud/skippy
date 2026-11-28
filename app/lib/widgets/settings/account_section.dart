@@ -4,8 +4,12 @@ import 'package:provider/provider.dart';
 import '../../api/api_client.dart';
 import '../../state/auth_store.dart';
 import '../../theme.dart';
+import '../../util/avatar_image.dart';
+import '../../util/snack.dart';
 import '../form_dialog.dart';
 import '../form_error_banner.dart';
+import '../pick_image.dart';
+import '../user_avatar.dart';
 
 enum _AccountField { name, email, password }
 
@@ -16,8 +20,33 @@ class AccountSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final user = context.watch<AuthStore?>()?.user;
     if (user == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final name = user.name.trim();
     return Column(
       children: [
+        ListTile(
+          leading: UserAvatar(
+            userId: user.id,
+            version: user.avatar,
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            fallback: name.isEmpty
+                ? const Icon(Icons.person_outline)
+                : Text(name.characters.first.toUpperCase()),
+          ),
+          title: const Text('Picture'),
+          subtitle: Text(
+            user.avatar == null ? 'Add a picture' : 'Change your picture',
+          ),
+          trailing: user.avatar == null
+              ? const Icon(Icons.chevron_right)
+              : IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'Remove picture',
+                  onPressed: () => _removePicture(context),
+                ),
+          onTap: () => _changePicture(context),
+        ),
         ListTile(
           leading: const Icon(Icons.badge_outlined),
           title: const Text('Name'),
@@ -25,22 +54,58 @@ class AccountSection extends StatelessWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _open(context, _AccountField.name),
         ),
+        // An account made by single sign-on has no password to confirm
+        // either change with; its address belongs to the identity provider.
         ListTile(
           leading: const Icon(Icons.email_outlined),
           title: const Text('Email'),
           subtitle: Text(user.email),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _open(context, _AccountField.email),
+          trailing: user.hasPassword ? const Icon(Icons.chevron_right) : null,
+          onTap: user.hasPassword
+              ? () => _open(context, _AccountField.email)
+              : null,
         ),
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: const Text('Password'),
-          subtitle: const Text('Change your sign-in password'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _open(context, _AccountField.password),
-        ),
+        if (user.hasPassword)
+          ListTile(
+            leading: const Icon(Icons.lock_outline),
+            title: const Text('Password'),
+            subtitle: const Text('Change your sign-in password'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(context, _AccountField.password),
+          ),
       ],
     );
+  }
+
+  Future<void> _changePicture(BuildContext context) async {
+    final auth = context.read<AuthStore>();
+    final picked = await pickNoteImage(context);
+    if (picked == null) {
+      return;
+    }
+
+    final png = await squareAvatarPng(picked.bytes);
+    if (png == null) {
+      showAppSnack("That picture couldn't be read", kind: SnackKind.warning);
+      return;
+    }
+    try {
+      await auth.setAvatar(png);
+    } on ApiException catch (e) {
+      showAppSnack(e.serverMessage, kind: SnackKind.danger);
+    } catch (_) {
+      showAppSnack("Couldn't save the picture", kind: SnackKind.danger);
+    }
+  }
+
+  Future<void> _removePicture(BuildContext context) async {
+    try {
+      await context.read<AuthStore>().removeAvatar();
+    } on ApiException catch (e) {
+      showAppSnack(e.serverMessage, kind: SnackKind.danger);
+    } catch (_) {
+      showAppSnack("Couldn't remove the picture", kind: SnackKind.danger);
+    }
   }
 
   void _open(BuildContext context, _AccountField field) {
@@ -89,8 +154,12 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     super.dispose();
   }
 
+  /// False for an account made by single sign-on, which deletes on the
+  /// session alone.
+  bool get _asksPassword => context.read<AuthStore>().user?.hasPassword ?? true;
+
   Future<void> _delete() async {
-    if (_password.text.isEmpty) {
+    if (_asksPassword && _password.text.isEmpty) {
       setState(() => _error = 'Enter your current password');
       return;
     }
@@ -137,29 +206,31 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
             'by other people. Your other notes, attachments, settings, and '
             'sessions are also deleted. This cannot be undone.',
           ),
-          const SizedBox(height: kSpaceLg),
-          TextField(
-            controller: _password,
-            autofocus: true,
-            obscureText: _obscure,
-            autofillHints: const [AutofillHints.password],
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _delete(),
-            decoration: InputDecoration(
-              labelText: 'Current password',
-              border: kFieldBorder,
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(
-                tooltip: _obscure ? 'Show password' : 'Hide password',
-                icon: Icon(
-                  _obscure
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
+          if (_asksPassword) ...[
+            const SizedBox(height: kSpaceLg),
+            TextField(
+              controller: _password,
+              autofocus: true,
+              obscureText: _obscure,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _delete(),
+              decoration: InputDecoration(
+                labelText: 'Current password',
+                border: kFieldBorder,
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () => setState(() => _obscure = !_obscure),
                 ),
-                onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),
-          ),
+          ],
           AnimatedFormError(
             message: _error,
             padding: const EdgeInsets.only(top: 12),

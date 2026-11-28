@@ -241,7 +241,7 @@ class _LabelsSheetState extends State<LabelsSheet> {
                         // switching between two frames.
                         trailing: AnimatedSwitcher(
                           duration: Motion.fast,
-                          switchInCurve: Curves.easeOutBack,
+                          switchInCurve: Motion.pop,
                           switchOutCurve: Motion.standard,
                           transitionBuilder: (child, animation) =>
                               ScaleTransition(scale: animation, child: child),
@@ -275,6 +275,44 @@ class _LabelsSheetState extends State<LabelsSheet> {
         ),
       ),
     );
+  }
+}
+
+/// Asks before deleting [label]: it comes off every note that carries it, for
+/// everyone in the workspace, and there is no undo.
+Future<void> _confirmDelete(
+  BuildContext context,
+  NotesStore store,
+  Label label,
+) async {
+  final count = store
+      .notesInWorkspace(label.workspaceId)
+      .where((n) => n.labelIds.contains(label.id))
+      .length;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AppDialog(
+      title: Text('Delete ${label.name}?'),
+      content: Text(
+        count == 0
+            ? 'No notes carry this label.'
+            : 'It comes off $count ${count == 1 ? 'note' : 'notes'}, for '
+                  'everyone in this workspace. The notes stay.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Delete label'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    store.deleteLabel(label.id);
   }
 }
 
@@ -337,7 +375,7 @@ class EditLabelsDialog extends StatelessWidget {
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: 'Delete label',
-                  onPressed: () => store.deleteLabel(label.id),
+                  onPressed: () => _confirmDelete(context, store, label),
                 ),
               ),
             ),
@@ -466,10 +504,10 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
           ),
           const SizedBox(height: 20),
           const FormSectionLabel('Color'),
-          const SizedBox(height: 10),
+          const SizedBox(height: kSpaceMd),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: kSpaceSm,
+            runSpacing: kSpaceSm,
             children: [
               // Default (no colour) slot.
               ColorDot(
@@ -515,7 +553,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
           ),
           const SizedBox(height: 20),
           const FormSectionLabel('Icon'),
-          const SizedBox(height: 10),
+          const SizedBox(height: kSpaceMd),
           IconGrid(
             selected: _icon,
             tint: PaletteEntry.hexToColor(_color) ?? scheme.onSurfaceVariant,

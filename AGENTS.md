@@ -61,12 +61,14 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/note_collection.dart`: sorting, filtering, searching, and view selection.
 - `state/board_layout.dart`: grouping notes into board columns.
 - `state/note_conversion.dart`: conversion between text, markdown, and checklist content.
+- `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
 - `state/starter_notes.dart`: the notes a just-created account opens on; `NotesStore` adds them after its first successful load.
 - `state/bulk_import.dart`: the awaited server writes behind backup restore and Keep import; `NotesStore` only decides when one may run.
+- `state/drawing.dart`, `state/tracker.dart`, `state/bookmark.dart`: drawing strokes, the counter/habit log, and when a note reads as a bookmark. Their widgets live in `widgets/drawing/` and `widgets/tracker/`; the bookmark card is in `widgets/link_preview.dart`.
 - `state/notes_cache_doc.dart`: encoding of the offline snapshot (notes, taxonomy, queue, sync issues); `state/sync_issue.dart`: a write the server refused for good.
 
 The WebSocket is a change nudge, not a stream of note patches. Multiple notifications are debounced and lead to a refetch. Last-write-wins remains the collaboration model.
@@ -110,7 +112,8 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/auth.rs`: password hashing, token authentication, and authenticated-user extraction.
 - `backend/src/error.rs`: API error shape and HTTP status conversion.
 - `backend/src/handlers/mod.rs`: feature exports and shared handler helpers.
-- `backend/src/handlers/auth.rs`: registration, login, logout, current user, and the signed-out password reset (mail-gated, one-shot links).
+- `backend/src/handlers/auth.rs`: registration, login, logout, current user, the signed-out password reset (mail-gated, one-shot links), and the single sign-on endpoints.
+- `backend/src/oidc.rs`: the OpenID Connect client behind single sign-on: discovery, the code flow with PKCE, ID token claim checks, and the in-memory pending sign-ins and handoff codes.
 - `backend/src/handlers/notes.rs`: note CRUD, reorder, trash purge, checklist history, and note mutation orchestration.
 - `backend/src/handlers/versions.rs`: version timeline and restores.
 - `backend/src/handlers/attachments.rs`: multipart upload, signed serving, ranges, transcription trigger, deletion.
@@ -122,17 +125,18 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/handlers/stages.rs`: workspace board columns. A near-copy of `labels.rs` on purpose; see the stages/labels contract below before merging the two.
 - `backend/src/handlers/settings.rs`: opaque per-user settings document and managed descriptors.
 - `backend/src/handlers/search.rs`: semantic query, stats, and background reindex endpoints.
-- `backend/src/handlers/chat.rs`: streaming note-chat WebSocket and optional writes.
+- `backend/src/handlers/chat.rs`: streaming note-chat WebSocket: routing, retrieval and the answer. Its child module `chat/writes.rs` applies a planned create, append or update and confirms it.
 - `backend/src/handlers/events.rs`: ordinary change-event WebSocket.
 - `backend/src/handlers/unfurl.rs`: authenticated link-preview endpoint and cache integration.
 - `backend/src/handlers/probes.rs`: tests for unsaved LLM and notification configurations.
 - `backend/src/handlers/tokens.rs`: personal access tokens (list, create, revoke), managed only from a session.
+- `backend/src/handlers/avatars.rs`: profile pictures: upload, removal, and serving to people who share a workspace or note with their owner.
 - `backend/src/handlers/mcp.rs`: the stateless Streamable HTTP MCP endpoint (JSON-RPC framing, version negotiation); `mcp_tools.rs` holds its tools.
 - `backend/src/handlers/background.rs`: shared post-write jobs for versions, search, auto-labeling, and notifications.
 - `backend/src/handlers/workspace_ai.rs`: the AI a workspace runs on, its owner's provider behind its own switches. Every AI read site resolves through it.
 - `backend/src/store/mod.rs`: shared SQLite result and cleanup types.
 - `backend/src/store/sqlite.rs`: SQLite account, workspace, note, and taxonomy implementation plus shared helpers.
-- `backend/src/store/sqlite_attachments.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`: focused SQLite repository implementations.
+- `backend/src/store/sqlite_accounts.rs` (users, sessions, password resets), `sqlite_reminders.rs`, `sqlite_labels.rs`, `sqlite_stages.rs`, `sqlite_attachments.rs`, `sqlite_avatars.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`, `sqlite_views.rs`: focused SQLite repository implementations. `sqlite.rs` keeps the pool, shared query fragments, workspaces, collections and notes.
 - `backend/src/store/sqlite_schema.rs`: current clean-break schema creation.
 - `backend/src/store/sqlite_rows.rs`: SQL row structs and conversion into domain models.
 - `backend/src/cleanup.rs`: durable retry worker for attachment and vector cleanup enqueued by relational deletes.
@@ -154,6 +158,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/tests/api/*.rs`: behavior grouped by API feature.
 - `backend/tests/api/stages.rs`: board columns, including the rules that keep them independent of labels.
 - `backend/tests/api/mcp.rs`: token lifecycle, the MCP handshake, scope enforcement, and that tools see only what the account sees.
+- `backend/tests/api/sso.rs`: single sign-on against a fake OpenID Connect provider on loopback.
 - `backend/tests/api/workspace_ai.rs`: owner-provider AI for members, per-workspace switches, and what members learn about the owner's setup.
 - `backend/tests/s3.rs`: S3 file-store behavior against a local fake server.
 
@@ -174,12 +179,13 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/state/settings_store.dart`: defaults, JSON persistence, managed settings, capabilities, and setting mutations.
 - `app/lib/state/local_cache.dart`: per-user cached notes and persisted pending operations.
 - `app/lib/state/link_preview_cache.dart`: in-memory/client preview cache and fetch coalescing.
+- `app/lib/state/avatar_cache.dart`, `widgets/user_avatar.dart`, `util/avatar_image.dart`: profile pictures, fetched once per version, drawn over the initial, and cropped to a small square before upload.
 - `app/lib/state/share_intake*.dart`: Android/iOS share-sheet payload intake with platform stubs.
 - `app/lib/state/editor_history.dart`: editor undo/redo grouping.
 - `app/lib/screens/login_screen.dart`: server selection, authentication, and the "Forgot password?" request dialog.
 - `app/lib/screens/reset_password_screen.dart`: the form behind an emailed reset link; runs outside the signed-in app like the public share page.
-- `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake.
-- `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle.
+- `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`.
+- `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.
 - `app/lib/screens/history_screen.dart`: version display and restore.
 - `app/lib/screens/settings_screen.dart`: the account settings index. A phone opens one page at a time; a wide window keeps the index beside the open page.
 - `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows.
@@ -188,18 +194,22 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.
+- `app/lib/widgets/image_mosaic.dart`: the animated grid a note's pictures sit in, on the card (up to four, the last counting the rest) and in the editor (all of them). `widgets/editor/image_viewer.dart` steps through them full size.
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
+- `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/reminder_chip.dart`: the shared "when" pill, used by the card
   for a note's reminder and by the checklist editor for a row's.
 - `app/lib/widgets/swipe_to_archive.dart`: the touch-only swipe that archives a card from the grid.
-- `app/lib/widgets/checklist/animated_checklist.dart`: checklist editing, reordering, checked-section animation, and suggestions. Its `part` file `checklist_row_input.dart` holds the row text-input workarounds (empty-row marker, iOS space repair).
+- `app/lib/widgets/checklist/animated_checklist.dart`: checklist editing, reordering, checked-section animation, and suggestions. Its `part` files are `checklist_row_input.dart` (the row text-input workarounds: empty-row marker, iOS space repair), `checklist_drag.dart` (nesting and reorder drags) and `checklist_suggestion_popup.dart`.
 - `app/lib/widgets/quick_add_bar.dart`: inline text, checklist, and markdown drafts plus image-note creation.
 - `app/lib/widgets/editor/`: extracted editor attachment, text-field, and bottom-bar pieces, the desktop open/close morph, and the home-screen widget help.
 - `app/lib/widgets/settings/`: extracted settings sections and shared managed/probe UI.
 - `app/lib/widgets/workspace_menu.dart`: workspace switcher, create/rename, roster management, and the move-a-note picker.
 - `app/lib/widgets/workspace_ai_section.dart`: a workspace's AI switches, editable by its owner and read-only for members.
 - `app/lib/widgets/file_drop*.dart`, `audio_player*.dart`, `audio_recorder*.dart`: conditional web/native implementations. Both audio players draw `audio_player_view.dart`, so they look the same by construction.
+- `app/lib/util/sso_browser*.dart`: the browser half of single sign-on, an auth session on native, a page redirect to `/sso` on the web.
+- `app/lib/util/launch_action.dart`: the `skippy://` deep links every outside entry point opens (widget taps, Siri and Shortcuts, Control Center, the Android tile and launcher shortcuts). `app_intent_launches.dart` carries iOS App Intents across, which run before Dart is listening; the intents live in `ios/Skippy Widget/NewNoteIntent.swift`, built into both the app and the widget extension.
 - `app/lib/util/runtime_config*.dart`, `connectivity*.dart`, `download*.dart`: platform-conditional infrastructure. Keep `dart:html` and `dart:io` out of shared files.
 - `app/lib/util/note_export.dart`: JSON, Markdown, and plain-text export.
 - `app/lib/util/keep_import.dart`: pure parsing of a Google Takeout Keep zip; `NotesStore.importKeep` adds the result without replacing anything.
@@ -217,7 +227,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 
 Rust payloads in `backend/src/models.rs`, Dart models in `app/lib/models`, methods in `ApiClient`, and `FakeApi` form one contract. When a field or endpoint changes, update every affected side and both test suites. Confirm null semantics: omission and explicit `null` are intentionally different for some PATCH fields such as reminders.
 
-Supported note kinds are `text`, `markdown`, `checklist`, and `audio`. Audio transcript state is separately represented as none, pending, done, or failed. Do not infer transcription state only from whether transcript text is empty.
+Supported note kinds are `text`, `markdown`, `checklist`, `audio`, `drawing`, and `tracker`. A drawing's `content` is its strokes and a tracker's is its day-by-day log, both client-encoded JSON (`state/drawing.dart`, `state/tracker.dart`). Such content is data, not words: `holds_data`/`prose` on the server and `NoteKind.holdsData`/`Note.prose` on the client keep it out of search, the LLM, assistants, exports, AI rewrites, appends and kind conversion. Allowing a new kind widens the `kind` CHECK on `notes` and `note_versions`, which `migrate_note_kinds` brings existing databases up to. A bookmark is not a kind: `state/bookmark.dart` shows a text or markdown note whose first line is its only link as one. Audio transcript state is separately represented as none, pending, done, or failed. Do not infer transcription state only from whether transcript text is empty.
 
 `workspace_id` is optional on note and label creation and resolves to the caller's default workspace; that is a deliberate API default, not a compatibility shim. On the client, a note filed in a workspace the user does not belong to, reached through a per-note share, surfaces in their default workspace; `WorkspaceScope` in `state/note_collection.dart` is the single place that rule lives.
 
@@ -298,15 +308,25 @@ Client-generated UUIDs allow offline creation. Empty drafts remain local until m
 
 A note links to another by writing `[[id|Title]]` into its text or markdown body. The id is what the link follows; the title is only what shows where the live title is unknown (the editor source, exports, a note the reader cannot reach). The syntax belongs to the client (`state/note_links.dart`); the server only reads it (`note_links.rs`). Backlinks are computed on the client from notes it already holds, so they are participant-scoped for free and need no table. Anything that gives notes new ids must remap links between them: workspace duplication does it on the server, backup restore on the client. Readable exports drop the ids; JSON and backups keep them.
 
+### Single sign-on
+
+One OpenID Connect provider (`OIDC_*`), with the server as the confidential client; the client secret never reaches an app. The app opens `/api/auth/sso/start` with its own PKCE challenge, the provider returns to `/api/auth/sso/callback`, and the server sends the browser to the app's `return_to` with a short-lived, single-use `sso_code` that only the matching verifier can trade for a session at `/api/auth/sso/exchange`. `return_to` is limited to `PUBLIC_URL`'s origin, the `skippy-auth` scheme, and loopback. The ID token comes straight from the token endpoint over TLS, so its claims are checked but not its signature (OIDC Core 3.1.3.7).
+
+Accounts are tied to `(issuer, subject)` in `user_identities`, not to email. A first sign-in links to an existing account with the same email only when the provider sets `email_verified`; otherwise it creates one. An account made this way stores `NO_PASSWORD`, which no password verifies against; `AccountPublic.has_password` tells the client to drop password confirmation from email changes (refused) and account deletion (session alone). `PASSWORD_LOGIN=false` refuses register, login and reset, and the server will not start with it off and no provider.
+
 ### MCP and personal access tokens
 
-`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read` or `write`: write adds `create_note` and `append_to_note`, which go through `create_note_for_user` and `apply_note_update` so they get the same versioning, indexing, labeling, and notification as any other edit. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions` and `mcp_tools::call` and covering it in `tests/api/mcp.rs`; keep destructive operations out.
+`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read` or `write`: write adds `create_note` and `append_to_note`, which go through `create_note_for_user` and `apply_note_update` so they get the same versioning, indexing, labeling, and notification as any other edit. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. A token may also be limited to one workspace (`api_tokens.workspace_id`, revoked with it); `mcp_tools::Reach` carries that limit, and every tool goes through `visible_notes` or `open_to_assistants` so none can step outside it. There is one endpoint rather than one per workspace: the token, not the URL, is the boundary. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions` and `mcp_tools::call` and covering it in `tests/api/mcp.rs`; keep destructive operations out.
 
 ### Workspace AI
 
 Every AI feature acting on a workspace's notes (labeling, link summaries, rewrites, chat) runs on the workspace owner's provider, whoever triggered it, and only while the workspace's switches allow it. `handlers::workspace_ai` is the single place that resolves this; a new AI feature goes through it rather than reading the acting user's settings. The provider, key, custom instructions, behavior choices and rewrite task prompts stay in the owner's settings document. Members' clients see only `WorkspaceView.ai`: the switches in effect, `provider_ready`, and rewrite task ids and names. Saving settings that change either nudges the members of the owner's workspaces.
 
 The switches (`ai_enabled`, `ai_labeling`, `ai_chat`, `ai_writing`, `assistant_access` on `workspaces`) default on, only the owner changes them, and `enabled` gates the three features without overwriting them. A server-pinned `LLM_LABELING`/`LLM_CHAT`/`LLM_WRITING` overrides the matching switch in every workspace. The one-time upgrade seeded each existing workspace from its owner's old personal `llm_*` toggles: a feature the owner had turned off stays off. On the client, `NotesStore.aiIn(workspaceId)` answers for a note or the open workspace; a note reached through a direct share, from a workspace the user is not in, gets no AI. Backups carry the switches.
+
+### Profile pictures
+
+A picture is personal state in `user_avatars`, stored as the bytes the app uploads: a 160 px PNG it crops and shrinks itself, so the server keeps no image library. User payloads (`UserPublic`, `AccountPublic`) carry only its version, `avatar`, never the bytes, because they ride on every note view and roster. `GET /api/users/{id}/avatar` serves it to the person themselves, their workspace co-members, and the participants of notes that show them, and answers not found to anyone else. Clients key their copy by user and version, so a new upload is fetched once and an old one never again.
 
 ### Settings
 

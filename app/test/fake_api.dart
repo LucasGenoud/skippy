@@ -200,6 +200,8 @@ class FakeApi implements Api {
     bool audioTranscription,
     bool imageOcr,
     bool passwordReset,
+    String? ssoName,
+    bool passwordLogin,
     String? serverVersion,
   })
   capabilities = (
@@ -207,6 +209,8 @@ class FakeApi implements Api {
     audioTranscription: false,
     imageOcr: false,
     passwordReset: false,
+    ssoName: null,
+    passwordLogin: true,
     serverVersion: 'test-server',
   );
 
@@ -284,6 +288,38 @@ class FakeApi implements Api {
   Future<void> logout() => _run('logout', () {});
 
   /// Addresses [requestPasswordReset] was called with, in order.
+  /// Handoff codes [ssoExchange] accepts, with the verifier each needs.
+  final Map<String, String> ssoCodes = {};
+
+  @override
+  Uri ssoStartUri({required String returnTo, required String codeChallenge}) =>
+      Uri.parse('https://fake.test/api/auth/sso/start').replace(
+        queryParameters: {
+          'return_to': returnTo,
+          'code_challenge': codeChallenge,
+        },
+      );
+
+  @override
+  Future<({String token, AuthUser user, bool created})> ssoExchange(
+    String code,
+    String codeVerifier,
+  ) => _run('ssoExchange', () {
+    if (ssoCodes.remove(code) != codeVerifier) {
+      throw ApiException(401, 'unauthorized');
+    }
+    return (
+      token: 'sso-token',
+      user: const AuthUser(
+        id: 'u-sso',
+        name: 'SSO user',
+        email: 'sso@example.test',
+        hasPassword: false,
+      ),
+      created: true,
+    );
+  });
+
   final List<String> passwordResetRequests = [];
 
   /// Thrown by [requestPasswordReset] and [resetPassword] when set, so tests
@@ -340,9 +376,43 @@ class FakeApi implements Api {
       id: account.id,
       name: name ?? account.name,
       email: email ?? account.email,
+      hasPassword: account.hasPassword,
+      avatar: account.avatar,
     );
     return account;
   });
+
+  /// Profile pictures by user id; [account]'s is set through [setAvatar].
+  final Map<String, Uint8List> avatars = {};
+
+  @override
+  Future<AuthUser> setAvatar(Uint8List png) => _run('setAvatar', () {
+    avatars[account.id] = png;
+    account = AuthUser(
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      hasPassword: account.hasPassword,
+      avatar: (account.avatar ?? 0) + 1,
+    );
+    return account;
+  });
+
+  @override
+  Future<AuthUser> removeAvatar() => _run('removeAvatar', () {
+    avatars.remove(account.id);
+    account = AuthUser(
+      id: account.id,
+      name: account.name,
+      email: account.email,
+      hasPassword: account.hasPassword,
+    );
+    return account;
+  });
+
+  @override
+  Future<Uint8List?> fetchAvatar(String userId, int version) =>
+      _run('fetchAvatar', () => avatars[userId]);
 
   @override
   Future<List<Workspace>> fetchWorkspaces() async {
@@ -730,18 +800,22 @@ class FakeApi implements Api {
       _run('fetchApiTokens', () => apiTokens.values.toList());
 
   @override
-  Future<CreatedApiToken> createApiToken(String name, TokenScope scope) =>
-      _run('createApiToken', () {
-        final id = 'api-${_apiTokens++}';
-        final token = ApiToken(
-          id: id,
-          name: name,
-          scope: scope,
-          createdAt: DateTime(2026, 1, 1),
-        );
-        apiTokens[id] = token;
-        return CreatedApiToken(token: token, secret: 'skp_secret_$id');
-      });
+  Future<CreatedApiToken> createApiToken(
+    String name,
+    TokenScope scope, {
+    String? workspaceId,
+  }) => _run('createApiToken', () {
+    final id = 'api-${_apiTokens++}';
+    final token = ApiToken(
+      id: id,
+      name: name,
+      scope: scope,
+      createdAt: DateTime(2026, 1, 1),
+      workspaceId: workspaceId,
+    );
+    apiTokens[id] = token;
+    return CreatedApiToken(token: token, secret: 'skp_secret_$id');
+  });
 
   @override
   Future<void> deleteApiToken(String id) =>
@@ -947,10 +1021,23 @@ class FakeApi implements Api {
 
   @override
   Future<void> deleteAttachment(String attachmentId) =>
-      _run('deleteAttachment:$attachmentId', () {});
+      _run('deleteAttachment:$attachmentId', () {
+        for (final MapEntry(:key, :value) in notes.entries.toList()) {
+          final kept = value.attachments
+              .where((attachment) => attachment.id != attachmentId)
+              .toList();
+          if (kept.length != value.attachments.length) {
+            notes[key] = value.copyWith(attachments: kept);
+          }
+        }
+      });
 
   @override
   String fileUrl(String attachmentId) => 'http://fake.test/files/$attachmentId';
+
+  @override
+  Future<Uint8List> attachmentBytes(Attachment attachment) =>
+      _run('attachmentBytes:${attachment.id}', () => Uint8List(0));
 
   @override
   String attachmentUrl(Attachment attachment) => attachment.url != null
@@ -1024,6 +1111,8 @@ class FakeApi implements Api {
       bool audioTranscription,
       bool imageOcr,
       bool passwordReset,
+      String? ssoName,
+      bool passwordLogin,
       String? serverVersion,
     })
   >
@@ -1139,15 +1228,23 @@ class FakeApi implements Api {
   /// Workspace sent with the most recent [chat] call.
   String? lastChatWorkspaceId;
 
+  /// Collection and read-only flag sent with the most recent [chat] call.
+  String? lastChatCollectionId;
+  bool? lastChatReadOnly;
+
   @override
   Stream<ChatEvent> chat(
     String message,
     List<ChatMessage> history, {
     String? workspaceId,
+    String? collectionId,
+    bool readOnly = false,
   }) {
     log.add('chat:$message');
     lastChatHistory = history;
     lastChatWorkspaceId = workspaceId;
+    lastChatCollectionId = collectionId;
+    lastChatReadOnly = readOnly;
     final fail = failWith;
     if (fail != null) return Stream.error(fail);
     return Stream.fromIterable(chatScript);

@@ -120,13 +120,8 @@ class _ReminderCalendarState extends State<ReminderCalendar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Countries that write the month first also start the week on Sunday.
     final firstWeekday = context.select<SettingsStore, int>(
-      (s) =>
-          s.dateFormat == AppDateFormat.monthFirst ||
-              s.dateFormat == AppDateFormat.numericUS
-          ? DateTime.sunday
-          : DateTime.monday,
+      (s) => s.firstWeekday,
     );
     final month = _monthAt(_page);
     final today = dayOf(widget.now);
@@ -390,7 +385,7 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: kSpaceHair),
             SizedBox(
               height: _dotSize,
               child: Row(
@@ -400,7 +395,9 @@ class _DayCell extends StatelessWidget {
                     Container(
                       width: _dotSize,
                       height: _dotSize,
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: kSpaceHair / 2,
+                      ),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: dotColor,

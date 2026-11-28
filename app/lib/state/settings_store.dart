@@ -225,6 +225,15 @@ class SettingsStore extends ChangeNotifier {
   Color accentColor = kDefaultAccent;
   AppFont font = AppFont.system;
   AppDateFormat dateFormat = AppDateFormat.dayFirst;
+
+  /// The day calendars open their weeks on. Countries that write the month
+  /// first also start the week on Sunday.
+  int get firstWeekday =>
+      dateFormat == AppDateFormat.monthFirst ||
+          dateFormat == AppDateFormat.numericUS
+      ? DateTime.sunday
+      : DateTime.monday;
+
   bool use24hTime = true;
   bool defaultListMode = false;
   GridDensity gridDensity = GridDensity.comfortable;
@@ -233,6 +242,15 @@ class SettingsStore extends ChangeNotifier {
   /// The kind a new note starts as from the desktop composer and the `n`
   /// shortcut. Audio is never a default: it needs a recording first.
   NoteKind defaultNoteKind = NoteKind.text;
+
+  /// Kinds left out of the new-note buttons and shortcuts. Stored as the
+  /// hidden ones, so a kind added later shows up until someone hides it.
+  /// Text is always offered: it is what everything else falls back to.
+  /// Replaced, never changed in place, so a widget can select it by identity.
+  Set<NoteKind> hiddenNoteKinds = const {};
+
+  /// Whether the new-note buttons and shortcuts offer [kind].
+  bool offersKind(NoteKind kind) => !hiddenNoteKinds.contains(kind);
 
   /// Personal board exits, keyed by collection id. They change how this user
   /// sees the board, not the workspace's shared stage taxonomy.
@@ -262,6 +280,11 @@ class SettingsStore extends ChangeNotifier {
       semanticSearchCapable && semanticSearchEnabled;
   bool get audioNotesAvailable => true;
 
+  /// Whether a new recording is transcribed without asking. Read by the
+  /// server from `transcribe_audio`; retrying a clip still transcribes it.
+  bool transcribeAudio = true;
+  bool get transcribesAudio => audioTranscriptionCapable && transcribeAudio;
+
   // LLM integration (OpenAI-compatible endpoint; Ollama works via its /v1
   // API). Unlike the features above there is no server capability: each user
   // brings their own endpoint/key/model, and the backend reads these same
@@ -277,6 +300,10 @@ class SettingsStore extends ChangeNotifier {
   bool llmChatCreateEnabled = true;
   bool llmChatEditEnabled = true;
   bool llmChatOrganizeEnabled = true;
+
+  /// The chat screen's own switch: answer only, never change notes. Personal,
+  /// unlike the workspace owner's create/edit/organize permissions above.
+  bool chatReadOnly = false;
 
   // Settings keys the self-hoster pinned via server env vars (backend
   // `config.rs`). A present key is locked in the UI and its value is
@@ -458,6 +485,16 @@ class SettingsStore extends ChangeNotifier {
     defaultNoteKind = kind == null || kind == NoteKind.audio
         ? NoteKind.text
         : kind;
+    final rawHidden = json['hidden_note_kinds'];
+    hiddenNoteKinds = Set.unmodifiable({
+      if (rawHidden is List)
+        for (final name in rawHidden)
+          if (NoteKind.values.asNameMap()[name] case final kind?)
+            if (kind != NoteKind.text) kind,
+    });
+    if (hiddenNoteKinds.contains(defaultNoteKind)) {
+      defaultNoteKind = NoteKind.text;
+    }
     final rawBoardExits = json['board_exit_columns'];
     boardExitColumns = rawBoardExits is Map
         ? {
@@ -473,6 +510,7 @@ class SettingsStore extends ChangeNotifier {
     // server also advertises the capability).
     semanticSearchEnabled = json['semantic_search'] != false;
     semanticRanking = json['semantic_ranking'] == true;
+    transcribeAudio = json['transcribe_audio'] != false;
     llmBaseUrl = ((json['llm_base_url'] as String?) ?? '').trim();
     llmApiKey = ((json['llm_api_key'] as String?) ?? '').trim();
     llmModel = ((json['llm_model'] as String?) ?? '').trim();
@@ -496,6 +534,7 @@ class SettingsStore extends ChangeNotifier {
     llmChatCreateEnabled = json['llm_chat_create'] != false;
     llmChatEditEnabled = json['llm_chat_edit'] != false;
     llmChatOrganizeEnabled = json['llm_chat_organize'] != false;
+    chatReadOnly = json['chat_read_only'] == true;
     // Taken here rather than in [_applyManaged], which also runs on a load that
     // skipped this method (a local save still in flight) and would then snapshot
     // the previous overlay instead of the user's own values.
@@ -564,12 +603,14 @@ class SettingsStore extends ChangeNotifier {
     'grid_density': gridDensity.name,
     'grid_width': gridWidth.name,
     'default_note_kind': defaultNoteKind.name,
+    'hidden_note_kinds': [for (final kind in hiddenNoteKinds) kind.name],
     'board_exit_columns': {
       for (final entry in boardExitColumns.entries)
         entry.key: entry.value.toList(),
     },
     'semantic_search': semanticSearchEnabled,
     'semantic_ranking': semanticRanking,
+    'transcribe_audio': transcribeAudio,
     'llm_base_url': llmBaseUrl,
     'llm_api_key': llmApiKey,
     'llm_model': llmModel,
@@ -580,6 +621,7 @@ class SettingsStore extends ChangeNotifier {
     'llm_chat_create': llmChatCreateEnabled,
     'llm_chat_edit': llmChatEditEnabled,
     'llm_chat_organize': llmChatOrganizeEnabled,
+    'chat_read_only': chatReadOnly,
     // toJson rebuilds the whole settings document, so every notify key must
     // appear here or a save from this device would erase it.
     for (final key in kNotifyFieldKeys) key: notifyValues[key] ?? '',
@@ -655,6 +697,25 @@ class SettingsStore extends ChangeNotifier {
   void setGridWidth(GridWidth value) => _mutate(() => gridWidth = value);
   void setDefaultNoteKind(NoteKind kind) =>
       _mutate(() => defaultNoteKind = kind);
+
+  /// Shows or hides [kind] among the new-note buttons. Hiding the default
+  /// kind makes text the default again.
+  void setKindOffered(NoteKind kind, bool offered) {
+    if (kind == NoteKind.text) {
+      return;
+    }
+    _mutate(() {
+      hiddenNoteKinds = Set.unmodifiable(
+        offered
+            ? hiddenNoteKinds.difference({kind})
+            : hiddenNoteKinds.union({kind}),
+      );
+      if (!offered && defaultNoteKind == kind) {
+        defaultNoteKind = NoteKind.text;
+      }
+    });
+  }
+
   Set<String> boardExitsFor(String? collectionId) =>
       boardExitColumns[collectionId] ?? const {};
 
@@ -678,6 +739,7 @@ class SettingsStore extends ChangeNotifier {
   void setSemanticSearchEnabled(bool value) =>
       _mutate(() => semanticSearchEnabled = value);
   void setSemanticRanking(bool value) => _mutate(() => semanticRanking = value);
+  void setTranscribeAudio(bool value) => _mutate(() => transcribeAudio = value);
 
   void setLlmConfig({
     required String baseUrl,
@@ -708,6 +770,8 @@ class SettingsStore extends ChangeNotifier {
     llmChatEditEnabled = edit;
     llmChatOrganizeEnabled = organize;
   });
+
+  void setChatReadOnly(bool value) => _mutate(() => chatReadOnly = value);
 
   void setNotifyValues(Map<String, String> values) => _mutate(() {
     notifyValues = {

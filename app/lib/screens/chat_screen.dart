@@ -118,14 +118,17 @@ class _ChatScreenState extends State<ChatScreen> {
       _turns.add(pending);
       _input.clear();
     });
-    final api = context.read<SettingsStore>().api;
+    final settings = context.read<SettingsStore>();
+    final notes = context.read<NotesStore>();
     // Answer over the workspace the user is looking at, and file anything the
-    // turn writes there too.
-    _sub = api
+    // turn writes in the collection they have open.
+    _sub = settings.api
         .chat(
           message,
           history,
-          workspaceId: context.read<NotesStore>().activeWorkspaceId,
+          workspaceId: notes.activeWorkspaceId,
+          collectionId: notes.activeCollection?.id,
+          readOnly: settings.chatReadOnly,
         )
         .listen(
           (event) => _handle(pending, event),
@@ -217,10 +220,19 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final settings = context.watch<SettingsStore>();
+    final readOnly = settings.chatReadOnly;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chat with your notes'),
         actions: [
+          IconButton(
+            tooltip: 'Read-only',
+            isSelected: readOnly,
+            onPressed: () => settings.setChatReadOnly(!readOnly),
+            icon: const Icon(Icons.edit_outlined),
+            selectedIcon: const Icon(Icons.edit_off_outlined),
+          ),
           IconButton(
             tooltip: 'New conversation',
             onPressed: _turns.isEmpty ? null : _newConversation,
@@ -279,15 +291,18 @@ class _ChatScreenState extends State<ChatScreen> {
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
                           decoration: InputDecoration(
-                            hintText: 'Ask about your notes…',
+                            hintText: readOnly
+                                ? 'Ask about your notes (read-only)…'
+                                : 'Ask about your notes…',
+
                             filled: true,
                             border: OutlineInputBorder(
                               borderRadius: kBorderRadius,
                               borderSide: BorderSide.none,
                             ),
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 12,
+                              horizontal: kSpaceLg,
+                              vertical: kSpaceMd,
                             ),
                           ),
                         ),
@@ -387,7 +402,10 @@ class _Bubble extends StatelessWidget {
     final failedEmpty = turn.error != null && turn.text.isEmpty;
 
     final bubble = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpaceMd,
+        vertical: kSpaceSm,
+      ),
       decoration: BoxDecoration(
         color: isUser
             ? scheme.primaryContainer
@@ -420,9 +438,10 @@ class _Bubble extends StatelessWidget {
               },
             )
           else
-            Text(turn.text),
+            // On the accent fill, so in the accent's own foreground.
+            Text(turn.text, style: TextStyle(color: scheme.onPrimaryContainer)),
           if (turn.error != null && turn.text.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: kSpaceInline),
             Text(
               'Interrupted: ${turn.error}',
               style: Theme.of(
@@ -437,10 +456,10 @@ class _Bubble extends StatelessWidget {
     final sourcesChips = turn.sources.isEmpty
         ? const SizedBox.shrink()
         : Padding(
-            padding: const EdgeInsets.only(bottom: 6),
+            padding: const EdgeInsets.only(bottom: kSpaceInline),
             child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: kSpaceInline,
+              runSpacing: kSpaceInline,
               children: [
                 for (final source in turn.sources)
                   ActionChip(
@@ -459,7 +478,7 @@ class _Bubble extends StatelessWidget {
       final created? => Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Wrap(
-          spacing: 6,
+          spacing: kSpaceInline,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ActionChip(
@@ -494,7 +513,7 @@ class _Bubble extends StatelessWidget {
     };
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: kSpaceInline),
       child: _entrance(
         context,
         Column(
@@ -574,7 +593,7 @@ class _TypingDotsState extends State<_TypingDots>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: Motion.pulse,
   )..repeat();
 
   @override
@@ -593,14 +612,17 @@ class _TypingDotsState extends State<_TypingDots>
         children: [
           for (var i = 0; i < 3; i++)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: kSpaceHair,
+                vertical: kSpaceInline,
+              ),
               child: Opacity(
                 // Each dot pulses on a phase-shifted triangle wave, eased so
                 // it turns around softly instead of bouncing off its peaks.
                 opacity:
                     0.25 +
                     0.75 *
-                        Curves.easeInOutCubic.transform(
+                        Motion.swell.transform(
                           1 - ((_controller.value + i / 3) % 1 * 2 - 1).abs(),
                         ),
                 child: Container(

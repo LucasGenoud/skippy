@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 pub struct UserPublic {
     pub id: String,
     pub name: String,
+    /// Version of the profile picture at `/api/users/{id}/avatar`; absent
+    /// when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -14,6 +18,11 @@ pub struct AccountPublic {
     pub id: String,
     pub name: String,
     pub email: String,
+    /// False for an account made by single sign-on, which has no password to
+    /// confirm changes with.
+    pub has_password: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avatar: Option<i64>,
 }
 
 #[derive(Debug, Clone)]
@@ -22,6 +31,8 @@ pub struct User {
     pub name: String,
     pub email: String,
     pub password_hash: String,
+    /// Profile picture version, read alongside the row; see [`UserPublic`].
+    pub avatar: Option<i64>,
 }
 
 impl User {
@@ -29,6 +40,7 @@ impl User {
         UserPublic {
             id: self.id.clone(),
             name: self.name.clone(),
+            avatar: self.avatar,
         }
     }
 
@@ -37,9 +49,21 @@ impl User {
             id: self.id.clone(),
             name: self.name.clone(),
             email: self.email.clone(),
+            has_password: self.has_password(),
+            avatar: self.avatar,
         }
     }
+
+    /// Whether the account can sign in with a password at all. Accounts made
+    /// by single sign-on store [`NO_PASSWORD`].
+    pub fn has_password(&self) -> bool {
+        self.password_hash != NO_PASSWORD
+    }
 }
+
+/// The stored hash of an account without a password. Not a valid PHC string,
+/// so no password ever verifies against it.
+pub const NO_PASSWORD: &str = "";
 
 #[derive(Debug, Deserialize)]
 pub struct RegisterRequest {
@@ -68,7 +92,24 @@ pub struct UpdateAccountRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct DeleteAccountRequest {
+    /// Not asked of an account without a password.
+    #[serde(default)]
     pub current_password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SsoExchangeRequest {
+    pub code: String,
+    pub code_verifier: String,
+}
+
+/// [`AuthResponse`] plus whether the sign-in made the account, which a
+/// password sign-in never does.
+#[derive(Debug, Serialize)]
+pub struct SsoExchangeResponse {
+    pub token: String,
+    pub user: AccountPublic,
+    pub created: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -251,6 +292,22 @@ pub const KIND_TEXT: &str = "text";
 pub const KIND_CHECKLIST: &str = "checklist";
 pub const KIND_MARKDOWN: &str = "markdown";
 pub const KIND_AUDIO: &str = "audio";
+/// Freehand strokes, kept as client-written JSON in `content`.
+pub const KIND_DRAWING: &str = "drawing";
+/// A counter or habit log, kept as client-written JSON in `content`.
+pub const KIND_TRACKER: &str = "tracker";
+
+/// Whether a kind's `content` is client-written data rather than text, so
+/// nothing may read it as words or write words into it.
+pub fn holds_data(kind: &str) -> bool {
+    matches!(kind, KIND_DRAWING | KIND_TRACKER)
+}
+
+/// The part of a note's `content` that reads as words: none of it for a kind
+/// that [`holds_data`], so search, the LLM, and assistants never see it.
+pub fn prose<'a>(kind: &str, content: &'a str) -> &'a str {
+    if holds_data(kind) { "" } else { content }
+}
 
 /// A note drawn on a plain background.
 pub const NO_PATTERN: &str = "none";
@@ -662,6 +719,8 @@ pub struct ApiTokenView {
     pub scope: TokenScope,
     pub created_at: String,
     pub last_used_at: Option<String>,
+    /// The one workspace the token reaches; null for every workspace.
+    pub workspace_id: Option<String>,
 }
 
 /// A token just created: the only time its secret is ever sent.
@@ -677,6 +736,9 @@ pub struct CreateApiToken {
     pub name: String,
     /// `read` or `write`; anything else is refused rather than defaulted.
     pub scope: String,
+    /// Limit the token to one of the account's workspaces.
+    #[serde(default)]
+    pub workspace_id: Option<String>,
 }
 
 /// A note as served to an anonymous reader.

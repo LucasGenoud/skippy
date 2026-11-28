@@ -4,13 +4,16 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import '../api/api_client.dart';
 import '../models/note.dart';
 import '../models/share_link.dart';
+import '../state/drawing.dart';
 import '../state/settings_store.dart' show kDefaultPalette;
+import '../state/tracker.dart';
 import '../theme.dart';
 import '../util/attachment_image.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/checklist/check_mark.dart';
+import '../widgets/drawing/drawing_painter.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/masonry.dart';
 import '../widgets/state_cross_fade.dart';
@@ -178,7 +181,7 @@ class _Header extends StatelessWidget {
               Row(
                 children: [
                   const AppLogo(size: 26),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: kSpaceSm),
                   Text(
                     'Skippy',
                     style: theme.textTheme.titleSmall?.copyWith(
@@ -382,13 +385,19 @@ class _BoardColumn extends StatelessWidget {
         borderRadius: kBorderRadius,
         border: Border.all(color: boardColumnBorderColor(scheme)),
       ),
-      padding: const EdgeInsets.all(10),
+      // The same inset as a board column in the app.
+      padding: const EdgeInsets.all(kSpaceSm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+            padding: const EdgeInsets.fromLTRB(
+              kSpaceXs,
+              kSpaceHair,
+              kSpaceXs,
+              kSpaceSm,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -438,12 +447,16 @@ class _SingleNote extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
           // The single-note page shows the whole note rather than a card's
           // preview, so nothing is clipped and there is nowhere to tap through
-          // to.
-          child: PublicNoteCard(
-            note: note,
-            api: api,
-            labels: labels,
-            expanded: true,
+          // to. It fills the column, like the header above, however short it
+          // is.
+          child: SizedBox(
+            width: double.infinity,
+            child: PublicNoteCard(
+              note: note,
+              api: api,
+              labels: labels,
+              expanded: true,
+            ),
           ),
         ),
       ),
@@ -498,7 +511,8 @@ class PublicNoteCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              // The same inset as a note card in the app.
+              padding: const EdgeInsets.all(kSpaceLg),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -512,10 +526,17 @@ class PublicNoteCard extends StatelessWidget {
                       maxLines: expanded ? null : 3,
                       overflow: expanded ? null : TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: kSpaceSm),
                   ],
                   if (note.isChecklist)
                     _Checklist(note: note, expanded: expanded)
+                  else if (note.isDrawing)
+                    DrawingPreview(drawing: Drawing.parse(note.content))
+                  else if (note.isTracker)
+                    Text(
+                      Tracker.parse(note.content).summary(DateTime.now()),
+                      style: theme.textTheme.bodyMedium,
+                    )
                   else if (note.kind == NoteKind.markdown)
                     MarkdownBody(
                       data: note.content,
@@ -534,10 +555,10 @@ class PublicNoteCard extends StatelessWidget {
                           : TextOverflow.ellipsis,
                     ),
                   if (noteLabels.isNotEmpty) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: kSpaceMd),
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: kSpaceInline,
+                      runSpacing: kSpaceInline,
                       children: [
                         for (final label in noteLabels)
                           _LabelChip(label: label),
@@ -590,7 +611,7 @@ class _Checklist extends StatelessWidget {
       children: [
         for (final item in shown)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
+            padding: const EdgeInsets.symmetric(vertical: kSpaceHair),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -632,7 +653,7 @@ class _LabelChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final tint = labelColor(label, scheme.onSurfaceVariant);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: kChipPadding,
       decoration: BoxDecoration(
         color: scheme.surface.withValues(alpha: 0.7),
         borderRadius: kBorderRadius,
@@ -644,7 +665,7 @@ class _LabelChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(labelIcon(label), size: 13, color: tint),
-          const SizedBox(width: 5),
+          const SizedBox(width: kSpaceXs),
           Text(
             label.name,
             style: Theme.of(

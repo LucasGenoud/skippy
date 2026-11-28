@@ -14,6 +14,7 @@ import '../state/note_collection.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
+import '../util/launch_action.dart';
 import '../util/motion.dart';
 import '../util/platform.dart';
 import '../util/search_query.dart';
@@ -37,6 +38,7 @@ import '../widgets/note_zoom.dart';
 import '../widgets/page_header.dart';
 import '../widgets/public_link_dialog.dart';
 import '../widgets/quick_add_bar.dart';
+import '../widgets/recording_sheet.dart';
 import '../widgets/reminders/reminders_view.dart';
 import '../widgets/saved_view_dialog.dart';
 import '../widgets/screen_width.dart';
@@ -47,6 +49,9 @@ import '../widgets/shortcut_help.dart';
 import '../widgets/skeleton.dart';
 import 'editor_screen.dart';
 import '../widgets/view_swap.dart';
+
+part 'home_screen_selection.dart';
+part 'home_screen_shortcuts.dart';
 
 /// What one build of the home screen shows, worked out once in `build` and
 /// handed to the pieces that draw it.
@@ -67,7 +72,11 @@ typedef _HomeView = ({
 typedef _GridMetrics = ({double pad, double maxWidth, int columns});
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// A note asked for from outside the app (Siri, a control, a tile, a
+  /// launcher shortcut). The screen opens it and clears the request.
+  final ValueNotifier<LaunchNoteKind?>? newNoteRequest;
+
+  const HomeScreen({super.key, this.newNoteRequest});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -77,6 +86,9 @@ class HomeScreen extends StatefulWidget {
 const Duration _instantResize = Duration(milliseconds: 1);
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// [setState] for this library's extensions, which may not call it.
+  void _rebuild(VoidCallback change) => setState(change);
+
   ViewSelection _selection = ViewSelection.notes;
   String? _shownWorkspaceId;
   String _query = '';
@@ -103,6 +115,95 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_reclaimFocus);
+    widget.newNoteRequest?.addListener(_takeNewNoteRequest);
+    // A request that arrived before this screen existed, on a cold start.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeNewNoteRequest());
+  }
+
+  /// The store being waited on to finish its first load, and the listener
+  /// doing the waiting.
+  NotesStore? _loadWaitStore;
+  VoidCallback? _loadWaiter;
+
+  /// Open the note asked for from outside the app. Waits for the first load:
+  /// until then there is no collection to file the note in.
+  void _takeNewNoteRequest() {
+    final request = widget.newNoteRequest;
+    final kind = request?.value;
+    if (request == null || kind == null || !mounted) {
+      return;
+    }
+
+    final store = context.read<NotesStore>();
+    if (store.loading) {
+      _awaitFirstLoad(store);
+      return;
+    }
+
+    request.value = null;
+    switch (kind) {
+      case LaunchNoteKind.preferred:
+        _newNote();
+      case LaunchNoteKind.checklist:
+        _newNote(NoteKind.checklist);
+      case LaunchNoteKind.voice:
+        unawaited(_recordVoiceNote());
+    }
+  }
+
+  void _awaitFirstLoad(NotesStore store) {
+    if (_loadWaiter != null) {
+      return;
+    }
+
+    void waiter() {
+      if (store.loading) {
+        return;
+      }
+      _stopAwaitingLoad();
+      _takeNewNoteRequest();
+    }
+
+    _loadWaitStore = store;
+    _loadWaiter = waiter;
+    store.addListener(waiter);
+  }
+
+  void _stopAwaitingLoad() {
+    final waiter = _loadWaiter;
+    if (waiter != null) {
+      _loadWaitStore?.removeListener(waiter);
+    }
+    _loadWaitStore = null;
+    _loadWaiter = null;
+  }
+
+  /// Straight into the recorder, as the audio button does.
+  Future<void> _recordVoiceNote() async {
+    final store = context.read<NotesStore>();
+    if (store.activeCollection == null) {
+      CollectionSettings.show(context);
+      return;
+    }
+
+    final transcriptionAvailable = context
+        .read<SettingsStore>()
+        .transcribesAudio;
+    final labelIds = _composeLabelIds;
+    final clip = await RecordingSheet.show(context);
+    if (clip == null) {
+      return;
+    }
+
+    final id = await store.createAudioNote(
+      clip.bytes,
+      clip.mime,
+      labelIds: labelIds,
+      transcriptionAvailable: transcriptionAvailable,
+    );
+    if (id == null) {
+      showAppSnack("Couldn't save the recording");
+    }
   }
 
   /// When focus falls back to the route's own scope, a dismissed editor
@@ -146,6 +247,8 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     FocusManager.instance.removeListener(_reclaimFocus);
+    widget.newNoteRequest?.removeListener(_takeNewNoteRequest);
+    _stopAwaitingLoad();
     _semanticDebounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
@@ -243,148 +346,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _selectionModeNotifier.value = false;
   }
 
-  void _cancelSelection() {
-    setState(() {
-      _selectionMode = false;
-      _selectedNoteIds.clear();
-    });
-    _selectionModeNotifier.value = false;
-  }
-
-  void _toggleNoteSelection(String id, bool selected) {
-    setState(() {
-      if (selected) {
-        _selectionMode = true;
-        _selectedNoteIds.add(id);
-      } else {
-        _selectedNoteIds.remove(id);
-      }
-      // An empty selection has nothing to act on: deselecting the last note
-      // leaves the mode instead of stranding the user in an inert action bar.
-      _selectionMode = _selectedNoteIds.isNotEmpty;
-    });
-    _selectionModeNotifier.value = _selectionMode;
-  }
-
-  void _toggleSelectAll(Iterable<Note> visibleNotes) {
-    final ids = {for (final note in visibleNotes) note.id};
-    setState(() {
-      if (ids.isNotEmpty && ids.every(_selectedNoteIds.contains)) {
-        _selectedNoteIds.removeAll(ids);
-      } else {
-        _selectedNoteIds.addAll(ids);
-      }
-      _selectionMode = _selectedNoteIds.isNotEmpty;
-    });
-    _selectionModeNotifier.value = _selectionMode;
-  }
-
-  List<Note> _selectedNotes(NotesStore store) => [
-    for (final id in _selectedNoteIds)
-      if (store.noteById(id) case final Note note) note,
-  ];
-
-  Future<void> _addLabelToSelected(NotesStore store) =>
-      LabelsSheet.showForNotes(
-        context,
-        _selectedNotes(store).map((note) => note.id),
-      );
-
-  /// Bulk-file the selection into a column, then leave selection mode, the
-  /// selection was a means to the move, not a state to stay in.
-  Future<void> _moveSelectedToStage(NotesStore store) async {
-    await MoveToStageSheet.showForNotes(
-      context,
-      _selectedNotes(store).map((note) => note.id),
-    );
-    if (mounted) _cancelSelection();
-  }
-
-  Future<void> _setColorForSelected(NotesStore store) => ColorPickerSheet.show(
-    context,
-    selected: () {
-      final colors = {for (final note in _selectedNotes(store)) note.color};
-      return colors.length == 1 ? colors.single : 'default';
-    },
-    onSelect: (color) {
-      for (final note in _selectedNotes(store)) {
-        store.setColor(note.id, color);
-      }
-    },
-    selectedPattern: () {
-      final patterns = {for (final note in _selectedNotes(store)) note.pattern};
-      return patterns.length == 1 ? patterns.single : NotePattern.none;
-    },
-    onSelectPattern: (pattern) {
-      for (final note in _selectedNotes(store)) {
-        store.setPattern(note.id, pattern);
-      }
-    },
-  );
-
-  void _setPinnedForSelected(NotesStore store, bool pinned) {
-    final notes = _selectedNotes(store);
-    for (final note in notes) {
-      if (note.pinned != pinned) store.togglePin(note.id);
-    }
-  }
-
-  Future<void> _shareSelected(NotesStore store) => BulkShareDialog.show(
-    context,
-    _selectedNotes(store).map((note) => note.id),
-  );
-
-  void _setArchivedForSelected(NotesStore store, bool archived) {
-    final notes = _selectedNotes(
-      store,
-    ).where((note) => note.archived != archived).toList();
-    for (final note in notes) {
-      store.setArchived(note.id, archived);
-    }
-    _cancelSelection();
-  }
-
-  Future<void> _restoreSelected(NotesStore store) async {
-    final notes = _selectedNotes(store).where((note) => note.trashed).toList();
-    for (final note in notes) {
-      if (!mounted) {
-        return;
-      }
-      await CollectionPicker.restore(context, note.id);
-    }
-    _cancelSelection();
-  }
-
-  void _trashSelected(NotesStore store) {
-    final notes = _selectedNotes(
-      store,
-    ).where((note) => store.canTrash(note.id)).toList();
-    final skipped = _selectedNoteIds.length - notes.length;
-    for (final note in notes) {
-      store.moveToTrash(note.id);
-    }
-    _cancelSelection();
-    if (notes.isNotEmpty) {
-      showAppSnack(
-        '${notes.length} ${notes.length == 1 ? 'note' : 'notes'} moved to Trash${skipped > 0 ? '; shared notes were skipped' : ''}',
-        icon: Icons.delete_outline,
-        kind: SnackKind.danger,
-        actionLabel: 'Undo',
-        onAction: () {
-          for (final note in notes) {
-            store.restoreFromTrash(note.id);
-          }
-        },
-      );
-    } else if (skipped > 0) {
-      showAppSnack(
-        'Only note owners can move notes to Trash',
-        icon: Icons.error_outline,
-        kind: SnackKind.warning,
-      );
-    }
-  }
-
   /// Labels a note composed right now should start with: the label being
   /// filtered on, so it stays in view instead of dropping out of the list the
   /// moment it's written. Empty in every other view.
@@ -397,7 +358,11 @@ class _HomeScreenState extends State<HomeScreen> {
   // widgets/shortcut_help.dart and the README document the full set.
   /// [kind] null is the user's default kind.
   void _newNote([NoteKind? requested]) {
-    final kind = requested ?? context.read<SettingsStore>().defaultNoteKind;
+    final settings = context.read<SettingsStore>();
+    final kind = requested ?? settings.defaultNoteKind;
+    if (!settings.offersKind(kind)) {
+      return;
+    }
     if (context.read<NotesStore>().activeCollection == null) {
       CollectionSettings.show(context);
       return;
@@ -873,7 +838,9 @@ class _HomeScreenState extends State<HomeScreen> {
           // bottom so the bar sits centered in the space above the divider
           // rather than pinned to it.
           padding: EdgeInsets.symmetric(
-            vertical: ScreenWidth.isAtLeast(context, kWideBreakpoint) ? 6 : 0,
+            vertical: ScreenWidth.isAtLeast(context, kWideBreakpoint)
+                ? kSpaceInline
+                : 0,
           ),
           child: HomeTopBar(
             controller: _searchController,
@@ -925,6 +892,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedNotes(store).any((note) => !note.pinned),
       ),
       onShare: () => _shareSelected(store),
+      onCopy: () => copyNotesText(_selectedNotes(store)),
     );
   }
 
@@ -1420,7 +1388,10 @@ class _OfflineBannerState extends State<_OfflineBanner> {
     final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: kSpaceLg,
+        vertical: kSpaceSm,
+      ),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: kBorderRadius,
@@ -1473,75 +1444,3 @@ class _OfflineBannerState extends State<_OfflineBanner> {
 // while a text field has focus (modifier chords, Escape); printable keys
 // leave it false so their action stays disabled during typing and the
 // keystroke falls through to the field.
-
-// Printable keys use CharacterActivator so they match what the keystroke
-// actually produced on any layout ("/" is Shift+7 on Swiss keyboards), and
-// _HomeAction suppresses them while a text field has focus, the event then
-// falls through unhandled and the letter is typed instead of firing a
-// shortcut. Chords and Escape (whileTyping: true) stay live during typing; the
-// quick-add bar consumes its own Escape before it ever bubbles up here.
-const _homeShortcuts = <ShortcutActivator, Intent>{
-  CharacterActivator('c'): _NewNoteIntent(),
-  CharacterActivator('n'): _NewNoteIntent(),
-  CharacterActivator('l'): _NewNoteIntent(NoteKind.checklist),
-  CharacterActivator('m'): _NewNoteIntent(NoteKind.markdown),
-  CharacterActivator('/'): _FocusSearchIntent(),
-  CharacterActivator('?'): _ShortcutHelpIntent(),
-  SingleActivator(LogicalKeyboardKey.keyK, control: true): _FocusSearchIntent(
-    whileTyping: true,
-  ),
-  SingleActivator(LogicalKeyboardKey.keyK, meta: true): _FocusSearchIntent(
-    whileTyping: true,
-  ),
-  SingleActivator(LogicalKeyboardKey.keyG, control: true): _ToggleLayoutIntent(
-    whileTyping: true,
-  ),
-  SingleActivator(LogicalKeyboardKey.keyG, meta: true): _ToggleLayoutIntent(
-    whileTyping: true,
-  ),
-  SingleActivator(LogicalKeyboardKey.escape): _EscapeIntent(whileTyping: true),
-};
-
-abstract class _HomeIntent extends Intent {
-  const _HomeIntent({this.whileTyping = false});
-
-  final bool whileTyping;
-}
-
-class _NewNoteIntent extends _HomeIntent {
-  const _NewNoteIntent([this.kind]);
-
-  /// Null starts the user's default kind.
-  final NoteKind? kind;
-}
-
-class _FocusSearchIntent extends _HomeIntent {
-  const _FocusSearchIntent({super.whileTyping});
-}
-
-class _EscapeIntent extends _HomeIntent {
-  const _EscapeIntent({super.whileTyping});
-}
-
-class _ToggleLayoutIntent extends _HomeIntent {
-  const _ToggleLayoutIntent({super.whileTyping});
-}
-
-class _ShortcutHelpIntent extends _HomeIntent {
-  const _ShortcutHelpIntent();
-}
-
-/// Runs a home-screen shortcut unless the binding defers to an active text
-/// field. A disabled action leaves the key event unhandled, which is what
-/// lets the character reach the field instead of being swallowed.
-class _HomeAction<T extends _HomeIntent> extends CallbackAction<T> {
-  _HomeAction({required super.onInvoke});
-
-  @override
-  bool isEnabled(T intent) => intent.whileTyping || !_editingText;
-
-  static bool get _editingText =>
-      FocusManager.instance.primaryFocus?.context
-          ?.findAncestorStateOfType<EditableTextState>() !=
-      null;
-}

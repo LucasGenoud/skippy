@@ -8,6 +8,7 @@ mod collections;
 pub use collections::{delete_collection, put_collection};
 mod attachments;
 mod auth;
+mod avatars;
 mod background;
 mod chat;
 mod events;
@@ -32,8 +33,9 @@ mod writing;
 pub use attachments::{delete_attachment, serve_file, transcribe_note, upload_attachment};
 pub use auth::{
     delete_account, forgot_password, login, logout, me, password_reset_available, register,
-    reset_password, update_account,
+    reset_password, sso_callback, sso_exchange, sso_start, update_account,
 };
+pub use avatars::{delete_avatar, get_avatar, put_avatar};
 pub use chat::chat_ws;
 pub use events::ws_handler;
 pub use labels::{create_label, delete_label, list_labels, update_label};
@@ -86,7 +88,7 @@ const TOKEN_BYTES: usize = 24;
 
 fn new_token() -> String {
     let mut bytes = [0u8; TOKEN_BYTES];
-    rand_core::RngCore::fill_bytes(&mut rand_core::OsRng, &mut bytes);
+    getrandom::fill(&mut bytes).expect("the OS random source is available");
     hex::encode(bytes)
 }
 
@@ -195,6 +197,11 @@ pub async fn capabilities(State(state): State<AppState>) -> Json<serde_json::Val
         // needs both its own mail server and a public address to send a
         // working link. See [`password_reset_available`].
         "password_reset": password_reset_available(&state),
+        // What the login screen offers: a "Continue with {name}" button when
+        // single sign-on is configured, and the password form unless the
+        // deployment turned it off.
+        "sso": state.oidc.as_ref().map(|oidc| serde_json::json!({ "name": oidc.display_name() })),
+        "password_login": state.password_login,
         "server_version": crate::SERVER_VERSION,
     }))
 }

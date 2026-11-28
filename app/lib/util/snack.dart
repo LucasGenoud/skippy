@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
 
+import '../theme.dart';
+
+/// How long a toast stays up: long enough to read, and longer when it offers
+/// an action such as Undo, so there is time to reach it.
+const Duration _kToastTime = Duration(seconds: 3);
+const Duration _kToastWithActionTime = Duration(seconds: 5);
+
 /// Global messenger so snackbars can be shown from anywhere (including after
 /// a route pops, e.g. "Empty note discarded" when the editor closes).
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -45,7 +52,12 @@ void showAppSnack(
     messenger.showSnackBar(
       SnackBar(
         // Tighter than the Material default so the bar stays compact.
-        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(
+          kSpaceMd,
+          kSpaceInline,
+          kSpaceSm,
+          kSpaceInline,
+        ),
         content: Row(
           children: [
             if (icon != null) ...[
@@ -59,13 +71,13 @@ void showAppSnack(
                 ),
                 child: Icon(icon, size: 15, color: chipFg),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: kSpaceSm),
             ],
             // Color comes from snackBarTheme.contentTextStyle (onSurface).
             Expanded(child: Text(message)),
           ],
         ),
-        duration: Duration(seconds: hasAction ? 5 : 3),
+        duration: hasAction ? _kToastWithActionTime : _kToastTime,
         // Flutter now defaults action snackbars to persistent. Undo should be
         // available briefly, not leave deletion confirmations pinned forever.
         persist: false,

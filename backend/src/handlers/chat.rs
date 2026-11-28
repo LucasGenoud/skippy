@@ -17,12 +17,16 @@ use tokio::sync::OwnedSemaphorePermit;
 use crate::AppState;
 use crate::assist::{self, PromptNote, RouteDecision, WriteAction, WritePermissions};
 use crate::error::ApiResult;
-use crate::llm::{LlmConfig, TokenStream};
+use crate::llm::{ChatMessage, LlmConfig, TokenStream};
 use crate::models::*;
 use crate::search::SearchService;
 
 use super::workspace_ai::{AiFeature, WorkspaceAi, workspace_ai};
 use super::{apply_note_update, create_note_for_user, new_id};
+
+mod writes;
+
+use writes::{confirm_write, write_from_plan};
 
 /// One chat turn from the client.
 #[derive(Deserialize)]
@@ -39,6 +43,14 @@ struct ChatRequest {
     /// actually looking at. Absent means every note they can see.
     #[serde(default)]
     workspace_id: Option<String>,
+    /// The collection open inside that workspace. New notes are filed there
+    /// and the prompts name it; ignored unless it belongs to the workspace.
+    #[serde(default)]
+    collection_id: Option<String>,
+    /// The user switched writes off for this turn: a change request is
+    /// answered, never planned.
+    #[serde(default)]
+    read_only: bool,
 }
 
 /// Who a turn is being answered for: the asker, the provider they configured,
@@ -47,8 +59,105 @@ struct TurnContext<'a> {
     user_id: &'a str,
     cfg: &'a LlmConfig,
     workspace_id: Option<&'a str>,
+    collection_id: Option<&'a str>,
+    taxonomy: &'a Taxonomy,
     prompt: &'a str,
     permissions: WritePermissions,
+}
+
+/// The collections and labels the caller can see, loaded once per turn so
+/// prompts can name them and plans can map names back to ids.
+struct Taxonomy {
+    collections: Vec<Collection>,
+    labels: Vec<Label>,
+}
+
+impl Taxonomy {
+    async fn load(state: &AppState, user_id: &str) -> Result<Self, TurnError> {
+        const FAILED: &str = "could not load collections and labels";
+        let collections = state.repo.collections_for_user(user_id).await;
+        let labels = state.repo.labels_for_user(user_id).await;
+        Ok(Self {
+            collections: collections.map_err(|_| FAILED)?,
+            labels: labels.map_err(|_| FAILED)?,
+        })
+    }
+
+    /// The workspace's collection named or identified by `wanted`.
+    fn collection_id(&self, workspace_id: &str, wanted: &str) -> Option<String> {
+        let wanted = wanted.trim();
+        self.collections
+            .iter()
+            .filter(|c| c.workspace_id == workspace_id)
+            .find(|c| c.id == wanted || c.name.eq_ignore_ascii_case(wanted))
+            .map(|c| c.id.clone())
+    }
+
+    fn collection_name(&self, id: Option<&str>) -> &str {
+        self.collections
+            .iter()
+            .find(|c| Some(c.id.as_str()) == id)
+            .map_or("none", |c| c.name.as_str())
+    }
+
+    /// Ids of the workspace's labels in `names`; names it lacks are dropped,
+    /// since the taxonomy is the members' to grow, not the model's.
+    fn label_ids(&self, workspace_id: &str, names: &[String]) -> Vec<String> {
+        let mut ids = Vec::new();
+        for name in names {
+            let found = self.labels.iter().find(|l| {
+                l.workspace_id == workspace_id && l.name.eq_ignore_ascii_case(name.trim())
+            });
+            if let Some(label) = found
+                && !ids.contains(&label.id)
+            {
+                ids.push(label.id.clone());
+            }
+        }
+        ids
+    }
+
+    fn label_names(&self, ids: &[String]) -> String {
+        let names: Vec<&str> = self
+            .labels
+            .iter()
+            .filter(|l| ids.contains(&l.id))
+            .map(|l| l.name.as_str())
+            .collect();
+        if names.is_empty() {
+            "none".to_string()
+        } else {
+            names.join(", ")
+        }
+    }
+
+    fn place(&self, workspace_id: &str, collection_id: Option<&str>) -> assist::ChatPlace {
+        let names = |id: Option<&str>| self.collection_name(id).to_string();
+        assist::ChatPlace {
+            collection: collection_id.map(|id| names(Some(id))),
+            collections: self
+                .collections
+                .iter()
+                .filter(|c| c.workspace_id == workspace_id)
+                .map(|c| c.name.clone())
+                .collect(),
+            labels: self
+                .labels
+                .iter()
+                .filter(|l| l.workspace_id == workspace_id)
+                .map(|l| l.name.clone())
+                .collect(),
+        }
+    }
+}
+
+/// Appends `extra` to a prompt's leading system message. One system message,
+/// not two: some OpenAI-compatible servers refuse a second.
+fn extend_system(mut messages: Vec<ChatMessage>, extra: &str) -> Vec<ChatMessage> {
+    if let Some(first) = messages.first_mut() {
+        first.content.push_str(extra);
+    }
+    messages
 }
 
 #[derive(Deserialize)]
@@ -62,7 +171,8 @@ struct ChatHistoryEntry {
 /// arrive together in the first frame; one request is handled per connection:
 ///
 /// ```text
-/// client → server:  {"token":"…","message":"…","history":[{"role","content"},…]}
+/// client → server:  {"token":"…","message":"…","history":[{"role","content"},…],
+///                    "workspace_id"?,"collection_id"?,"read_only"?}
 /// server → client:  {"type":"sources","notes":[{"id","title"}, …]}
 ///                   {"type":"created","action":"create"|"append"|"update","note":{"id","title"}}
 ///                                                (0..1, only when the turn
@@ -212,14 +322,29 @@ async fn run_turn(
     };
     let llm_settings = ai.settings();
     let scope = turn_scope(state, &user_id, workspace_id.as_deref()).await?;
+    let taxonomy = Taxonomy::load(state, &user_id).await?;
+    let collection_id = workspace_id.as_deref().and_then(|w| {
+        let wanted = request.collection_id.as_deref()?;
+        taxonomy
+            .collection_id(w, wanted)
+            .filter(|id| id == wanted.trim())
+    });
+    let place = workspace_id.as_deref().map_or(String::new(), |w| {
+        assist::place_text(&taxonomy.place(w, collection_id.as_deref()))
+    });
 
-    let decision = route(state, cfg, &history, message, &llm_settings.prompt).await;
+    let decision = route(state, cfg, &history, message, &llm_settings.prompt, &place).await;
+    // Read-only answers a change request over the notes it is about.
+    let decision = match decision {
+        RouteDecision::Write(query) if request.read_only => RouteDecision::Search(query),
+        decision => decision,
+    };
 
     // Phase 2, retrieve when the turn needs notes. A Search reads them to
     // answer; a Write reads them as candidates to add to.
     let notes = match &decision {
         RouteDecision::Search(query) | RouteDecision::Write(query) => {
-            retrieve(state, &search, &scope, &user_id, query).await?
+            retrieve(state, &search, &scope, &taxonomy, &user_id, query).await?
         }
         RouteDecision::Direct => Vec::new(),
     };
@@ -233,6 +358,8 @@ async fn run_turn(
             user_id: &user_id,
             cfg,
             workspace_id: workspace_id.as_deref(),
+            collection_id: collection_id.as_deref(),
+            taxonomy: &taxonomy,
             prompt: &llm_settings.prompt,
             permissions: WritePermissions {
                 create: llm_settings.chat_create,
@@ -240,7 +367,8 @@ async fn run_turn(
                 organize: llm_settings.chat_organize,
             },
         };
-        if let Some(applied) = write_from_plan(state, &turn, &notes, &history, message).await? {
+        let applied = write_from_plan(state, &turn, &notes, &history, message, &place).await?;
+        if let Some(applied) = applied {
             confirm_write(sink, &applied).await;
             return Ok(());
         }
@@ -257,6 +385,10 @@ async fn run_turn(
         return Ok(());
     }
 
+    let mut extra = place;
+    if request.read_only {
+        extra.push_str(assist::READ_ONLY_NOTE);
+    }
     let messages = match &decision {
         // Write reaches here only when its plan was unusable: answer over the
         // retrieved notes like an ordinary read turn rather than writing.
@@ -267,6 +399,7 @@ async fn run_turn(
             assist::chat_messages_direct(&history, message, &llm_settings.prompt)
         }
     };
+    let messages = extend_system(messages, &extra);
     let tokens = state
         .llm
         .stream(cfg, messages)
@@ -360,10 +493,10 @@ async fn route(
     history: &[(String, String)],
     message: &str,
     prompt: &str,
+    place: &str,
 ) -> RouteDecision {
-    let routing = state
-        .llm
-        .complete(cfg, assist::route_messages(history, message, prompt));
+    let messages = extend_system(assist::route_messages(history, message, prompt), place);
+    let routing = state.llm.complete(cfg, messages);
     match tokio::time::timeout(PLANNING_TIMEOUT, routing).await {
         Ok(Ok(reply)) => assist::parse_route_reply(&reply),
         _ => None,
@@ -377,6 +510,7 @@ async fn retrieve(
     state: &AppState,
     search: &SearchService,
     scope: &Scope,
+    taxonomy: &Taxonomy,
     user_id: &str,
     query: &str,
 ) -> Result<Vec<PromptNote>, TurnError> {
@@ -417,10 +551,16 @@ async fn retrieve(
         if record.trashed {
             continue;
         }
+        let label_ids = match state.repo.note_view(&note_id, user_id).await {
+            Ok(Some(view)) => view.label_ids,
+            _ => Vec::new(),
+        };
         // Prompt rendering, not the embedding text: checklists keep their
         // per-item checked state here.
         let text = format!(
-            "kind={}, pinned={}, archived={}, color={}, reminder_at={}\n{}",
+            "collection={}, labels={}, kind={}, pinned={}, archived={}, color={}, reminder_at={}\n{}",
+            taxonomy.collection_name(record.collection_id.as_deref()),
+            taxonomy.label_names(&label_ids),
             record.kind,
             record.pinned,
             record.archived,
@@ -510,325 +650,4 @@ async fn chat_workspaces(state: &AppState, user_id: &str) -> ApiResult<Vec<Strin
         }
     }
     Ok(open)
-}
-
-/// A write a turn applied: which kind, the note as it now stands, the sentence
-/// that confirms it, and the patch that would undo it.
-struct AppliedWrite {
-    action: &'static str,
-    view: NoteView,
-    confirmation: String,
-    undo: serde_json::Value,
-}
-
-/// The chat write path: ask the model to turn the user's create/append request
-/// into one structured edit ([`assist::write_plan_messages`]) and apply it
-/// through the shared create/update pipeline, so it gets indexing,
-/// auto-labeling, version history, and the WS refresh nudge.
-///
-/// `Ok(None)` means the plan was unusable (timeout, unparseable, or a
-/// hallucinated target) and the caller should answer over the retrieved notes
-/// instead of writing something the user didn't ask for. An `Err` is a write
-/// that was planned and failed.
-async fn write_from_plan(
-    state: &AppState,
-    turn: &TurnContext<'_>,
-    candidates: &[PromptNote],
-    history: &[(String, String)],
-    message: &str,
-) -> Result<Option<AppliedWrite>, TurnError> {
-    let planner =
-        assist::write_plan_messages(candidates, history, message, turn.permissions, turn.prompt);
-    let planning = state.llm.complete(turn.cfg, planner);
-    let Ok(Ok(reply)) = tokio::time::timeout(PLANNING_TIMEOUT, planning).await else {
-        return Ok(None);
-    };
-    let candidate_ids: Vec<String> = candidates.iter().map(|note| note.id.clone()).collect();
-    let Some(action) = assist::parse_write_action(&reply, &candidate_ids, turn.permissions) else {
-        return Ok(None);
-    };
-
-    match action {
-        WriteAction::Create {
-            kind,
-            title,
-            content,
-            items,
-        } => create_from_plan(state, turn, kind, title, content, items)
-            .await
-            .map(Some),
-        WriteAction::Append {
-            note_id,
-            content,
-            items,
-        } => append_from_plan(state, turn, &note_id, content, items).await,
-        WriteAction::Update {
-            note_id,
-            title,
-            content,
-            items,
-            color,
-            pinned,
-            archived,
-            trashed,
-            reminder_at,
-            reminder_repeat,
-        } => {
-            let patch = UpdateNote {
-                title,
-                content,
-                color,
-                pinned,
-                archived,
-                trashed,
-                reminder_at,
-                reminder_repeat,
-                ..Default::default()
-            };
-            update_from_plan(state, turn, &note_id, items, patch).await
-        }
-    }
-}
-
-async fn create_from_plan(
-    state: &AppState,
-    turn: &TurnContext<'_>,
-    kind: String,
-    title: String,
-    content: String,
-    items: Vec<String>,
-) -> Result<AppliedWrite, TurnError> {
-    let is_checklist = kind == KIND_CHECKLIST;
-    let (content, item_structs) = if is_checklist {
-        let structs: Vec<ChecklistItem> = items
-            .iter()
-            .map(|text| ChecklistItem {
-                id: new_id(),
-                text: text.clone(),
-                done: false,
-                // The assistant writes a flat list; nesting is the reader's
-                // to add.
-                depth: 0,
-            })
-            .collect();
-        (content, structs)
-    } else {
-        // A text note can't render checklist rows, so fold any items the
-        // model produced into the body, nothing is lost.
-        let mut body = content;
-        for item in &items {
-            if !body.is_empty() {
-                body.push('\n');
-            }
-            body.push_str(item);
-        }
-        (body, Vec::new())
-    };
-    let n = item_structs.len();
-    let body = CreateNote {
-        kind: Some(kind),
-        title,
-        content,
-        items: (!item_structs.is_empty()).then_some(item_structs),
-        // The note belongs where the user is looking; absent, the create
-        // pipeline falls back to their default workspace.
-        workspace_id: turn.workspace_id.map(str::to_owned),
-        ..Default::default()
-    };
-    let view = create_note_for_user(state, turn.user_id, body)
-        .await
-        .map_err(|_| "could not create the note")?;
-    let confirmation = if is_checklist {
-        format!(
-            "Created a checklist{} with {n} item{}.",
-            titled(&view.note.title),
-            plural(n)
-        )
-    } else {
-        format!("Created a note{}.", titled(&view.note.title))
-    };
-    let undo = if view.owner.id == turn.user_id {
-        serde_json::json!({"trashed": true, "pinned": false})
-    } else {
-        // Workspace members may create and archive notes, but only the
-        // workspace owner controls trash.
-        serde_json::json!({"archived": true, "pinned": false})
-    };
-    Ok(AppliedWrite {
-        action: "create",
-        view,
-        confirmation,
-        undo,
-    })
-}
-
-/// `None` when the note vanished since retrieval, or the plan adds nothing.
-async fn append_from_plan(
-    state: &AppState,
-    turn: &TurnContext<'_>,
-    note_id: &str,
-    content: String,
-    items: Vec<String>,
-) -> Result<Option<AppliedWrite>, TurnError> {
-    let Ok(Some(record)) = state.repo.note_record_for_user(note_id, turn.user_id).await else {
-        return Ok(None);
-    };
-    let is_checklist = record.kind == KIND_CHECKLIST;
-    let mut body = UpdateNote::default();
-    let mut added = 0usize;
-    if is_checklist && !items.is_empty() {
-        let mut merged = record.items.clone();
-        for text in &items {
-            merged.push(ChecklistItem {
-                id: new_id(),
-                text: text.clone(),
-                done: false,
-                depth: 0,
-            });
-        }
-        added = items.len();
-        body.items = Some(merged);
-    }
-
-    // New prose (and, on a text note, any items) append to the body.
-    let mut extra = content;
-    if !is_checklist {
-        for text in &items {
-            if !extra.is_empty() {
-                extra.push('\n');
-            }
-            extra.push_str(text);
-            added += 1;
-        }
-    }
-    if !extra.trim().is_empty() {
-        let mut merged = record.content.clone();
-        if !merged.is_empty() {
-            merged.push('\n');
-        }
-        merged.push_str(&extra);
-        body.content = Some(merged);
-    }
-    if body.items.is_none() && body.content.is_none() {
-        return Ok(None);
-    }
-
-    let undo = serde_json::json!({
-        "kind": record.kind,
-        "title": record.title,
-        "content": record.content,
-        "items": record.items,
-    });
-    let view = apply_note_update(state, turn.user_id, note_id, body)
-        .await
-        .map_err(|_| "could not update the note")?;
-    let confirmation = if added > 0 {
-        format!(
-            "Added {added} item{} to{}.",
-            plural(added),
-            titled(&view.note.title)
-        )
-    } else {
-        format!("Updated{}.", titled(&view.note.title))
-    };
-    Ok(Some(AppliedWrite {
-        action: "append",
-        view,
-        confirmation,
-        undo,
-    }))
-}
-
-/// `None` when the note vanished since retrieval.
-async fn update_from_plan(
-    state: &AppState,
-    turn: &TurnContext<'_>,
-    note_id: &str,
-    items: Option<Vec<String>>,
-    mut patch: UpdateNote,
-) -> Result<Option<AppliedWrite>, TurnError> {
-    let Ok(Some(record)) = state.repo.note_record_for_user(note_id, turn.user_id).await else {
-        return Ok(None);
-    };
-    // Rows keep their ids, ticks and nesting by position, so a rewrite of the
-    // list reads as an edit rather than a new list.
-    patch.items = items.map(|texts| {
-        texts
-            .into_iter()
-            .enumerate()
-            .map(|(index, text)| match record.items.get(index) {
-                Some(item) => ChecklistItem {
-                    id: item.id.clone(),
-                    text,
-                    done: item.done,
-                    depth: item.depth,
-                },
-                None => ChecklistItem {
-                    id: new_id(),
-                    text,
-                    done: false,
-                    depth: 0,
-                },
-            })
-            .collect()
-    });
-    let undo = serde_json::json!({
-        "title": record.title,
-        "content": record.content,
-        "items": record.items,
-        "color": record.color,
-        "pinned": record.pinned,
-        "archived": record.archived,
-        "trashed": record.trashed,
-        "reminder_at": record.reminder_at,
-        "reminder_repeat": record.reminder_repeat,
-    });
-    let view = apply_note_update(state, turn.user_id, note_id, patch)
-        .await
-        .map_err(|_| "could not update the note")?;
-    Ok(Some(AppliedWrite {
-        action: "update",
-        view,
-        confirmation: "Updated the note.".to_string(),
-        undo,
-    }))
-}
-
-/// A `created` frame carries the note so the client can offer a chip that
-/// opens it; the confirmation streams as ordinary delta text. Unknown frame
-/// types are ignored by older clients, so this is backwards-compatible. A
-/// client that leaves part way still had its turn handled.
-async fn confirm_write(sink: &mut ChatSink, applied: &AppliedWrite) {
-    let created = ChatFrame::Created {
-        action: applied.action,
-        note: NoteRef {
-            id: &applied.view.note.id,
-            title: &applied.view.note.title,
-        },
-        undo: &applied.undo,
-    };
-    if !send(sink, created).await {
-        return;
-    }
-    let delta = ChatFrame::Delta {
-        text: &applied.confirmation,
-    };
-    if !send(sink, delta).await {
-        return;
-    }
-    send(sink, ChatFrame::Done).await;
-}
-
-/// " \"Groceries\"" or "" for a blank title, folded into a sentence.
-fn titled(title: &str) -> String {
-    let t = title.trim();
-    if t.is_empty() {
-        String::new()
-    } else {
-        format!(" \"{t}\"")
-    }
-}
-
-fn plural(n: usize) -> &'static str {
-    if n == 1 { "" } else { "s" }
 }

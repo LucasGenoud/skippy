@@ -21,7 +21,7 @@ class _TranscribingIndicatorState extends State<TranscribingIndicator>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: Motion.pulse,
   )..repeat();
 
   /// Transcription normally takes seconds. A note stuck in `pending` (say,
@@ -64,7 +64,7 @@ class _TranscribingIndicatorState extends State<TranscribingIndicator>
               color: scheme.primary,
               height: widget.compact ? 14 : 18,
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: kSpaceSm),
             Text(
               'Transcribing…',
               style: theme.textTheme.bodySmall?.copyWith(
@@ -112,7 +112,7 @@ class _Equalizer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             for (var i = 0; i < _bars; i++) ...[
-              if (i != 0) const SizedBox(width: 3),
+              if (i != 0) const SizedBox(width: kSpaceHair),
               _bar(i),
             ],
           ],
@@ -172,7 +172,7 @@ class _ShimmerLines extends StatelessWidget {
           for (var i = 0; i < widthFactors.length; i++)
             Padding(
               padding: EdgeInsets.only(
-                bottom: i == widthFactors.length - 1 ? 0 : 9,
+                bottom: i == widthFactors.length - 1 ? 0 : kSpaceSm,
               ),
               child: FractionallySizedBox(
                 alignment: Alignment.centerLeft,
@@ -220,7 +220,7 @@ class TranscriptFailed extends StatelessWidget {
             onPressed: onRetry,
             style: TextButton.styleFrom(
               visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: kSpaceSm),
             ),
             child: const Text('Retry'),
           ),

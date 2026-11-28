@@ -13,6 +13,8 @@ import 'package:uuid/uuid.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
 import '../state/checklist_tree.dart';
+import '../state/drawing.dart';
+import '../state/tracker.dart';
 import '../state/editor_history.dart';
 import '../state/note_links.dart';
 import '../state/note_availability.dart';
@@ -32,10 +34,12 @@ import '../widgets/checklist/animated_checklist.dart';
 import '../widgets/animated_presence.dart';
 import '../widgets/animated_reveal.dart';
 import '../widgets/audio_player.dart';
-import '../widgets/board/move_to_stage_sheet.dart';
 import '../widgets/color_picker.dart';
+import '../widgets/drawing/drawing_canvas.dart';
+import '../widgets/tracker/tracker_editor.dart';
 import '../widgets/editor/add_to_home_screen_help.dart';
 import '../widgets/editor/attachment_tiles.dart';
+import '../widgets/editor/compose_bar_reveal.dart';
 import '../widgets/editor/editor_bottom_bar.dart';
 import '../widgets/editor/editor_morph.dart';
 import '../widgets/editor/editor_resize.dart';
@@ -48,6 +52,8 @@ import '../widgets/editor/note_links_panel.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/labels_sheet.dart';
 import '../widgets/link_preview.dart';
+import '../widgets/move_note_sheet.dart';
+import '../state/markdown_editing.dart';
 import '../widgets/link_summary_indicator.dart';
 import '../widgets/app_icon_button.dart';
 import '../widgets/deferred_build.dart';
@@ -58,11 +64,16 @@ import '../widgets/pick_image.dart';
 import '../widgets/pin_icon.dart';
 import '../widgets/reminders/reminder_editing.dart';
 import '../widgets/screen_width.dart';
-import '../widgets/workspace_menu.dart';
 import '../widgets/transcribing_indicator.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
+
+part 'editor_screen_actions.dart';
+part 'editor_screen_checklist.dart';
+part 'editor_screen_edge_swipe.dart';
+part 'editor_screen_links.dart';
+part 'editor_screen_uploads.dart';
 
 /// Full-screen note editor. Everything autosaves as you type (the store
 /// debounces the network write); empty notes are discarded on close, exactly
@@ -364,6 +375,9 @@ class _AboveKeyboardState extends State<_AboveKeyboard>
 class _EditorScreenState extends State<EditorScreen> {
   static const _uuid = Uuid();
 
+  /// [setState] for this library's extensions, which may not call it.
+  void _rebuild(VoidCallback change) => setState(change);
+
   late final NotesStore _store;
   late final SettingsStore _settings;
   late final TextEditingController _titleController;
@@ -581,6 +595,23 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {});
   }
 
+  /// New content for a kind that [NoteKind.holdsData], such as a finished
+  /// stroke or a count: saved at once and recorded as its own undo step,
+  /// since there is no typing burst to group it into.
+  void _setDataContent(String content) {
+    _restoring = true;
+    _contentController.text = content;
+    _restoring = false;
+    _ensureNote();
+    _store.updateNoteContent(
+      _noteId!,
+      title: _titleController.text,
+      content: content,
+    );
+    _afterChange(discrete: true);
+    setState(() {});
+  }
+
   // -------------------------------------------------------------------
   // Undo / redo
 
@@ -643,411 +674,6 @@ class _EditorScreenState extends State<EditorScreen> {
     setState(() {});
   }
 
-  // -------------------------------------------------------------------
-  // Checklist editing
-
-  List<ChecklistItem> get _items => _note?.items ?? const [];
-
-  void _setItems(List<ChecklistItem> items, {bool discrete = true}) {
-    _ensureNote();
-    // Discrete ops (check, add, remove, reorder) show on the grid instantly;
-    // row typing rides the same keystroke throttle as the text fields.
-    _store.updateNoteContent(_noteId!, items: items, urgent: discrete);
-    _afterChange(discrete: discrete);
-    // Row typing doesn't rebuild the editor: the row's own controller already
-    // shows the character, and rebuilding here means rebuilding every other
-    // row (each a TextField) plus the attachments and bottom bar on every
-    // keystroke, the thing that makes a long checklist feel laggy. The
-    // store's throttled notify refreshes us within 200ms instead.
-    if (discrete) setState(() {});
-  }
-
-  String _addItem(String text) {
-    // A new row at the end continues the list where it left off: writing
-    // under a subtask keeps writing subtasks, rather than jumping back out to
-    // the top level after every line.
-    final item = ChecklistItem(
-      id: _uuid.v4(),
-      text: text.trim(),
-      depth: _items.isEmpty ? 0 : _items.last.depth,
-    );
-    _setItems([..._items, item]);
-    return item.id;
-  }
-
-  /// Nest a row, or bring it back out, with whatever is under it.
-  void _indentItem(String itemId, int delta) =>
-      _setItems(shiftDepth(_items, itemId, delta));
-
-  void _updateItemText(String itemId, String text) {
-    _setItems([
-      for (final item in _items)
-        item.id == itemId ? item.copyWith(text: text) : item,
-    ], discrete: false);
-  }
-
-  void _toggleItem(String itemId) {
-    _ensureNote();
-    _store.toggleChecklistItem(_noteId!, itemId);
-    _afterChange(discrete: true);
-    setState(() {});
-  }
-
-  void _removeItem(String itemId) {
-    // Subtasks are promoted rather than deleted: the remove button is one tap
-    // with nothing behind it, and taking a whole subtree with it would be a
-    // bad surprise.
-    _setItems(removeItem(_items, itemId));
-  }
-
-  void _clearCheckedItems() => _setItems(
-    normalizeDepths([
-      for (final item in _items)
-        if (!item.done) item,
-    ]),
-  );
-
-  /// Set, change, or remove the reminder on one checklist row.
-  ///
-  /// Deliberately time-only: the location branch is keyed per note in the
-  /// settings document and capped by the platform's geofence budget, so it
-  /// stays a note-level idea.
-  Future<void> _editItemReminder(String itemId) async {
-    if (_reminderPickerOpen) return;
-    _reminderPickerOpen = true;
-    try {
-      // A row can only exist once the note does, so there is nothing to
-      // materialize here the way the note-level reminder has to.
-      final noteId = _noteId;
-      if (noteId == null) return;
-      await editItemReminder(context, noteId: noteId, itemId: itemId);
-    } finally {
-      _reminderPickerOpen = false;
-    }
-  }
-
-  /// Enter in a row: continue the list with an empty row right below it.
-  String _insertItemAfter(String afterId) {
-    final items = [..._items];
-    final index = items.indexWhere((i) => i.id == afterId);
-    // Enter continues at the same level: the new row is a sibling of the one
-    // it came from, not a subtask of it.
-    final item = ChecklistItem(
-      id: _uuid.v4(),
-      text: '',
-      depth: index < 0 ? 0 : items[index].depth,
-    );
-    items.insert(index < 0 ? items.length : index + 1, item);
-    _setItems(items);
-    return item.id;
-  }
-
-  // -------------------------------------------------------------------
-  // Actions
-
-  void _togglePin() {
-    _ensureNote();
-    _store.togglePin(_noteId!);
-  }
-
-  void _setColor(String color) {
-    _ensureNote();
-    _store.setColor(_noteId!, color);
-  }
-
-  void _setPattern(NotePattern pattern) {
-    _ensureNote();
-    _store.setPattern(_noteId!, pattern);
-  }
-
-  Future<void> _editLabels() async {
-    _ensureNote();
-    await LabelsSheet.show(context, _noteId!);
-  }
-
-  void _archiveAndClose() {
-    final note = _note;
-    if (note == null || !NoteAvailability(_store, note).canArchive) return;
-    Navigator.of(context).pop();
-    toggleArchive(_store, note);
-  }
-
-  void _deleteAndClose() {
-    final note = _note;
-    Navigator.of(context).pop();
-    if (note != null) {
-      trashNote(_store, note.id);
-    }
-  }
-
-  Future<void> _moveToCollection() async {
-    final note = _note;
-    if (note == null) return;
-    final target = await CollectionPicker.show(context, note.workspaceId);
-    if (target != null) {
-      _store.moveToCollection(note.id, target);
-    }
-  }
-
-  /// Duplicate the open note and keep editing the copy, so the next thing
-  /// typed lands in the new note rather than in the one that was copied.
-  void _duplicateNote() {
-    final note = _note;
-    if (note == null || note.isEmpty) return;
-    final copy = _store.duplicate(note.id);
-    if (copy == null) return;
-    // The original is left behind by this editor, so give it the same ending
-    // it would get from closing: a still-unsaved draft has to be materialized
-    // here, nothing else will come back for it.
-    _store.finalizeNote(note.id, retainEmpty: true);
-    _store.endEditing(note.id);
-    _restoring = true;
-    _noteId = copy.id;
-    _store.beginEditing(copy.id, newNote: true);
-    _titleController.text = copy.title;
-    if (!copy.isChecklist) _contentController.text = copy.content;
-    _restoring = false;
-    // Undo belongs to the note being edited; the copy starts its own session
-    // so an undo can't reach back into the original's edits.
-    _history = EditorHistory(_currentSnapshot());
-    setState(() {});
-    showAppSnack(
-      'Duplicated. You are now editing “${copy.title}”',
-      icon: Icons.copy_all_outlined,
-    );
-  }
-
-  Future<void> _copyNoteToClipboard() async {
-    final note = _note;
-    if (note == null || note.isEmpty) return;
-    await copyNoteText(note);
-  }
-
-  /// Put this note on the device home screen.
-  ///
-  /// Only Android can place a widget for the user (`requestPinAppWidget`);
-  /// iOS gives apps no such API at all, so there the honest thing is to explain
-  /// where the control lives rather than pretend to do it.
-  Future<void> _addToHomeScreen() async {
-    // A draft has no id to hand a widget, and an unsaved edit would leave the
-    // widget showing yesterday's text. Both are fixed by materializing first.
-    _ensureNote();
-    final note = _note;
-    if (note == null) return;
-    _store.updateNoteContent(
-      note.id,
-      title: _titleController.text,
-      content: _contentController.text,
-    );
-
-    final widgets = HomeWidgets();
-    if (await widgets.canPin()) {
-      // The launcher opens the widget's configuration screen next; this is the
-      // note it should offer first.
-      await widgets.setPreselectedNote(note.id);
-      await widgets.requestPin();
-      return;
-    }
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) =>
-          AddToHomeScreenHelp(noteTitle: widgetDisplayTitle(note)),
-    );
-  }
-
-  Future<void> _rewriteWithAi(NoteRewriteTask task) async {
-    final note = _note;
-    if (note == null ||
-        !NoteAvailability(_store, note).canRewrite ||
-        _store.isRewritingNote(note.id)) {
-      return;
-    }
-    // Put the currently visible controllers into the store before waiting for
-    // the server-side rewrite; [NotesStore.rewriteNote] then flushes that
-    // pending patch before it asks the LLM to transform the note.
-    _store.updateNoteContent(
-      note.id,
-      title: _titleController.text,
-      content: note.isChecklist ? null : _contentController.text,
-      items: note.isChecklist ? _items : null,
-    );
-    if (!await rewriteWithAi(_store, note.id, task) || !mounted) return;
-    final updated = _note;
-    if (updated != null) {
-      _restoring = true;
-      _titleController.text = updated.title;
-      if (!updated.isChecklist) _contentController.text = updated.content;
-      _restoring = false;
-    }
-    _afterChange(discrete: true);
-    setState(() {});
-  }
-
-  Future<void> _summarizeUrl(String url) async {
-    if (_summaryAborts.containsKey(url)) {
-      return;
-    }
-    final abort = Completer<void>();
-    setState(() => _summaryAborts[url] = abort);
-    try {
-      final summary = (await _store.api.summarizeUrl(
-        url,
-        noteId: _noteId!,
-        length: _settings.linkSummaryLength,
-        abort: abort.future,
-      )).trim();
-      // Stopped while the answer was already on its way.
-      if (abort.isCompleted) {
-        return;
-      }
-      if (!mounted || summary.isEmpty) return;
-      final current = _contentController.text.trimRight();
-      final content = current.isEmpty ? summary : '$current\n\n$summary';
-      _restoring = true;
-      _contentController.value = TextEditingValue(
-        text: content,
-        selection: TextSelection.collapsed(offset: content.length),
-      );
-      _restoring = false;
-      _store.updateNoteContent(_noteId!, content: content);
-      _afterChange(discrete: true);
-      showAppSnack('Page summary added', icon: Icons.auto_awesome_outlined);
-    } catch (_) {
-      if (mounted && !abort.isCompleted) {
-        showAppSnack(
-          "Couldn't summarize page",
-          icon: Icons.error_outline,
-          kind: SnackKind.danger,
-        );
-      }
-    } finally {
-      // Only this request's own entry: a stop and a fresh request for the
-      // same page may already have replaced it.
-      if (_summaryAborts[url] == abort) {
-        _summaryAborts.remove(url);
-      }
-      if (mounted) setState(() {});
-    }
-  }
-
-  /// Drops the request and discards whatever it would have added.
-  void _stopSummarizing(String url) {
-    final abort = _summaryAborts[url];
-    if (abort == null) {
-      return;
-    }
-    setState(() => _summaryAborts.remove(url));
-    abort.complete();
-  }
-
-  void _convertKind(NoteKind target) {
-    _ensureNote();
-    // Flush any un-debounced content first so nothing is lost in conversion.
-    _store.updateNoteContent(
-      _noteId!,
-      title: _titleController.text,
-      content: _kind != NoteKind.checklist ? _contentController.text : null,
-    );
-    _store.convertKind(_noteId!, target);
-    final note = _note;
-    if (note != null && !note.isChecklist) {
-      _restoring = true;
-      _contentController.text = note.content;
-      _restoring = false;
-    }
-    _afterChange(discrete: true);
-    setState(() => _previewMarkdown = false);
-  }
-
-  /// Shared upload path for the image picker, the paperclip, and drag-drop:
-  /// enforces the size cap, drives the progress bar, and reports failures
-  /// with [failureMessage].
-  Future<void> _uploadAll(
-    List<DroppedFile> files, {
-    required String failureMessage,
-  }) async {
-    final accepted = withinUploadLimit(files);
-    if (accepted.isEmpty) return;
-    _ensureNote();
-    final id = _noteId!;
-    setState(() => _uploading = true);
-    try {
-      for (final f in accepted) {
-        setState(() => _pendingUploads.add(f));
-        try {
-          await _store.uploadFile(id, f.bytes, f.mime, f.name);
-        } finally {
-          if (mounted) setState(() => _pendingUploads.remove(f));
-        }
-      }
-    } catch (_) {
-      showAppSnack(
-        failureMessage,
-        icon: Icons.error_outline,
-        kind: SnackKind.danger,
-      );
-    } finally {
-      if (mounted) setState(() => _uploading = false);
-    }
-  }
-
-  Future<void> _pickImage() async {
-    // Adding a picture is a deliberate step away from typing, and the picker
-    // it opens is a native screen: leaving a field focused across that
-    // round-trip is what leaves the keyboard stuck up over the note (and,
-    // after closing it, over the grid).
-    dismissKeyboard();
-    _ensureNote();
-    try {
-      final picked = await pickNoteImage(context);
-      if (picked == null) return;
-      await _uploadAll([picked], failureMessage: "Couldn't upload the image");
-    } catch (_) {
-      showAppSnack(
-        "Couldn't upload the image",
-        icon: Icons.error_outline,
-        kind: SnackKind.danger,
-      );
-    }
-  }
-
-  /// Attach any files (documents, archives, audio…). Images render inline;
-  /// everything else becomes a download tile.
-  Future<void> _pickFile() async {
-    // Same native round-trip as [_pickImage].
-    dismissKeyboard();
-    _ensureNote();
-    try {
-      await _uploadAll(
-        await pickAnyFiles(),
-        failureMessage: "Couldn't upload the file",
-      );
-    } catch (_) {
-      showAppSnack(
-        "Couldn't upload the file",
-        icon: Icons.error_outline,
-        kind: SnackKind.danger,
-      );
-    }
-  }
-
-  /// Files dragged in from the OS attach to this note (web only).
-  Future<void> _addDroppedFiles(List<DroppedFile> files) async {
-    if (_note?.trashed ?? false) return;
-    await _uploadAll(
-      files,
-      failureMessage: "Couldn't upload the dropped files",
-    );
-  }
-
-  /// Files on the clipboard attach to this note: a pasted screenshot renders
-  /// inline like any other image, a pasted file becomes a download tile.
-  Future<void> _addPastedFiles(List<DroppedFile> files) async {
-    if (_note?.trashed ?? false) return;
-    await _uploadAll(files, failureMessage: "Couldn't upload the pasted files");
-  }
-
   Future<void> _editReminder() async {
     if (_reminderPickerOpen) return;
     _reminderPickerOpen = true;
@@ -1100,7 +726,7 @@ class _EditorScreenState extends State<EditorScreen> {
     if (note.isChecklist) {
       return note.items.where((i) => i.text.toLowerCase().contains(q)).length;
     }
-    return note.content.toLowerCase().split(q).length - 1;
+    return note.prose.toLowerCase().split(q).length - 1;
   }
 
   /// Enters find-in-note mode with the search field focused.
@@ -1235,6 +861,7 @@ class _EditorScreenState extends State<EditorScreen> {
                       NoteActionsButton(
                         isOwner: can.isOwner,
                         kind: _kind,
+                        noteTitle: _titleController.text,
                         onFind: _openFind,
                         onCopy: can.canCopy ? _copyNoteToClipboard : null,
                         onArchive: !trashed && can.canArchive
@@ -1244,16 +871,8 @@ class _EditorScreenState extends State<EditorScreen> {
                         onShare: can.canEdit ? _openShare : null,
                         onDelete: can.canTrash ? _deleteAndClose : null,
                         onDuplicate: can.canDuplicate ? _duplicateNote : null,
-                        onMoveToCollection: can.canMoveToCollection
-                            ? _moveToCollection
-                            : null,
-                        onMoveToWorkspace: can.canMoveToWorkspace
-                            ? () => MoveToWorkspaceSheet.show(context, _noteId!)
-                            : null,
-                        onMoveToStage:
-                            widget.openedFromBoard && can.canMoveToStage
-                            ? () => MoveToStageSheet.show(context, _noteId!)
-                            : null,
+                        moveTargets: _moveTargets(can),
+                        onMove: _moveNote,
                         onHistory: can.canShowHistory
                             ? () => NoteHistoryScreen.open(context, _noteId!)
                             : null,
@@ -1261,6 +880,9 @@ class _EditorScreenState extends State<EditorScreen> {
                         // outlive the note itself.
                         onAddToHomeScreen: HomeWidgets.supported && can.canEdit
                             ? _addToHomeScreen
+                            : null,
+                        onTranscribe: _canTranscribe(note, can)
+                            ? () => _store.retranscribe(_noteId!)
                             : null,
                         onConvert: can.canEdit ? _convertKind : null,
                         onRewrite: can.canRewrite ? _rewriteWithAi : null,
@@ -1613,7 +1235,7 @@ class _EditorScreenState extends State<EditorScreen> {
       ),
       // Formatting accessory bar while writing markdown. The tap region stops
       // a click on it from counting as a click away from the body.
-      AnimatedReveal(
+      ComposeBarReveal(
         child:
             _kind == NoteKind.markdown &&
                 _formatBarShown &&
@@ -1623,9 +1245,19 @@ class _EditorScreenState extends State<EditorScreen> {
             ? TextFieldTapRegion(
                 child: Focus(
                   focusNode: _formatBarFocus,
-                  child: MarkdownToolbar(
-                    controller: _contentController,
-                    focusNode: _contentFocus,
+                  child: Padding(
+                    // Lined up with the bottom bar's buttons, clear of its
+                    // hairline below.
+                    padding: const EdgeInsets.fromLTRB(
+                      kSpaceMd,
+                      kSpaceXs,
+                      kSpaceMd,
+                      kSpaceSm,
+                    ),
+                    child: MarkdownToolbar(
+                      controller: _contentController,
+                      focusNode: _contentFocus,
+                    ),
                   ),
                 ),
               )
@@ -1733,69 +1365,34 @@ class _EditorScreenState extends State<EditorScreen> {
     _ => null,
   };
 
-  void _onEdgeSwipeStart(DragStartDetails details) {
-    _edgeSwipeDistance = 0;
-    _edgeSwipeOrigin = details.globalPosition;
-    _edgeSwipeDismissed = false;
-    _zoomRoute?.startDrag(details.globalPosition);
-  }
-
-  void _onEdgeSwipeUpdate(DragUpdateDetails details) {
-    _edgeSwipeDistance += details.delta.dx;
-
-    // In a zoom route the note follows the finger and the release decides.
-    final zoom = _zoomRoute;
-    if (zoom != null) {
-      zoom.updateDrag(details.globalPosition - _edgeSwipeOrigin);
-      return;
-    }
-
-    if (_edgeSwipeDistance >= _edgeDismissDistance) {
-      _dismissFromEdgeSwipe();
-    }
-  }
-
-  void _onEdgeSwipeEnd(DragEndDetails details) {
-    final velocity = details.velocity.pixelsPerSecond.dx;
-    final zoom = _zoomRoute;
-    if (zoom != null) {
-      final flungBack = velocity <= -_edgeDismissFlingVelocity;
-      final far = _edgeSwipeDistance >= _edgeDismissDistance;
-      zoom.endDrag(
-        dismiss: velocity >= _edgeDismissFlingVelocity || (far && !flungBack),
-        velocity: details.velocity.pixelsPerSecond,
-      );
-      _resetEdgeSwipe();
-      return;
-    }
-
-    if (velocity >= _edgeDismissFlingVelocity) {
-      _dismissFromEdgeSwipe();
-    }
-    _resetEdgeSwipe();
-  }
-
-  void _onEdgeSwipeCancel() {
-    _zoomRoute?.endDrag(dismiss: false);
-    _resetEdgeSwipe();
-  }
-
-  void _dismissFromEdgeSwipe() {
-    if (_edgeSwipeDismissed) return;
-    _edgeSwipeDismissed = true;
-    dismissKeyboard();
-    Navigator.of(context).maybePop();
-  }
-
-  void _resetEdgeSwipe() {
-    _edgeSwipeDistance = 0;
-  }
-
   /// The note's main content area: checklist rows, rendered markdown
   /// preview, or the (highlightable) plain text field.
   Widget _contentEditor({required bool trashed, required String query}) {
     if (_kind == NoteKind.audio) {
       return _audioEditor(trashed: trashed, query: query);
+    }
+    if (_kind == NoteKind.drawing) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: kSpaceMd),
+        child: DrawingCanvas(
+          drawing: Drawing.parse(_contentController.text),
+          onChanged: trashed
+              ? null
+              : (drawing) => _setDataContent(drawing.encode()),
+        ),
+      );
+    }
+    if (_kind == NoteKind.tracker) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: kSpaceMd),
+        child: TrackerEditor(
+          tracker: Tracker.parse(_contentController.text),
+          today: DateTime.now(),
+          onChanged: trashed
+              ? null
+              : (tracker) => _setDataContent(tracker.encode()),
+        ),
+      );
     }
     if (_kind == NoteKind.checklist) {
       return AnimatedChecklist(
@@ -1848,6 +1445,7 @@ class _EditorScreenState extends State<EditorScreen> {
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),
         builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+        checkboxBuilder: _previewTaskBox(trashed: trashed),
         // A tap on preview text returns to its markdown source. Drag and
         // long-press gestures remain owned by the selectable text.
         onTapText: trashed ? null : _editMarkdownFromPreview,
@@ -1862,6 +1460,36 @@ class _EditorScreenState extends State<EditorScreen> {
           launchSafeLink(href);
         },
       ),
+    );
+  }
+
+  /// Draws the preview's task boxes, tappable to tick without leaving the
+  /// preview. The renderer hands over only checked or not, in document order,
+  /// so each box takes the next position as it is drawn; the modulo keeps that
+  /// right should the renderer draw the same document twice.
+  MarkdownCheckboxBuilder _previewTaskBox({required bool trashed}) {
+    final count = taskCount(_contentController.text);
+    var next = 0;
+    return (checked) {
+      final index = count == 0 ? 0 : next++ % count;
+      return PreviewTaskBox(
+        checked: checked,
+        onTap: trashed || _rewriting ? null : () => _toggleTask(index),
+      );
+    };
+  }
+
+  /// Ticks a task from the preview. The source changes like any typed edit,
+  /// so it is saved, versioned and undoable the same way.
+  void _toggleTask(int index) {
+    final text = toggleTask(_contentController.text, index);
+    if (text == _contentController.text) {
+      return;
+    }
+    _contentController.value = _contentController.value.copyWith(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+      composing: TextRange.empty,
     );
   }
 
@@ -1930,98 +1558,15 @@ class _EditorScreenState extends State<EditorScreen> {
     _setMarkdownPreview(false);
   }
 
-  // -------------------------------------------------------------------
-  // Note links
-
-  /// Opens the link picker while a `[[` is being typed in the body.
-  void _syncLinkQuery() {
-    final selection = _contentController.selection;
-    final typing =
-        _contentFocus.hasFocus &&
-        selection.isValid &&
-        selection.isCollapsed &&
-        (_kind == NoteKind.text || _kind == NoteKind.markdown);
-    final query = typing
-        ? openLinkQuery(_contentController.text, selection.baseOffset)
-        : null;
-    if (query == _linkQuery) {
-      return;
+  /// Whether the menu offers to run Whisper again: an editable audio note
+  /// with a clip, on a server that transcribes, not already transcribing.
+  bool _canTranscribe(Note? note, NoteAvailability can) {
+    if (note == null || note.trashed || !can.canEdit) {
+      return false;
     }
-    setState(() => _linkQuery = query);
-  }
-
-  /// Replaces the `[[query` being typed with a link to [target].
-  void _insertNoteLink(Note target) {
-    final query = _linkQuery;
-    if (query == null) {
-      return;
-    }
-    final value = _contentController.value;
-    final caret = value.selection.baseOffset;
-    final start = caret - query.length - 2;
-    final token = noteLinkToken(target.id, noteLinkTitle(target));
-    final text = value.text;
-    final followedBySpace = caret < text.length && text[caret] == ' ';
-    final inserted = followedBySpace ? token : '$token ';
-    _contentController.value = TextEditingValue(
-      text: text.replaceRange(start, caret, inserted),
-      selection: TextSelection.collapsed(offset: start + inserted.length),
-    );
-    _contentFocus.requestFocus();
-  }
-
-  void _openLinkedNote(String id) {
-    openNoteEditor(
-      context,
-      noteId: id,
-      openFullscreen: () => Navigator.of(context).push(
-        NoteZoomRoute(
-          settings: RouteSettings(name: noteRouteName(id)),
-          builder: (_) => EditorScreen(noteId: id),
-        ),
-      ),
-    );
-  }
-
-  /// The notes [note] links to and the notes linking to it; null when there
-  /// are neither.
-  Widget? _linksSection(Note? note) {
-    if (note == null) {
-      return null;
-    }
-    final seen = <String>{};
-    final outgoing = [
-      for (final link in findNoteLinks(note.content))
-        if (link.noteId != note.id && seen.add(link.noteId))
-          switch (_store.linkTitleFor(link.noteId)) {
-            final String title => LinkedNoteRef(
-              id: link.noteId,
-              title: title,
-              reachable: true,
-            ),
-            null => LinkedNoteRef(
-              id: link.noteId,
-              title: link.title,
-              reachable: false,
-            ),
-          },
-    ];
-    final incoming = [
-      for (final source in _backlinksTo(note.id))
-        LinkedNoteRef(
-          id: source.id,
-          title: noteLinkTitle(source),
-          reachable: true,
-        ),
-    ];
-    if (outgoing.isEmpty && incoming.isEmpty) {
-      return null;
-    }
-    return NoteLinksSection(
-      outgoing: outgoing,
-      incoming: incoming,
-      onOpen: _openLinkedNote,
-    );
+    return note.audioClip != null &&
+        !note.transcribing &&
+        _settings.audioTranscriptionCapable;
   }
 
   /// Audio note: the clip player on top, then the transcript, a live

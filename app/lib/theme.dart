@@ -59,6 +59,36 @@ const BorderRadius kCheckBorderRadius = BorderRadius.all(
 /// from slowly drifting into slightly different spacings and icon sizes.
 const double kSpaceXs = 4;
 const double kSpaceSm = 8;
+
+/// Between an icon and its label inside a chip or a compact row, and between
+/// two closely tied lines (an error under the text it interrupts).
+const double kSpaceInline = 6;
+
+/// Between a line and the smaller line under it that qualifies it: a title
+/// and its subtitle, a label and its hint.
+const double kSpaceLineGap = 2;
+
+/// An optical nudge inside a dense element, below the grid on purpose: a
+/// row's rhythm in a compact list, a baseline fix, the gap between marks in
+/// a chart. A 4px step is visibly too much there.
+const double kSpaceHair = 2;
+
+/// Half the gap between two selectable rows in a list (the sidebar, the
+/// settings index, the collections list), so their highlights never touch.
+const double kRowGap = 2;
+
+/// Inside a chip: a reminder, a label, a collection tag. Tighter than the
+/// grid vertically, because a chip's line height already carries its air.
+const EdgeInsets kChipPadding = EdgeInsets.symmetric(
+  horizontal: kSpaceSm,
+  vertical: 3,
+);
+
+/// Inside a count badge or a key cap, which sit inline with text.
+const EdgeInsets kBadgePadding = EdgeInsets.symmetric(
+  horizontal: kSpaceInline,
+  vertical: 2,
+);
 const double kSpaceMd = 12;
 const double kSpaceLg = 16;
 const double kCompactIconSize = 20;
@@ -78,8 +108,10 @@ const double kModalHeaderGap = 16;
 
 /// The three insets a dialog is built from, shared with the hand-rolled sheets
 /// through `ModalHeader`/`ModalFooter` so a sheet and a dialog showing the same
-/// thing are laid out identically. The action row sits a touch tighter because
-/// a text button brings padding of its own.
+/// thing are laid out identically. The action row's buttons end on the
+/// content edge, like a `ModalFooter`'s: a filled button's box would otherwise
+/// hang past the body above it. Only the bottom is tighter, since a button
+/// brings height of its own.
 const EdgeInsets kModalTitlePadding = EdgeInsets.fromLTRB(
   kModalInset,
   kModalInset,
@@ -94,9 +126,9 @@ const EdgeInsets kModalContentPadding = EdgeInsets.fromLTRB(
 );
 
 const EdgeInsets kModalActionsPadding = EdgeInsets.fromLTRB(
-  kModalInset - kSpaceSm,
+  kModalInset,
   0,
-  kModalInset - kSpaceSm,
+  kModalInset,
   kModalInset - kSpaceSm,
 );
 
@@ -230,6 +262,13 @@ const Color _shadowInk = Color(0xFF0D101A);
 /// surface of its own, so it reads as recessed on every note colour.
 Color codeFillColor(ColorScheme scheme) => scheme.onSurface.withValues(
   alpha: scheme.brightness == Brightness.light ? 0.06 : 0.09,
+);
+
+/// The tray behind the editor's formatting buttons: a trough in the note,
+/// drawn as a veil so it recesses into every note colour. Fainter than
+/// [codeFillColor], since a button's hover shape has to read on top of it.
+Color toolbarTrayColor(ColorScheme scheme) => scheme.onSurface.withValues(
+  alpha: scheme.brightness == Brightness.light ? 0.04 : 0.06,
 );
 
 /// The ink a note's background pattern is drawn in: faint enough that text
@@ -504,9 +543,10 @@ ThemeData buildTheme(
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(_menuElevation),
         shadowColor: WidgetStatePropertyAll(menuShadow),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(vertical: kMenuInset),
-        ),
+        // Inset on every side, so a highlighted row sits inside the menu
+        // with the same gap all round instead of only above the first row
+        // and below the last.
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(kMenuInset)),
         shape: WidgetStatePropertyAll(menuShape),
       ),
       submenuIcon: WidgetStatePropertyAll(
@@ -520,6 +560,14 @@ ThemeData buildTheme(
     menuButtonTheme: MenuButtonThemeData(
       style: ButtonStyle(
         minimumSize: const WidgetStatePropertyAll(Size(160, kMenuRowHeight)),
+        // Concentric with the menu: its radius less the inset around rows.
+        shape: const WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(
+              Radius.circular(kMenuRadius - kMenuInset),
+            ),
+          ),
+        ),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: kSpaceMd),
         ),

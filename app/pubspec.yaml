@@ -1,7 +1,7 @@
 name: skippy
 description: "A cross-platform notes app with a Rust backend."
 publish_to: 'none'
-version: 1.29.0+70
+version: 1.38.0+93
 
 environment:
   sdk: ^3.12.0
@@ -16,13 +16,14 @@ dependencies:
   # is a different class from package:flutter/material.dart's. Every InkWell we
   # hand to closedBuilder/openBuilder then fails its Material ancestor lookup.
   # Stay on 2.x until the framework's own material library is that package.
-  animations: ^2.2.0
+  animations: ^3.0.0
   uuid: ^4.6.0
   shared_preferences: ^2.3.0
   web_socket_channel: ^3.0.0
   image_picker: ^1.1.0
   file_picker: ^13.1.0
   url_launcher: ^6.3.0
+  crypto: ^3.0.6
   web: ^1.1.0
   flutter_markdown_plus: ^1.0.12
   markdown: ^7.3.0
@@ -33,7 +34,7 @@ dependencies:
   share_plus: ^13.3.0
   receive_sharing_intent: ^1.8.1
   archive: ^4.0.9
-  flutter_local_notifications: ^22.2.0
+  flutter_local_notifications: ^23.0.4
   timezone: ^0.11.1
   flutter_timezone: ^5.1.0
   home_widget: ^0.10.0
@@ -42,6 +43,7 @@ dependencies:
   permission_handler: ^13.0.1
   flutter_map: ^8.3.1
   latlong2: ^0.10.1
+  flutter_web_auth_2: ^6.0.0
 
 dev_dependencies:
   flutter_test:

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
 import '../models/dropped_file.dart';
+import '../screens/editor_screen.dart';
 import '../models/note.dart';
 import 'note_pattern.dart';
 import '../models/saved_location.dart';
@@ -28,6 +29,7 @@ import 'file_drop.dart';
 import 'labels_sheet.dart';
 import 'markdown_toolbar.dart';
 import 'note_actions.dart';
+import 'note_zoom.dart';
 import 'paste_files.dart';
 import 'pick_image.dart';
 import 'pin_icon.dart';
@@ -35,6 +37,9 @@ import 'reminder_picker.dart';
 import 'reminders/reminder_editing.dart';
 import 'share_dialog.dart';
 import 'state_cross_fade.dart';
+
+/// Pads the 18px upload spinner to the 48px of the button it replaces.
+const double _kBusyInset = 15;
 
 /// Inline quick add, shown above the grid on wide screens: pick a kind and
 /// compose the whole note inline, plain text, a checklist, or markdown,
@@ -60,6 +65,16 @@ const _kBarKinds = [
     icon: Icons.notes_outlined,
     tooltip: 'New markdown note',
     kind: NoteKind.markdown,
+  ),
+];
+
+/// The kinds the collapsed bar opens straight in the editor, in order.
+const _kEditorKinds = [
+  (icon: Icons.draw_outlined, tooltip: 'New drawing', kind: NoteKind.drawing),
+  (
+    icon: Icons.track_changes_outlined,
+    tooltip: 'New counter or habit',
+    kind: NoteKind.tracker,
   ),
 ];
 
@@ -403,9 +418,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
 
   Future<void> _addImage() => _withModal(() async {
     try {
-      final picked = await pickNoteImage(context);
-      if (picked == null || !mounted) return;
-      _addFiles([picked]);
+      final picked = await pickNoteImages(context);
+      if (picked.isEmpty || !mounted) return;
+      _addFiles(picked);
     } catch (_) {
       showAppSnack("Couldn't add the image");
     }
@@ -481,18 +496,34 @@ class _QuickAddBarState extends State<QuickAddBar> {
     if (target != NoteKind.checklist) _contentFocus.requestFocus();
   }
 
+  /// A drawing or tracker needs the whole editor, so it opens there rather
+  /// than growing the bar.
+  void _openEditorFor(NoteKind kind) {
+    openNoteEditor(
+      context,
+      kind: kind,
+      labelIds: widget.labelIds,
+      openFullscreen: () => Navigator.of(context).push(
+        NoteZoomRoute(
+          builder: (_) => EditorScreen(kind: kind, labelIds: widget.labelIds),
+        ),
+      ),
+    );
+  }
+
   Future<void> _quickImageNote() async {
     final store = context.read<NotesStore>();
     try {
-      final picked = await pickNoteImage(context);
-      if (picked == null || withinUploadLimit([picked]).isEmpty) return;
+      final picked = withinUploadLimit(await pickNoteImages(context));
+      if (picked.isEmpty) return;
       // The picker can outlive this bar (the camera is a whole other screen),
       // so the spinner is only for a bar that is still on screen; the note
       // still gets created either way.
       if (mounted) setState(() => _uploading = true);
-      final id = await store.createNoteWithFiles([
+      final id = await store.createNoteWithFiles(
         picked,
-      ], labelIds: widget.labelIds);
+        labelIds: widget.labelIds,
+      );
       if (id == null) showAppSnack("Couldn't upload the image");
     } catch (_) {
       showAppSnack("Couldn't upload the image");
@@ -538,7 +569,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                   // A zero reverse duration trips an AnimatedSize layout assertion,
                   // so one millisecond is used: visually instant, framework-safe.
                   duration: Motion.base,
-                  reverseDuration: const Duration(milliseconds: 1),
+                  reverseDuration: Motion.immediate,
                   curve: Motion.emphasized,
                   alignment: Alignment.topCenter,
                   // Cross-fade bar <-> composer while the size animates, so the
@@ -547,7 +578,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                     duration: Motion.base,
                     reverseDuration: Duration.zero,
                     switchInCurve: Motion.emphasized,
-                    switchOutCurve: Curves.easeIn,
+                    switchOutCurve: Motion.accelerate,
                     layoutBuilder: (currentChild, previousChildren) => Stack(
                       clipBehavior: Clip.none,
                       alignment: Alignment.topCenter,
@@ -576,6 +607,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
     final scheme = Theme.of(context).colorScheme;
     final defaultKind = context.select<SettingsStore, NoteKind>(
       (s) => s.defaultNoteKind,
+    );
+    final hidden = context.select<SettingsStore, Set<NoteKind>>(
+      (s) => s.hiddenNoteKinds,
     );
 
     Widget kindButton(IconData icon, String tooltip, NoteKind kind) =>
@@ -611,8 +645,17 @@ class _QuickAddBarState extends State<QuickAddBar> {
               ),
               // The two kinds the bar itself does not start as.
               for (final kind in _kBarKinds)
-                if (kind.kind != defaultKind)
+                if (kind.kind != defaultKind && !hidden.contains(kind.kind))
                   kindButton(kind.icon, kind.tooltip, kind.kind),
+              // Kinds that open the editor straight away.
+              for (final kind in _kEditorKinds)
+                if (!hidden.contains(kind.kind))
+                  IconButton(
+                    icon: Icon(kind.icon, size: 22),
+                    color: scheme.onSurfaceVariant,
+                    tooltip: kind.tooltip,
+                    onPressed: () => _openEditorFor(kind.kind),
+                  ),
               // The spinner takes the image button's slot while the picture
               // uploads, fading across rather than swapping.
               StateCrossFade(
@@ -620,7 +663,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                 alignment: Alignment.center,
                 child: _uploading
                     ? const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 15),
+                        padding: EdgeInsets.symmetric(horizontal: _kBusyInset),
                         child: SizedBox(
                           width: 18,
                           height: 18,
@@ -764,7 +807,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
     if (_files.isEmpty) return null;
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: kSpaceSm),
       child: AnimatedPresence(
         axis: Axis.horizontal,
         layout: (children) => Wrap(runSpacing: 8, children: children),
@@ -878,7 +921,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
         ),
     ];
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: kSpaceSm),
       child: AnimatedPresence(
         axis: Axis.horizontal,
         layout: (children) => Wrap(runSpacing: 8, children: children),
@@ -957,9 +1000,11 @@ class _QuickAddBarState extends State<QuickAddBar> {
             onCanceled: () => _modalOpen = false,
             onSelected: _onMenuSelected,
             itemBuilder: (context) => [
-              // Audio notes come from a recording, never a conversion target.
+              // Audio, drawing and tracker notes are never made from text.
               for (final target in NoteKind.values)
-                if (target != _kind && target != NoteKind.audio)
+                if (target != _kind &&
+                    target != NoteKind.audio &&
+                    !target.holdsData)
                   _menuItem(
                     value: 'convert:${target.name}',
                     icon: _kindIcons[target]!,
@@ -1052,12 +1097,12 @@ class _RemoveFileButton extends StatelessWidget {
         onTap: onPressed,
         customBorder: const CircleBorder(),
         child: Container(
-          margin: const EdgeInsets.all(2),
+          margin: const EdgeInsets.all(kSpaceHair),
           decoration: BoxDecoration(
             color: Colors.black.withValues(alpha: 0.55),
             shape: BoxShape.circle,
           ),
-          padding: const EdgeInsets.all(2),
+          padding: const EdgeInsets.all(kSpaceHair),
           child: const Icon(Icons.close, size: 14, color: Colors.white),
         ),
       ),

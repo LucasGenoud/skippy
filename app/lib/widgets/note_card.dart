@@ -8,8 +8,11 @@ import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/workspace.dart' show WorkspaceAi;
 import '../screens/editor_screen.dart';
+import '../state/bookmark.dart';
+import '../state/drawing.dart';
 import '../state/note_availability.dart';
 import '../state/note_links.dart';
+import '../state/tracker.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
@@ -21,10 +24,13 @@ import '../util/note_image.dart';
 import '../util/note_routes.dart';
 import '../util/platform.dart';
 import '../util/snack.dart';
+import 'animated_reveal.dart';
 import 'board/move_to_stage_sheet.dart';
 import 'checklist/check_mark.dart';
 import 'collection_settings.dart';
 import 'color_picker.dart';
+import 'drawing/drawing_painter.dart';
+import 'image_mosaic.dart';
 import 'labels_sheet.dart';
 import 'link_preview.dart';
 import 'link_summary_indicator.dart';
@@ -37,8 +43,10 @@ import 'pin_icon.dart';
 import 'reminder_chip.dart';
 import 'reminders/reminder_editing.dart';
 import 'screen_width.dart';
+import 'state_cross_fade.dart';
 import 'swipe_to_archive.dart';
 import 'transcribing_indicator.dart';
+import 'tracker/tracker_card.dart';
 import 'workspace_menu.dart';
 import 'note_markdown.dart';
 import 'note_pattern.dart';
@@ -217,14 +225,15 @@ class _NoteTileState extends State<NoteTile> {
     dismissKeyboard();
     final store = context.read<NotesStore>();
     try {
-      final picked = await pickNoteImage(context);
-      if (picked == null || withinUploadLimit([picked]).isEmpty) return;
-      await store.uploadFile(
-        widget.note.id,
-        picked.bytes,
-        picked.mime,
-        picked.name,
-      );
+      final images = withinUploadLimit(await pickNoteImages(context));
+      for (final picked in images) {
+        await store.uploadFile(
+          widget.note.id,
+          picked.bytes,
+          picked.mime,
+          picked.name,
+        );
+      }
     } catch (_) {
       showAppSnack(
         "Couldn't upload the image",
@@ -364,7 +373,11 @@ class _NoteTileState extends State<NoteTile> {
       child: Stack(
         children: [
           _cardBody(note, widget.query, actionsSlot),
-          if (collection != null) _CollectionMarker(tag: collection),
+          if (collection != null)
+            _CollectionMarker(
+              tag: collection,
+              pinShown: _PinButton.shows(note, _hovered, hidden: isRewriting),
+            ),
           _PinButton(note: note, hovered: _hovered, hidden: isRewriting),
           if (isRewriting) const _NoteRewriteProgress(),
           // Positioned stays put so the row can fade out rather than vanish
@@ -525,8 +538,18 @@ class _NoteTileState extends State<NoteTile> {
 /// metadata chip. Its tooltip carries the collection name without competing
 /// with the note's own tags.
 class _CollectionMarker extends StatelessWidget {
+  /// Inset that centres the tag in the pin's corner slot.
+  static const double _cornerInset = 6;
+
+  /// Inset that puts it just left of a showing pin.
+  static const double _besidePinInset = 38;
+
   final _Tag tag;
-  const _CollectionMarker({required this.tag});
+
+  /// Whether the pin holds the corner; the tag steps aside for it.
+  final bool pinShown;
+
+  const _CollectionMarker({required this.tag, required this.pinShown});
 
   @override
   Widget build(BuildContext context) {
@@ -534,9 +557,11 @@ class _CollectionMarker extends StatelessWidget {
     final color = PaletteEntry.hexToColor(tag.color);
     final icon = labelIconFor(tag.icon);
     final scheme = Theme.of(context).colorScheme;
-    return Positioned(
+    return AnimatedPositioned(
+      duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
+      curve: Motion.standard,
       top: 6,
-      right: 38,
+      right: pinShown ? _besidePinInset : _cornerInset,
       width: 28,
       height: 28,
       child: Tooltip(
@@ -572,10 +597,14 @@ class _PinButton extends StatelessWidget {
     this.hidden = false,
   });
 
+  /// Whether the pin is on show: on hover, or for good once pinned.
+  static bool shows(Note note, bool hovered, {required bool hidden}) =>
+      !hidden && !note.trashed && (hovered || note.pinned);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final show = !hidden && !note.trashed && (hovered || note.pinned);
+    final show = shows(note, hovered, hidden: hidden);
     return Positioned(
       top: 4,
       right: 4,
@@ -670,8 +699,8 @@ class _SelectionButton extends StatelessWidget {
                   customBorder: const CircleBorder(),
                   child: AnimatedSwitcher(
                     duration: Motion.fast,
-                    switchInCurve: Curves.easeOutBack,
-                    switchOutCurve: Curves.easeIn,
+                    switchInCurve: Motion.pop,
+                    switchOutCurve: Motion.accelerate,
                     child: selected
                         ? Icon(
                             Icons.check,

@@ -1,8 +1,8 @@
 //! Audio transcription: recorded clips are transcribed locally (no external
 //! AI services) by a self-hosted Whisper container. Optional and enabled the
 //! same way as [`crate::search`], set `WHISPER_URL` and the
-//! feature turns on; leave it unset (or unreachable) and it stays off,
-//! gracefully, without affecting the rest of the app.
+//! feature turns on; leave it unset and it stays off, gracefully, without
+//! affecting the rest of the app.
 //!
 //! The reference service is `onerahmet/openai-whisper-asr-webservice`, which
 //! decodes with ffmpeg, so browser `audio/webm;opus` clips work as-is, and
@@ -26,21 +26,24 @@ pub struct WhisperService {
 }
 
 impl WhisperService {
-    /// Connect and probe the service so an unreachable Whisper disables the
-    /// feature at startup rather than failing every recording later. Any HTTP
-    /// response means the server is up; only a transport error is "down".
+    /// Build the client and probe the service. An unreachable Whisper only
+    /// warns: a large model takes minutes to load, and disabling the feature
+    /// for the life of the process would outlast that. A clip sent while it
+    /// is down fails and can be retried.
     pub async fn connect(url: &str) -> anyhow::Result<Self> {
         let base_url = url.trim_end_matches('/').to_string();
         // Transcription of a long clip can take a while; keep the ceiling high.
         let client = reqwest::Client::builder()
             .timeout(Duration::from_secs(600))
             .build()?;
-        client
+        let probe = client
             .get(&base_url)
             .timeout(Duration::from_secs(5))
             .send()
-            .await
-            .map_err(|e| anyhow::anyhow!("whisper unreachable at {base_url}: {e}"))?;
+            .await;
+        if let Err(e) = probe {
+            eprintln!("whisper not reachable yet at {base_url}: {e}");
+        }
         Ok(Self { base_url, client })
     }
 }

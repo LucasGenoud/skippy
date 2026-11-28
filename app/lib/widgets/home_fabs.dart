@@ -86,13 +86,15 @@ class _NewNoteFabsState extends State<NewNoteFabs>
   /// The [index]th kind up from the button: fades in and rises into place,
   /// a beat after the one below it; folding runs the same steps backwards.
   /// Never scaled: the morph lays the kind's face out at its on-screen size.
-  Widget _unfolding(int index, Widget child) {
+  /// Every kind runs for the same length, so the topmost of [count] still
+  /// lands as the unfold ends.
+  Widget _unfolding(int index, int count, Widget child) {
     final start = index * _stagger;
     final animation = CurvedAnimation(
       parent: _controller,
       curve: Interval(
         start,
-        start + 1 - 3 * _stagger,
+        start + 1 - (count - 1) * _stagger,
         curve: Motion.emphasized,
       ),
     );
@@ -144,19 +146,25 @@ class _NewNoteFabsState extends State<NewNoteFabs>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final transcriptionAvailable = context
-        .watch<SettingsStore>()
-        .audioTranscriptionCapable;
+    final settings = context.watch<SettingsStore>();
+    final offers = settings.offersKind;
 
     // Top to bottom, so the kind nearest the button is the last one here.
     final kinds = [
-      _AudioNoteFab(
-        labelIds: widget.labelIds,
-        transcriptionAvailable: transcriptionAvailable,
-        onRecord: () => _setOpen(false),
-      ),
-      _noteKind(Icons.article_outlined, 'Markdown', NoteKind.markdown),
-      _noteKind(Icons.check_box_outlined, 'Checklist', NoteKind.checklist),
+      if (offers(NoteKind.audio))
+        _AudioNoteFab(
+          labelIds: widget.labelIds,
+          transcriptionAvailable: settings.transcribesAudio,
+          onRecord: () => _setOpen(false),
+        ),
+      if (offers(NoteKind.tracker))
+        _noteKind(Icons.track_changes_outlined, 'Tracker', NoteKind.tracker),
+      if (offers(NoteKind.drawing))
+        _noteKind(Icons.draw_outlined, 'Drawing', NoteKind.drawing),
+      if (offers(NoteKind.markdown))
+        _noteKind(Icons.article_outlined, 'Markdown', NoteKind.markdown),
+      if (offers(NoteKind.checklist))
+        _noteKind(Icons.check_box_outlined, 'Checklist', NoteKind.checklist),
       _noteKind(Icons.edit_outlined, 'Note', NoteKind.text),
     ];
 
@@ -177,7 +185,11 @@ class _NewNoteFabsState extends State<NewNoteFabs>
                   for (var i = 0; i < kinds.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: kSpaceSm),
-                      child: _unfolding(kinds.length - 1 - i, kinds[i]),
+                      child: _unfolding(
+                        kinds.length - 1 - i,
+                        kinds.length,
+                        kinds[i],
+                      ),
                     ),
                 ],
               ),

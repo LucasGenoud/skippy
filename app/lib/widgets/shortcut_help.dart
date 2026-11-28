@@ -30,6 +30,8 @@ class ShortcutHelpDialog extends StatelessWidget {
           (['C', 'N'], 'New note'),
           (['L'], 'New checklist'),
           (['M'], 'New markdown note'),
+          (['D'], 'New drawing'),
+          (['T'], 'New counter or habit'),
           (['/', '$mod K'], 'Search'),
           (['Esc'], 'Exit selection / clear search'),
           (['$mod G'], 'Collection settings'),
@@ -84,7 +86,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 6),
+      padding: const EdgeInsets.only(top: kSpaceLg, bottom: kSpaceInline),
       child: Text(
         title,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -133,7 +135,7 @@ class _ShortcutRow extends StatelessWidget {
           const SizedBox(width: kSpaceMd),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(top: 3),
+              padding: const EdgeInsets.only(top: kSpaceHair),
               child: Text(description),
             ),
           ),
@@ -152,7 +154,7 @@ class _KeyCap extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: kBadgePadding,
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: kBorderRadius,

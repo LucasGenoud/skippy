@@ -19,6 +19,8 @@ import '../widgets/workspace_ai_section.dart';
 import '../widgets/workspace_menu.dart';
 import 'workspace_stats_screen.dart';
 import '../widgets/form_error_banner.dart';
+import '../widgets/row_aligned_field.dart';
+import '../widgets/user_avatar.dart';
 
 /// Settings for one workspace: its name, which views it offers, who is in it,
 /// what AI it allows, what it holds, and how to delete or leave it.
@@ -196,6 +198,13 @@ class _PeopleSection extends StatefulWidget {
   State<_PeopleSection> createState() => _PeopleSectionState();
 }
 
+/// People's avatars on the roster.
+const double _avatarRadius = 16;
+
+/// A Material 3 [ListTile]'s default end padding, where its trailing
+/// button sits.
+const double _kListTileEndInset = 24;
+
 class _PeopleSectionState extends State<_PeopleSection> {
   final _controller = TextEditingController();
   bool _busy = false;
@@ -249,9 +258,12 @@ class _PeopleSectionState extends State<_PeopleSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
-          leading: CircleAvatar(
-            radius: 16,
-            child: Text(workspaceInitial(workspace.owner?.name ?? '?')),
+          horizontalTitleGap: avatarTitleGap(_avatarRadius),
+          leading: UserAvatar(
+            userId: workspace.owner?.id,
+            version: workspace.owner?.avatar,
+            radius: _avatarRadius,
+            fallback: Text(workspaceInitial(workspace.owner?.name ?? '?')),
           ),
           title: Text(
             widget.isOwner ? 'You' : (workspace.owner?.name ?? 'Owner'),
@@ -260,10 +272,13 @@ class _PeopleSectionState extends State<_PeopleSection> {
         ),
         for (final member in workspace.members)
           ListTile(
-            leading: CircleAvatar(
-              radius: 16,
+            horizontalTitleGap: avatarTitleGap(_avatarRadius),
+            leading: UserAvatar(
+              userId: member.id,
+              version: member.avatar,
+              radius: _avatarRadius,
               backgroundColor: scheme.secondaryContainer,
-              child: Text(workspaceInitial(member.name)),
+              fallback: Text(workspaceInitial(member.name)),
             ),
             title: Text(member.id == me ? '${member.name} (you)' : member.name),
             subtitle: const Text('Member'),
@@ -278,17 +293,21 @@ class _PeopleSectionState extends State<_PeopleSection> {
         if (widget.isOwner) ...[
           const SizedBox(height: kSpaceSm),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            // Inset like the roster rows above, so Send sits in the same
+            // column as their remove buttons.
+            padding: const EdgeInsetsDirectional.only(
+              start: kSpaceLg,
+              end: _kListTileEndInset,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _controller,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      hintText: 'Invite people by email',
-                      isDense: true,
-                      prefixIcon: Icon(Icons.person_add_alt, size: 20),
+                    decoration: rowAlignedFieldDecoration(
+                      hint: 'Invite people by email',
+                      icon: Icons.person_add_alt,
                     ),
                     onSubmitted: (_) => _invite(),
                   ),
@@ -468,7 +487,7 @@ class _DeleteWorkspaceDialogState extends State<_DeleteWorkspaceDialog> {
           Text(deletionMessage),
           const SizedBox(height: kSpaceLg),
           Wrap(
-            spacing: 6,
+            spacing: kSpaceInline,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text('Type', style: Theme.of(context).textTheme.bodySmall),

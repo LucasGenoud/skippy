@@ -178,7 +178,7 @@ class _StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: kSpaceHair),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -235,7 +235,7 @@ class _ReindexProgress extends StatelessWidget {
             child: LinearProgressIndicator(value: value, minHeight: 6),
           ),
           if (p != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: kSpaceInline),
             Text(
               '${p.done} / ${p.total} embedded',
               style: Theme.of(

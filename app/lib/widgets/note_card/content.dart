@@ -1,5 +1,10 @@
 part of '../note_card.dart';
 
+/// A card checklist row's box, and where its text starts after it; the
+/// "+N more" line under the rows starts there too.
+const double _kCardCheckSize = 18;
+const double _kCardCheckTextInset = _kCardCheckSize + kSpaceSm;
+
 // What a card shows of its note: title, body preview, checklist rows, images,
 // files and the metadata chips under them.
 
@@ -21,8 +26,10 @@ class _NoteCardContent extends StatelessWidget {
     this.showLabelsInBody = true,
   });
 
+  /// The link strips under the card. A bookmark leads with its link
+  /// instead, so it has none.
   static List<String> _linkPreviewUrls(Note note) =>
-      linkPreviewUrls(noteLinkText(note));
+      bookmarkOf(note) != null ? const [] : linkPreviewUrls(noteLinkText(note));
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +69,14 @@ class _NoteCardContent extends StatelessWidget {
     final visibleFileCount = compactMetadata ? 1 : 2;
     final visibleLabelCount = compactMetadata ? 2 : 3;
 
+    final bookmark = bookmarkOf(note);
     final linkPreviewUrls = _linkPreviewUrls(note);
     final hasLinkPreviews = linkPreviewUrls.isNotEmpty;
 
     final hasTextBlock =
         note.title.isNotEmpty ||
         note.isAudio ||
+        note.isTracker ||
         (!note.isChecklist && note.content.isNotEmpty) ||
         (note.isChecklist && visibleItems.isNotEmpty) ||
         note.isEmpty; // truly empty draft shows the placeholder
@@ -87,130 +96,207 @@ class _NoteCardContent extends StatelessWidget {
         if (hasTextBlock)
           Flexible(
             fit: FlexFit.loose,
-            child: SingleChildScrollView(
-              physics: const NeverScrollableScrollPhysics(),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  images.isNotEmpty || hasFooter
-                      ? 0
-                      : (hasLinkPreviews ? 12 : (reserveActions ? 4 : 16)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (note.title.isNotEmpty)
-                      Padding(
-                        // Always reserve room for the pin button (it appears
-                        // on hover): tying this to hover made titles reflow
-                        // under the cursor.
-                        padding: EdgeInsets.only(right: note.trashed ? 0 : 28),
-                        child: _CardTitle(title: note.title, query: query),
-                      ),
-                    if (note.title.isNotEmpty &&
-                        (note.content.isNotEmpty || previewItems.isNotEmpty))
-                      const SizedBox(height: kSpaceSm),
-                    if (note.isAudio) ...[
-                      if (note.title.isNotEmpty)
-                        const SizedBox(height: kSpaceSm),
-                      const _AudioPill(),
-                      if (note.transcribing)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: TranscribingIndicator(compact: true),
-                        )
-                      else if (note.transcriptFailed)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 10),
-                          child: TranscriptFailed(compact: true),
-                        )
-                      else if (note.content.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: LinkedText(
-                            text: note.content,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              height: 1.45,
-                            ),
-                            maxLines: _maxAudioTranscriptLines,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+            // A note turning into a bookmark, or back, cross-fades and
+            // resizes rather than swapping in a single frame.
+            child: AnimatedSize(
+              duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+              curve: Motion.emphasized,
+              alignment: Alignment.topCenter,
+              child: StateCrossFade(
+                state: bookmark != null,
+                child: bookmark != null
+                    ? Padding(
+                        padding: EdgeInsets.only(
+                          bottom: hasFooter ? 0 : (reserveActions ? 4 : 16),
                         ),
-                    ] else if (note.kind == NoteKind.markdown &&
-                        note.content.isNotEmpty)
-                      // Rendered markdown preview, clipped like long text.
-                      // The never-scrollable scroll view absorbs the
-                      // unbounded height so tall content clips without a
-                      // layout overflow.
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxHeight: _maxMarkdownPreviewHeight,
-                        ),
-                        child: ClipRect(
-                          child: IgnorePointer(
-                            child: SingleChildScrollView(
-                              physics: const NeverScrollableScrollPhysics(),
-                              child: _MarkdownPreview(
-                                content: markdownNoteLinks(
-                                  note.content,
-                                  titleFor: store.linkTitleFor,
-                                ),
-                              ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            BookmarkCard(
+                              url: bookmark.url,
+                              noteTitle: note.title,
+                              body: bookmark.body,
                             ),
-                          ),
+                            // A summary on its way lands under the link, and
+                            // the indicator grows in where it will appear.
+                            AnimatedReveal(
+                              child: note.summarizingLinks
+                                  ? Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        16,
+                                        kSpaceSm,
+                                        16,
+                                        0,
+                                      ),
+                                      child: LinkSummaryIndicator(
+                                        compact: true,
+                                        onCancel: () => context
+                                            .read<NotesStore>()
+                                            .cancelLinkSummaries(note.id),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                          ],
                         ),
                       )
-                    else if (!note.isChecklist && note.content.isNotEmpty)
-                      LinkedText(
-                        text: note.content,
-                        noteTitleFor: store.linkTitleFor,
-                        query: query,
-                        highlight: TextStyle(
-                          backgroundColor: scheme.primary.withValues(
-                            alpha: 0.30,
+                    : SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            16,
+                            16,
+                            images.isNotEmpty || hasFooter
+                                ? 0
+                                : (hasLinkPreviews
+                                      ? 12
+                                      : (reserveActions ? 4 : 16)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (note.title.isNotEmpty)
+                                Padding(
+                                  // Always reserve room for the pin button (it appears
+                                  // on hover): tying this to hover made titles reflow
+                                  // under the cursor.
+                                  padding: EdgeInsets.only(
+                                    right: note.trashed ? 0 : 28,
+                                  ),
+                                  child: _CardTitle(
+                                    title: note.title,
+                                    query: query,
+                                  ),
+                                ),
+                              if (note.title.isNotEmpty &&
+                                  (note.content.isNotEmpty ||
+                                      previewItems.isNotEmpty))
+                                const SizedBox(height: kSpaceSm),
+                              if (note.isDrawing) ...[
+                                if (note.content.isNotEmpty)
+                                  DrawingPreview(
+                                    drawing: Drawing.parse(note.content),
+                                  ),
+                              ] else if (note.isTracker) ...[
+                                TrackerCard(
+                                  tracker: Tracker.parse(note.content),
+                                  today: DateTime.now(),
+                                  onChanged: note.trashed
+                                      ? null
+                                      : (tracker) => store.updateNoteContent(
+                                          note.id,
+                                          content: tracker.encode(),
+                                        ),
+                                ),
+                              ] else if (note.isAudio) ...[
+                                if (note.title.isNotEmpty)
+                                  const SizedBox(height: kSpaceSm),
+                                const _AudioPill(),
+                                if (note.transcribing)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: kSpaceSm),
+                                    child: TranscribingIndicator(compact: true),
+                                  )
+                                else if (note.transcriptFailed)
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: kSpaceSm),
+                                    child: TranscriptFailed(compact: true),
+                                  )
+                                else if (note.content.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: kSpaceSm,
+                                    ),
+                                    child: LinkedText(
+                                      text: note.content,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(height: 1.45),
+                                      maxLines: _maxAudioTranscriptLines,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ] else if (note.kind == NoteKind.markdown &&
+                                  note.content.isNotEmpty)
+                                // Rendered markdown preview, clipped like long text.
+                                // The never-scrollable scroll view absorbs the
+                                // unbounded height so tall content clips without a
+                                // layout overflow.
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxHeight: _maxMarkdownPreviewHeight,
+                                  ),
+                                  child: ClipRect(
+                                    child: IgnorePointer(
+                                      child: SingleChildScrollView(
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        child: _MarkdownPreview(
+                                          content: markdownNoteLinks(
+                                            note.content,
+                                            titleFor: store.linkTitleFor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else if (!note.isChecklist &&
+                                  note.content.isNotEmpty)
+                                LinkedText(
+                                  text: note.content,
+                                  noteTitleFor: store.linkTitleFor,
+                                  query: query,
+                                  highlight: TextStyle(
+                                    backgroundColor: scheme.primary.withValues(
+                                      alpha: 0.30,
+                                    ),
+                                  ),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    height: 1.45,
+                                  ),
+                                  maxLines: _maxTextPreviewLines,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              if (note.isChecklist) ...[
+                                for (final item in previewItems)
+                                  _ChecklistRow(note: note, item: item),
+                                if (unchecked.length > previewItems.length)
+                                  Padding(
+                                    padding: const EdgeInsets.only(
+                                      left: _kCardCheckTextInset,
+                                      top: kSpaceHair,
+                                    ),
+                                    child: Text(
+                                      '+ ${unchecked.length - previewItems.length} more',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                              ],
+                              if (note.isEmpty)
+                                Text(
+                                  'Empty note',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              if (note.summarizingLinks)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: kSpaceSm),
+                                  child: LinkSummaryIndicator(
+                                    compact: true,
+                                    onCancel: () => context
+                                        .read<NotesStore>()
+                                        .cancelLinkSummaries(note.id),
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.45,
-                        ),
-                        maxLines: _maxTextPreviewLines,
-                        overflow: TextOverflow.ellipsis,
                       ),
-                    if (note.isChecklist) ...[
-                      for (final item in previewItems)
-                        _ChecklistRow(note: note, item: item),
-                      if (unchecked.length > previewItems.length)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 28, top: 2),
-                          child: Text(
-                            '+ ${unchecked.length - previewItems.length} more',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (note.isEmpty)
-                      Text(
-                        'Empty note',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    if (note.summarizingLinks)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: LinkSummaryIndicator(
-                          compact: true,
-                          onCancel: () => context
-                              .read<NotesStore>()
-                              .cancelLinkSummaries(note.id),
-                        ),
-                      ),
-                  ],
-                ),
               ),
             ),
           ),
@@ -218,7 +304,7 @@ class _NoteCardContent extends StatelessWidget {
         if (images.isNotEmpty)
           Padding(
             padding: EdgeInsets.only(top: hasTextBlock ? 12 : 0),
-            child: _ImageStrip(
+            child: _ImageGrid(
               images: images,
               store: store,
               borderRadius: BorderRadius.vertical(
@@ -238,8 +324,8 @@ class _NoteCardContent extends StatelessWidget {
               hasLinkPreviews ? 12 : (reserveActions ? 4 : 16),
             ),
             child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: kSpaceInline,
+              runSpacing: kSpaceInline,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (hasProgress)
@@ -477,8 +563,8 @@ class _ChecklistRow extends StatelessWidget {
     return Padding(
       key: ValueKey('checklist-card-row-${item.id}'),
       padding: EdgeInsets.only(
-        top: 2,
-        bottom: 2,
+        top: kSpaceHair,
+        bottom: kSpaceHair,
         // Nesting shows on the card too, at a smaller step than the editor's:
         // the preview is a few lines wide and three full indents would leave
         // a subtask with nowhere to put its text.
@@ -490,12 +576,12 @@ class _ChecklistRow extends StatelessWidget {
           // Enlarge the checkbox hit target without growing the visible icon,
           // while keeping the icon centred on the first text line.
           SizedBox(
-            width: 18,
+            width: _kCardCheckSize,
             height: controlBandHeight,
             child: Center(
               child: SizedBox(
-                width: 18,
-                height: 18,
+                width: _kCardCheckSize,
+                height: _kCardCheckSize,
                 child: InkWell(
                   onTap: canToggle
                       ? () => context.read<NotesStore>().toggleChecklistItem(
@@ -509,8 +595,8 @@ class _ChecklistRow extends StatelessWidget {
                   // frame.
                   child: AnimatedSwitcher(
                     duration: Motion.fast,
-                    switchInCurve: Curves.easeOutBack,
-                    switchOutCurve: Curves.easeIn,
+                    switchInCurve: Motion.pop,
+                    switchOutCurve: Motion.accelerate,
                     transitionBuilder: (child, animation) =>
                         ScaleTransition(scale: animation, child: child),
                     child: CheckMark(
@@ -522,7 +608,7 @@ class _ChecklistRow extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: kSpaceSm),
           Expanded(
             child: AnimatedDefaultTextStyle(
               duration: Motion.fast,
@@ -541,50 +627,119 @@ class _ChecklistRow extends StatelessWidget {
   }
 }
 
-class _ImageStrip extends StatelessWidget {
+/// A note's pictures on its card: up to [kCardMosaicTiles] in a grid (see
+/// [mosaicLayout]), the last tile counting any the grid leaves out.
+class _ImageGrid extends StatelessWidget {
   final List<Attachment> images;
   final NotesStore store;
   final BorderRadius borderRadius;
-  const _ImageStrip({
+  const _ImageGrid({
     required this.images,
     required this.store,
     this.borderRadius = BorderRadius.zero,
   });
 
+  // Logical widths the pictures decode at: about a card wide alone, about
+  // half a card in the grid.
+  static const double _singleDecodeWidth = 320;
+  static const double _tileDecodeWidth = 200;
+
   @override
   Widget build(BuildContext context) {
-    final first = images.first;
-    final extra = images.length - 1;
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: Stack(
-        children: [
-          // Grow to the image's aspect ratio (up to a cap) so image-forward
-          // notes show as much of the picture as fits; SVGs render through the
-          // vector path inside [NoteImage].
-          NoteImage(
-            attachment: first,
-            url: store.fileUrl(first),
-            maxHeight: 280,
+    final shown = images.take(kCardMosaicTiles).toList();
+    final hidden = images.length - shown.length;
+    final single = shown.length == 1;
+    return Semantics(
+      label: images.length == 1 ? '1 image' : '${images.length} images',
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: ImageMosaic(
+          style: MosaicStyle.card,
+          leadImage: NoteImage.sizeProbe(
+            shown.first,
+            store.fileUrl(shown.first),
           ),
-          if (extra > 0)
-            Positioned(
-              right: 8,
-              bottom: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.55),
-                  borderRadius: kBorderRadius,
-                ),
-                child: Text(
-                  '+$extra',
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
+          tiles: [
+            for (var i = 0; i < shown.length; i++)
+              _CardImageTile(
+                key: ValueKey('card-image-${shown[i].id}'),
+                image: shown[i],
+                url: store.fileUrl(shown[i]),
+                decodeWidth: single ? _singleDecodeWidth : _tileDecodeWidth,
+                // A lone tall picture keeps its top, where the subject of a
+                // screenshot or a document usually is.
+                alignment: single ? Alignment.topCenter : Alignment.center,
+                hidden: i == shown.length - 1 ? hidden : 0,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CardImageTile extends StatelessWidget {
+  final Attachment image;
+  final String url;
+  final double decodeWidth;
+  final Alignment alignment;
+
+  /// How many pictures the grid leaves out; shown over this tile when any.
+  final int hidden;
+
+  const _CardImageTile({
+    super.key,
+    required this.image,
+    required this.url,
+    required this.decodeWidth,
+    required this.alignment,
+    required this.hidden,
+  });
+
+  static const double _scrimAlpha = 0.45;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = Theme.of(context).textTheme.titleMedium?.copyWith(
+      color: Colors.white,
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        NoteImage(
+          attachment: image,
+          url: url,
+          decodeWidth: decodeWidth,
+          alignment: alignment,
+        ),
+        // The count fades in and out with the pictures behind it rather
+        // than appearing over a tile that was a plain picture a frame ago.
+        IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: hidden > 0 ? 1 : 0,
+            duration: Motion.fast,
+            curve: Motion.standard,
+            child: ColoredBox(
+              color: Colors.black.withValues(alpha: _scrimAlpha),
+              child: Center(
+                child: AnimatedSwitcher(
+                  duration: Motion.fast,
+                  child: hidden > 0
+                      ? Text(
+                          '+$hidden',
+                          key: ValueKey(hidden),
+                          style: count,
+                          semanticsLabel: '$hidden more',
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -612,7 +767,7 @@ class _FileChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: kChipPadding,
       constraints: const BoxConstraints(maxWidth: 140),
       decoration: BoxDecoration(
         borderRadius: kBorderRadius,
@@ -650,7 +805,10 @@ class _AudioPill extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: const EdgeInsets.symmetric(
+          horizontal: kSpaceSm,
+          vertical: kSpaceXs,
+        ),
         decoration: BoxDecoration(
           borderRadius: kBorderRadius,
           color: scheme.onSurface.withValues(alpha: 0.06),
@@ -659,7 +817,7 @@ class _AudioPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.graphic_eq, size: 15, color: scheme.primary),
-            const SizedBox(width: 6),
+            const SizedBox(width: kSpaceInline),
             Text(
               'Audio',
               style: Theme.of(

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'package:provider/provider.dart';
@@ -44,6 +46,7 @@ class LinkPreviewCard extends StatelessWidget {
     final cache = context.read<LinkPreviewCache>();
     return FutureBuilder<LinkPreview?>(
       future: cache.preview(url),
+      initialData: cache.resolved(url),
       builder: (context, snapshot) {
         void open() => (onOpen ?? launchLinkUrl)(url);
         return _Strip(
@@ -69,6 +72,9 @@ class LinkPreviewCard extends StatelessWidget {
 /// row overlay) can compute how much room a given count will take.
 const double kLinkPreviewStripHeight = 60;
 const int kMaxLinkPreviewCards = 5;
+
+/// How long typing must pause before an open note's previews follow it.
+const Duration kLinkPreviewSettle = Duration(milliseconds: 500);
 
 List<String> linkPreviewUrls(String text) => findUrls(
   text,
@@ -145,7 +151,7 @@ class _Strip extends StatelessWidget {
                       ),
                     ),
                     if (subtitle != null) ...[
-                      const SizedBox(height: 2),
+                      const SizedBox(height: kSpaceLineGap),
                       Text(
                         subtitle,
                         maxLines: 1,
@@ -247,10 +253,26 @@ ImageProvider? _previewImageProvider(String imageUrl) {
     final bytes = isBase64
         ? base64Decode(payload)
         : utf8.encode(Uri.decodeComponent(payload));
-    return bytes.isEmpty ? null : MemoryImage(bytes);
+    return bytes.isEmpty ? null : _DataUriImage(imageUrl, bytes);
   } catch (_) {
     return null;
   }
+}
+
+/// A [MemoryImage] equal to any other decoded from the same URI. A plain one
+/// is equal only to itself, so each rebuild made a new image-cache key, and
+/// the thumbnail reloaded and faded in again on every keystroke.
+class _DataUriImage extends MemoryImage {
+  final String uri;
+
+  const _DataUriImage(this.uri, super.bytes);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _DataUriImage && other.uri == uri && other.scale == scale;
+
+  @override
+  int get hashCode => Object.hash(uri, scale);
 }
 
 /// The strip's leading square: the Open Graph image if there is one, otherwise
@@ -322,7 +344,11 @@ class _Thumb extends StatelessWidget {
 }
 
 /// Up to five unique previews in one rounded rectangle, with row dividers.
-class LinkPreviewList extends StatelessWidget {
+///
+/// The links shown follow [text] once it has been still for
+/// [kLinkPreviewSettle], so a link being typed is not unfurled, and its strip
+/// replaced, once per keystroke.
+class LinkPreviewList extends StatefulWidget {
   final String text;
   final void Function(String url)? onOpen;
   final Future<void> Function(String url)? onSummarize;
@@ -339,8 +365,38 @@ class LinkPreviewList extends StatelessWidget {
   });
 
   @override
+  State<LinkPreviewList> createState() => _LinkPreviewListState();
+}
+
+class _LinkPreviewListState extends State<LinkPreviewList> {
+  late List<String> _urls = linkPreviewUrls(widget.text);
+  Timer? _settle;
+
+  @override
+  void didUpdateWidget(LinkPreviewList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.text == oldWidget.text) {
+      return;
+    }
+
+    _settle?.cancel();
+    _settle = Timer(kLinkPreviewSettle, () {
+      final urls = linkPreviewUrls(widget.text);
+      if (!listEquals(urls, _urls)) {
+        setState(() => _urls = urls);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _settle?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final urls = linkPreviewUrls(text);
+    final urls = _urls;
     if (urls.isEmpty) return const SizedBox.shrink();
     return DecoratedBox(
       position: DecorationPosition.foreground,
@@ -356,11 +412,14 @@ class LinkPreviewList extends StatelessWidget {
           children: [
             for (var i = 0; i < urls.length; i++)
               LinkPreviewCard(
+                // Keyed by link so a link added above another keeps each
+                // card on its own preview.
+                key: ValueKey(urls[i]),
                 url: urls[i],
-                onOpen: onOpen,
-                onSummarize: onSummarize,
-                onStopSummarize: onStopSummarize,
-                summarizing: summarizingUrls.contains(urls[i]),
+                onOpen: widget.onOpen,
+                onSummarize: widget.onSummarize,
+                onStopSummarize: widget.onStopSummarize,
+                summarizing: widget.summarizingUrls.contains(urls[i]),
                 topDivider: i > 0,
                 outlined: false,
                 borderRadius: BorderRadius.zero,
@@ -368,6 +427,187 @@ class LinkPreviewList extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Width over height of the image a bookmark leads with, the Open Graph
+/// standard, so pages' share images fit without cropping.
+const double _bookmarkImageAspect = 1.91;
+const double _bookmarkFaviconSize = 16;
+const int _bookmarkTitleLines = 3;
+const int _bookmarkBodyLines = 4;
+
+/// A note that is just a link, shown as what the link is: the page's image
+/// full width, its title and description, and where it lives. Under the link
+/// the note's own text, when there is any, takes the description's place.
+///
+/// Metadata arriving grows the card smoothly rather than popping it taller,
+/// and the image fades in over its slot.
+class BookmarkCard extends StatelessWidget {
+  final String url;
+
+  /// The note's own title, which leads when set: it is the name the user
+  /// gave the bookmark.
+  final String noteTitle;
+
+  /// Text written under the link.
+  final String body;
+
+  final BorderRadius imageRadius;
+
+  const BookmarkCard({
+    super.key,
+    required this.url,
+    this.noteTitle = '',
+    this.body = '',
+    this.imageRadius = const BorderRadius.vertical(top: kCardCorner),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cache = context.read<LinkPreviewCache>();
+    return FutureBuilder<LinkPreview?>(
+      future: cache.preview(url),
+      initialData: cache.resolved(url),
+      builder: (context, snapshot) => AnimatedSize(
+        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+        curve: Motion.emphasized,
+        alignment: Alignment.topCenter,
+        child: _bookmark(context, snapshot.data),
+      ),
+    );
+  }
+
+  Widget _bookmark(BuildContext context, LinkPreview? preview) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final host = preview?.host ?? _Strip._hostOf(url);
+    final image = preview?.image;
+    final imageProvider = image == null ? null : _previewImageProvider(image);
+    final pageTitle = preview?.title;
+    final description = body.isNotEmpty ? body : preview?.description;
+    final title = noteTitle.isNotEmpty ? noteTitle : (pageTitle ?? host);
+    final subtitle = noteTitle.isNotEmpty ? pageTitle : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (imageProvider != null)
+          ClipRRect(
+            borderRadius: imageRadius,
+            child: AspectRatio(
+              aspectRatio: _bookmarkImageAspect,
+              child: ColoredBox(
+                color: scheme.onSurface.withValues(alpha: 0.06),
+                child: Image(
+                  image: imageProvider,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  frameBuilder: Motion.fadeInFrame,
+                  errorBuilder: (context, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The host gives way to the page title once it is known.
+              StateCrossFade(
+                state: title,
+                child: Text(
+                  title,
+                  maxLines: _bookmarkTitleLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: kSpaceXs),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ],
+              if (description != null && description.isNotEmpty) ...[
+                const SizedBox(height: kSpaceXs),
+                Text(
+                  description,
+                  maxLines: _bookmarkBodyLines,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+              const SizedBox(height: kSpaceXs),
+              Row(
+                children: [
+                  _BookmarkFavicon(favicon: preview?.favicon),
+                  const SizedBox(width: kSpaceInline),
+                  Expanded(
+                    child: Text(
+                      host,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Open link',
+                    visualDensity: VisualDensity.compact,
+                    iconSize: kCompactIconSize,
+                    color: scheme.onSurfaceVariant,
+                    icon: const Icon(Icons.open_in_new),
+                    onPressed: () => launchLinkUrl(url),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _BookmarkFavicon extends StatelessWidget {
+  final String? favicon;
+
+  const _BookmarkFavicon({required this.favicon});
+
+  @override
+  Widget build(BuildContext context) {
+    final globe = Icon(
+      Icons.public,
+      size: _bookmarkFaviconSize,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    final icon = favicon;
+    final provider = icon == null || icon.isEmpty
+        ? null
+        : _previewImageProvider(icon);
+    if (provider == null) {
+      return globe;
+    }
+    return Image(
+      image: provider,
+      width: _bookmarkFaviconSize,
+      height: _bookmarkFaviconSize,
+      fit: BoxFit.contain,
+      frameBuilder: Motion.fadeInFrame,
+      errorBuilder: (context, _, _) => globe,
     );
   }
 }

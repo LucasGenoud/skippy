@@ -4,15 +4,27 @@ enum NoteKind {
   text,
   checklist,
   markdown,
-  audio;
+  audio,
+
+  /// Freehand strokes, encoded into `content` by `state/drawing.dart`.
+  drawing,
+
+  /// A counter or habit log, encoded into `content` by `state/tracker.dart`.
+  tracker;
 
   /// Wire name used by the API.
   String get wire => name;
+
+  /// Whether `content` is data this kind encodes rather than text, so it is
+  /// never searched, exported, rewritten or converted as words.
+  bool get holdsData => this == drawing || this == tracker;
 
   static NoteKind fromWire(String? value) => switch (value) {
     'checklist' => NoteKind.checklist,
     'markdown' => NoteKind.markdown,
     'audio' => NoteKind.audio,
+    'drawing' => NoteKind.drawing,
+    'tracker' => NoteKind.tracker,
     _ => NoteKind.text,
   };
 }
@@ -229,15 +241,23 @@ class UserRef {
   final String id;
   final String name;
 
-  const UserRef({required this.id, required this.name});
+  /// Version of the person's profile picture; null when they have none.
+  final int? avatar;
+
+  const UserRef({required this.id, required this.name, this.avatar});
 
   factory UserRef.fromJson(Map<String, dynamic> json) => UserRef(
     id: json['id'] as String,
     // Read old cached notes once so an offline upgrade remains usable.
     name: (json['name'] ?? json['username']) as String,
+    avatar: (json['avatar'] as num?)?.toInt(),
   );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    if (avatar != null) 'avatar': avatar,
+  };
 }
 
 class Attachment {
@@ -372,6 +392,13 @@ class Note {
 
   bool get isChecklist => kind == NoteKind.checklist;
   bool get isAudio => kind == NoteKind.audio;
+  bool get isDrawing => kind == NoteKind.drawing;
+
+  bool get isTracker => kind == NoteKind.tracker;
+
+  /// The part of [content] that reads as words: none of it for a kind that
+  /// [NoteKind.holdsData], which search, exports and previews must never show.
+  String get prose => kind.holdsData ? '' : content;
 
   /// The recorded clip, if this audio note has one.
   Attachment? get audioClip {
@@ -775,13 +802,36 @@ class AuthUser {
   final String name;
   final String email;
 
-  const AuthUser({required this.id, required this.name, required this.email});
+  /// False for an account made by single sign-on: it has no password to
+  /// confirm an email change or a deletion with.
+  final bool hasPassword;
+
+  /// Version of the profile picture; null when there is none.
+  final int? avatar;
+
+  const AuthUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.hasPassword = true,
+    this.avatar,
+  });
 
   factory AuthUser.fromJson(Map<String, dynamic> json) => AuthUser(
     id: json['id'] as String,
     name: (json['name'] ?? json['username'] ?? '') as String,
     email: json['email'] as String? ?? '',
+    // Absent from servers older than single sign-on, and from profiles
+    // cached by older builds; every account had a password then.
+    hasPassword: json['has_password'] != false,
+    avatar: (json['avatar'] as num?)?.toInt(),
   );
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'email': email};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'has_password': hasPassword,
+    if (avatar != null) 'avatar': avatar,
+  };
 }

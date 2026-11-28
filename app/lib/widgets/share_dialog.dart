@@ -9,9 +9,19 @@ import '../util/snack.dart';
 import 'form_dialog.dart';
 import 'public_link_dialog.dart';
 import 'form_error_banner.dart';
+import 'row_aligned_field.dart';
+import 'user_avatar.dart';
 
 /// Collaborator management for a note. Owners add/remove people by email;
 /// collaborators can see the roster and leave.
+/// Collaborators' avatars in the dialog.
+const double _avatarRadius = 16;
+
+/// The send button, and the spinner that takes its place without moving
+/// anything.
+const double _kSendButtonSize = 40;
+const double _kSpinnerSize = 20;
+
 class ShareDialog extends StatefulWidget {
   final String noteId;
   const ShareDialog({super.key, required this.noteId});
@@ -89,9 +99,12 @@ class _ShareDialogState extends State<ShareDialog> {
           ListTile(
             contentPadding: kModalRowPadding,
             shape: kRoundedShape,
-            leading: CircleAvatar(
-              radius: 16,
-              child: Text(
+            horizontalTitleGap: avatarTitleGap(_avatarRadius),
+            leading: UserAvatar(
+              userId: note.owner?.id,
+              version: note.owner?.avatar,
+              radius: _avatarRadius,
+              fallback: Text(
                 (note.owner?.name ?? '?').substring(0, 1).toUpperCase(),
               ),
             ),
@@ -104,10 +117,13 @@ class _ShareDialogState extends State<ShareDialog> {
               contentPadding: kModalRowPadding,
               shape: kRoundedShape,
               dense: true,
-              leading: CircleAvatar(
-                radius: 16,
+              horizontalTitleGap: avatarTitleGap(_avatarRadius),
+              leading: UserAvatar(
+                userId: collaborator.id,
+                version: collaborator.avatar,
+                radius: _avatarRadius,
                 backgroundColor: scheme.secondaryContainer,
-                child: Text(collaborator.name.substring(0, 1).toUpperCase()),
+                fallback: Text(collaborator.name.substring(0, 1).toUpperCase()),
               ),
               title: Text(
                 collaborator.id == me
@@ -135,46 +151,53 @@ class _ShareDialogState extends State<ShareDialog> {
             ),
           if (isOwner) ...[
             const SizedBox(height: kSpaceSm),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      hintText: 'Add people by email',
-                      isDense: true,
-                      prefixIcon: Icon(Icons.person_add_alt, size: 20),
+            // Inset like the rows above, so Share sits in the same column as
+            // their remove buttons.
+            Padding(
+              padding: EdgeInsetsDirectional.only(end: kModalRowPadding.right),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      decoration: rowAlignedFieldDecoration(
+                        hint: 'Add people by email',
+                        icon: Icons.person_add_alt,
+                        indent: kModalRowPadding.left,
+                      ),
+                      onSubmitted: (_) => _add(),
                     ),
-                    onSubmitted: (_) => _add(),
                   ),
-                ),
-                const SizedBox(width: kSpaceSm),
-                AnimatedSwitcher(
-                  duration: Motion.fast,
-                  switchInCurve: Motion.standard,
-                  switchOutCurve: Motion.standard,
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(scale: animation, child: child),
-                  ),
-                  child: _busy
-                      ? const Padding(
-                          key: ValueKey('busy'),
-                          padding: EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                  const SizedBox(width: kSpaceSm),
+                  AnimatedSwitcher(
+                    duration: Motion.fast,
+                    switchInCurve: Motion.standard,
+                    switchOutCurve: Motion.standard,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(scale: animation, child: child),
+                    ),
+                    child: _busy
+                        ? const Padding(
+                            key: ValueKey('busy'),
+                            padding: EdgeInsets.all(
+                              (_kSendButtonSize - _kSpinnerSize) / 2,
+                            ),
+                            child: SizedBox(
+                              width: _kSpinnerSize,
+                              height: _kSpinnerSize,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : IconButton(
+                            key: const ValueKey('send'),
+                            icon: const Icon(Icons.send),
+                            tooltip: 'Share',
+                            onPressed: _add,
                           ),
-                        )
-                      : IconButton(
-                          key: const ValueKey('send'),
-                          icon: const Icon(Icons.send),
-                          tooltip: 'Share',
-                          onPressed: _add,
-                        ),
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
             AnimatedFormError(
               message: _error,
