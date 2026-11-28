@@ -101,12 +101,6 @@ services:
       ASR_ENGINE: faster_whisper
     volumes:
       - whisper_cache:/root/.cache
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 90s
     restart: unless-stopped
 
   tesseract:
@@ -171,12 +165,6 @@ services:
       ASR_ENGINE: faster_whisper
     volumes:
       - whisper_cache:/root/.cache
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 90s
     restart: unless-stopped
 
   tesseract:
