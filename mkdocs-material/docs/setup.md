@@ -14,12 +14,37 @@ works on its own, so you only need the one that matches what you want.
 - **Garage** stores attachments in S3-compatible storage instead of in the
   Skippy volume.
 
+Each setup below shows a short Compose file you can copy as it is. The files
+in the repository are the same, plus every optional setting from `.env`.
+
 Once Skippy is running, open <http://localhost:8787> and create an account.
 From another device, use port 8787 on your server's address.
 
 ## Basic
 
-Create a folder, download the file into it, and start Skippy:
+Save this as `docker-compose.yml` in a new folder:
+
+```yaml title="docker-compose.yml"
+services:
+  server:
+    image: ghcr.io/lucasgenoud/skippy:latest
+    ports:
+      - "8787:8787"
+    volumes:
+      - app_data:/data
+    restart: unless-stopped
+
+volumes:
+  app_data:
+```
+
+Then start Skippy:
+
+```sh
+docker compose up -d
+```
+
+Or download the repository's file instead:
 
 ```sh
 mkdir skippy && cd skippy
@@ -35,6 +60,59 @@ the container restarts or updates.
 This setup adds Whisper and Tesseract. Both are already connected to Skippy,
 so there is nothing to configure.
 
+Save this as `docker-compose.yml` in a new folder:
+
+```yaml title="docker-compose.yml"
+services:
+  server:
+    image: ghcr.io/lucasgenoud/skippy:latest
+    ports:
+      - "8787:8787"
+    environment:
+      WHISPER_URL: http://whisper:9000
+      OCR_URL: http://tesseract:8884
+      OCR_LANGUAGES: eng
+    volumes:
+      - app_data:/data
+    depends_on:
+      whisper:
+        condition: service_healthy
+      tesseract:
+        condition: service_started
+    restart: unless-stopped
+
+  whisper:
+    image: onerahmet/openai-whisper-asr-webservice:latest
+    environment:
+      ASR_MODEL: base
+      ASR_ENGINE: faster_whisper
+    volumes:
+      - whisper_cache:/root/.cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    restart: unless-stopped
+
+  tesseract:
+    image: hertzg/tesseract-server:latest
+    restart: unless-stopped
+
+volumes:
+  app_data:
+  whisper_cache:
+```
+
+Then start it:
+
+```sh
+docker compose up -d
+```
+
+Or download the repository's file instead:
+
 ```sh
 mkdir skippy && cd skippy
 curl -fsSLO https://raw.githubusercontent.com/LucasGenoud/skippy/main/docker-compose.simple.yml
@@ -42,21 +120,118 @@ docker compose -f docker-compose.simple.yml up -d server whisper tesseract
 ```
 
 On the first start, Skippy waits for Whisper to be ready. This can take a
-minute or two.
+minute or two, longer with a large model.
 
-Tesseract reads English by default. To read other languages, create a `.env`
-file next to the Compose file, for example:
+Tesseract reads English by default. To read other languages, change
+`OCR_LANGUAGES`, for example to `fra+eng`. With the repository's file, set it
+in a `.env` file next to the Compose file instead:
 
 ```dotenv title=".env"
 OCR_LANGUAGES=fra+eng
 ```
+
+See [Voice notes](#voice-notes) for how transcription behaves in the app.
 
 ## Full
 
 This setup adds Garage to store attachments. Notes stay in Skippy's database
 in `app_data`; only attachments go to Garage.
 
-1. Download the file:
+1. Save this as `docker-compose.yml` in a new folder:
+
+    ```yaml title="docker-compose.yml"
+    services:
+      server:
+        image: ghcr.io/lucasgenoud/skippy:latest
+        ports:
+          - "8787:8787"
+        environment:
+          WHISPER_URL: http://whisper:9000
+          OCR_URL: http://tesseract:8884
+          OCR_LANGUAGES: eng
+          STORAGE: s3
+          S3_URL: http://garage:3900
+          S3_REGION: garage
+          S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+          S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+        volumes:
+          - app_data:/data
+        depends_on:
+          whisper:
+            condition: service_healthy
+          tesseract:
+            condition: service_started
+          garage:
+            condition: service_healthy
+        restart: unless-stopped
+
+      whisper:
+        image: onerahmet/openai-whisper-asr-webservice:latest
+        environment:
+          ASR_MODEL: base
+          ASR_ENGINE: faster_whisper
+        volumes:
+          - whisper_cache:/root/.cache
+        healthcheck:
+          test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
+          interval: 10s
+          timeout: 5s
+          retries: 10
+          start_period: 90s
+        restart: unless-stopped
+
+      tesseract:
+        image: hertzg/tesseract-server:latest
+        restart: unless-stopped
+
+      garage:
+        image: dxflrs/garage:v2.3.0
+        command: ["/garage", "server", "--single-node", "--default-bucket"]
+        environment:
+          GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?Set GARAGE_RPC_SECRET in .env}
+          GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:?Set GARAGE_DEFAULT_ACCESS_KEY in .env}
+          GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:?Set GARAGE_DEFAULT_SECRET_KEY in .env}
+          GARAGE_DEFAULT_BUCKET: sticky-notes-attachments
+        configs:
+          - source: garage
+            target: /etc/garage.toml
+        volumes:
+          - garage_meta:/var/lib/garage/meta
+          - garage_data:/var/lib/garage/data
+        healthcheck:
+          test: ["CMD", "/garage", "status"]
+          interval: 5s
+          timeout: 5s
+          retries: 12
+          start_period: 30s
+        restart: unless-stopped
+
+    volumes:
+      app_data:
+      whisper_cache:
+      garage_meta:
+      garage_data:
+
+    configs:
+      garage:
+        content: |
+          metadata_dir = "/var/lib/garage/meta"
+          data_dir = "/var/lib/garage/data"
+          db_engine = "sqlite"
+          replication_factor = 1
+          rpc_bind_addr = "[::]:3901"
+          rpc_public_addr = "127.0.0.1:3901"
+
+          [s3_api]
+          s3_region = "garage"
+          api_bind_addr = "[::]:3900"
+          root_domain = ".s3.garage"
+
+          [admin]
+          api_bind_addr = "[::]:3903"
+    ```
+
+    Or download the repository's file instead:
 
     ```sh
     mkdir skippy && cd skippy
@@ -83,11 +258,31 @@ in `app_data`; only attachments go to Garage.
 3. Start the stack:
 
     ```sh
+    docker compose up -d
+    ```
+
+    With the repository's file:
+
+    ```sh
     docker compose -f docker-compose.all.yml up -d server whisper tesseract garage
     ```
 
 Garage sets itself up on the first start, including the bucket Skippy stores
 attachments in.
+
+## Voice notes
+
+With Whisper set up, each new recording is transcribed on its own. The note
+shows "Transcribing" until the text arrives.
+
+- To stop this for your own recordings, open Settings, then AI & search, and
+  turn off **Transcribe recordings**. Each person chooses for themselves.
+- To transcribe a recording again, open the note, open its menu, and choose
+  **Transcribe again**. This replaces the transcript.
+- If a transcription fails, the note shows **Retry**.
+
+If Whisper is still starting when Skippy starts, Skippy waits for it and uses
+it once it answers. A recording made before then fails and can be retried.
 
 ## Everyday commands
 
@@ -261,7 +456,7 @@ of the service in your Compose file.
 | `S3_URL` | S3 endpoint. Required with `s3`. | Full uses `http://garage:3900` |
 | `S3_REGION` | S3 region. | `garage` |
 | `S3_BUCKET_PREFIX` | Attachments go in the bucket `<prefix>attachments`. In Full, change `GARAGE_DEFAULT_BUCKET` on the `garage` service to match. | `sticky-notes-` |
-| `WHISPER_URL` | Whisper address. Unset turns transcription off. | Unset; Voice and image text and Full use `http://whisper:9000` |
+| `WHISPER_URL` | Whisper address. Unset turns transcription off. Skippy keeps using it even if it is not ready at startup. | Unset; Voice and image text and Full use `http://whisper:9000` |
 | `OCR_URL` | Tesseract address. Unset turns image text off. | Unset; Voice and image text and Full use `http://tesseract:8884` |
 | `UNFURL_ALLOW_PRIVATE` | Allows link previews of hosts on your private network. | Off |
 | `TELEGRAM_API` | Telegram Bot API address. | `https://api.telegram.org` |
@@ -272,3 +467,6 @@ of the service in your Compose file.
 
 The `whisper` service uses the `base` speech model, set by `ASR_MODEL`. A
 larger model such as `small` is more accurate but slower and uses more memory.
+Without a GPU, `large-v3` can take minutes per recording. If you choose a large
+model, raise the health check's `start_period` so the first download finishes
+before Docker gives up.
