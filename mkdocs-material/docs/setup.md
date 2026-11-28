@@ -88,12 +88,6 @@ services:
       ASR_ENGINE: faster_whisper
     volumes:
       - whisper_cache:/root/.cache
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 90s
     restart: unless-stopped
 
   tesseract:
@@ -172,12 +166,6 @@ in `app_data`; only attachments go to Garage.
           ASR_ENGINE: faster_whisper
         volumes:
           - whisper_cache:/root/.cache
-        healthcheck:
-          test: ["CMD", "curl", "-fsS", "http://localhost:9000/docs"]
-          interval: 10s
-          timeout: 5s
-          retries: 10
-          start_period: 90s
         restart: unless-stopped
 
       tesseract:
@@ -467,6 +455,28 @@ of the service in your Compose file.
 
 The `whisper` service uses the `base` speech model, set by `ASR_MODEL`. A
 larger model such as `small` is more accurate but slower and uses more memory.
-Without a GPU, `large-v3` can take minutes per recording. If you choose a large
-model, raise the health check's `start_period` so the first download finishes
-before Docker gives up.
+Without a GPU, `large-v3` can take minutes per recording.
+
+With an NVIDIA GPU and the NVIDIA Container Toolkit installed, use the GPU
+image and give it the GPU:
+
+```yaml
+  whisper:
+    image: onerahmet/openai-whisper-asr-webservice:latest-gpu
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+```
+
+The Whisper image checks its own health and allows five minutes to start.
+The first start downloads the model, which can take longer for a large one.
+To allow more time, add this to the `whisper` service:
+
+```yaml
+    healthcheck:
+      start_period: 20m
+```
