@@ -81,7 +81,11 @@ class _NativeAudioPlayerBar extends StatefulWidget {
 class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
   final AudioPlayer _player = AudioPlayer();
   final List<StreamSubscription<dynamic>> _subs = [];
+
+  /// Asked to play (the button) versus sound actually moving (the cursor):
+  /// just_audio keeps `playing` true while it buffers or seeks.
   bool _playing = false;
+  bool _advancing = false;
   double _position = 0;
   double _duration = 0;
   String? _error;
@@ -117,7 +121,10 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
       _player.playerStateStream.listen((s) {
         if (!mounted) return;
         final done = s.processingState == ProcessingState.completed;
-        setState(() => _playing = s.playing && !done);
+        setState(() {
+          _playing = s.playing && !done;
+          _advancing = _playing && s.processingState == ProcessingState.ready;
+        });
         if (done) {
           _player.pause();
           _player.seek(Duration.zero);
@@ -166,7 +173,6 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
 
   void _seek(double seconds) {
     _player.seek(Duration(milliseconds: (seconds * 1000).round()));
-    setState(() => _position = seconds);
   }
 
   @override
@@ -200,6 +206,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
     }
     return AudioPlayerView(
       playing: _playing,
+      advancing: _advancing,
       position: _position,
       duration: _duration,
       onToggle: _toggle,

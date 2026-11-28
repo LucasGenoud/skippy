@@ -1,18 +1,37 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 /// A small, touch-friendly playback waveform. It deliberately uses a stable
 /// visual rhythm rather than decoding every recording into PCM just to draw a
 /// preview; the coloured portion always reflects the real playback position.
+///
+/// The player reports its position a few times a second. Between reports the
+/// cursor runs on its own clock, so it sweeps at the frame rate, and only a
+/// report that disagrees by more than [_tolerance] moves it:
+///
+/// ```text
+/// reports  |----10.0----10.2----10.4----|   (late by a frame or two)
+/// cursor   |~~~~~~~~~~~~~~~~~~~~~~~~~~~~|   (smooth, never steps back)
+/// ```
+///
+/// Each frame repaints the bars only; no widget rebuilds while playing.
 class AudioWaveform extends StatefulWidget {
   final double position;
   final double duration;
+
+  /// Whether playback is moving, so the cursor should run between reports.
   final bool playing;
   final Color activeColor;
   final Color inactiveColor;
   final Color cursorColor;
+
+  /// The finger's position while dragging, then null if the drag is dropped.
+  final ValueChanged<double?>? onScrub;
+
+  /// Called once per tap, or once where a drag lets go.
   final ValueChanged<double>? onSeek;
 
   const AudioWaveform({
@@ -23,6 +42,7 @@ class AudioWaveform extends StatefulWidget {
     required this.activeColor,
     required this.inactiveColor,
     required this.cursorColor,
+    this.onScrub,
     this.onSeek,
   });
 
@@ -32,154 +52,197 @@ class AudioWaveform extends StatefulWidget {
 
 class _AudioWaveformState extends State<AudioWaveform>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
-  final Stopwatch _clock = Stopwatch();
-  double _anchorPosition = 0;
+  /// How far a report may stray from the cursor's own clock before it wins.
+  static const _tolerance = 0.3;
+
+  late final Ticker _ticker = createTicker(_tick);
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+
+  /// The cursor's clock: [_anchor] seconds at ticker time [_anchorAt].
+  double _anchor = 0;
+  Duration _anchorAt = Duration.zero;
+  Duration _now = Duration.zero;
+  double? _dragSeconds;
+
+  bool get _running => widget.playing && widget.duration > 0;
+
+  double get _predicted {
+    if (!_running) {
+      return _anchor;
+    }
+    final elapsed = (_now - _anchorAt).inMicroseconds / 1e6;
+    return _anchor + elapsed;
+  }
 
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker((_) {
-      if (widget.playing && mounted) setState(() {});
-    });
-    _syncToPlayer();
-    _setTickerRunning(widget.playing);
+    _anchor = widget.position;
+    _syncTicker();
+    _paint();
   }
 
   @override
   void didUpdateWidget(covariant AudioWaveform oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.position != widget.position ||
+    final restarted =
         oldWidget.playing != widget.playing ||
-        oldWidget.duration != widget.duration) {
-      _syncToPlayer();
+        oldWidget.duration != widget.duration;
+    if (restarted) {
+      _syncTicker();
+      _reanchor();
+    } else if (oldWidget.position != widget.position) {
+      final drift = (widget.position - _predicted).abs();
+      if (!_running || drift > _tolerance) {
+        _reanchor();
+      }
     }
-    _setTickerRunning(widget.playing);
+    _paint();
   }
 
-  void _syncToPlayer() {
-    _anchorPosition = widget.position;
-    _clock
-      ..reset()
-      ..stop();
-    if (widget.playing) _clock.start();
+  void _reanchor() {
+    _anchor = widget.position;
+    _anchorAt = _now;
   }
 
-  void _setTickerRunning(bool playing) {
-    if (playing && !_ticker.isActive) {
+  void _syncTicker() {
+    if (_running && !_ticker.isActive) {
+      _now = Duration.zero;
       _ticker.start();
-    } else if (!playing && _ticker.isActive) {
+    } else if (!_running && _ticker.isActive) {
       _ticker.stop();
     }
   }
 
-  double get _displayPosition {
-    final elapsed = widget.playing ? _clock.elapsedMicroseconds / 1e6 : 0.0;
-    return (_anchorPosition + elapsed).clamp(0.0, widget.duration).toDouble();
+  void _tick(Duration elapsed) {
+    _now = elapsed;
+    _paint();
   }
 
-  void _seekTo(double seconds) {
-    _anchorPosition = seconds.clamp(0.0, widget.duration).toDouble();
-    _clock
-      ..reset()
-      ..stop();
-    if (widget.playing) _clock.start();
-    setState(() {});
-    widget.onSeek!(_anchorPosition);
+  void _paint() {
+    final duration = widget.duration;
+    final seconds = _dragSeconds ?? _predicted;
+    _progress.value = duration > 0
+        ? (seconds / duration).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+  }
+
+  double _secondsAt(Offset local, double width) {
+    final fraction = width > 0 ? (local.dx / width).clamp(0.0, 1.0) : 0.0;
+    return widget.duration * fraction;
+  }
+
+  void _drag(Offset local, double width) {
+    _dragSeconds = _secondsAt(local, width);
+    _paint();
+    widget.onScrub?.call(_dragSeconds);
+  }
+
+  void _endDrag() {
+    final seconds = _dragSeconds;
+    _dragSeconds = null;
+    if (seconds == null) {
+      return;
+    }
+    _anchor = seconds;
+    _anchorAt = _now;
+    _paint();
+    widget.onSeek?.call(seconds);
+  }
+
+  void _cancelDrag() {
+    _dragSeconds = null;
+    _paint();
+    widget.onScrub?.call(null);
   }
 
   @override
   void dispose() {
     _ticker.dispose();
+    _progress.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final enabled = widget.duration > 0 && widget.onSeek != null;
-    final position = _displayPosition;
-    final progress = widget.duration > 0
-        ? (position / widget.duration).clamp(0.0, 1.0).toDouble()
-        : 0.0;
     return LayoutBuilder(
-      builder: (context, constraints) => Semantics(
-        label: 'Audio playback position',
-        value: widget.duration > 0
-            ? '${position.round()} of ${widget.duration.round()} seconds'
-            : 'Audio is loading',
-        button: enabled,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: enabled
-              ? (details) {
-                  if (constraints.maxWidth == 0) return;
-                  final fraction =
-                      (details.localPosition.dx / constraints.maxWidth)
-                          .clamp(0.0, 1.0)
-                          .toDouble();
-                  _seekTo(widget.duration * fraction);
-                }
-              : null,
-          onHorizontalDragUpdate: enabled
-              ? (details) {
-                  if (constraints.maxWidth == 0) return;
-                  final fraction =
-                      (details.localPosition.dx / constraints.maxWidth)
-                          .clamp(0.0, 1.0)
-                          .toDouble();
-                  _seekTo(widget.duration * fraction);
-                }
-              : null,
-          child: SizedBox(
-            height: 34,
-            child: CustomPaint(
-              painter: _AudioWaveformPainter(
-                progress: progress,
-                activeColor: widget.activeColor,
-                inactiveColor: widget.inactiveColor,
-                cursorColor: widget.cursorColor,
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        return Semantics(
+          label: 'Audio playback position',
+          value: widget.duration > 0
+              ? '${widget.position.round()} of ${widget.duration.round()} '
+                    'seconds'
+              : 'Audio is loading',
+          button: enabled,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            // On release, not on touch: a finger that lands here to scroll
+            // the note must not move the playhead.
+            onTapUp: enabled
+                ? (details) {
+                    _dragSeconds = _secondsAt(details.localPosition, width);
+                    _endDrag();
+                  }
+                : null,
+            onHorizontalDragStart: enabled
+                ? (details) => _drag(details.localPosition, width)
+                : null,
+            onHorizontalDragUpdate: enabled
+                ? (details) => _drag(details.localPosition, width)
+                : null,
+            onHorizontalDragEnd: enabled ? (_) => _endDrag() : null,
+            onHorizontalDragCancel: enabled ? _cancelDrag : null,
+            child: RepaintBoundary(
+              child: SizedBox(
+                height: 34,
+                child: CustomPaint(
+                  painter: _AudioWaveformPainter(
+                    progress: _progress,
+                    activeColor: widget.activeColor,
+                    inactiveColor: widget.inactiveColor,
+                    cursorColor: widget.cursorColor,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
 class _AudioWaveformPainter extends CustomPainter {
-  final double progress;
+  final ValueListenable<double> progress;
   final Color activeColor;
   final Color inactiveColor;
   final Color cursorColor;
 
-  const _AudioWaveformPainter({
+  _AudioWaveformPainter({
     required this.progress,
     required this.activeColor,
     required this.inactiveColor,
     required this.cursorColor,
-  });
+  }) : super(repaint: progress);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    _paintBars(canvas, size, inactiveColor);
-    // A moving clip reveals partial bars at the playhead, so it sweeps smoothly
-    // rather than flipping one whole bar at a time.
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, size.width * progress, size.height));
-    _paintBars(canvas, size, activeColor);
-    canvas.restore();
-    final playhead = Offset(size.width * progress, size.height / 2);
-    canvas.drawCircle(playhead, 6, Paint()..color = activeColor);
-    canvas.drawCircle(playhead, 3.5, Paint()..color = cursorColor);
-  }
+  static const _barWidth = 3.0;
+  static const _gap = 2.5;
 
-  void _paintBars(Canvas canvas, Size size, Color color) {
-    const barWidth = 3.0;
-    const gap = 2.5;
-    final count = math.max(1, (size.width / (barWidth + gap)).floor());
+  // The bars depend only on the size, so every frame and every player of
+  // the same width share one path.
+  static Size? _barsSize;
+  static Path? _barsPath;
+
+  static Path _bars(Size size) {
+    if (_barsSize == size && _barsPath != null) {
+      return _barsPath!;
+    }
+    final path = Path();
+    final count = math.max(1, (size.width / (_barWidth + _gap)).floor());
     final center = size.height / 2;
-    final radius = Radius.circular(barWidth / 2);
+    const radius = Radius.circular(_barWidth / 2);
     for (var i = 0; i < count; i++) {
       // Several low-frequency waves make a calm, recognisable audio silhouette
       // at every width without the cost of decoding the recording.
@@ -195,15 +258,31 @@ class _AudioWaveformPainter extends CustomPainter {
                   .clamp(0.0, 1.0);
       final height = 6.0 + shape * (size.height - 8.0);
       final rect = Rect.fromCenter(
-        center: Offset(i * (barWidth + gap) + barWidth / 2, center),
-        width: barWidth,
+        center: Offset(i * (_barWidth + _gap) + _barWidth / 2, center),
+        width: _barWidth,
         height: height,
       );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, radius),
-        Paint()..color = color,
-      );
+      path.addRRect(RRect.fromRectAndRadius(rect, radius));
     }
+    _barsSize = size;
+    _barsPath = path;
+    return path;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bars = _bars(size);
+    final x = size.width * progress.value;
+    canvas.drawPath(bars, Paint()..color = inactiveColor);
+    // A moving clip reveals partial bars at the playhead, so it sweeps smoothly
+    // rather than flipping one whole bar at a time.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(0, 0, x, size.height));
+    canvas.drawPath(bars, Paint()..color = activeColor);
+    canvas.restore();
+    final playhead = Offset(x, size.height / 2);
+    canvas.drawCircle(playhead, 6, Paint()..color = activeColor);
+    canvas.drawCircle(playhead, 3.5, Paint()..color = cursorColor);
   }
 
   @override
