@@ -1,7 +1,7 @@
 name: skippy
 description: "A cross-platform notes app with a Rust backend."
 publish_to: 'none'
-version: 1.38.2+95
+version: 1.38.3+96
 
 environment:
   sdk: ^3.12.0
