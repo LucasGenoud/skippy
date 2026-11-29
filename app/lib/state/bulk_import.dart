@@ -298,6 +298,7 @@ class BulkImporter {
           id: itemIdMap[item.id] = item.id.isEmpty ? _uuid.v4() : item.id,
           text: item.text,
           done: item.done,
+          depth: item.depth,
         ),
     ];
     return Note(
