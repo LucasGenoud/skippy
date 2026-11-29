@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/state/journal.dart';
 import 'package:skippy/state/notes_store.dart';
+import 'package:skippy/state/settings_store.dart';
+import 'package:skippy/theme.dart';
+import 'package:skippy/widgets/journal/journal_view.dart';
 import 'package:skippy/widgets/month_calendar.dart';
 import 'fake_api.dart';
 import 'widget_test.dart' show homeApp;
@@ -231,6 +235,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(back, findsNothing);
     });
+
+    testWidgets('a card\'s selection badge is not clipped by its entry', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: store),
+            ChangeNotifierProvider(
+              create: (_) => SettingsStore(api: store.api),
+            ),
+          ],
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Scaffold(
+              body: JournalView(
+                notes: store.notesInWorkspace('w-default').toList(),
+                selectionMode: true,
+                onSelectionChanged: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final badge = find.byTooltip('Select note').first;
+      final clip = find.ancestor(of: badge, matching: find.byType(ClipRect));
+      expect(
+        tester.getRect(badge).top,
+        greaterThanOrEqualTo(tester.getRect(clip.first).top),
+      );
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     testWidgets('a phone folds the calendar into a month bar', (tester) async {
       tester.view.physicalSize = const Size(400, 860);

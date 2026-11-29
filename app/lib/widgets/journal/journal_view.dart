@@ -611,6 +611,8 @@ class _DayHeader extends StatelessWidget {
       count: trailing == null ? count : null,
       highlighted: offset == 0,
       trailing: trailing,
+      // Each entry opens with the gap itself; see [_Entry].
+      bottomGap: 0,
     );
   }
 }
@@ -702,8 +704,10 @@ class _Entry extends StatelessWidget {
     final time = context.select<SettingsStore, String>(
       (s) => s.formatClock(at),
     );
+    // The gap goes above the card, not below: the card's selection badge
+    // hangs past its top corner, and the entry clips while it grows in.
     return Padding(
-      padding: const EdgeInsets.only(bottom: kSpaceSm),
+      padding: const EdgeInsets.only(top: kSpaceSm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
