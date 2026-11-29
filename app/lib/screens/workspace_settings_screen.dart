@@ -99,6 +99,7 @@ class WorkspaceSettingsScreen extends StatelessWidget {
                   title: Text(c.name, overflow: TextOverflow.ellipsis),
                   subtitle: Text(switch (c.layout) {
                     'board' => 'Board',
+                    'calendar' => 'Calendar',
                     'list' => 'List',
                     _ => 'Masonry',
                   }),
