@@ -1,9 +1,89 @@
+---
+hide:
+  - navigation
+---
+
 # Skippy
 
 Skippy is a self-hosted notes app for the web, iOS, Android, macOS, and
 Windows. It works offline and syncs when a device reconnects.
 
 <a href="https://apps.apple.com/us/app/skippy-notes/id6829535007" target="_blank" rel="noopener"><img src="assets/app-store-badge.svg" alt="Download on the App Store" height="40"></a>
+
+## Tour
+
+These screenshots show the demo workspace. To get one in your own account,
+tick **Fill with demo items** when you create it.
+
+=== "Desktop"
+
+    <div class="carousel">
+      <div class="carousel__track" tabindex="0" role="region" aria-label="Desktop screenshots">
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-notes.webp" alt="Your notes at a glance" loading="lazy"></a>
+          <figcaption><strong>Your notes at a glance</strong>Checklists, Markdown, photos and trackers side by side, with pinned notes, labels and colours.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-note-kinds.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-note-kinds.webp" alt="Every kind of note" loading="lazy"></a>
+          <figcaption><strong>Every kind of note</strong>Drawings, counters and habit streaks, link bookmarks, and reminders that repeat.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-board-dark.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-board-dark.webp" alt="Boards" loading="lazy"></a>
+          <figcaption><strong>Boards</strong>Drag notes between columns. Shown here in dark mode with a blue accent.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-journal.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-journal.webp" alt="A calendar for journaling" loading="lazy"></a>
+          <figcaption><strong>A calendar for journaling</strong>Entries filed by day, a writing streak, and what you wrote on this day in earlier years.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-markdown.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-markdown.webp" alt="Markdown and note links" loading="lazy"></a>
+          <figcaption><strong>Markdown and note links</strong>Type <code>[[</code> to link another note. Each note lists the notes linking to it.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-checklist.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-checklist.webp" alt="Nested checklists" loading="lazy"></a>
+          <figcaption><strong>Nested checklists</strong>Three levels of subtasks, with a reminder on any single item.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-chat.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-chat.webp" alt="Chat with your notes" loading="lazy"></a>
+          <figcaption><strong>Chat with your notes</strong>Answers cite the notes they come from, and the assistant can create a note for you.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-search.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-search.webp" alt="Search by meaning" loading="lazy"></a>
+          <figcaption><strong>Search by meaning</strong>“trip to Portugal” finds the Lisbon notes without sharing a word with them.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-reminders.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-reminders.webp" alt="Reminders" loading="lazy"></a>
+          <figcaption><strong>Reminders</strong>Everything that is due, by day, beside a month calendar.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/desktop-history.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-history.webp" alt="Version history" loading="lazy"></a>
+          <figcaption><strong>Version history</strong>Every earlier copy of a note, ready to restore.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+=== "Phone"
+
+    <div class="carousel carousel--phone">
+      <div class="carousel__track" tabindex="0" role="region" aria-label="Phone screenshots">
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/phone-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-notes.webp" alt="Notes" loading="lazy"></a>
+          <figcaption><strong>Notes</strong>The same notes, laid out for a phone.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/phone-checklist.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-checklist.webp" alt="Checklists" loading="lazy"></a>
+          <figcaption><strong>Checklists</strong>Drag to reorder or nest, and set a reminder per item.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/phone-board.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-board.webp" alt="Boards" loading="lazy"></a>
+          <figcaption><strong>Boards</strong>One column at a time; tap a column name to jump to it.</figcaption>
+        </figure>
+        <figure class="carousel__slide">
+          <a href="assets/screenshots/phone-chat.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-chat.webp" alt="Chat" loading="lazy"></a>
+          <figcaption><strong>Chat</strong>Ask about your notes from anywhere.</figcaption>
+        </figure>
+      </div>
+    </div>
 
 ## Features
 
@@ -24,22 +104,6 @@ Windows. It works offline and syncs when a device reconnects.
   workspace uses it. See [AI in a workspace](setup.md#ai-in-a-workspace).
 - An MCP server for AI assistants such as Claude. See
   [Connect an AI assistant](setup.md#connect-an-ai-assistant).
-
-## Screenshots
-
-<div class="grid cards" markdown>
-
-- <a href="assets/screenshots/skippy-desktop-masonry.png" target="_blank" rel="noopener"><img src="assets/screenshots/skippy-desktop-masonry.png" alt="Desktop masonry notes" loading="lazy"></a>
-
-- <a href="assets/screenshots/skippy-desktop-board-features.png" target="_blank" rel="noopener"><img src="assets/screenshots/skippy-desktop-board-features.png" alt="Desktop board" loading="lazy"></a>
-
-- <a href="assets/screenshots/skippy-desktop-editor.png" target="_blank" rel="noopener"><img src="assets/screenshots/skippy-desktop-editor.png" alt="Desktop note editor" loading="lazy"></a>
-
-- <a href="assets/screenshots/skippy-mobile-overview.png" target="_blank" rel="noopener"><img src="assets/screenshots/skippy-mobile-overview.png" alt="Mobile board" loading="lazy"></a>
-
-- <a href="assets/screenshots/skippy-mobile-editor.png" target="_blank" rel="noopener"><img src="assets/screenshots/skippy-mobile-editor.png" alt="Mobile note editor" loading="lazy"></a>
-
-</div>
 
 !!! note "Mobile availability"
 
