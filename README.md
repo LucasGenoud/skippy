@@ -105,25 +105,25 @@ For Skippy alone, or with Garage for S3-compatible attachment storage, see
 
 ## Configuration
 
-The defaults work for a local deployment. The Compose files read these
-variables from `.env`:
+The defaults work for a local deployment. Everything else is an environment
+variable on the `server` service; the repository's Compose files read most of
+them from `.env`. Leave one unset to keep its feature off.
 
-| Variable | Purpose |
-| --- | --- |
-| `PUBLIC_URL` | Public browser URL and password-reset link base |
-| `EMBED_URL` / `EMBED_MODEL` / `EMBED_API_KEY` | Optional OpenAI-compatible embeddings for semantic search |
-| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | Optional server-managed AI provider |
-| `LLM_LABELING` / `LLM_CHAT` / `LLM_WRITING` | Pin an AI feature on or off in every workspace |
-| `SMTP_HOST` / `SMTP_USERNAME` / `SMTP_PASSWORD` | Optional email reminders and password reset |
-| `OCR_LANGUAGES` | Tesseract languages in the simple and all stacks |
-| `S3_ACCESS_KEY` / `S3_SECRET_KEY` / `GARAGE_*` | Garage keys, required by `docker-compose.all.yml` |
+| Category | Variables | Sets up |
+| --- | --- | --- |
+| Address and sign-in | `PUBLIC_URL`, `PASSWORD_LOGIN`, `OIDC_*` | Public address, password sign-in, single sign-on |
+| AI provider | `LLM_*` | One provider for every user; labeling, chat, and writing switches |
+| Semantic search | `EMBED_*` | OpenAI-compatible embeddings |
+| Email | `SMTP_*` | Email reminders, password reset |
+| Voice notes | `WHISPER_URL` | Transcription |
+| Image text | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
+| Attachment storage | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Disk or S3 |
+| Private network | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |
+| Server | `ADDR`, `DB`, `WEB` | Paths and listen address |
 
-`ADDR`, `DB`, `UPLOADS`, `STORAGE`, `WHISPER_URL`, `OCR_URL`, and `S3_URL` are
-set in the Compose files, not read from `.env`. Unset optional variables to
-keep those features disabled. Secret values stay in
-the server environment and are never returned to the client. See
-[Set up Skippy](mkdocs-material/docs/setup.md) for the complete Compose and
-environment-variable reference.
+Secret values stay in the server environment and are never returned to the
+client. See [Environment variables](mkdocs-material/docs/setup.md#environment-variables)
+for every variable, its default, and whether `.env` sets it.
 
 ## Mobile installation
 

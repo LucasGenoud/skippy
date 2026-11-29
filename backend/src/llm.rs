@@ -73,15 +73,29 @@ pub trait Llm: Send + Sync {
 }
 
 /// Talks to an OpenAI-compatible `POST {base}/chat/completions`.
-pub struct OpenAiCompatLlm;
-
-impl Default for OpenAiCompatLlm {
-    fn default() -> Self {
-        Self
-    }
+#[derive(Default)]
+pub struct OpenAiCompatLlm {
+    /// The operator's `LLM_BASE_URL`, if pinned. No user chose it, so it may
+    /// be on the private network without `ALLOW_PRIVATE_USER_ENDPOINTS`.
+    operator_base_url: Option<String>,
 }
 
 impl OpenAiCompatLlm {
+    pub fn new(managed: &crate::config::ManagedSettings) -> Self {
+        Self {
+            operator_base_url: managed.text("llm_base_url").map(trim_base_url),
+        }
+    }
+
+    /// A user's endpoint may be private only with the opt-in; the operator's
+    /// own always may.
+    fn allow_private(&self, cfg: &LlmConfig) -> bool {
+        if crate::outbound::allow_private_user_endpoints() {
+            return true;
+        }
+        self.operator_base_url.as_deref() == Some(trim_base_url(&cfg.base_url).as_str())
+    }
+
     async fn request(
         &self,
         cfg: &LlmConfig,
@@ -89,11 +103,7 @@ impl OpenAiCompatLlm {
         stream: bool,
     ) -> anyhow::Result<reqwest::RequestBuilder> {
         let url = format!("{}/chat/completions", cfg.base_url.trim_end_matches('/'));
-        let target = crate::outbound::resolve_http_url(
-            &url,
-            crate::outbound::allow_private_user_endpoints(),
-        )
-        .await?;
+        let target = crate::outbound::resolve_http_url(&url, self.allow_private(cfg)).await?;
         // A fresh, DNS-pinned client prevents rebinding between validation and
         // connect. There is no global timeout because streaming chats can be
         // long-lived; callers bound non-streaming or idle time separately.
@@ -111,6 +121,11 @@ impl OpenAiCompatLlm {
         }
         Ok(req)
     }
+}
+
+/// `http://x/v1/` and `http://x/v1` name the same endpoint.
+fn trim_base_url(url: &str) -> String {
+    url.trim().trim_end_matches('/').to_string()
 }
 
 /// Turn a non-2xx response into an error carrying a truncated body (and never
@@ -236,6 +251,89 @@ pub fn drain_sse_deltas(buf: &mut String) -> (Vec<String>, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::ManagedSettings;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// Whether `request` holds its headers and the body they announce.
+    fn request_complete(request: &[u8]) -> bool {
+        let text = String::from_utf8_lossy(request);
+        let Some((head, body)) = text.split_once("\r\n\r\n") else {
+            return false;
+        };
+        let length = head
+            .lines()
+            .filter_map(|line| line.split_once(':'))
+            .find(|(name, _)| name.eq_ignore_ascii_case("content-length"))
+            .and_then(|(_, value)| value.trim().parse::<usize>().ok())
+            .unwrap_or(0);
+        body.len() >= length
+    }
+
+    /// A one-request completion API on loopback, a private address.
+    async fn fake_completion_api() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}/v1", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut chunk = [0u8; 4096];
+            while !request_complete(&request) {
+                let read = socket.read(&mut chunk).await.unwrap();
+                if read == 0 {
+                    return;
+                }
+                request.extend_from_slice(&chunk[..read]);
+            }
+            let body = r#"{"choices":[{"message":{"content":"OK"}}]}"#;
+            let reply = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n\
+                 content-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(reply.as_bytes()).await.unwrap();
+        });
+        base
+    }
+
+    fn config(base_url: &str) -> LlmConfig {
+        LlmConfig {
+            base_url: base_url.to_string(),
+            api_key: String::new(),
+            model: "m".to_string(),
+        }
+    }
+
+    #[tokio::test]
+    async fn reaches_the_operators_private_endpoint() {
+        let base = fake_completion_api().await;
+        let managed =
+            ManagedSettings::from_lookup(|key| (key == "LLM_BASE_URL").then(|| base.clone()));
+
+        let reply = OpenAiCompatLlm::new(&managed)
+            .complete(&config(&base), vec![ChatMessage::user("hi")])
+            .await
+            .expect("the operator chose this endpoint");
+        assert_eq!(reply, "OK");
+    }
+
+    #[tokio::test]
+    async fn refuses_a_users_private_endpoint() {
+        let managed = ManagedSettings::from_lookup(|key| {
+            (key == "LLM_BASE_URL").then(|| "https://api.example.test/v1".to_string())
+        });
+
+        let error = OpenAiCompatLlm::new(&managed)
+            .complete(
+                &config("http://127.0.0.1:9/v1"),
+                vec![ChatMessage::user("hi")],
+            )
+            .await
+            .expect_err("a private address the operator did not choose");
+        assert!(
+            format!("{error:#}").contains("private service endpoints"),
+            "{error:#}"
+        );
+    }
 
     fn delta_line(text: &str) -> String {
         format!(

@@ -4,6 +4,7 @@ use std::sync::Arc;
 use axum::{Router, http::HeaderValue, middleware, response::Response};
 use sticky_notes_server::config::ManagedSettings;
 use sticky_notes_server::files::{DiskStore, FileStore, S3Config, S3Store};
+use sticky_notes_server::llm::OpenAiCompatLlm;
 use sticky_notes_server::ocr::{ImageOcr, TesseractService};
 use sticky_notes_server::search::{
     ApiEmbedder, EmbedConfig, SearchService, SqliteVectorIndex, TextEmbedder, index_signature,
@@ -11,7 +12,7 @@ use sticky_notes_server::search::{
 use sticky_notes_server::store::sqlite::SqliteRepository;
 use sticky_notes_server::transcribe::{Transcriber, WhisperService};
 use sticky_notes_server::{
-    AppState, build_app_with_cors_origin, cors_origin_from_public_url, handlers,
+    AppState, build_app_with_cors_origin, cors_origin_from_public_url, handlers, notify,
 };
 use tower_http::services::{ServeDir, ServeFile};
 
@@ -264,9 +265,13 @@ async fn main() -> anyhow::Result<()> {
     let repo = Arc::new(SqliteRepository::connect(&db_path).await?);
     let file_secret = load_file_secret(repo.as_ref()).await?;
     let files = init_file_store(&uploads)?;
+    let managed = ManagedSettings::from_env();
     let mut state = AppState::new(repo, files)
         .with_file_secret(file_secret)
-        .with_managed(ManagedSettings::from_env())
+        // The operator's own AI and mail addresses may be private.
+        .with_llm(Arc::new(OpenAiCompatLlm::new(&managed)))
+        .with_notifiers(notify::default_connectors(&managed))
+        .with_managed(managed)
         // The password reset email is the one place the server writes a link
         // to itself, so it needs to be told where it answers.
         .with_public_url(&std::env::var("PUBLIC_URL").unwrap_or_default());
