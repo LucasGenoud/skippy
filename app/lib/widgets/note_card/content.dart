@@ -724,16 +724,14 @@ class _CardImageTile extends StatelessWidget {
             child: ColoredBox(
               color: Colors.black.withValues(alpha: _scrimAlpha),
               child: Center(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  child: hidden > 0
-                      ? Text(
-                          '+$hidden',
-                          key: ValueKey(hidden),
-                          style: count,
-                          semanticsLabel: '$hidden more',
-                        )
-                      : const SizedBox.shrink(),
+                // Rolls to "" as the last extra picture goes, while the
+                // scrim fades.
+                child: RollingText(
+                  value: hidden,
+                  label: hidden > 0 ? '+$hidden' : '',
+                  alignment: Alignment.center,
+                  style: count,
+                  semanticsLabel: '$hidden more',
                 ),
               ),
             ),

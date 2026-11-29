@@ -17,6 +17,7 @@ import '../animated_presence.dart';
 import '../animated_reveal.dart';
 import '../empty_state.dart';
 import '../page_header.dart';
+import '../roll_switcher.dart';
 import '../home_top_bar.dart';
 import 'reminder_calendar.dart';
 import 'reminder_editing.dart';
@@ -80,6 +81,9 @@ class _RemindersViewState extends State<RemindersView> {
   _Mode _mode = _Mode.agenda;
   DateTime? _selectedDay;
   bool _showEarlier = false;
+
+  /// Which way the picked day last moved through time, for its roll.
+  RollDirection _roll = RollDirection.up;
   DateTime _now = DateTime.now();
 
   /// Keeps "past" styling and the Today group honest while the view sits open.
@@ -109,9 +113,21 @@ class _RemindersViewState extends State<RemindersView> {
     ];
   }
 
+  /// Picks [day], or none for the agenda, which starts today; the day pane
+  /// rolls up to a later day and down to an earlier one.
+  void _pick(DateTime? day) => setState(() {
+    final today = dayOf(_now);
+    final before = _selectedDay ?? today;
+    final after = day ?? today;
+    _selectedDay = day;
+    if (after == before) {
+      return;
+    }
+    _roll = after.isAfter(before) ? RollDirection.up : RollDirection.down;
+  });
+
   /// A wide calendar's day narrows the agenda; picking it again widens it.
-  void _toggleDay(DateTime day) =>
-      setState(() => _selectedDay = _selectedDay == day ? null : day);
+  void _toggleDay(DateTime day) => _pick(_selectedDay == day ? null : day);
 
   void _moveToDay(ReminderOccurrence reminder, DateTime day) {
     final store = context.read<NotesStore>();
@@ -207,13 +223,14 @@ class _RemindersViewState extends State<RemindersView> {
                 ),
                 const SizedBox(width: 24),
                 Expanded(
-                  child: _Fade(
+                  child: RollSwitcher(
+                    direction: _roll,
                     child: _selectedDay == null
                         ? _agenda(scheduled, places, _Panes.two)
                         : _dayList(
                             scheduled,
                             _selectedDay!,
-                            onClose: () => setState(() => _selectedDay = null),
+                            onClose: () => _pick(null),
                           ),
                   ),
                 ),
@@ -387,16 +404,20 @@ class _RemindersViewState extends State<RemindersView> {
               scheduled: scheduled,
               now: _now,
               selectedDay: day,
-              onDaySelected: (day) => setState(() => _selectedDay = day),
+              onDaySelected: _pick,
               onReminderDropped: _moveToDay,
             ),
           ),
         ),
-        _DaySection(
+        RollSwitcher(
           key: const ValueKey('picked'),
-          day: day,
-          now: _now,
-          scheduled: scheduled,
+          direction: _roll,
+          child: _DaySection(
+            key: ValueKey(day),
+            day: day,
+            now: _now,
+            scheduled: scheduled,
+          ),
         ),
       ],
     );
@@ -730,7 +751,7 @@ class _ScrollingList extends StatelessWidget {
   }
 }
 
-/// Cross-fades between the view's panes (agenda, a picked day, the month).
+/// Cross-fades between the phone's tabs (agenda, calendar).
 class _Fade extends StatelessWidget {
   final Widget child;
 

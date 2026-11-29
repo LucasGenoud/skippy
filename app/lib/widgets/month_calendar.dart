@@ -5,6 +5,7 @@ import '../state/reminder_agenda.dart' show dayOf;
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
+import 'roll_switcher.dart';
 
 /// A calendar week is always drawn as six rows, so paging between months
 /// never changes the calendar's height.
@@ -203,20 +204,11 @@ class _MonthCalendarState extends State<MonthCalendar> {
             children: [
               const SizedBox(width: kSpaceSm),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  switchInCurve: Motion.standard,
-                  switchOutCurve: Motion.standard,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: AlignmentDirectional.centerStart,
-                    children: [...previous, ?current],
-                  ),
-                  child: Text(
-                    '${kMonthNames[month.month - 1]} ${month.year}',
-                    key: ValueKey(month),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                child: RollingText(
+                  value: month,
+                  label: '${kMonthNames[month.month - 1]} ${month.year}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),

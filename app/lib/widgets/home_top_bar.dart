@@ -5,6 +5,7 @@ import 'animated_presence.dart';
 import 'app_logo.dart';
 import 'menu_label.dart';
 import 'pin_icon.dart';
+import 'roll_switcher.dart';
 import 'package:provider/provider.dart';
 
 import '../models/workspace.dart' show AiFeature;
@@ -228,26 +229,12 @@ class HomeTopBar extends StatelessWidget {
           // The view's name rolls as you move between views: the old one
           // slides up and out, the new one up and in from below.
           Expanded(
-            child: AnimatedSwitcher(
-              duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-              layoutBuilder: (current, previous) => Stack(
-                alignment: Alignment.centerLeft,
-                children: [...previous, ?current],
-              ),
-              transitionBuilder: (child, animation) => _TitleRoll(
-                animation: animation,
-                incoming: child.key == ValueKey(title),
-                child: child,
-              ),
-              child: Text(
-                title,
-                key: ValueKey(title),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
+            child: RollingText(
+              label: title,
+              alignment: Alignment.centerLeft,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
               ),
             ),
           ),
@@ -775,50 +762,6 @@ class _SelectionBar extends StatelessWidget {
           ),
           for (final (i, action) in actions.indexed) dropIn(i + 1, action),
         ],
-      ),
-    );
-  }
-}
-
-/// One half of the title's roll. Both halves travel upward, so they never
-/// cross: the switcher plays an outgoing child's animation in reverse, which
-/// is why the direction is chosen per half rather than by the animation.
-///
-///   old  ↑ out, fading early
-///   new  ↑ in from below, fading in late
-class _TitleRoll extends StatelessWidget {
-  final Animation<double> animation;
-  final bool incoming;
-  final Widget child;
-
-  const _TitleRoll({
-    required this.animation,
-    required this.incoming,
-    required this.child,
-  });
-
-  /// How far each half travels, as a share of the title's height.
-  static const double _travel = 0.6;
-
-  @override
-  Widget build(BuildContext context) {
-    final eased = animation.drive(CurveTween(curve: Motion.emphasized));
-    final direction = incoming ? 1.0 : -1.0;
-    return SlideTransition(
-      position: eased.drive(
-        Tween(begin: Offset(0, _travel * direction), end: Offset.zero),
-      ),
-      child: FadeTransition(
-        // The old title is gone by the time the new one is half visible, so
-        // the two never read as one blurred word.
-        opacity: animation.drive(
-          CurveTween(
-            curve: incoming
-                ? const Interval(0.3, 1, curve: Motion.standard)
-                : const Interval(0.4, 1),
-          ),
-        ),
-        child: child,
       ),
     );
   }

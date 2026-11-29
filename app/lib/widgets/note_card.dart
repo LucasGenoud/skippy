@@ -50,6 +50,7 @@ import 'tracker/tracker_card.dart';
 import 'workspace_menu.dart';
 import 'note_markdown.dart';
 import 'note_pattern.dart';
+import 'roll_switcher.dart';
 
 part 'note_card/actions.dart';
 part 'note_card/content.dart';

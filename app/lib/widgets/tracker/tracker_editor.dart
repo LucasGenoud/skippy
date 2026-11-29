@@ -5,6 +5,7 @@ import '../../state/settings_store.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../roll_switcher.dart';
 import '../state_cross_fade.dart';
 
 /// The big counter button and its smaller undo neighbour.
@@ -212,14 +213,12 @@ class _HabitViewState extends State<_HabitView> {
               onPressed: () => _shiftMonth(-1),
             ),
             Expanded(
-              child: StateCrossFade(
-                state: _month,
+              child: RollingText(
+                value: _month,
+                label: labels.formatMonthYear(_month),
                 alignment: Alignment.center,
-                child: Text(
-                  labels.formatMonthYear(_month),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall,
-                ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall,
               ),
             ),
             IconButton(
@@ -411,53 +410,20 @@ class _Stat extends StatelessWidget {
 
 /// A number that rolls to its new value: up when it grows, down when it
 /// shrinks, so a tap reads as counted.
-class AnimatedCount extends StatefulWidget {
+class AnimatedCount extends StatelessWidget {
   final int value;
   final TextStyle? style;
 
   const AnimatedCount({super.key, required this.value, this.style});
 
   @override
-  State<AnimatedCount> createState() => _AnimatedCountState();
-}
-
-class _AnimatedCountState extends State<AnimatedCount> {
-  var _rising = true;
-
-  @override
-  void didUpdateWidget(AnimatedCount old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) {
-      _rising = widget.value > old.value;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final style = (widget.style ?? DefaultTextStyle.of(context).style).copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return ClipRect(
-      child: AnimatedSwitcher(
-        duration: Motion.base,
-        switchInCurve: Motion.emphasized,
-        switchOutCurve: Motion.accelerate,
-        transitionBuilder: (child, animation) {
-          final incoming = child.key == ValueKey(widget.value);
-          final from = (_rising == incoming) ? 0.6 : -0.6;
-          return SlideTransition(
-            position: Tween(
-              begin: Offset(0, from),
-              end: Offset.zero,
-            ).animate(animation),
-            child: FadeTransition(opacity: animation, child: child),
-          );
-        },
-        child: Text(
-          '${widget.value}',
-          key: ValueKey(widget.value),
-          style: style,
-        ),
+    return RollingText(
+      value: value,
+      label: '$value',
+      alignment: Alignment.center,
+      style: (style ?? DefaultTextStyle.of(context).style).copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }

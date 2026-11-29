@@ -6,6 +6,7 @@ import '../theme.dart';
 import '../util/motion.dart';
 import '../util/search_query.dart';
 import 'form_dialog.dart';
+import 'roll_switcher.dart';
 import 'search_query_controller.dart';
 
 /// What the sheet asked the search box to do once it closes. Filter toggling
@@ -306,17 +307,12 @@ class _FilterCycleChip extends StatelessWidget {
           duration: duration,
           curve: Motion.standard,
           alignment: Alignment.centerLeft,
-          child: AnimatedSwitcher(
-            duration: duration,
-            switchInCurve: Motion.standard,
-            switchOutCurve: Motion.standard,
-            child: Text(
-              shown,
-              key: ValueKey(shown),
-              // Read out as words: a screen reader saying "hasnot colon link"
-              // explains nothing.
-              semanticsLabel: excluding ? 'Excluding $token' : token,
-            ),
+          // Each tap moves the chip on through its cycle, so it rolls up.
+          child: RollingText(
+            label: shown,
+            // Read out as words: a screen reader saying "hasnot colon link"
+            // explains nothing.
+            semanticsLabel: excluding ? 'Excluding $token' : token,
           ),
         ),
         labelStyle: theme.textTheme.bodySmall,

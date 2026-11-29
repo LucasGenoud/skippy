@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
-import '../util/motion.dart';
+import 'roll_switcher.dart';
 
 /// The title block a destination opens with: Reminders, Archive, Trash.
 ///
@@ -18,14 +18,18 @@ class PageHeader extends StatelessWidget {
   /// keeps only its subtitle and [trailing].
   final String? title;
 
-  /// One quiet line under the title. Cross-fades when it changes.
+  /// One quiet line under the title. Rolls when it changes.
   final String? subtitle;
+
+  /// Which way [subtitle] rolls: down where the page went back in time.
+  final RollDirection subtitleRoll;
   final Widget? trailing;
 
   const PageHeader({
     super.key,
     required this.title,
     this.subtitle,
+    this.subtitleRoll = RollDirection.up,
     this.trailing,
   });
 
@@ -46,20 +50,11 @@ class PageHeader extends StatelessWidget {
                   Text(title, style: theme.textTheme.headlineSmall),
                 if (subtitle != null) ...[
                   if (title != null) const SizedBox(height: kSpaceLineGap),
-                  AnimatedSwitcher(
-                    duration: Motion.fast,
-                    switchInCurve: Motion.standard,
-                    switchOutCurve: Motion.standard,
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: AlignmentDirectional.centerStart,
-                      children: [...previous, ?current],
-                    ),
-                    child: Text(
-                      subtitle,
-                      key: ValueKey(subtitle),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                  RollingText(
+                    label: subtitle,
+                    direction: subtitleRoll,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

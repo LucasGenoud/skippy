@@ -4245,7 +4245,7 @@ void main() {
         find.descendant(
           of: find.byType(HomeTopBar),
           matching: find.byWidgetPredicate(
-            (w) => w is Text && w.key is ValueKey<String>,
+            (w) => w is Text && w.key is ValueKey,
           ),
         ),
       );

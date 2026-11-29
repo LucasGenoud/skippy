@@ -20,6 +20,7 @@ import '../month_calendar.dart';
 import '../note_card.dart';
 import '../note_zoom.dart';
 import '../page_header.dart';
+import '../roll_switcher.dart';
 import '../reminders/reminder_tiles.dart'
     show ReminderGroup, ReminderGroupHeader;
 
@@ -105,6 +106,9 @@ class _JournalViewState extends State<JournalView> {
   /// Whether a phone shows the month over the timeline.
   bool _calendarOpen = false;
 
+  /// Which way the timeline last moved through time, for its roll.
+  RollDirection _roll = RollDirection.up;
+
   /// Moves "Today" along at midnight while the view sits open.
   Timer? _midnight;
 
@@ -134,12 +138,26 @@ class _JournalViewState extends State<JournalView> {
     });
   }
 
-  void _toggleDay(DateTime day) => setState(() {
+  /// The moment the timeline shows: the picked day, else the month's start.
+  DateTime get _focus => _selectedDay ?? _month;
+
+  /// Rolls up when [change] moves the timeline later, down when earlier.
+  void _moveFocus(VoidCallback change) => setState(() {
+    final before = _focus;
+    change();
+    final after = _focus;
+    if (after == before) {
+      return;
+    }
+    _roll = after.isAfter(before) ? RollDirection.up : RollDirection.down;
+  });
+
+  void _toggleDay(DateTime day) => _moveFocus(() {
     _selectedDay = _selectedDay == day ? null : day;
     _month = _monthOf(day);
   });
 
-  void _showMonth(DateTime month) => setState(() {
+  void _showMonth(DateTime month) => _moveFocus(() {
     _month = _monthOf(month);
     final selected = _selectedDay;
     if (selected != null && _monthOf(selected) != _month) {
@@ -187,6 +205,7 @@ class _JournalViewState extends State<JournalView> {
     child: PageHeader(
       title: null,
       subtitle: _summary(),
+      subtitleRoll: _roll,
       trailing: _BasisToggle(
         by: _by,
         onChanged: (by) => setState(() => _by = by),
@@ -244,7 +263,8 @@ class _JournalViewState extends State<JournalView> {
                 ),
                 const SizedBox(width: 24),
                 Expanded(
-                  child: _Fade(
+                  child: RollSwitcher(
+                    direction: _roll,
                     child: _ScrollingList(
                       key: ValueKey((_month, _selectedDay, _by)),
                       panes: _Panes.two,
@@ -298,7 +318,8 @@ class _JournalViewState extends State<JournalView> {
                 duration: Motion.reduced(context) ? Duration.zero : Motion.base,
                 curve: Motion.emphasized,
                 alignment: Alignment.topCenter,
-                child: _Fade(
+                child: RollSwitcher(
+                  direction: _roll,
                   child: AnimatedPresence(
                     key: ValueKey((_month, _selectedDay, _by)),
                     layout: (children) => Column(
@@ -505,22 +526,12 @@ class _MonthBar extends StatelessWidget {
                   child: Row(
                     children: [
                       Flexible(
-                        child: AnimatedSwitcher(
-                          duration: Motion.fast,
-                          switchInCurve: Motion.standard,
-                          switchOutCurve: Motion.standard,
-                          layoutBuilder: (current, previous) => Stack(
-                            alignment: AlignmentDirectional.centerStart,
-                            children: [...previous, ?current],
-                          ),
-                          child: Text(
-                            '${kMonthNames[month.month - 1]} ${month.year}',
-                            key: ValueKey(month),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+                        child: RollingText(
+                          value: month,
+                          label:
+                              '${kMonthNames[month.month - 1]} ${month.year}',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -960,23 +971,4 @@ class _ScrollingList extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Cross-fades between months, days and date bases.
-class _Fade extends StatelessWidget {
-  final Widget child;
-
-  const _Fade({required this.child});
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-    switchInCurve: Motion.standard,
-    switchOutCurve: Motion.standard,
-    layoutBuilder: (current, previous) => Stack(
-      alignment: Alignment.topCenter,
-      children: [...previous, ?current],
-    ),
-    child: child,
-  );
 }
