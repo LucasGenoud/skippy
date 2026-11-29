@@ -989,7 +989,7 @@ class NotesStore extends ChangeNotifier {
 
   Future<void> _writeSnapshot() async {
     try {
-      await cache.write(_cacheKey, _toCacheDoc().toJson());
+      await cache.writeEncoded(_cacheKey, _toCacheDoc().encode());
       if (cacheFailure != null) {
         cacheFailure = null;
         if (!_disposed) super.notifyListeners();

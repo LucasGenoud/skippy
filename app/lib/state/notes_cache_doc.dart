@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../models/note.dart';
 import '../models/workspace.dart';
 import 'note_collection.dart';
@@ -50,6 +52,10 @@ class NotesCacheDoc {
     // never file bytes. Uploaded media stays on the server and is fetched by
     // URL on demand, so the cache stays small regardless of attachment size.
     'notes': [for (final n in notes) n.toJson()],
+    ..._withoutNotes(),
+  };
+
+  Map<String, dynamic> _withoutNotes() => {
     'labels': [for (final l in labels) l.toJson()],
     'stages': [for (final s in stages) s.toJson()],
     'workspaces': [for (final w in workspaces) w.toJson()],
@@ -58,6 +64,31 @@ class NotesCacheDoc {
     'sync_issues': [for (final issue in syncIssues) issue.toJson()],
     'server_updated_at': serverUpdatedAt,
   };
+
+  /// [toJson] as JSON text, re-encoding only notes it has not encoded
+  /// before. Notes are immutable, so an edit is a new instance: saving after
+  /// a keystroke encodes the one note typed in, not the whole notebook.
+  String encode() {
+    final out = StringBuffer('{"notes":[');
+    var first = true;
+    for (final note in notes) {
+      if (!first) {
+        out.write(',');
+      }
+      first = false;
+      out.write(_encodedNotes[note] ??= jsonEncode(note.toJson()));
+    }
+    out.write(']');
+
+    // Everything else is small or mutated in place (checklist history), so
+    // it is encoded as is.
+    // Never empty, so it always opens with the brace this replaces by a comma.
+    out.write(',${jsonEncode(_withoutNotes()).substring(1)}');
+    return out.toString();
+  }
+
+  /// A note's JSON, kept for as long as the note instance lives.
+  static final _encodedNotes = Expando<String>('encoded note');
 
   static List<T> _list<T>(
     Object? json,
