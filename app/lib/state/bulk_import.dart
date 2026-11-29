@@ -67,11 +67,7 @@ class BulkImporter {
     var completed = 0;
     void step() => onProgress?.call(++completed, totalSteps);
 
-    var restoredNotes = 0;
-    var restoredAttachments = 0;
-    var restoredLabels = 0;
-    var restoredStages = 0;
-    var restoredWorkspaces = 0;
+    final tally = _Tally();
 
     try {
       // Clear individually owned notes first, including those in the default
@@ -127,88 +123,25 @@ class BulkImporter {
             backupWorkspace.name,
           );
           targetWorkspaceId = created.id;
-          restoredWorkspaces++;
+          tally.workspaces++;
           step();
         }
-        await _restoreSettings(backupWorkspace, targetWorkspaceId);
-
-        final collectionMap = await _restoreCollections(
+        await _fillWorkspace(
           backupWorkspace,
           targetWorkspaceId,
+          restoredIds,
+          tally,
+          step,
         );
-        for (final view in backupWorkspace.savedViews) {
-          await _api.putSavedView(targetWorkspaceId, view);
-        }
-
-        final labelMap = <String, String>{};
-        for (final backupLabel in backupWorkspace.labels) {
-          final id = _uuid.v4();
-          await _api.createLabel(
-            id,
-            backupLabel.name,
-            workspaceId: targetWorkspaceId,
-            color: backupLabel.color,
-            icon: backupLabel.icon,
-            position: backupLabel.position,
-          );
-          labelMap[backupLabel.id] = id;
-          restoredLabels++;
-          step();
-        }
-
-        final stageMap = <String, String>{};
-        for (final backupStage in backupWorkspace.stages) {
-          final id = _uuid.v4();
-          await _api.createStage(
-            id,
-            backupStage.name,
-            collectionId:
-                collectionMap[backupStage.collectionId] ??
-                collectionMap.values.first,
-            workspaceId: targetWorkspaceId,
-            color: backupStage.color,
-            position: backupStage.position,
-          );
-          stageMap[backupStage.id] = id;
-          restoredStages++;
-          step();
-        }
-
-        for (final backupNote in backupWorkspace.notes) {
-          final note = _restoredNote(
-            backupNote,
-            id: restoredIds[backupNote.id]!,
-            workspaceId: targetWorkspaceId,
-            collectionId:
-                collectionMap[backupNote.collectionId] ??
-                collectionMap.values.first,
-            noteIds: restoredIds,
-            labelIds: labelMap,
-            stageIds: stageMap,
-          );
-          await _api.createNote(note, preserveTimestamps: true);
-          restoredNotes++;
-          step();
-          for (final attachment in backupNote.attachments) {
-            await _api.uploadAttachment(
-              note.id,
-              attachment.bytes,
-              attachment.mime,
-              attachment.filename,
-            );
-            restoredAttachments++;
-            step();
-          }
-        }
       }
 
       return BackupRestoreResult(
         workspaces:
-            restoredWorkspaces + (selected.any((w) => w.isDefault) ? 1 : 0),
-        notes: restoredNotes,
-        attachments: restoredAttachments,
-        labels: restoredLabels,
-        stages: restoredStages,
+            tally.workspaces + (selected.any((w) => w.isDefault) ? 1 : 0),
+        notes: tally.notes,
+        attachments: tally.attachments,
+        labels: tally.labels,
+        stages: tally.stages,
       );
     } catch (error) {
       final message = error is ApiException
@@ -218,8 +151,104 @@ class BulkImporter {
           : 'Restore could not be completed';
       throw BackupRestoreException(
         '$message. Some owned workspace data may already have been replaced',
-        restoredNotes: restoredNotes,
+        restoredNotes: tally.notes,
       );
+    }
+  }
+
+  /// Create [workspace] as a new workspace beside the account's others,
+  /// replacing nothing. Returns its id.
+  Future<String> addWorkspace(BackupWorkspace workspace) async {
+    final created = await _api.createWorkspace(_uuid.v4(), workspace.name);
+    await _fillWorkspace(
+      workspace,
+      created.id,
+      {for (final note in workspace.notes) note.id: _uuid.v4()},
+      _Tally(),
+      () {},
+    );
+    return created.id;
+  }
+
+  /// Recreate [backupWorkspace]'s collections, views, labels, stages and
+  /// notes in [targetWorkspaceId]. [noteIds] maps each backup note id to its
+  /// new one.
+  Future<void> _fillWorkspace(
+    BackupWorkspace backupWorkspace,
+    String targetWorkspaceId,
+    Map<String, String> noteIds,
+    _Tally tally,
+    void Function() step,
+  ) async {
+    await _restoreSettings(backupWorkspace, targetWorkspaceId);
+
+    final collectionMap = await _restoreCollections(
+      backupWorkspace,
+      targetWorkspaceId,
+    );
+    for (final view in backupWorkspace.savedViews) {
+      await _api.putSavedView(targetWorkspaceId, view);
+    }
+
+    final labelMap = <String, String>{};
+    for (final backupLabel in backupWorkspace.labels) {
+      final id = _uuid.v4();
+      await _api.createLabel(
+        id,
+        backupLabel.name,
+        workspaceId: targetWorkspaceId,
+        color: backupLabel.color,
+        icon: backupLabel.icon,
+        position: backupLabel.position,
+      );
+      labelMap[backupLabel.id] = id;
+      tally.labels++;
+      step();
+    }
+
+    final stageMap = <String, String>{};
+    for (final backupStage in backupWorkspace.stages) {
+      final id = _uuid.v4();
+      await _api.createStage(
+        id,
+        backupStage.name,
+        collectionId:
+            collectionMap[backupStage.collectionId] ??
+            collectionMap.values.first,
+        workspaceId: targetWorkspaceId,
+        color: backupStage.color,
+        position: backupStage.position,
+      );
+      stageMap[backupStage.id] = id;
+      tally.stages++;
+      step();
+    }
+
+    for (final backupNote in backupWorkspace.notes) {
+      final note = _restoredNote(
+        backupNote,
+        id: noteIds[backupNote.id]!,
+        workspaceId: targetWorkspaceId,
+        collectionId:
+            collectionMap[backupNote.collectionId] ??
+            collectionMap.values.first,
+        noteIds: noteIds,
+        labelIds: labelMap,
+        stageIds: stageMap,
+      );
+      await _api.createNote(note, preserveTimestamps: true);
+      tally.notes++;
+      step();
+      for (final attachment in backupNote.attachments) {
+        await _api.uploadAttachment(
+          note.id,
+          attachment.bytes,
+          attachment.mime,
+          attachment.filename,
+        );
+        tally.attachments++;
+        step();
+      }
     }
   }
 
@@ -436,4 +465,13 @@ class BulkImporter {
       throw BackupRestoreException(message, restoredNotes: importedNotes);
     }
   }
+}
+
+/// What a restore has written so far, for its result and its error.
+class _Tally {
+  var workspaces = 0;
+  var notes = 0;
+  var attachments = 0;
+  var labels = 0;
+  var stages = 0;
 }

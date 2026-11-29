@@ -15,6 +15,7 @@ import '../util/keep_import.dart';
 import 'bulk_import.dart';
 import 'checklist_suggestions.dart';
 import 'checklist_tree.dart';
+import 'demo_workspace.dart';
 import 'local_cache.dart';
 import 'note_collection.dart';
 import 'note_conversion.dart';
@@ -70,6 +71,9 @@ class NotesStore extends ChangeNotifier {
 
   /// A just-created account gets the starter notes after its first load.
   final AccountOrigin accountOrigin;
+
+  /// Whether that account also asked for the demo workspace.
+  final StarterContent starterContent;
 
   /// Invoked when whatever else the account keeps on the server may have
   /// moved: a push event on the socket, and the outage recovery where such an
@@ -208,6 +212,7 @@ class NotesStore extends ChangeNotifier {
     this.cacheNamespace = '',
     this.migrateLegacyCache = false,
     this.accountOrigin = AccountOrigin.existing,
+    this.starterContent = StarterContent.welcome,
     this.onRemoteChange,
     this.offlineGrace = _defaultOfflineGrace,
   }) : cache = cache ?? MemoryLocalCache() {
@@ -806,6 +811,28 @@ class NotesStore extends ChangeNotifier {
       title: kStarterWelcomeTitle,
       content: starterWelcomeBody(checklistId: checklist.id, guideId: guide.id),
     );
+
+    if (starterContent == StarterContent.demo) {
+      unawaited(_addDemoWorkspace());
+    }
+  }
+
+  /// Creates the demo workspace and opens it. The account works without it,
+  /// so a failure only leaves it out.
+  Future<void> _addDemoWorkspace() async {
+    try {
+      final photos = await loadDemoPhotos();
+      final demo = demoWorkspace(DateTime.now(), photos: photos);
+      final id = await _bulkWrite(
+        'Connect to the server to add the demo',
+        () => BulkImporter(api, currentUserId).addWorkspace(demo),
+      );
+      if (!_disposed) {
+        setActiveWorkspace(id);
+      }
+    } catch (_) {
+      return;
+    }
   }
 
   /// A user-triggered re-pull (pull-to-refresh). Unlike [load] it

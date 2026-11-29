@@ -4,6 +4,10 @@ import 'note_links.dart';
 /// Whether the signed-in account existed before this session.
 enum AccountOrigin { existing, justCreated }
 
+/// Whether a just-created account gets only the starter notes, or also a
+/// workspace filled with examples of every feature.
+enum StarterContent { welcome, demo }
+
 const kStarterWelcomeTitle = 'Welcome to Skippy';
 const kStarterChecklistTitle = 'Try a checklist';
 const kStarterGuideTitle = 'Ways to organize';

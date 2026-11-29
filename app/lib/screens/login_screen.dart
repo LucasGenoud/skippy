@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
 import '../state/auth_store.dart';
+import '../state/starter_notes.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
 import '../widgets/screen_width.dart';
@@ -40,6 +41,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _confirmFocus = FocusNode();
   bool _creating = false;
   bool _obscure = true;
+
+  /// Whether a new account also gets the demo workspace.
+  StarterContent _starter = StarterContent.welcome;
 
   /// Local validation errors for the empty-field checks and the confirm field.
   /// Shown inline so pressing the button always gives feedback rather than
@@ -163,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // Let the platform password manager offer to save these credentials.
     TextInput.finishAutofillContext();
     if (_creating) {
-      await auth.registerAccount(name, email, password);
+      await auth.registerAccount(name, email, password, starter: _starter);
     } else {
       await auth.signIn(email, password);
     }
@@ -415,6 +419,48 @@ class _LoginScreenState extends State<LoginScreen> {
                                         textInputAction: TextInputAction.done,
                                         errorText: _confirmError,
                                         onSubmitted: (_) => _submit(),
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            // Demo workspace, only when creating an account.
+                            AnimatedSize(
+                              duration: Motion.base,
+                              curve: Motion.emphasized,
+                              alignment: Alignment.topCenter,
+                              child: creating
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: kSpaceMd,
+                                      ),
+                                      // The card is painted, so the tile's ink needs its own Material.
+                                      child: Material(
+                                        type: MaterialType.transparency,
+                                        child: CheckboxListTile(
+                                          // Keeps the checkbox's hover ring
+                                          // off the tile's edge.
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: kSpaceXs,
+                                              ),
+                                          shape: kRoundedShape,
+                                          controlAffinity:
+                                              ListTileControlAffinity.leading,
+                                          value:
+                                              _starter == StarterContent.demo,
+                                          onChanged: (on) => setState(
+                                            () => _starter = on == true
+                                                ? StarterContent.demo
+                                                : StarterContent.welcome,
+                                          ),
+                                          title: const Text(
+                                            'Fill with demo items',
+                                          ),
+                                          subtitle: const Text(
+                                            'Adds a Demo workspace with '
+                                            'examples of every feature',
+                                          ),
+                                        ),
                                       ),
                                     )
                                   : const SizedBox.shrink(),

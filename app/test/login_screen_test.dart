@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skippy/api/api_client.dart';
 import 'package:skippy/screens/login_screen.dart';
 import 'package:skippy/state/auth_store.dart';
+import 'package:skippy/state/starter_notes.dart';
 import 'package:skippy/theme.dart';
 import 'package:skippy/widgets/login_field.dart';
 
@@ -165,6 +166,51 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("Passwords don't match"), findsOneWidget);
+  });
+
+  testWidgets('the demo box is offered only when creating an account', (
+    tester,
+  ) async {
+    final server = MockClient((request) async {
+      if (request.url.path.endsWith('/auth/register')) {
+        return http.Response(
+          jsonEncode({
+            'token': 'tok',
+            'user': {'id': 'u-me', 'name': 'Alice', 'email': 'a@example.test'},
+          }),
+          200,
+        );
+      }
+      return http.Response('', 404);
+    });
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(loginApp(server: server));
+    await tester.pumpAndSettle();
+    expect(find.text('Fill with demo items'), findsNothing);
+
+    await tester.tap(find.text('Create account').first);
+    await tester.pumpAndSettle();
+    final demo = find.text('Fill with demo items');
+    await tester.ensureVisible(demo);
+    await tester.tap(demo);
+    for (final (label, text) in [
+      ('Full name', 'Alice'),
+      ('Email', 'a@example.test'),
+      ('Password', 'secret1'),
+      ('Confirm password', 'secret1'),
+    ]) {
+      await tester.enterText(
+        find.ancestor(of: find.text(label), matching: find.byType(TextField)),
+        text,
+      );
+    }
+    // Submitting from the last field, as a keyboard would.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    final auth = tester.element(find.byType(LoginScreen)).read<AuthStore>();
+    expect(auth.status, AuthStatus.signedIn);
+    expect(auth.starterContent, StarterContent.demo);
   });
 
   testWidgets('empty fields show inline errors instead of doing nothing', (
