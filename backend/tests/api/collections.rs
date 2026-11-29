@@ -404,3 +404,30 @@ async fn collections_copy_points_links_at_the_copies() {
         format!("buy [[{copied_target}|Groceries]]")
     );
 }
+
+#[tokio::test]
+async fn calendar_layout_is_accepted_and_unknown_ones_refused() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = workspace(&app, &ada).await;
+    let id = w["id"].as_str().unwrap();
+    collection(&app, &ada, id, "journal", "calendar").await;
+    let w = workspace(&app, &ada).await;
+    let journal = w["collections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "journal")
+        .unwrap();
+    assert_eq!(journal["layout"], "calendar");
+
+    let (status, _) = send(
+        &app,
+        "PUT",
+        &format!("/api/workspaces/{id}/collections/journal"),
+        Some(&ada),
+        Some(json!({"id":"journal","workspace_id":id,"name":"Journal","layout":"timeline","sort":"custom","position":1.0})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

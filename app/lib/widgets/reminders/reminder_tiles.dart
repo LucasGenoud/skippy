@@ -75,6 +75,9 @@ class ReminderGroupHeader extends StatelessWidget {
   final bool highlighted;
   final Widget? trailing;
 
+  /// Space under the title, for content that brings its own.
+  final double bottomGap;
+
   const ReminderGroupHeader({
     super.key,
     required this.title,
@@ -82,6 +85,7 @@ class ReminderGroupHeader extends StatelessWidget {
     this.count,
     this.highlighted = false,
     this.trailing,
+    this.bottomGap = kSpaceSm,
   });
 
   @override
@@ -93,12 +97,7 @@ class ReminderGroupHeader extends StatelessWidget {
     );
     return Padding(
       // Inset like the grid's section labels.
-      padding: const EdgeInsets.fromLTRB(
-        kSpaceSm,
-        kSpaceLg,
-        kSpaceSm,
-        kSpaceSm,
-      ),
+      padding: EdgeInsets.fromLTRB(kSpaceSm, kSpaceLg, kSpaceSm, bottomGap),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,

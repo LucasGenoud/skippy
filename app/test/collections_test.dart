@@ -492,7 +492,7 @@ void main() {
     // Edits save without a Save button.
     await tester.tap(
       find.descendant(
-        of: find.byType(SegmentedButton<String>),
+        of: find.byKey(const ValueKey('collection-layout')),
         matching: find.text('Board'),
       ),
     );

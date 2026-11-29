@@ -1,0 +1,982 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../models/note.dart';
+import '../../screens/editor_screen.dart';
+import '../../state/journal.dart';
+import '../../state/notes_store.dart';
+import '../../state/reminder_agenda.dart' show dayOf;
+import '../../state/settings_store.dart';
+import '../../theme.dart';
+import '../../util/motion.dart';
+import '../../util/note_routes.dart';
+import '../animated_presence.dart';
+import '../animated_reveal.dart';
+import '../empty_state.dart';
+import '../month_calendar.dart';
+import '../note_card.dart';
+import '../note_zoom.dart';
+import '../page_header.dart';
+import '../reminders/reminder_tiles.dart'
+    show ReminderGroup, ReminderGroupHeader;
+
+/// Below this the calendar folds into a bar over the timeline; above it the
+/// two sit side by side.
+const double _twoPaneBreakpoint = 840;
+const double _calendarPaneWidth = 360;
+
+/// Entries read best as one column; wider and a card's text runs too long.
+const double _timelineMaxWidth = 640;
+
+/// The gutter an entry's time sits in, left of its card.
+const double _timeGutter = 52;
+
+/// Drops the time level with the first line of text in the card beside it.
+const double _timeTopInset = 14;
+
+/// Room under the last entry for the phone's floating new-note buttons.
+const double _fabClearance = 96;
+
+const List<String> _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+/// Whether the calendar and the timeline share the width or stack.
+enum _Panes { one, two }
+
+/// The calendar layout: a collection's notes filed on the days they were
+/// written (or last edited), a month at a time, like a journal.
+///
+/// ```text
+///   wide                                  narrow
+///   +------------+--------------------+   +-----------------------+
+///   | November   | [composer]         |   | 12 notes  [Created|..]|
+///   |  calendar  | Today              |   | < November 2026 >  [#]|
+///   |            |  09:12  [card]     |   | (month, when opened)  |
+///   | On this day| Friday 27 Nov      |   | Today                 |
+///   |   2025 ... |  18:40  [card]     |   |  09:12  [card]        |
+///   +------------+--------------------+   +-----------------------+
+/// ```
+///
+/// Picking a day narrows the timeline to it; picking it again widens it back
+/// to the month.
+class JournalView extends StatefulWidget {
+  /// The collection's notes, already filtered by the open view and search.
+  final List<Note> notes;
+  final String query;
+
+  /// Shown over the current month's entries, to write today's.
+  final Widget? composer;
+  final bool selectionMode;
+  final ValueListenable<bool>? selectionModeListenable;
+  final Set<String> selectedIds;
+  final void Function(String id, bool selected) onSelectionChanged;
+
+  const JournalView({
+    super.key,
+    required this.notes,
+    required this.onSelectionChanged,
+    this.query = '',
+    this.composer,
+    this.selectionMode = false,
+    this.selectionModeListenable,
+    this.selectedIds = const {},
+  });
+
+  @override
+  State<JournalView> createState() => _JournalViewState();
+}
+
+class _JournalViewState extends State<JournalView> {
+  JournalDate _by = JournalDate.created;
+  late DateTime _now = DateTime.now();
+  late DateTime _month = _monthOf(_now);
+  DateTime? _selectedDay;
+
+  /// Whether a phone shows the month over the timeline.
+  bool _calendarOpen = false;
+
+  /// Moves "Today" along at midnight while the view sits open.
+  Timer? _midnight;
+
+  static DateTime _monthOf(DateTime t) => DateTime(t.year, t.month);
+
+  @override
+  void initState() {
+    super.initState();
+    _armMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    super.dispose();
+  }
+
+  void _armMidnight() {
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), () {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _now = DateTime.now());
+      _armMidnight();
+    });
+  }
+
+  void _toggleDay(DateTime day) => setState(() {
+    _selectedDay = _selectedDay == day ? null : day;
+    _month = _monthOf(day);
+  });
+
+  void _showMonth(DateTime month) => setState(() {
+    _month = _monthOf(month);
+    final selected = _selectedDay;
+    if (selected != null && _monthOf(selected) != _month) {
+      _selectedDay = null;
+    }
+  });
+
+  void _stepMonth(int by) =>
+      _showMonth(DateTime(_month.year, _month.month + by));
+
+  DateTime get _monthEnd => DateTime(_month.year, _month.month + 1);
+
+  bool get _searching => widget.query.trim().isNotEmpty;
+
+  String _summary() {
+    final count = journalCounts(
+      widget.notes,
+      _by,
+      _month,
+      _monthEnd,
+    ).values.fold(0, (sum, n) => sum + n);
+    final verb = _by == JournalDate.created ? 'written' : 'edited';
+    // The month is named beside it, on the calendar or its bar.
+    final parts = [count == 0 ? 'Nothing $verb' : '$count $verb'];
+    final streak = _by == JournalDate.created
+        ? journalStreak(widget.notes, _by, _now)
+        : 0;
+    if (streak > 1) {
+      parts.add('$streak-day streak');
+    }
+    return parts.join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth >= _twoPaneBreakpoint ? _twoPanes() : _onePane(),
+    );
+  }
+
+  Widget _header() => Padding(
+    // The grid opens a gap above its own header; match it.
+    padding: const EdgeInsets.only(top: kSpaceLg),
+    child: PageHeader(
+      title: null,
+      subtitle: _summary(),
+      trailing: _BasisToggle(
+        by: _by,
+        onChanged: (by) => setState(() => _by = by),
+      ),
+    ),
+  );
+
+  Widget _calendar(CalendarHeader header) => _CalendarCard(
+    child: MonthCalendar(
+      header: header,
+      now: _now,
+      month: _month,
+      selectedDay: _selectedDay,
+      onDaySelected: _toggleDay,
+      onMonthChanged: _showMonth,
+      pastMarks: PastMarks.plain,
+      counts: (start, end) => journalCounts(widget.notes, _by, start, end),
+      describe: (count) => switch (count) {
+        0 => 'no notes',
+        1 => '1 note',
+        _ => '$count notes',
+      },
+    ),
+  );
+
+  Widget _twoPanes() {
+    const pad = 32.0;
+    final lookBackDay = _selectedDay ?? dayOf(_now);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: pad),
+      child: Column(
+        children: [
+          _header(),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: _calendarPaneWidth,
+                  child: ListView(
+                    padding: const EdgeInsets.only(
+                      top: kSpaceSm,
+                      bottom: kSpaceLg,
+                    ),
+                    children: [
+                      _calendar(CalendarHeader.shown),
+                      _OnThisDay(
+                        notes: onThisDay(widget.notes, _by, lookBackDay),
+                        by: _by,
+                        day: lookBackDay,
+                        now: _now,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  child: _Fade(
+                    child: _ScrollingList(
+                      key: ValueKey((_month, _selectedDay, _by)),
+                      panes: _Panes.two,
+                      children: _timeline(_Panes.two),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _onePane() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: kSpaceLg),
+          child: _header(),
+        ),
+        Expanded(
+          child: _ScrollingList(
+            panes: _Panes.one,
+            children: [
+              _MonthBar(
+                key: const ValueKey('bar'),
+                month: _month,
+                open: _calendarOpen,
+                showingToday:
+                    _month == _monthOf(_now) &&
+                    (_selectedDay == null || _selectedDay == dayOf(_now)),
+                onToday: () => _showMonth(_now),
+                onStep: _stepMonth,
+                onToggle: () => setState(() => _calendarOpen = !_calendarOpen),
+              ),
+              AnimatedReveal(
+                key: const ValueKey('calendar'),
+                child: _calendarOpen
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: kSpaceXs),
+                        child: _calendar(CalendarHeader.hidden),
+                      )
+                    : null,
+              ),
+              // A new month or day trades the whole timeline at once rather
+              // than folding each day away one by one.
+              AnimatedSize(
+                key: const ValueKey('timeline'),
+                duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+                curve: Motion.emphasized,
+                alignment: Alignment.topCenter,
+                child: _Fade(
+                  child: AnimatedPresence(
+                    key: ValueKey((_month, _selectedDay, _by)),
+                    layout: (children) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: children,
+                    ),
+                    children: _timeline(_Panes.one),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The month's days, or the picked day, as keyed sections.
+  List<Widget> _timeline(_Panes panes) {
+    final selected = _selectedDay;
+    final today = dayOf(_now);
+    final composer = widget.composer;
+    final writesToday =
+        composer != null &&
+        !_searching &&
+        _month == _monthOf(today) &&
+        (selected == null || selected == today);
+    final lookBack = panes == _Panes.one && !_searching
+        ? onThisDay(widget.notes, _by, selected ?? today)
+        : const <Note>[];
+    final showLookBack =
+        lookBack.isNotEmpty && (selected != null || _month == _monthOf(today));
+
+    if (selected != null) {
+      final days = journalDays(
+        widget.notes,
+        _by,
+        selected,
+        DateTime(selected.year, selected.month, selected.day + 1),
+      );
+      return [
+        if (writesToday)
+          Padding(
+            key: const ValueKey('composer'),
+            padding: const EdgeInsets.only(top: kSpaceSm),
+            child: composer,
+          ),
+        _DaySection(
+          key: ValueKey(selected),
+          day: selected,
+          now: _now,
+          by: _by,
+          notes: days.firstOrNull?.notes ?? const [],
+          card: _card,
+          onClose: () => setState(() => _selectedDay = null),
+          closeLabel: 'All of ${kMonthNames[_month.month - 1]}',
+        ),
+        if (showLookBack)
+          _OnThisDay(
+            key: const ValueKey('look-back'),
+            notes: lookBack,
+            by: _by,
+            day: selected,
+            now: _now,
+          ),
+      ];
+    }
+
+    final days = journalDays(widget.notes, _by, _month, _monthEnd);
+    return [
+      if (writesToday)
+        Padding(
+          key: const ValueKey('composer'),
+          padding: const EdgeInsets.only(top: kSpaceSm),
+          child: composer,
+        ),
+      if (showLookBack)
+        _OnThisDay(
+          key: const ValueKey('look-back'),
+          notes: lookBack,
+          by: _by,
+          day: today,
+          now: _now,
+        ),
+      if (days.isEmpty) _emptyMonth(),
+      for (final day in days)
+        _DaySection(
+          key: ValueKey(day.day),
+          day: day.day,
+          now: _now,
+          by: _by,
+          notes: day.notes,
+          card: _card,
+        ),
+    ];
+  }
+
+  Widget _emptyMonth() {
+    final month = kMonthNames[_month.month - 1];
+    final latest = latestMonth(widget.notes, _by);
+    final jump = latest != null && latest != _month ? latest : null;
+    return Padding(
+      key: const ValueKey('empty'),
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: EmptyState(
+        icon: _searching ? Icons.search_off : Icons.edit_calendar_outlined,
+        message: _searching
+            ? 'No matching notes in $month'
+            : _month == _monthOf(_now)
+            ? 'Nothing written yet this month'
+            : 'Nothing written in $month ${_month.year}',
+        actionLabel: jump == null
+            ? null
+            : 'Go to ${kMonthNames[jump.month - 1]} ${jump.year}',
+        actionIcon: Icons.history,
+        onAction: jump == null ? null : () => _showMonth(jump),
+      ),
+    );
+  }
+
+  Widget _card(Note note) => NoteTile(
+    key: ValueKey(note.id),
+    note: note,
+    query: widget.query,
+    selectionMode: widget.selectionMode,
+    selectionModeListenable: widget.selectionModeListenable,
+    selected: widget.selectedIds.contains(note.id),
+    onSelectionChanged: (selected) =>
+        widget.onSelectionChanged(note.id, selected),
+  );
+}
+
+/// Created or edited: which date files a note.
+class _BasisToggle extends StatelessWidget {
+  final JournalDate by;
+  final ValueChanged<JournalDate> onChanged;
+
+  const _BasisToggle({required this.by, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<JournalDate>(
+    showSelectedIcon: false,
+    style: const ButtonStyle(visualDensity: VisualDensity.compact),
+    segments: const [
+      ButtonSegment(
+        value: JournalDate.created,
+        label: Text('Created'),
+        tooltip: 'File notes on the day they were written',
+      ),
+      ButtonSegment(
+        value: JournalDate.edited,
+        label: Text('Edited'),
+        tooltip: 'File notes on the day they last changed',
+      ),
+    ],
+    selected: {by},
+    onSelectionChanged: (selected) => onChanged(selected.single),
+  );
+}
+
+/// A phone's month line: step between months, or open the month to pick a
+/// day.
+class _MonthBar extends StatelessWidget {
+  final DateTime month;
+  final bool open;
+
+  /// Hides "Today" while today's month is already the one showing.
+  final bool showingToday;
+  final VoidCallback onToday;
+  final ValueChanged<int> onStep;
+  final VoidCallback onToggle;
+
+  const _MonthBar({
+    super.key,
+    required this.month,
+    required this.open,
+    required this.showingToday,
+    required this.onToday,
+    required this.onStep,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: kSpaceSm),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              expanded: open,
+              label: open ? 'Hide calendar' : 'Show calendar',
+              child: InkWell(
+                onTap: onToggle,
+                borderRadius: kBorderRadius,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: kSpaceSm,
+                    vertical: kSpaceSm,
+                  ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: AnimatedSwitcher(
+                          duration: Motion.fast,
+                          switchInCurve: Motion.standard,
+                          switchOutCurve: Motion.standard,
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: AlignmentDirectional.centerStart,
+                            children: [...previous, ?current],
+                          ),
+                          child: Text(
+                            '${kMonthNames[month.month - 1]} ${month.year}',
+                            key: ValueKey(month),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: kSpaceXs),
+                      AnimatedRotation(
+                        turns: open ? 0.5 : 0,
+                        duration: Motion.base,
+                        curve: Motion.emphasized,
+                        child: Icon(
+                          Icons.expand_more,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedOpacity(
+            opacity: showingToday ? 0 : 1,
+            duration: Motion.fast,
+            curve: Motion.standard,
+            child: TextButton(
+              onPressed: showingToday ? null : onToday,
+              child: const Text('Today'),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Previous month',
+            icon: const Icon(Icons.chevron_left),
+            onPressed: () => onStep(-1),
+          ),
+          IconButton(
+            tooltip: 'Next month',
+            icon: const Icon(Icons.chevron_right),
+            onPressed: () => onStep(1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A day's title line: "Today  Sunday, 29 Nov", "Friday  27 Nov".
+class _DayHeader extends StatelessWidget {
+  final DateTime day;
+  final DateTime now;
+  final int count;
+  final Widget? trailing;
+
+  const _DayHeader({
+    required this.day,
+    required this.now,
+    required this.count,
+    this.trailing,
+  });
+
+  /// Whole days from [from] to [to], counted on the calendar rather than in
+  /// hours, so a daylight-saving night still counts as one day.
+  static int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
+    to.year,
+    to.month,
+    to.day,
+  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = context.select<SettingsStore, String>(
+      (s) => s.formatDate(day, withYear: day.year != now.year),
+    );
+    final weekday = _weekdayNames[day.weekday - 1];
+    final offset = _daysBetween(now, day);
+    final relative = switch (offset) {
+      0 => 'Today',
+      -1 => 'Yesterday',
+      < -1 && > -DateTime.daysPerWeek => weekday,
+      _ => null,
+    };
+    return ReminderGroupHeader(
+      title: relative ?? date,
+      subtitle: relative == null
+          ? weekday
+          : relative == weekday
+          ? date
+          : '$weekday, $date',
+      count: trailing == null ? count : null,
+      highlighted: offset == 0,
+      trailing: trailing,
+      // Each entry opens with the gap itself; see [_Entry].
+      bottomGap: 0,
+    );
+  }
+}
+
+/// One day's entries, each a card with its time beside it.
+class _DaySection extends StatelessWidget {
+  final DateTime day;
+  final DateTime now;
+  final JournalDate by;
+  final List<Note> notes;
+  final Widget Function(Note note) card;
+
+  /// Shows a way back to the month, for a picked day.
+  final VoidCallback? onClose;
+  final String? closeLabel;
+
+  const _DaySection({
+    super.key,
+    required this.day,
+    required this.now,
+    required this.by,
+    required this.notes,
+    required this.card,
+    this.onClose,
+    this.closeLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onClose = this.onClose;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _DayHeader(
+          day: day,
+          now: now,
+          count: notes.length,
+          trailing: onClose == null
+              ? null
+              : TextButton.icon(
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close, size: 18),
+                  label: Text(closeLabel ?? 'Close'),
+                ),
+        ),
+        if (notes.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(kSpaceLg),
+            child: Text(
+              'Nothing written on this day',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        // Notes written or deleted while the day is open grow in and fold
+        // away rather than popping.
+        AnimatedPresence(
+          layout: (children) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+          children: [
+            for (final note in notes)
+              _Entry(
+                key: ValueKey(note.id),
+                at: journalTime(note, by),
+                child: card(note),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A card with the time it was written (or edited) in the gutter beside it.
+class _Entry extends StatelessWidget {
+  final DateTime at;
+  final Widget child;
+
+  const _Entry({super.key, required this.at, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final time = context.select<SettingsStore, String>(
+      (s) => s.formatClock(at),
+    );
+    // The gap goes above the card, not below: the card's selection badge
+    // hangs past its top corner, and the entry clips while it grows in.
+    return Padding(
+      padding: const EdgeInsets.only(top: kSpaceSm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: _timeGutter,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                top: _timeTopInset,
+                left: kSpaceSm,
+              ),
+              child: Text(
+                time,
+                maxLines: 1,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+}
+
+/// Notes from the same date in earlier years.
+class _OnThisDay extends StatelessWidget {
+  final List<Note> notes;
+  final JournalDate by;
+  final DateTime day;
+  final DateTime now;
+
+  const _OnThisDay({
+    super.key,
+    required this.notes,
+    required this.by,
+    required this.day,
+    required this.now,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final date = context.select<SettingsStore, String>(
+      (s) => s.formatDate(day, withYear: false),
+    );
+    return AnimatedReveal(
+      child: notes.isEmpty
+          ? null
+          : Column(
+              key: ValueKey((day, by)),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ReminderGroupHeader(
+                  title: 'On this day',
+                  subtitle: '$date in earlier years',
+                  count: notes.length,
+                ),
+                ReminderGroup(
+                  children: [
+                    for (final note in notes)
+                      _LookBackRow(
+                        key: ValueKey(note.id),
+                        note: note,
+                        at: journalTime(note, by),
+                        now: now,
+                      ),
+                  ],
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// A year-ago note: its year, its title, and how long ago that was. Opens the
+/// note, growing out of the row like a card does.
+class _LookBackRow extends StatelessWidget {
+  final Note note;
+  final DateTime at;
+  final DateTime now;
+
+  const _LookBackRow({
+    super.key,
+    required this.note,
+    required this.at,
+    required this.now,
+  });
+
+  String get _title {
+    final title = note.title.trim();
+    if (title.isNotEmpty) {
+      return title;
+    }
+    final firstLine = note.prose.trim().split('\n').first.trim();
+    return firstLine.isEmpty ? 'Untitled note' : firstLine;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final fill = context.select<SettingsStore, Color?>(
+      (s) => s.resolveColor(note.color, brightness),
+    );
+    return NoteZoom(
+      routeSettings: RouteSettings(name: noteRouteName(note.id)),
+      closedColor: scheme.surface,
+      openColor: fill ?? scheme.surface,
+      closedShape: const RoundedRectangleBorder(),
+      openBuilder: (context) => EditorScreen(noteId: note.id),
+      closedBuilder: (context, open) => _row(
+        context,
+        () => openNoteEditor(
+          context,
+          noteId: note.id,
+          openFullscreen: open,
+          source: MorphSource(
+            context,
+            radius: 0,
+            face: (_) =>
+                Material(color: scheme.surface, child: _row(context, () {})),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, VoidCallback onTap) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final years = now.year - at.year;
+    return Material(
+      color: scheme.surface,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: kSpaceMd,
+            vertical: kSpaceMd,
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '${at.year}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(width: kSpaceSm),
+              Expanded(
+                child: Text(
+                  _title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: kSpaceSm),
+              Text(
+                years == 1 ? '1 year ago' : '$years years ago',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The surface the month sits on.
+class _CalendarCard extends StatelessWidget {
+  final Widget child;
+
+  const _CalendarCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: kBorderRadius,
+        border: Border.all(color: hairlineColor(scheme)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          kSpaceXs,
+          kSpaceXs,
+          kSpaceXs,
+          kSpaceSm,
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A pull-to-refresh column of keyed sections, capped to a readable width.
+class _ScrollingList extends StatelessWidget {
+  final List<Widget> children;
+
+  /// Centred with side gutters in one pane; against the calendar in two,
+  /// where the view already pads the edges.
+  final _Panes panes;
+
+  const _ScrollingList({
+    super.key,
+    required this.children,
+    required this.panes,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final gutter = panes == _Panes.one ? kSpaceLg : 0.0;
+    return RefreshIndicator(
+      onRefresh: context.read<NotesStore>().refresh,
+      color: scheme.primary,
+      backgroundColor: scheme.surfaceContainerHigh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _fabClearance),
+        children: [
+          Align(
+            alignment: panes == _Panes.one
+                ? Alignment.topCenter
+                : AlignmentDirectional.topStart,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _timelineMaxWidth),
+              child: AnimatedPresence(
+                layout: (children) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
+                children: children,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Cross-fades between months, days and date bases.
+class _Fade extends StatelessWidget {
+  final Widget child;
+
+  const _Fade({required this.child});
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+    switchInCurve: Motion.standard,
+    switchOutCurve: Motion.standard,
+    layoutBuilder: (current, previous) => Stack(
+      alignment: Alignment.topCenter,
+      children: [...previous, ?current],
+    ),
+    child: child,
+  );
+}

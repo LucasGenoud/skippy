@@ -17,26 +17,20 @@ Open <http://localhost:8123>. The app itself remains available at
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td><a href="mkdocs-material/docs/assets/screenshots/skippy-desktop-masonry.png"><img src="mkdocs-material/docs/assets/screenshots/skippy-desktop-masonry.png" alt="Masonry notes" width="420"></a></td>
-    <td><a href="mkdocs-material/docs/assets/screenshots/skippy-desktop-board-features.png"><img src="mkdocs-material/docs/assets/screenshots/skippy-desktop-board-features.png" alt="Kanban board" width="420"></a></td>
-  </tr>
-  <tr>
-    <td><a href="mkdocs-material/docs/assets/screenshots/skippy-desktop-editor.png"><img src="mkdocs-material/docs/assets/screenshots/skippy-desktop-editor.png" alt="Desktop note editor" width="420"></a></td>
-    <td><a href="mkdocs-material/docs/assets/screenshots/skippy-mobile-overview.png"><img src="mkdocs-material/docs/assets/screenshots/skippy-mobile-overview.png" alt="Mobile board view" width="420"></a></td>
-  </tr>
-  <tr>
-    <td><a href="mkdocs-material/docs/assets/screenshots/skippy-mobile-editor.png"><img src="mkdocs-material/docs/assets/screenshots/skippy-mobile-editor.png" alt="Mobile note editor" width="420"></a></td>
-  </tr>
-</table>
+<a href="mkdocs-material/docs/assets/screenshots/desktop-notes.webp"><img src="mkdocs-material/docs/assets/screenshots/desktop-notes.webp" alt="Skippy's notes grid with checklists, Markdown, photos and a habit tracker"></a>
+
+<img src="mkdocs-material/docs/assets/screenshots/readme-tour.webp" alt="A tour of Skippy: note kinds, boards, a journal calendar, note links, nested checklists, chat, search by meaning, reminders, the phone app and version history">
+
+Each screenshot, with a caption, is in the
+[documentation's tour](mkdocs-material/docs/index.md#tour). They show the demo
+workspace: tick **Fill with demo items** when creating an account to get one.
 
 ## Features
 
 - Text, Markdown, checklist, audio, drawing, counter/habit tracker, image, and attachment notes; a note that is just a link shows as a bookmark
 - Nested checklists with up to three levels, reminders, labels, and links
 - Links between notes: type `[[` to link one, and see what links back
-- Workspaces, collections, masonry, list, and Kanban board layouts
+- Workspaces, collections, masonry, list, Kanban board, and calendar (journal) layouts
 - Shared smart views, live sync, collaboration, version history, archive, and trash
 - Offline edits with automatic synchronization when the connection returns
 - Semantic search, optional transcription, OCR, and OpenAI-compatible AI tools

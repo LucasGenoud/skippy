@@ -48,6 +48,22 @@ void main() {
       expect(auth.accountOrigin, AccountOrigin.justCreated);
     });
 
+    test('registering can ask for the demo, signing in never does', () async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = storeWith(session);
+
+      await auth.registerAccount(
+        'Me',
+        'me@example.com',
+        'password',
+        starter: StarterContent.demo,
+      );
+      expect(auth.starterContent, StarterContent.demo);
+
+      await auth.signIn('me@example.com', 'password');
+      expect(auth.starterContent, StarterContent.welcome);
+    });
+
     test('signing in after registering is an existing account', () async {
       SharedPreferences.setMockInitialValues({});
       final auth = storeWith(session);

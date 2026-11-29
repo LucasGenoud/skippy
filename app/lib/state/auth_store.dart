@@ -34,6 +34,9 @@ class AuthStore extends ChangeNotifier {
   /// Set by registration, so the new account's notes store can welcome it.
   AccountOrigin accountOrigin = AccountOrigin.existing;
 
+  /// What registration asked the new account to start with.
+  StarterContent starterContent = StarterContent.welcome;
+
   /// HTTP status of the last auth failure, when it was an [ApiException].
   /// Lets the login screen decide which fields to flag red (401 = both
   /// credentials, 409 = email taken); null for network/other errors.
@@ -244,6 +247,7 @@ class AuthStore extends ChangeNotifier {
   Future<bool> _authenticate(
     Future<({String token, AuthUser user})> Function() call, {
     AccountOrigin Function() origin = _existingAccount,
+    StarterContent starter = StarterContent.welcome,
     String rejected = 'Wrong email or password',
   }) async {
     final generation = ++_authGeneration;
@@ -276,6 +280,7 @@ class AuthStore extends ChangeNotifier {
       }
       restoredSession = false;
       accountOrigin = origin();
+      starterContent = starter;
       api.token = result.token;
       user = result.user;
       status = AuthStatus.signedIn;
@@ -313,11 +318,16 @@ class AuthStore extends ChangeNotifier {
   Future<bool> signIn(String email, String password) =>
       _authenticate(() => api.login(email, password));
 
-  Future<bool> registerAccount(String name, String email, String password) =>
-      _authenticate(
-        () => api.register(name, email, password),
-        origin: () => AccountOrigin.justCreated,
-      );
+  Future<bool> registerAccount(
+    String name,
+    String email,
+    String password, {
+    StarterContent starter = StarterContent.welcome,
+  }) => _authenticate(
+    () => api.register(name, email, password),
+    origin: () => AccountOrigin.justCreated,
+    starter: starter,
+  );
 
   /// Sign in through the server's identity provider. On the web the page
   /// leaves for the provider and [completeSsoReturn] finishes on its return;

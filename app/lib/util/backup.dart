@@ -194,11 +194,13 @@ class BackupChecklistItem {
   final String id;
   final String text;
   final bool done;
+  final int depth;
 
   const BackupChecklistItem({
     this.id = '',
     required this.text,
     required this.done,
+    this.depth = 0,
   });
 }
 
@@ -291,7 +293,12 @@ Future<Uint8List> createBackupArchive({
         'content': note.content,
         'items': [
           for (final item in note.items)
-            {'id': item.id, 'text': item.text, 'done': item.done},
+            {
+              'id': item.id,
+              'text': item.text,
+              'done': item.done,
+              if (item.depth > 0) 'depth': item.depth,
+            },
         ],
         'color': note.color,
         'pattern': note.pattern.wire,
@@ -602,7 +609,7 @@ BackupWorkspace _parseWorkspaceContents(
   for (final raw in rawNotes) {
     final note = _map(raw, 'note');
     final rawKind = _requiredString(note, 'kind', max: 20);
-    if (!const {'text', 'markdown', 'checklist', 'audio'}.contains(rawKind)) {
+    if (!NoteKind.values.any((kind) => kind.wire == rawKind)) {
       throw const FormatException('Backup contains an unknown note type');
     }
     final rawItems = _list(note['items'], 'items');
@@ -655,6 +662,12 @@ BackupWorkspace _parseWorkspaceContents(
                 id: _string(item['id'], max: 200),
                 text: _string(item['text'], max: 100000),
                 done: item['done'] == true,
+                // Absent for a top-level row, and in backups written before
+                // subtasks existed.
+                depth: _number(
+                  item['depth'],
+                  0,
+                ).toInt().clamp(0, kMaxItemDepth),
               ),
         ],
         color: _string(note['color'], max: 64, fallback: 'default'),
@@ -808,7 +821,7 @@ List<NoteCollection> _readCollections(
             !ids.add(c.id) ||
             c.name.trim().isEmpty ||
             c.name.length > 60 ||
-            !['masonry', 'list', 'board'].contains(c.layout) ||
+            !['masonry', 'list', 'board', 'calendar'].contains(c.layout) ||
             !['custom', 'edited', 'newest', 'oldest'].contains(c.sort) ||
             !c.position.isFinite) {
           throw const FormatException('Invalid collection settings');

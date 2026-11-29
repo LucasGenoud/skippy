@@ -1,0 +1,141 @@
+/* Screenshot carousel: a scroll-snap strip that works without script, with
+   arrows and dots added by carousel.js. */
+
+.md-typeset .carousel {
+  margin: 1.5em 0 2em;
+}
+
+.md-typeset .carousel__track {
+  position: relative;
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  padding-bottom: 0.5rem;
+}
+
+.md-typeset .carousel__track::-webkit-scrollbar {
+  display: none;
+}
+
+.md-typeset .carousel__track:focus-visible {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 4px;
+  border-radius: 0.5rem;
+}
+
+.md-typeset .carousel__slide {
+  display: block;
+  flex: 0 0 100%;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  scroll-snap-align: start;
+}
+
+.md-typeset .carousel--phone .carousel__slide {
+  flex-basis: calc((100% - 2rem) / 3);
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .carousel--phone .carousel__slide {
+    flex-basis: 72%;
+  }
+}
+
+.md-typeset .carousel__slide a {
+  display: block;
+}
+
+.md-typeset .carousel__slide img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0.6rem;
+  box-shadow: var(--md-shadow-z1);
+}
+
+.md-typeset .carousel--phone .carousel__slide img {
+  border-radius: 1.6rem;
+}
+
+.md-typeset .carousel__slide figcaption {
+  max-width: none;
+  margin: 0.8em 0 0;
+  font-style: normal;
+  text-align: left;
+  color: var(--md-default-fg-color--light);
+}
+
+.md-typeset .carousel__slide figcaption strong {
+  display: block;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .carousel__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.md-typeset .carousel__arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 50%;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+  transition: background-color 125ms, opacity 125ms;
+}
+
+.md-typeset .carousel__arrow:hover {
+  background: var(--md-default-fg-color--lightest);
+}
+
+.md-typeset .carousel__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.md-typeset .carousel__arrow svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+
+.md-typeset .carousel__dots {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.md-typeset .carousel__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.25rem;
+  background: var(--md-default-fg-color--lighter);
+  cursor: pointer;
+  transition: width 200ms, background-color 200ms;
+}
+
+.md-typeset .carousel__dot[aria-current="true"] {
+  width: 1.25rem;
+  background: var(--md-accent-fg-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .carousel__track {
+    scroll-behavior: auto;
+  }
+}

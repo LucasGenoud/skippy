@@ -438,4 +438,54 @@ void main() {
       expect(restoredProject.attachments.single.filename, 'doc.txt');
     },
   );
+
+  test(
+    'nested checklists, drawings and trackers survive backup and restore',
+    () async {
+      const drawing = '{"v":1,"s":[{"w":8,"p":[10,10,5,5]}]}';
+      const tracker = '{"v":1,"style":"habit","log":{"2026-11-01":1}}';
+      Note note(String id, NoteKind kind, {String content = ''}) => Note(
+        id: id,
+        workspaceId: 'w-default',
+        kind: kind,
+        title: id,
+        content: content,
+        items: kind == NoteKind.checklist
+            ? const [
+                ChecklistItem(id: 'task', text: 'Pack'),
+                ChecklistItem(id: 'sub', text: 'Charger', depth: 1),
+              ]
+            : const [],
+        createdAt: created,
+        updatedAt: updated,
+      );
+      final bytes = await createBackupArchive(
+        workspaces: const [
+          Workspace(id: 'w-default', name: 'My notes', isDefault: true),
+        ],
+        notes: [
+          note('list', NoteKind.checklist),
+          note('sketch', NoteKind.drawing, content: drawing),
+          note('habit', NoteKind.tracker, content: tracker),
+        ],
+        labels: const [],
+        stages: const [],
+        readAttachment: (_) async => Uint8List(0),
+      );
+
+      final api = FakeApi();
+      final store = NotesStore(api: api, currentUserId: 'u-me');
+      addTearDown(store.dispose);
+      await store.load();
+      await store.restoreBackup(parseBackupArchive(bytes));
+
+      Note restored(String title) =>
+          api.notes.values.singleWhere((n) => n.title == title);
+      expect(restored('list').items.map((item) => item.depth), [0, 1]);
+      expect(restored('sketch').kind, NoteKind.drawing);
+      expect(restored('sketch').content, drawing);
+      expect(restored('habit').kind, NoteKind.tracker);
+      expect(restored('habit').content, tracker);
+    },
+  );
 }

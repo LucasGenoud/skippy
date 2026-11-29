@@ -317,6 +317,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrate_workspace_ai(pool).await?;
     migrate_token_workspace(pool).await?;
     migrate_note_kinds(pool).await?;
+    migrate_collection_layouts(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     import_personal_views(pool).await?;
     Ok(())
@@ -399,22 +400,42 @@ async fn migrate_workspace_ai(pool: &SqlitePool) -> anyhow::Result<()> {
 /// database's checks up to it.
 const NOTE_KINDS: &str = "'text', 'markdown', 'checklist', 'audio', 'drawing', 'tracker'";
 
+/// The layouts the `layout` check on `collections` allows.
+/// `migrate_collections` spells the same list; [`migrate_collection_layouts`]
+/// brings an older database's check up to it.
+const COLLECTION_LAYOUTS: &str = "'masonry','list','board','calendar'";
+
 /// Widens the `kind` check of a database created before a kind existed.
+async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
+    widen_checks(pool, &["notes", "note_versions"], "kind IN (", NOTE_KINDS).await
+}
+
+/// Widens the `layout` check of a database created before a layout existed.
+async fn migrate_collection_layouts(pool: &SqlitePool) -> anyhow::Result<()> {
+    widen_checks(pool, &["collections"], "layout IN (", COLLECTION_LAYOUTS).await
+}
+
+/// Replaces the `{open}...)` list in each of `tables` with `allowed`.
 ///
 /// SQLite cannot alter a CHECK, so this rewrites the stored table definition,
 /// the procedure SQLite documents for loosening a constraint: every existing
 /// row already satisfies the wider list, so nothing on disk changes, and the
 /// table's triggers, indexes and foreign keys stay as they are.
-async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
+async fn widen_checks(
+    pool: &SqlitePool,
+    tables: &[&str],
+    open: &str,
+    allowed: &str,
+) -> anyhow::Result<()> {
     let mut tx = pool.begin().await?;
     let mut widened = Vec::new();
-    for table in ["notes", "note_versions"] {
+    for &table in tables {
         let sql: String =
             sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type='table' AND name=?")
                 .bind(table)
                 .fetch_one(&mut *tx)
                 .await?;
-        if let Some(sql) = widen_kind_check(&sql) {
+        if let Some(sql) = widen_in_list(&sql, open, allowed) {
             widened.push((table, sql));
         }
     }
@@ -448,21 +469,20 @@ async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
     let check: String = sqlx::query_scalar("PRAGMA quick_check")
         .fetch_one(&mut *tx)
         .await?;
-    anyhow::ensure!(check == "ok", "note kind migration left {check}");
+    anyhow::ensure!(check == "ok", "widening {open}) left {check}");
     tx.commit().await?;
     Ok(())
 }
 
-/// `sql` with its `kind IN (...)` list replaced by [`NOTE_KINDS`], or `None`
-/// when it already allows exactly those.
-fn widen_kind_check(sql: &str) -> Option<String> {
-    const OPEN: &str = "kind IN (";
-    let start = sql.find(OPEN)? + OPEN.len();
+/// `sql` with its `{open}...)` list replaced by `allowed`, or `None` when it
+/// already allows exactly those.
+fn widen_in_list(sql: &str, open: &str, allowed: &str) -> Option<String> {
+    let start = sql.find(open)? + open.len();
     let end = start + sql[start..].find(')')?;
-    if &sql[start..end] == NOTE_KINDS {
+    if &sql[start..end] == allowed {
         return None;
     }
-    Some(format!("{}{NOTE_KINDS}{}", &sql[..start], &sql[end..]))
+    Some(format!("{}{allowed}{}", &sql[..start], &sql[end..]))
 }
 
 async fn table_exists(tx: &mut Transaction<'_, Sqlite>, table: &str) -> anyhow::Result<bool> {
@@ -496,7 +516,7 @@ async fn migrate_collections(pool: &SqlitePool) -> anyhow::Result<()> {
             workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
             name TEXT NOT NULL CHECK (trim(name) <> ''),
             icon TEXT, color TEXT,
-            layout TEXT NOT NULL DEFAULT 'masonry' CHECK (layout IN ('masonry','list','board')),
+            layout TEXT NOT NULL DEFAULT 'masonry' CHECK (layout IN ('masonry','list','board','calendar')),
             sort TEXT NOT NULL DEFAULT 'custom' CHECK (sort IN ('custom','edited','newest','oldest')),
             position REAL NOT NULL DEFAULT 0,
             deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0,1)),
@@ -941,6 +961,44 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(check, "ok");
+    }
+
+    #[tokio::test]
+    async fn older_layout_check_widens_to_calendar() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        super::initialize(&pool).await.unwrap();
+        // Put back the check a database from before calendars has.
+        super::widen_checks(
+            &pool,
+            &["collections"],
+            "layout IN (",
+            "'masonry','list','board'",
+        )
+        .await
+        .unwrap();
+        sqlx::raw_sql("INSERT INTO users VALUES ('u','User','u@test','hash','now');
+            INSERT INTO workspaces(id,owner_id,name,created_at) VALUES('w','u','Work','now');")
+            .execute(&pool).await.unwrap();
+        let calendar = "INSERT INTO collections(id,workspace_id,name,layout) VALUES('c','w','Journal','calendar')";
+        assert!(sqlx::raw_sql(calendar).execute(&pool).await.is_err());
+
+        super::initialize(&pool).await.unwrap();
+        super::initialize(&pool).await.unwrap();
+
+        sqlx::raw_sql(calendar).execute(&pool).await.unwrap();
+        let kept: String = sqlx::query_scalar("SELECT name FROM collections WHERE id='w-general'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(kept, "General");
+        let refused = sqlx::raw_sql("UPDATE collections SET layout='timeline' WHERE id='c'")
+            .execute(&pool)
+            .await;
+        assert!(refused.is_err());
     }
 
     #[tokio::test]

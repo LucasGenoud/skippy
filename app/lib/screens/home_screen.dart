@@ -30,6 +30,7 @@ import '../widgets/file_drop.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/home_fabs.dart';
 import '../widgets/home_top_bar.dart';
+import '../widgets/journal/journal_view.dart';
 import '../widgets/labels_sheet.dart';
 import '../widgets/masonry.dart';
 import '../widgets/note_actions.dart';
@@ -899,11 +900,12 @@ class _HomeScreenState extends State<HomeScreen> {
   /// [_viewBody], sliding one kind of view (grid, a board, reminders) out as
   /// another slides in. Grid to grid is left to the grid's own switcher.
   Widget _viewSwitcher(NotesStore store, _HomeView view) {
-    final board =
-        view.collectionView && store.activeCollection?.layout == 'board';
-    final kind = board
-        ? 'board-${store.activeWorkspaceId}-${store.activeCollection?.id}'
-        : (_selection.view == NoteView.reminders ? 'reminders' : 'grid');
+    final layout = view.collectionView ? store.activeCollection?.layout : null;
+    final kind = switch (layout) {
+      'board' || 'calendar' =>
+        '$layout-${store.activeWorkspaceId}-${store.activeCollection?.id}',
+      _ => _selection.view == NoteView.reminders ? 'reminders' : 'grid',
+    };
     return ViewSwap(viewKey: kind, child: _viewBody(store, view));
   }
 
@@ -922,6 +924,23 @@ class _HomeScreenState extends State<HomeScreen> {
         onSelectionChanged: _toggleNoteSelection,
         onToggleColumnSelection: _toggleSelectAll,
         onSelectionFiled: _cancelSelection,
+      );
+    }
+    // A journal files notes on the days they were written, a month at a
+    // time, beside a calendar.
+    if (view.collectionView && store.activeCollection?.layout == 'calendar') {
+      return JournalView(
+        notes: [...view.sections.pinned, ...view.sections.others],
+        query: _highlightQuery,
+        composer: !isNarrowScreen(context) && !view.searching
+            ? QuickAddBar(labelIds: _composeLabelIds)
+            : null,
+        selectionMode: _selectionMode,
+        selectionModeListenable: isTouchPrimaryPlatform
+            ? null
+            : _selectionModeNotifier,
+        selectedIds: _selectedNoteIds,
+        onSelectionChanged: _toggleNoteSelection,
       );
     }
     // Reminders fall on days rather than in a grid, so they get an agenda and

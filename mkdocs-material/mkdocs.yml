@@ -22,6 +22,12 @@ markdown_extensions:
   - md_in_html
   - pymdownx.highlight
   - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+extra_css:
+  - assets/carousel.css
+extra_javascript:
+  - assets/carousel.js
 nav:
   - Overview: index.md
   - Set up Skippy: setup.md
