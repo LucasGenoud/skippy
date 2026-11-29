@@ -5,8 +5,8 @@ Windows. It supports offline work, collaboration, and optional AI services.
 
 <a href="https://apps.apple.com/us/app/skippy-notes/id6829535007"><img src="mkdocs-material/docs/assets/app-store-badge.svg" alt="Download on the App Store" height="40"></a>
 
-The full documentation is an [MkDocs Material site](mkdocs-material/docs/index.md). Start
-it with:
+The full documentation is at <https://docs.skippy-notes.com/>. To run it
+locally:
 
 ```sh
 docker compose up -d docs
