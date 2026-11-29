@@ -760,12 +760,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: _viewSwitcher(store, view),
                                   ),
                                   if (store.activeCollection != null)
-                                    Positioned(
-                                      right: 16,
-                                      bottom: 16,
-                                      child: NewNoteFabs(
-                                        labelIds: _composeLabelIds,
-                                      ),
+                                    Positioned.fill(
+                                      child: _newNoteButton(store, view),
                                     ),
                                 ],
                               ),
@@ -932,7 +928,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return JournalView(
         notes: [...view.sections.pinned, ...view.sections.others],
         query: _highlightQuery,
-        composer: !isNarrowScreen(context) && !view.searching
+        composer: _showsQuickAdd(store, view, ScreenWidth.of(context))
             ? QuickAddBar(labelIds: _composeLabelIds)
             : null,
         selectionMode: _selectionMode,
@@ -979,13 +975,7 @@ class _HomeScreenState extends State<HomeScreen> {
             slivers: [
               const SliverToBoxAdapter(child: SizedBox(height: kSpaceLg)),
               _offlineBannerSliver(store),
-              // Inline quick add: wide screens, in the views you compose into
-              // (all notes, or a label, where it files the note for you).
-              if (!compact &&
-                  !view.searching &&
-                  (_selection.view == NoteView.notes ||
-                      _selection.view == NoteView.label))
-                _quickAddSliver(store),
+              if (_showsQuickAdd(store, view, width)) _quickAddSliver(store),
               // Wide, the top bar names the view, so only Trash keeps a
               // header here, for its notice and "Empty trash".
               if (!view.collectionView &&
@@ -1052,6 +1042,50 @@ class _HomeScreenState extends State<HomeScreen> {
               : const SizedBox(width: double.infinity),
         ),
       ),
+    );
+  }
+
+  /// Whether [view], laid out [width] wide, opens with the quick-add bar:
+  /// a wide grid you compose into (all notes, or a label, where it files the
+  /// note for you), or a journal on a wide window. Never while searching.
+  bool _showsQuickAdd(NotesStore store, _HomeView view, double width) {
+    if (view.searching) {
+      return false;
+    }
+
+    final layout = view.collectionView ? store.activeCollection?.layout : null;
+    if (layout == 'board') {
+      return false;
+    }
+    if (layout == 'calendar') {
+      return ScreenWidth.isAtLeast(context, kWideBreakpoint);
+    }
+
+    return width >= kWideBreakpoint &&
+        (_selection.view == NoteView.notes ||
+            _selection.view == NoteView.label);
+  }
+
+  /// The new-note button in the corner of the view. Beside the quick-add bar
+  /// it holds only the kinds the bar cannot start. Both menus are built up
+  /// front, so a height change (the keyboard) re-runs the layout builder
+  /// without rebuilding the button.
+  Widget _newNoteButton(NotesStore store, _HomeView view) {
+    Widget button(NewNoteMenu menu) => Align(
+      alignment: Alignment.bottomRight,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: NewNoteFabs(labelIds: _composeLabelIds, menu: menu),
+      ),
+    );
+
+    final everyKind = button(NewNoteMenu.everyKind);
+    final editorKinds = button(NewNoteMenu.editorKinds);
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          _showsQuickAdd(store, view, constraints.maxWidth)
+          ? editorKinds
+          : everyKind,
     );
   }
 

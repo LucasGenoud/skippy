@@ -24,16 +24,35 @@ import 'recording_sheet.dart';
 ///
 /// Each kind grows into its editor from where it sits. The kinds stay mounted
 /// while folded, so a note closing back into its button has somewhere to land.
+///
+/// Beside the quick-add bar it holds only what the bar cannot start: the
+/// kinds that need the whole editor.
 class NewNoteFabs extends StatefulWidget {
   /// Labels every note these buttons create, set when a label view is open,
   /// so writing a note there keeps it in the view you wrote it in. This is the
   /// only way to compose into a label on a phone (no quick-add bar there).
   final Set<String> labelIds;
 
-  const NewNoteFabs({super.key, this.labelIds = const {}});
+  final NewNoteMenu menu;
+
+  const NewNoteFabs({
+    super.key,
+    this.labelIds = const {},
+    this.menu = NewNoteMenu.everyKind,
+  });
 
   @override
   State<NewNoteFabs> createState() => _NewNoteFabsState();
+}
+
+/// Which kinds the new-note button unfolds.
+enum NewNoteMenu {
+  /// Every kind: no quick-add bar is on screen.
+  everyKind,
+
+  /// Only the kinds the full editor opens with (audio, tracker, drawing);
+  /// the quick-add bar on screen starts the ones written in place.
+  editorKinds,
 }
 
 class _NewNoteFabsState extends State<NewNoteFabs>
@@ -148,6 +167,7 @@ class _NewNoteFabsState extends State<NewNoteFabs>
     final scheme = Theme.of(context).colorScheme;
     final settings = context.watch<SettingsStore>();
     final offers = settings.offersKind;
+    final inPlace = widget.menu == NewNoteMenu.everyKind;
 
     // Top to bottom, so the kind nearest the button is the last one here.
     final kinds = [
@@ -161,12 +181,15 @@ class _NewNoteFabsState extends State<NewNoteFabs>
         _noteKind(Icons.track_changes_outlined, 'Tracker', NoteKind.tracker),
       if (offers(NoteKind.drawing))
         _noteKind(Icons.draw_outlined, 'Drawing', NoteKind.drawing),
-      if (offers(NoteKind.markdown))
+      if (inPlace && offers(NoteKind.markdown))
         _noteKind(Icons.article_outlined, 'Markdown', NoteKind.markdown),
-      if (offers(NoteKind.checklist))
+      if (inPlace && offers(NoteKind.checklist))
         _noteKind(Icons.check_box_outlined, 'Checklist', NoteKind.checklist),
-      _noteKind(Icons.edit_outlined, 'Note', NoteKind.text),
+      if (inPlace) _noteKind(Icons.edit_outlined, 'Note', NoteKind.text),
     ];
+    if (kinds.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return TapRegion(
       onTapOutside: (_) => _setOpen(false),
@@ -197,7 +220,11 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           ),
           const SizedBox(height: kSpaceXs),
           Tooltip(
-            message: _open ? 'Close' : 'New note',
+            message: _open
+                ? 'Close'
+                : inPlace
+                ? 'New note'
+                : 'Other kinds of note',
             child: _HoverLift(
               child: Material(
                 color: scheme.primaryContainer,

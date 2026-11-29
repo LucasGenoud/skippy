@@ -39,6 +39,7 @@ import 'package:skippy/widgets/masonry.dart';
 import 'package:skippy/widgets/note_actions.dart';
 import 'package:skippy/widgets/checklist/check_mark.dart';
 import 'package:skippy/widgets/note_card.dart';
+import 'package:skippy/widgets/home_fabs.dart';
 import 'package:skippy/widgets/quick_add_bar.dart';
 import 'package:skippy/widgets/screen_width.dart';
 import 'package:skippy/widgets/skeleton.dart';
@@ -3870,6 +3871,60 @@ void main() {
   });
 
   group('home screen layout', () {
+    testWidgets('wide, the bar writes in place and the button holds the rest', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await store.load();
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('New drawing'), findsNothing);
+      expect(find.byTooltip('New counter or habit'), findsNothing);
+
+      await tester.tap(findAction('Other kinds of note'));
+      await tester.pumpAndSettle();
+      Finder inMenu(String kind) => find
+          .descendant(of: find.byType(NewNoteFabs), matching: find.text(kind))
+          .hitTestable();
+      for (final kind in ['Audio', 'Tracker', 'Drawing']) {
+        expect(inMenu(kind), findsOneWidget, reason: kind);
+      }
+      for (final kind in ['Note', 'Checklist', 'Markdown']) {
+        expect(inMenu(kind), findsNothing, reason: kind);
+      }
+      await flushTimers(tester);
+    });
+
+    testWidgets('on a phone, with no bar, the button holds every kind', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await store.load();
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.tap(findAction('New note'));
+      await tester.pumpAndSettle();
+      for (final kind in ['Note', 'Checklist', 'Markdown', 'Drawing']) {
+        expect(
+          find
+              .descendant(
+                of: find.byType(NewNoteFabs),
+                matching: find.text(kind),
+              )
+              .hitTestable(),
+          findsOneWidget,
+          reason: kind,
+        );
+      }
+      await flushTimers(tester);
+    });
+
     testWidgets('phone users can reach and read a failed sync change', (
       tester,
     ) async {
