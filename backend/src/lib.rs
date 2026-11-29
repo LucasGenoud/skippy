@@ -147,8 +147,10 @@ impl AppState {
             transcribe: None,
             ocr: None,
             ocr_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_OCR)),
-            llm: Arc::new(llm::OpenAiCompatLlm),
-            notifiers: Arc::new(notify::default_connectors()),
+            llm: Arc::new(llm::OpenAiCompatLlm::default()),
+            notifiers: Arc::new(notify::default_connectors(
+                &config::ManagedSettings::default(),
+            )),
             label_generations: Arc::default(),
             link_summary_jobs: Arc::default(),
             reindex_progress: Arc::default(),

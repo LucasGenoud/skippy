@@ -733,6 +733,48 @@ async fn a_server_managed_mail_server_reaches_the_sweep() {
 }
 
 #[tokio::test]
+async fn a_server_managed_private_mail_server_needs_no_opt_in() {
+    // A mail server the operator pinned on a private address is theirs, not
+    // a user's, so it needs no ALLOW_PRIVATE_USER_ENDPOINTS.
+    let (port, server) = fake_smtp_server().await;
+    let managed = || {
+        ManagedSettings::from_lookup(|key| match key {
+            "SMTP_HOST" => Some("127.0.0.1".to_string()),
+            "SMTP_PORT" => Some(port.to_string()),
+            "SMTP_SECURITY" => Some("none".to_string()),
+            "SMTP_FROM" => Some("skippy@example.test".to_string()),
+            _ => None,
+        })
+    };
+    let state = state()
+        .await
+        .with_notifiers(notify::default_connectors(&managed()))
+        .with_managed(managed());
+    let app = build_app(state.clone());
+    let (ada, _) = register(&app, "ada").await;
+    put_settings(&app, &ada, json!({"smtp_to": "ada@example.test"})).await;
+
+    create_note(
+        &app,
+        &ada,
+        json!({"title": "Renew passport", "reminder_at": "2020-01-05T10:00:00Z"}),
+    )
+    .await;
+
+    notify::sweep_due_reminders(&state).await;
+    // A refused send never reaches the fixture, which would then wait forever.
+    let transcript = tokio::time::timeout(std::time::Duration::from_secs(5), server)
+        .await
+        .expect("the reminder reached the mail server")
+        .unwrap()
+        .join("\n");
+    assert!(
+        transcript.contains("Subject: Renew passport"),
+        "{transcript}"
+    );
+}
+
+#[tokio::test]
 async fn the_probe_sends_through_the_managed_mail_server() {
     let (port, server) = fake_smtp_server().await;
     let managed = ManagedSettings::from_lookup(|key| match key {

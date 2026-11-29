@@ -160,7 +160,7 @@ pub trait Connector: Send + Sync {
 
 /// The production connector set, sharing one HTTP client. Register new
 /// connectors here.
-pub fn default_connectors() -> Vec<Arc<dyn Connector>> {
+pub fn default_connectors(managed: &crate::config::ManagedSettings) -> Vec<Arc<dyn Connector>> {
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(15))
@@ -170,9 +170,10 @@ pub fn default_connectors() -> Vec<Arc<dyn Connector>> {
     vec![
         Arc::new(NtfyConnector),
         Arc::new(TelegramConnector::new(client)),
-        Arc::new(SmtpConnector::new(
-            crate::outbound::allow_private_user_endpoints(),
-        )),
+        Arc::new(
+            SmtpConnector::new(crate::outbound::allow_private_user_endpoints())
+                .with_operator_host(managed),
+        ),
     ]
 }
 
@@ -679,11 +680,26 @@ pub struct SmtpConnector {
     /// than read from the environment on each send so tests can point the
     /// connector at a loopback fixture without touching process-wide state.
     allow_private: bool,
+    /// The operator's `SMTP_HOST`, if pinned. No user chose it, so it may be
+    /// private whatever `allow_private` says.
+    operator_host: Option<String>,
 }
 
 impl SmtpConnector {
     pub fn new(allow_private: bool) -> Self {
-        Self { allow_private }
+        Self {
+            allow_private,
+            operator_host: None,
+        }
+    }
+
+    pub fn with_operator_host(mut self, managed: &crate::config::ManagedSettings) -> Self {
+        self.operator_host = managed.text("smtp_host").map(str::to_string);
+        self
+    }
+
+    fn allow_private_host(&self, host: &str) -> bool {
+        self.allow_private || self.operator_host.as_deref() == Some(host)
     }
 }
 
@@ -708,7 +724,8 @@ impl Connector for SmtpConnector {
     async fn send(&self, settings: &Value, notification: &Notification) -> anyhow::Result<()> {
         let config = parse_smtp_settings(settings)
             .ok_or_else(|| anyhow::anyhow!("email needs a server, a sender, and a recipient"))?;
-        crate::outbound::ensure_allowed_host(&config.host, config.port, self.allow_private).await?;
+        let allow_private = self.allow_private_host(&config.host);
+        crate::outbound::ensure_allowed_host(&config.host, config.port, allow_private).await?;
 
         let subject = match notification.title.trim() {
             "" => "Reminder".to_string(),
@@ -760,7 +777,7 @@ mod tests {
     use crate::models::ChecklistItem;
 
     fn connectors() -> Vec<Arc<dyn Connector>> {
-        default_connectors()
+        default_connectors(&crate::config::ManagedSettings::default())
     }
 
     #[test]

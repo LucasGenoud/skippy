@@ -394,7 +394,7 @@ Use conditional exports with a neutral shared interface plus explicit web/native
 
 ### Change notifications or attachments
 
-A notification connector touches the backend `Connector` model, connector builder and probe/scheduler behavior, frontend channel registry/settings serialization, settings UI, and deterministic tests. A connector reaching a service over something other than HTTP still owes the private-endpoint policy: `outbound::ensure_allowed_host` is the non-HTTP counterpart of `resolve_http_url`, and it deliberately promises less (a policy gate, not a pinned resolver), because an SMTP server's certificate is issued for its hostname.
+A notification connector touches the backend `Connector` model, connector builder and probe/scheduler behavior, frontend channel registry/settings serialization, settings UI, and deterministic tests. A connector reaching a service over something other than HTTP still owes the private-endpoint policy: `outbound::ensure_allowed_host` is the non-HTTP counterpart of `resolve_http_url`, and it deliberately promises less (a policy gate, not a pinned resolver), because an SMTP server's certificate is issued for its hostname. The policy guards addresses users enter; an operator-pinned `LLM_BASE_URL` or `SMTP_HOST` is exempt, so `OpenAiCompatLlm::new` and `default_connectors` take the `ManagedSettings` to recognize them.
 
 An attachment change usually touches upload handlers, metadata persistence, both `FileStore` implementations, URL signing/serving, client URL resolution, editor/card rendering, cleanup, and tests for authorization and ranges.
 

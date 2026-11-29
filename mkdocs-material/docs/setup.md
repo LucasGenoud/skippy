@@ -15,7 +15,8 @@ works on its own, so you only need the one that matches what you want.
   Skippy volume.
 
 Each setup below shows a short Compose file you can copy as it is. The files
-in the repository are the same, plus every optional setting from `.env`.
+in the repository are the same, but also read optional settings from a `.env`
+file. See [Environment variables](#environment-variables) for every setting.
 
 Once Skippy is running, open <http://localhost:8787> and create an account.
 From another device, use port 8787 on your server's address.
@@ -298,28 +299,183 @@ volume, so your notes and account come with you.
     so after a switch, files uploaded before it no longer open. Pick Full
     before you upload files if you want Garage.
 
-## Optional settings
+## Environment variables
 
-All three files read these settings from the `.env` file in the same folder.
-Leave a setting out to keep its feature off, or to let each user set it up in
-the app. After a change, run your start command again.
+Skippy is configured only through environment variables on the `server`
+service. All of them are optional. Leave one out and its feature stays off,
+or each user sets it up in the app.
 
-| Setting | What it does |
-| --- | --- |
-| `PUBLIC_URL` | The address people use to reach Skippy, such as `https://notes.example.com`. Set it when Skippy runs behind a reverse proxy. Password reset emails and single sign-on use it. |
-| `EMBED_URL` | Address of an OpenAI-compatible embeddings API. Turns on semantic search. None of the setups includes one. |
-| `EMBED_MODEL` | Embedding model name. Default: `bge-m3`. |
-| `EMBED_API_KEY` | Key for the embeddings API, if it needs one. |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | One AI provider for every user. Users cannot change it and never see the key. |
-| `LLM_LABELING`, `LLM_CHAT`, `LLM_WRITING` | `true` or `false`. Turns automatic labeling, notes chat, or AI writing on or off in every workspace. When unset, each workspace owner decides. |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | One mail server for every user, for email reminders and password resets. Users then only enter their own address. |
-| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Single sign-on through an OpenID Connect provider. See [Single sign-on](#single-sign-on). |
-| `OIDC_NAME` | Name on the sign-in button, as in "Continue with Authentik". Default: `SSO`. |
-| `OIDC_SCOPES` | Scopes requested from the provider. Default: `openid email profile`. |
-| `PASSWORD_LOGIN` | `false` turns off password sign-in, registration, and password reset, so single sign-on is the only way in. Default: `true`. |
-| `ALLOW_PRIVATE_USER_ENDPOINTS` | Lets users point their own AI, ntfy, or mail settings at hosts on your private network. Off by default. |
-| `OCR_LANGUAGES` | Languages Tesseract reads, such as `eng` or `fra+eng`. Default: `eng`. Voice and image text and Full only. |
-| `DOCS_PORT` | Port for the local copy of these docs. Default: `8123`. |
+| Category | Variables | Sets up |
+| --- | --- | --- |
+| [Address and sign-in](#address-and-sign-in) | `PUBLIC_URL`, `PASSWORD_LOGIN`, `OIDC_*` | Public address, password sign-in, single sign-on |
+| [AI provider](#ai-provider) | `LLM_*` | Labeling, notes chat, AI writing |
+| [Semantic search](#semantic-search) | `EMBED_*` | Search by meaning |
+| [Email](#email) | `SMTP_*` | Email reminders, password reset emails |
+| [Voice notes](#voice-notes-whisper) | `WHISPER_URL` | Transcription |
+| [Image text](#image-text-tesseract) | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
+| [Attachment storage](#attachment-storage) | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Where files are kept |
+| [Private network](#private-network) | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What Skippy may connect to |
+| [Server](#server) | `ADDR`, `DB`, `WEB` | Paths and listen address |
+| [Documentation site](#documentation-site-port) | `DOCS_PORT` | Port of the local docs |
+
+### How to set them
+
+**With a Compose file from the repository**, put the variables in a `.env`
+file next to it. The file reads only the variables marked **Yes** in the
+`.env` column below. The others are fixed in the Compose file; to change one,
+edit the `environment:` section of the service.
+
+```dotenv title=".env"
+PUBLIC_URL=https://notes.example.com
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_API_KEY=sk-...
+LLM_MODEL=gpt-5-mini
+```
+
+**With a Compose file copied from this page**, add the variables under
+`environment:` on the `server` service. The short files do not read `.env`.
+
+```yaml
+services:
+  server:
+    environment:
+      PUBLIC_URL: https://notes.example.com
+```
+
+After a change, run your start command again. A switch takes `true` or
+`false`.
+
+### Address and sign-in
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `PUBLIC_URL` | The address people use to reach Skippy, such as `https://notes.example.com`. Needed behind a reverse proxy, for password reset links, and for single sign-on. Browsers may then call the API only from this address. | Unset | Yes |
+| `PASSWORD_LOGIN` | `false` turns off password sign-in, registration and password reset, so single sign-on is the only way in. Skippy does not start with it off and no provider set. | `true` | Yes |
+| `OIDC_ISSUER` | Issuer URL of your OpenID Connect provider. | Unset | Yes |
+| `OIDC_CLIENT_ID` | Client ID from the provider. | Unset | Yes |
+| `OIDC_CLIENT_SECRET` | Client secret from the provider. It stays on the server. | Unset | Yes |
+| `OIDC_NAME` | Name on the sign-in button, as in "Continue with Authentik". | `SSO` | Yes |
+| `OIDC_SCOPES` | Scopes requested from the provider. | `openid email profile` | Yes |
+
+Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` together. With
+only some of them, Skippy does not start. See
+[Single sign-on](#single-sign-on).
+
+### AI provider
+
+Runs automatic labeling, notes chat, and AI writing. Without these
+variables, each user sets up their own provider in Settings, AI & search.
+Each one you set applies to every user, who can no longer change it and
+never sees the key. See [AI in a workspace](#ai-in-a-workspace).
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `LLM_BASE_URL` | Address of an OpenAI-compatible API, including its version, such as `https://api.openai.com/v1` or `http://ollama:11434/v1`. | Unset | Yes |
+| `LLM_API_KEY` | Key for that API, if it needs one. | Unset | Yes |
+| `LLM_MODEL` | Model name, such as `gpt-5-mini` or `llama3.1`. | Unset | Yes |
+| `LLM_LABELING` | Automatic labeling on or off in every workspace. | Unset: each workspace owner decides | Yes |
+| `LLM_CHAT` | Notes chat on or off in every workspace. | Unset: each workspace owner decides | Yes |
+| `LLM_WRITING` | AI writing and rewrites on or off in every workspace. | Unset: each workspace owner decides | Yes |
+
+`LLM_BASE_URL` may be on your private network, such as an Ollama container
+or a machine on your LAN.
+
+### Semantic search
+
+Lets people search notes by meaning, not only by words. None of the setups
+includes an embeddings service; Ollama with `bge-m3` works.
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `EMBED_URL` | Address of an OpenAI-compatible embeddings API, including its version, such as `http://ollama:11434/v1`. Turns semantic search on. | Unset | Yes |
+| `EMBED_MODEL` | Embedding model. Changing it re-indexes every note on the next start. | `bge-m3` | Yes |
+| `EMBED_API_KEY` | Key for that API, if it needs one. | Unset | Yes |
+
+### Email
+
+One mail server for the whole server, used for email reminders and password
+reset emails. Users then only enter their own address. Without it, password
+reset is off, and each user can enter a mail server of their own for
+reminders.
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `SMTP_HOST` | Mail server, such as `smtp.example.com`. | Unset | Yes |
+| `SMTP_SECURITY` | `tls`, `starttls`, or `none`. | `tls` | Yes |
+| `SMTP_PORT` | Port, only when it is not the usual one. | 465 for `tls`, 587 for `starttls`, 25 for `none` | Yes |
+| `SMTP_USERNAME` | Sign-in name for the mail server. | Unset | Yes |
+| `SMTP_PASSWORD` | Password for the mail server. It stays on the server. | Unset | Yes |
+| `SMTP_FROM` | Sender address. | `SMTP_USERNAME` | Yes |
+
+`SMTP_HOST` may be on your private network.
+
+### Voice notes (Whisper)
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `WHISPER_URL` | Address of the Whisper service. Turns transcription on. Skippy keeps trying if Whisper is not ready at startup. | Unset; Voice and image text and Full use `http://whisper:9000` | No |
+
+To pick a speech model or use a GPU, see
+[Whisper model and GPU](#whisper-model-and-gpu).
+
+### Image text (Tesseract)
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `OCR_URL` | Address of the Tesseract service. Turns image text on. | Unset; Voice and image text and Full use `http://tesseract:8884` | No |
+| `OCR_LANGUAGES` | Languages to read, joined with `+`, such as `fra+eng`. | `eng` | Yes |
+
+### Attachment storage
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `STORAGE` | Where attachments go: `disk` or `s3`. | `disk`; Full uses `s3` | No |
+| `UPLOADS` | Attachment folder when `STORAGE` is `disk`. | `/data/uploads` | No |
+| `S3_URL` | S3 endpoint. Required with `s3`. | Full uses `http://garage:3900` | No |
+| `S3_ACCESS_KEY` | S3 access key. Required with `s3`. | Unset | Yes |
+| `S3_SECRET_KEY` | S3 secret key. Required with `s3`. | Unset | Yes |
+| `S3_REGION` | S3 region. | `garage` | No |
+| `S3_BUCKET_PREFIX` | Attachments go in the bucket `<prefix>attachments`. | `sticky-notes-` | No |
+
+With `s3`, Skippy does not start if `S3_URL`, `S3_ACCESS_KEY` or
+`S3_SECRET_KEY` is missing.
+
+In Full, these are set on the `garage` service. Step 2 of [Full](#full)
+writes the first three.
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `GARAGE_RPC_SECRET` | Secret Garage uses internally. | Unset | Yes |
+| `GARAGE_DEFAULT_ACCESS_KEY` | Access key Garage creates. Must equal `S3_ACCESS_KEY`. | Unset | Yes |
+| `GARAGE_DEFAULT_SECRET_KEY` | Secret key Garage creates. Must equal `S3_SECRET_KEY`. | Unset | Yes |
+| `GARAGE_DEFAULT_BUCKET` | Bucket Garage creates. Must be `<S3_BUCKET_PREFIX>attachments`. | `sticky-notes-attachments` | No |
+
+### Private network
+
+By default, Skippy refuses to connect to addresses on your private network
+for an address a user entered or a link in a note, so nobody can use it to
+reach machines behind your firewall. Addresses you set yourself, in
+`LLM_BASE_URL` and `SMTP_HOST`, are always allowed.
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `ALLOW_PRIVATE_USER_ENDPOINTS` | `true` lets users point their own AI provider, ntfy, or mail server at hosts on your private network. | Off | Yes |
+| `UNFURL_ALLOW_PRIVATE` | `true` allows link previews of hosts on your private network. | Off | No |
+| `TELEGRAM_API` | Telegram Bot API address, for a self-hosted Bot API server. | `https://api.telegram.org` | No |
+
+### Server
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `ADDR` | Address the server listens on inside the container. | `0.0.0.0:8787` | No |
+| `DB` | Database file. | `/data/sticky_notes.db` | No |
+| `WEB` | Web app folder. | `/app/web` | No |
+
+### Documentation site port
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `DOCS_PORT` | Port of the `docs` service on your machine. | `8123` | Yes |
 
 ## Single sign-on
 
@@ -433,25 +589,7 @@ docker compose -f docker-compose.simple.yml up -d docs
 Then open <http://localhost:8123>. To use another port, set `DOCS_PORT` in
 `.env`.
 
-## Advanced settings
-
-These are not read from `.env`. To change one, edit the `environment:` section
-of the service in your Compose file.
-
-| Setting | What it does | Default |
-| --- | --- | --- |
-| `STORAGE` | Where attachments go: `disk` or `s3`. | `disk`; Full uses `s3` |
-| `S3_URL` | S3 endpoint. Required with `s3`. | Full uses `http://garage:3900` |
-| `S3_REGION` | S3 region. | `garage` |
-| `S3_BUCKET_PREFIX` | Attachments go in the bucket `<prefix>attachments`. In Full, change `GARAGE_DEFAULT_BUCKET` on the `garage` service to match. | `sticky-notes-` |
-| `WHISPER_URL` | Whisper address. Unset turns transcription off. Skippy keeps using it even if it is not ready at startup. | Unset; Voice and image text and Full use `http://whisper:9000` |
-| `OCR_URL` | Tesseract address. Unset turns image text off. | Unset; Voice and image text and Full use `http://tesseract:8884` |
-| `UNFURL_ALLOW_PRIVATE` | Allows link previews of hosts on your private network. | Off |
-| `TELEGRAM_API` | Telegram Bot API address. | `https://api.telegram.org` |
-| `ADDR` | Address the server listens on inside the container. | `0.0.0.0:8787` |
-| `DB` | Database file. | `/data/sticky_notes.db` |
-| `UPLOADS` | Attachment folder when `STORAGE` is `disk`. | `/data/uploads` |
-| `WEB` | Web app folder. | `/app/web` |
+## Whisper model and GPU
 
 The `whisper` service uses the `base` speech model, set by `ASR_MODEL`. A
 larger model such as `small` is more accurate but slower and uses more memory.
