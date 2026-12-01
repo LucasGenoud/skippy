@@ -488,6 +488,13 @@ void main() {
     // Opens on the collection in view, and nothing stacks on top of it.
     expect(find.widgetWithText(TextField, 'Reading'), findsOneWidget);
     expect(find.byType(Dialog), findsOneWidget);
+    // Adding sits in the index header, above the collections.
+    final add = find.byKey(const ValueKey('new-collection'));
+    final firstRow = find.descendant(
+      of: dialog,
+      matching: find.byWidgetPredicate((w) => w is Text && w.data == 'Reading'),
+    );
+    expect(tester.getRect(add).bottom, lessThan(tester.getRect(firstRow).top));
 
     // Edits save without a Save button.
     await tester.tap(
@@ -509,9 +516,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Projects'), findsOneWidget);
 
-    // A new collection waits for Create, then opens like any other.
-    await tester.tap(find.text('New collection'));
+    // A new collection waits for Create, then opens like any other. While
+    // drafting, the index shows it and adding again is off.
+    await tester.tap(add);
     await tester.pumpAndSettle();
+    expect(find.text('New collection'), findsOneWidget);
+    expect(tester.widget<TextButton>(add).onPressed, isNull);
     await tester.enterText(
       find.descendant(of: dialog, matching: find.byType(TextField)).first,
       'Recipes',
@@ -555,7 +565,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manage collections'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Create new collection'));
+    await tester.tap(find.byKey(const ValueKey('new-collection')));
     await tester.pumpAndSettle();
     expect(find.byType(Drawer), findsNothing);
     expect(find.widgetWithText(AppBar, 'New collection'), findsOneWidget);
