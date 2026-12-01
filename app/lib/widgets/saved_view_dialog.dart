@@ -12,6 +12,7 @@ import 'glyph_picker.dart';
 import 'settings/accent_color.dart' show kAccentPresets;
 import 'staggered_entrance.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// Create or edit a smart view: a name for the sidebar, the search it stands
 /// for, and the glyph it wears. Deliberately the same shape as the label
@@ -88,7 +89,7 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
     if (_workspaceId == null ||
         store.activeWorkspaceId != _workspaceId ||
         (!_isNew && store.savedViewById(widget.savedViewId!) == null)) {
-      setState(() => _nameError = 'This smart view is no longer available');
+      setState(() => _nameError = context.l10n.smartViewGone);
       return;
     }
     final name = _name.text.trim();
@@ -97,7 +98,7 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
     // An empty query would pin a view that just repeats the grid, and one made
     // only of unusable operators can never match, so neither is worth saving.
     final queryError = query.isEmpty
-        ? 'Enter a search'
+        ? context.l10n.enterSearch
         : _operatorProblem(parseSearchQuery(query));
     if (nameError != null || queryError != null) {
       setState(() {
@@ -128,19 +129,21 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
   }
 
   String? _nameProblem(NotesStore store, String name) {
-    if (name.isEmpty) return 'Enter a name';
+    if (name.isEmpty) return context.l10n.enterName;
     final clash = store.savedViews.any(
       (v) =>
           v.id != widget.savedViewId &&
           v.name.toLowerCase() == name.toLowerCase(),
     );
-    return clash ? 'A smart view named "$name" already exists' : null;
+    return clash ? context.l10n.smartViewExists(name) : null;
   }
 
   String? _operatorProblem(SearchQuery parsed) {
     final unknown = parsed.unknownFilters;
     if (unknown.isEmpty) return null;
-    return 'No such filter: ${unknown.map((f) => f.toString()).join(', ')}';
+    return context.l10n.noSuchFilter(
+      unknown.map((f) => f.toString()).join(', '),
+    );
   }
 
   Future<void> _delete() async {
@@ -149,18 +152,16 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: Text('Delete "${_name.text.trim()}"?'),
-        content: const Text(
-          'The smart view goes away. The notes it showed are untouched.',
-        ),
+        title: Text(context.l10n.deleteThingTitle(_name.text.trim())),
+        content: Text(context.l10n.smartViewDeleteBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -176,7 +177,9 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return FormDialog(
-      title: Text(_isNew ? 'New smart view' : 'Edit smart view'),
+      title: Text(
+        _isNew ? context.l10n.newSmartView : context.l10n.editSmartView,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,7 +189,7 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
             autofocus: _isNew,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Name',
+              labelText: context.l10n.paletteName,
               isDense: true,
               border: kFieldBorder,
               errorText: _nameError,
@@ -199,11 +202,11 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
           TextField(
             controller: _query,
             decoration: InputDecoration(
-              labelText: 'Search',
+              labelText: context.l10n.settingsSearch,
               isDense: true,
               border: kFieldBorder,
               hintText: 'label:work is:pinned hasnot:reminder',
-              helperText: 'Same filters as the search box',
+              helperText: context.l10n.sameFiltersAsSearch,
               errorText: _queryError,
             ),
             onChanged: (_) {
@@ -212,7 +215,7 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
             onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 20),
-          const FormSectionLabel('Color'),
+          FormSectionLabel(context.l10n.color),
           const SizedBox(height: kSpaceMd),
           Wrap(
             spacing: kSpaceSm,
@@ -234,7 +237,7 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
             ],
           ),
           const SizedBox(height: 20),
-          const FormSectionLabel('Icon'),
+          FormSectionLabel(context.l10n.icon),
           const SizedBox(height: kSpaceMd),
           IconGrid(
             selected: _icon,
@@ -248,13 +251,16 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
           TextButton(
             onPressed: _delete,
             style: TextButton.styleFrom(foregroundColor: scheme.error),
-            child: const Text('Delete'),
+            child: Text(context.l10n.delete),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: Text(_isNew ? 'Save' : 'Done')),
+        FilledButton(
+          onPressed: _save,
+          child: Text(_isNew ? context.l10n.save : context.l10n.done),
+        ),
       ],
     );
   }
@@ -283,7 +289,7 @@ class EditSmartViewsDialog extends StatelessWidget {
     final views = store.savedViews;
     final scheme = Theme.of(context).colorScheme;
     return FormDialog(
-      title: const Text('Edit smart views'),
+      title: Text(context.l10n.editSmartViews),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -291,7 +297,7 @@ class EditSmartViewsDialog extends StatelessWidget {
             contentPadding: kModalRowPadding,
             shape: kRoundedShape,
             leading: const Icon(Icons.add),
-            title: const Text('Create new smart view'),
+            title: Text(context.l10n.createNewSmartView),
             onTap: () => SavedViewDialog.show(context),
           ),
           const Divider(height: 8),
@@ -326,7 +332,7 @@ class EditSmartViewsDialog extends StatelessWidget {
                     SavedViewDialog.show(context, savedViewId: view.id),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete smart view',
+                  tooltip: context.l10n.deleteSmartView,
                   onPressed: () => store.removeSavedView(view.id),
                 ),
               ),
@@ -337,7 +343,7 @@ class EditSmartViewsDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );

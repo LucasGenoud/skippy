@@ -16,19 +16,26 @@ import 'settings/accent_color.dart' show kAccentPresets;
 import 'staggered_entrance.dart';
 import 'state_cross_fade.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// How a collection lays its notes out, as the editor offers them.
 enum _Layout {
-  masonry('masonry', 'Masonry', Icons.dashboard_outlined),
-  list('list', 'List', Icons.view_agenda_outlined),
-  board('board', 'Board', Icons.view_kanban_outlined),
-  calendar('calendar', 'Calendar', Icons.calendar_month_outlined);
+  masonry('masonry', Icons.dashboard_outlined),
+  list('list', Icons.view_agenda_outlined),
+  board('board', Icons.view_kanban_outlined),
+  calendar('calendar', Icons.calendar_month_outlined);
 
   final String wire;
-  final String label;
   final IconData icon;
 
-  const _Layout(this.wire, this.label, this.icon);
+  const _Layout(this.wire, this.icon);
+
+  String get label => switch (this) {
+    _Layout.masonry => L10n.current.layoutMasonry,
+    _Layout.list => L10n.current.layoutList,
+    _Layout.board => L10n.current.layoutBoard,
+    _Layout.calendar => L10n.current.layoutCalendar,
+  };
 
   static _Layout of(String wire) =>
       values.firstWhere((l) => l.wire == wire, orElse: () => masonry);
@@ -147,11 +154,11 @@ const double _sortFieldWidth = 200;
 const double _hexFieldWidth = 124;
 
 /// The default orders a collection offers, by their wire value.
-const Map<String, String> _sortLabels = {
-  'custom': 'Custom order',
-  'edited': 'Last edited',
-  'newest': 'Newest first',
-  'oldest': 'Oldest first',
+Map<String, String> get _sortLabels => {
+  'custom': L10n.current.sortCustom,
+  'edited': L10n.current.statsLastEdited,
+  'newest': L10n.current.sortNewestFirst,
+  'oldest': L10n.current.sortOldest,
 };
 
 IconData _collectionIcon(NoteCollection c) =>
@@ -191,7 +198,7 @@ class ManageCollectionsDialog extends StatelessWidget {
     // In the accent, so adding reads as an action rather than one more row.
     final accent = Theme.of(context).colorScheme.primary;
     return FormDialog(
-      title: const Text('Manage collections'),
+      title: Text(context.l10n.manageCollections),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -202,7 +209,7 @@ class ManageCollectionsDialog extends StatelessWidget {
             iconColor: accent,
             textColor: accent,
             leading: const Icon(Icons.add),
-            title: const Text('New collection'),
+            title: Text(context.l10n.newCollection),
             onTap: () => CollectionSettings.show(context),
           ),
           const Divider(height: 8),
@@ -245,7 +252,7 @@ class ManageCollectionsDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );
@@ -381,13 +388,16 @@ class _CollectionIndex extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('Collections', style: theme.textTheme.titleLarge),
+                  child: Text(
+                    context.l10n.collections,
+                    style: theme.textTheme.titleLarge,
+                  ),
                 ),
                 TextButton.icon(
                   key: const ValueKey('new-collection'),
                   onPressed: drafting ? null : onCreate,
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('New'),
+                  label: Text(context.l10n.newShort),
                 ),
               ],
             ),
@@ -541,7 +551,7 @@ class _DraftRow extends StatelessWidget {
               const SizedBox(width: kSpaceMd),
               Expanded(
                 child: Text(
-                  'New collection',
+                  context.l10n.newCollection,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyLarge?.copyWith(color: muted),
@@ -592,7 +602,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
   NoteCollection? collectionFromFields() {
     final trimmed = name.text.trim();
     if (trimmed.isEmpty) {
-      setState(() => nameError = 'Enter a collection name');
+      setState(() => nameError = context.l10n.enterCollectionName);
       return null;
     }
     final store = context.read<NotesStore>();
@@ -628,18 +638,16 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: Text('Delete ${c.name}?'),
-        content: Text(
-          '$count ${count == 1 ? 'note will' : 'notes will'} move to workspace trash. You can restore them to another collection for 7 days.',
-        ),
+        title: Text(context.l10n.deleteThingTitleBare(c.name)),
+        content: Text(context.l10n.deleteCollectionBody(count)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete collection'),
+            child: Text(context.l10n.deleteCollection),
           ),
         ],
       ),
@@ -659,7 +667,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
     maxLength: _nameMaxLength,
     textCapitalization: TextCapitalization.sentences,
     decoration: InputDecoration(
-      labelText: 'Name',
+      labelText: context.l10n.paletteName,
       errorText: nameError,
       isDense: true,
       counterText: '',
@@ -682,9 +690,9 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        const FormSectionLabel('Layout'),
+        FormSectionLabel(context.l10n.layout),
         const SizedBox(height: kSpaceXs),
-        Text('Shared with everyone in the workspace.', style: note),
+        Text(context.l10n.sharedWithWorkspace, style: note),
         const SizedBox(height: kSpaceMd),
         _LayoutPicker(
           key: const ValueKey('collection-layout'),
@@ -695,7 +703,10 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
         Row(
           children: [
             Expanded(
-              child: Text('Sort notes by', style: theme.textTheme.bodyMedium),
+              child: Text(
+                context.l10n.sortNotesBy,
+                style: theme.textTheme.bodyMedium,
+              ),
             ),
             SizedBox(
               width: _sortFieldWidth,
@@ -736,11 +747,11 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
         // the swatches keep a row of their own.
         Row(
           children: [
-            const Expanded(child: FormSectionLabel('Color')),
+            Expanded(child: FormSectionLabel(context.l10n.color)),
             SizedBox(
               width: _hexFieldWidth,
               child: Tooltip(
-                message: 'Custom color',
+                message: context.l10n.customColor,
                 child: TextField(
                   controller: hex,
                   style: theme.textTheme.bodyMedium,
@@ -776,7 +787,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
             for (final preset in <Color?>[null, ...kAccentPresets])
               Tooltip(
                 message: preset == null
-                    ? 'Theme default'
+                    ? context.l10n.themeDefault
                     : PaletteEntry.colorToHex(preset),
                 child: ColorDot(
                   color: preset,
@@ -792,7 +803,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
           ],
         ),
         const SizedBox(height: kSpaceLg + kSpaceSm),
-        const FormSectionLabel('Icon'),
+        FormSectionLabel(context.l10n.icon),
         const SizedBox(height: kSpaceSm),
         IconGrid(
           selected: icon,
@@ -937,7 +948,7 @@ class _CollectionPaneState extends State<_CollectionPane>
                   textCapitalization: TextCapitalization.sentences,
                   style: theme.textTheme.titleLarge,
                   decoration: InputDecoration(
-                    hintText: 'Name the collection',
+                    hintText: context.l10n.nameTheCollection,
                     errorText: nameError,
                     counterText: '',
                     isDense: true,
@@ -974,22 +985,25 @@ class _CollectionPaneState extends State<_CollectionPane>
                   if (widget.onCancelDraft != null)
                     TextButton(
                       onPressed: widget.onCancelDraft,
-                      child: const Text('Cancel'),
+                      child: Text(context.l10n.cancel),
                     ),
                   const SizedBox(width: kSpaceSm),
-                  FilledButton(onPressed: _create, child: const Text('Create')),
+                  FilledButton(
+                    onPressed: _create,
+                    child: Text(context.l10n.create),
+                  ),
                 ]
               : [
                   TextButton.icon(
                     onPressed: _delete,
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete collection'),
+                    label: Text(context.l10n.deleteCollection),
                     style: TextButton.styleFrom(foregroundColor: scheme.error),
                   ),
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Done'),
+                    child: Text(context.l10n.done),
                   ),
                 ],
         ),
@@ -1056,7 +1070,9 @@ class _CollectionSettingsState extends State<CollectionSettings>
   @override
   Widget build(BuildContext context) => FormDialog(
     title: Text(
-      widget.collection == null ? 'New collection' : 'Collection settings',
+      widget.collection == null
+          ? context.l10n.newCollection
+          : context.l10n.collectionSettings,
     ),
     width: 460,
     content: Column(
@@ -1076,7 +1092,7 @@ class _CollectionSettingsState extends State<CollectionSettings>
             child: TextButton.icon(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete collection'),
+              label: Text(context.l10n.deleteCollection),
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
@@ -1088,9 +1104,9 @@ class _CollectionSettingsState extends State<CollectionSettings>
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
 }
@@ -1112,7 +1128,7 @@ class CollectionPicker {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const ModalHeader(title: 'Choose a collection'),
+              ModalHeader(title: context.l10n.chooseCollection),
               const SizedBox(height: kSpaceSm),
               for (final c in collections)
                 ListTile(
@@ -1124,10 +1140,10 @@ class CollectionPicker {
                   ),
                   title: Text(c.name, overflow: TextOverflow.ellipsis),
                   subtitle: Text(switch (c.layout) {
-                    'board' => 'Board',
-                    'calendar' => 'Calendar',
-                    'list' => 'List',
-                    _ => 'Masonry',
+                    'board' => context.l10n.layoutBoard,
+                    'calendar' => context.l10n.layoutCalendar,
+                    'list' => context.l10n.layoutList,
+                    _ => context.l10n.layoutMasonry,
                   }),
                   selected: c.id == selectedId,
                   trailing: c.id == selectedId ? const Icon(Icons.check) : null,
@@ -1135,9 +1151,9 @@ class CollectionPicker {
                 ),
               const SizedBox(height: kSpaceSm),
               if (collections.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('Create a collection in this workspace first.'),
+                  child: Text(context.l10n.createCollectionFirst),
                 ),
             ],
           ),

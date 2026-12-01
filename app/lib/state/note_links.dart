@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../models/note.dart';
 import '../util/widget_payload.dart';
+import '../l10n/l10n.dart';
 
 /// Links between notes, written into a note's text as `[[id|Title]]`.
 ///
@@ -66,7 +67,7 @@ String noteLinkToken(String noteId, String title) {
     clean = clean.substring(0, _maxTitleLength).trim();
   }
   if (clean.isEmpty) {
-    clean = 'Untitled note';
+    clean = L10n.current.untitledNote;
   }
   return '[[$noteId|$clean]]';
 }

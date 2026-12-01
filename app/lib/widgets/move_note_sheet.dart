@@ -9,6 +9,7 @@ import '../util/motion.dart';
 import 'form_dialog.dart';
 import '../util/label_style.dart';
 import 'note_actions.dart';
+import '../l10n/l10n.dart';
 
 /// Where a note can be filed from its editor.
 enum NoteMoveTarget { stage, collection, workspace }
@@ -16,9 +17,9 @@ enum NoteMoveTarget { stage, collection, workspace }
 extension NoteMoveTargetLabel on NoteMoveTarget {
   /// The tab name, and the end of "Move to …" when it is the only one.
   String get label => switch (this) {
-    NoteMoveTarget.stage => 'Column',
-    NoteMoveTarget.collection => 'Collection',
-    NoteMoveTarget.workspace => 'Workspace',
+    NoteMoveTarget.stage => L10n.current.column,
+    NoteMoveTarget.collection => L10n.current.collection,
+    NoteMoveTarget.workspace => L10n.current.workspace,
   };
 }
 
@@ -92,8 +93,8 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
           children: [
             ModalHeader(
               title: tabbed
-                  ? 'Move to'
-                  : 'Move to ${_target.label.toLowerCase()}',
+                  ? L10n.current.moveTo
+                  : L10n.current.moveToTarget(_target.name),
             ),
             if (tabbed)
               Padding(
@@ -158,7 +159,7 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
     NoteMoveTarget.stage => [
       _Destination(
         leading: _dot(context, null),
-        label: 'Unassigned',
+        label: L10n.current.unassigned,
         selected: note.stageId == null,
         onTap: () => _done(() => store.setNoteStage(note.id, null)),
       ),
@@ -192,7 +193,7 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
           leading: const Icon(Icons.workspaces_outlined),
           label: workspace.name,
           subtitle: workspace.isShared
-              ? '${workspace.members.length + 1} people'
+              ? L10n.current.peopleCount(workspace.members.length + 1)
               : null,
           selected: note.workspaceId == workspace.id,
           onTap: () =>

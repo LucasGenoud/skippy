@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'screen_width.dart';
+import '../l10n/l10n.dart';
 
 /// Phone-sized viewport, matching the breakpoint the home screen uses.
 bool isNarrowScreen(BuildContext context) =>
@@ -352,7 +353,7 @@ class ModalHeader extends StatelessWidget {
               Expanded(child: Text(title, style: theme.textTheme.titleLarge)),
               if (onClose != null)
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: L10n.current.close,
                   onPressed: onClose,
                   icon: const Icon(Icons.close),
                 ),

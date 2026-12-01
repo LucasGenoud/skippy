@@ -8,6 +8,7 @@ import '../util/backup.dart';
 import '../util/keep_import.dart';
 import 'note_links.dart';
 import 'sparse_position.dart';
+import '../l10n/l10n.dart';
 
 /// What a backup restore replaces: the account's owned workspace data as the
 /// store holds it when the restore starts.
@@ -148,7 +149,7 @@ class BulkImporter {
           ? error.serverMessage
           : error is BackupRestoreException
           ? error.message
-          : 'Restore could not be completed';
+          : L10n.current.restoreIncomplete;
       throw BackupRestoreException(
         '$message. Some owned workspace data may already have been replaced',
         restoredNotes: tally.notes,
@@ -464,7 +465,7 @@ class BulkImporter {
     } catch (error) {
       final message = error is ApiException
           ? error.serverMessage
-          : 'Import could not be completed';
+          : L10n.current.importIncomplete;
       throw BackupRestoreException(message, restoredNotes: importedNotes);
     }
   }

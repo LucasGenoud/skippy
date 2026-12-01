@@ -6,6 +6,7 @@ import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
+import '../../l10n/l10n.dart';
 
 /// Diagnostics for the semantic-search index, embedding model, vector width,
 /// and how many of the user's notes are embedded, plus a button to re-run the
@@ -61,7 +62,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
     try {
       final total = await api.reindexEmbeddings();
       if (total == 0) {
-        showAppSnack('No notes to re-embed');
+        showAppSnack(L10n.current.embedNothing);
       } else {
         if (mounted) setState(() => _progress = (done: 0, total: total));
         // Poll until the server reports the job finished.
@@ -73,10 +74,10 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
           setState(() => _progress = (done: s.done, total: s.total));
           if (!s.running) break;
         }
-        showAppSnack('Re-embedded $total ${total == 1 ? 'note' : 'notes'}');
+        showAppSnack(L10n.current.embedDone(total));
       }
     } catch (_) {
-      showAppSnack('Could not re-embed');
+      showAppSnack(L10n.current.embedFailed);
     } finally {
       if (mounted) {
         setState(() {
@@ -95,7 +96,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
 
     Widget child;
     if (_loading) {
-      child = const Padding(
+      child = Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
@@ -105,13 +106,13 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             SizedBox(width: kSpaceMd),
-            Text('Loading index stats…'),
+            Text(context.l10n.embedLoading),
           ],
         ),
       );
     } else if (_failed || stats == null || !stats.enabled) {
       child = Text(
-        'Index diagnostics are unavailable.',
+        context.l10n.embedUnavailable,
         style: TextStyle(color: scheme.onSurfaceVariant),
       );
     } else {
@@ -119,12 +120,15 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
       child = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _StatRow(label: 'Model', value: stats.model),
-          _StatRow(label: 'Dimensions', value: '${stats.dimensions}'),
+          _StatRow(label: context.l10n.embedModel, value: stats.model),
           _StatRow(
-            label: 'Notes embedded',
+            label: context.l10n.embedDimensions,
+            value: '${stats.dimensions}',
+          ),
+          _StatRow(
+            label: context.l10n.embedNotesEmbedded,
             value: '${stats.indexedNotes} / ${stats.totalNotes}',
-            hint: complete ? null : 'some notes are not indexed yet',
+            hint: complete ? null : context.l10n.embedIncomplete,
           ),
           const SizedBox(height: kSpaceMd),
           Align(
@@ -138,7 +142,11 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.refresh),
-              label: Text(_reindexing ? 'Re-embedding…' : 'Re-run embeddings'),
+              label: Text(
+                _reindexing
+                    ? context.l10n.embedRunning
+                    : context.l10n.embedRerun,
+              ),
             ),
           ),
           AnimatedReveal(
@@ -154,7 +162,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Embedding index',
+            context.l10n.embedIndex,
             style: Theme.of(
               context,
             ).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
@@ -237,7 +245,7 @@ class _ReindexProgress extends StatelessWidget {
           if (p != null) ...[
             const SizedBox(height: kSpaceInline),
             Text(
-              '${p.done} / ${p.total} embedded',
+              context.l10n.embedProgress(p.done, p.total),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

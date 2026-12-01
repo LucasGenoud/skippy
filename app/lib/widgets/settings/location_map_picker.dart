@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// OpenStreetMap's standard tiles: no key, no account, and no Google service,
 /// which is the rule the rest of the app follows. Their usage policy asks for
@@ -194,13 +195,13 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
                 children: [
                   _MapButton(
                     icon: Icons.add,
-                    tooltip: 'Zoom in',
+                    tooltip: context.l10n.mapZoomIn,
                     onPressed: () => _zoomBy(1),
                   ),
                   const SizedBox(height: kSpaceInline),
                   _MapButton(
                     icon: Icons.remove,
-                    tooltip: 'Zoom out',
+                    tooltip: context.l10n.mapZoomOut,
                     onPressed: () => _zoomBy(-1),
                   ),
                 ],

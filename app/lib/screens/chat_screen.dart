@@ -14,6 +14,7 @@ import '../util/note_routes.dart';
 import '../widgets/note_zoom.dart';
 import 'editor_screen.dart';
 import '../widgets/note_markdown.dart';
+import '../l10n/l10n.dart';
 
 /// Ask questions about your notes. Each turn the server retrieves the most
 /// relevant notes (semantic search over the same embeddings the ✨ search
@@ -133,13 +134,13 @@ class _ChatScreenState extends State<ChatScreen> {
         .listen(
           (event) => _handle(pending, event),
           onError: (Object _) =>
-              _handle(pending, const ChatErrorEvent('connection lost')),
+              _handle(pending, ChatErrorEvent(L10n.current.connectionLost)),
           // The ApiClient always closes with done/error, but if a stream ever
           // ends without one, don't leave the turn (and the send button)
           // stuck streaming forever.
           onDone: () {
             if (pending.streaming) {
-              _handle(pending, const ChatErrorEvent('connection lost'));
+              _handle(pending, ChatErrorEvent(L10n.current.connectionLost));
             }
           },
         );
@@ -210,7 +211,7 @@ class _ChatScreenState extends State<ChatScreen> {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Could not undo change')));
+        ).showSnackBar(SnackBar(content: Text(context.l10n.chatUndoFailed)));
       }
     } finally {
       if (mounted) setState(() => turn.undoing = false);
@@ -224,17 +225,17 @@ class _ChatScreenState extends State<ChatScreen> {
     final readOnly = settings.chatReadOnly;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Chat with your notes'),
+        title: Text(context.l10n.chatTitle),
         actions: [
           IconButton(
-            tooltip: 'Read-only',
+            tooltip: context.l10n.readOnly,
             isSelected: readOnly,
             onPressed: () => settings.setChatReadOnly(!readOnly),
             icon: const Icon(Icons.edit_outlined),
             selectedIcon: const Icon(Icons.edit_off_outlined),
           ),
           IconButton(
-            tooltip: 'New conversation',
+            tooltip: context.l10n.chatNew,
             onPressed: _turns.isEmpty ? null : _newConversation,
             icon: const Icon(Icons.add_comment_outlined),
           ),
@@ -292,8 +293,8 @@ class _ChatScreenState extends State<ChatScreen> {
                           onSubmitted: (_) => _send(),
                           decoration: InputDecoration(
                             hintText: readOnly
-                                ? 'Ask about your notes (read-only)…'
-                                : 'Ask about your notes…',
+                                ? context.l10n.chatHintReadOnly
+                                : context.l10n.chatHint,
 
                             filled: true,
                             border: OutlineInputBorder(
@@ -309,7 +310,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(width: kSpaceSm),
                       Tooltip(
-                        message: 'Send',
+                        message: context.l10n.send,
                         child: SizedBox(
                           width: 48,
                           height: 48,
@@ -355,8 +356,7 @@ class _EmptyHint extends StatelessWidget {
             ),
             const SizedBox(height: kSpaceMd),
             Text(
-              'Ask about your notes, answers cite the notes they came from. '
-              'You can also ask to create, edit, or organize them.',
+              context.l10n.chatIntro,
               textAlign: TextAlign.center,
               style: Theme.of(
                 context,
@@ -386,7 +386,7 @@ class _Bubble extends StatelessWidget {
   static String _chipLabel(ChatSource source, NotesStore store) {
     if (source.title.trim().isNotEmpty) return source.title.trim();
     final content = store.noteById(source.id)?.content.trim() ?? '';
-    if (content.isEmpty) return 'Untitled';
+    if (content.isEmpty) return L10n.current.untitled;
     final line = content.split('\n').first;
     return line.length > 40 ? '${line.substring(0, 40)}…' : line;
   }
@@ -451,7 +451,7 @@ class _Bubble extends StatelessWidget {
           if (turn.error != null && turn.text.isNotEmpty) ...[
             const SizedBox(height: kSpaceInline),
             Text(
-              'Interrupted: ${turn.error}',
+              context.l10n.chatInterrupted(turn.error ?? ''),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.error),
@@ -497,8 +497,9 @@ class _Bubble extends StatelessWidget {
                 size: 16,
               ),
               label: Text(
-                '${created.action == 'create' ? 'Created' : 'Updated'}: '
-                '${_chipLabel(created.note, store)}',
+                created.action == 'create'
+                    ? context.l10n.chatCreated(_chipLabel(created.note, store))
+                    : context.l10n.chatUpdated(_chipLabel(created.note, store)),
                 overflow: TextOverflow.ellipsis,
               ),
               onPressed: () => onOpenNote(created.note.id),
@@ -512,7 +513,9 @@ class _Bubble extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : Icon(turn.undone ? Icons.check : Icons.undo, size: 18),
-                label: Text(turn.undone ? 'Undone' : 'Undo'),
+                label: Text(
+                  turn.undone ? context.l10n.undone : context.l10n.undo,
+                ),
               ),
           ],
         ),

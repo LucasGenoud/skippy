@@ -11,6 +11,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'reminder_schedule.dart';
+import '../l10n/l10n.dart';
 
 /// Android notification channel for reminders. Created on first use by the
 /// plugin; the id must stay stable or Android treats it as a new channel and
@@ -170,11 +171,12 @@ class LocalNotifications {
       ? AndroidScheduleMode.exactAllowWhileIdle
       : AndroidScheduleMode.inexactAllowWhileIdle;
 
-  static const NotificationDetails _details = NotificationDetails(
+  // Built on each use, so the channel's name follows the app's language.
+  static NotificationDetails get _details => NotificationDetails(
     android: AndroidNotificationDetails(
       _channelId,
-      'Reminders',
-      channelDescription: 'Note reminders scheduled on this device',
+      L10n.current.settingsReminders,
+      channelDescription: L10n.current.remindersChannelHint,
       importance: Importance.max,
       priority: Priority.high,
     ),

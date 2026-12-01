@@ -11,6 +11,7 @@ import '../util/mime.dart';
 import '../util/note_export.dart';
 import '../util/snack.dart';
 import 'share_dialog.dart';
+import '../l10n/l10n.dart';
 
 // What the note card, the editor and the home screen all do to a note,
 // written once so they cannot drift apart: each changes the store and says
@@ -21,9 +22,9 @@ void toggleArchive(NotesStore store, Note note) {
   final wasArchived = note.archived;
   store.setArchived(note.id, !wasArchived);
   showAppSnack(
-    wasArchived ? 'Note unarchived' : 'Note archived',
+    wasArchived ? L10n.current.noteUnarchived : L10n.current.noteArchived,
     icon: wasArchived ? Icons.unarchive_outlined : Icons.archive_outlined,
-    actionLabel: 'Undo',
+    actionLabel: L10n.current.undo,
     onAction: () => store.setArchived(note.id, wasArchived),
   );
 }
@@ -32,10 +33,10 @@ void toggleArchive(NotesStore store, Note note) {
 void trashNote(NotesStore store, String id) {
   store.moveToTrash(id);
   showAppSnack(
-    'Note moved to Trash',
+    L10n.current.noteMovedToTrash,
     icon: Icons.delete_outline,
     kind: SnackKind.danger,
-    actionLabel: 'Undo',
+    actionLabel: L10n.current.undo,
     onAction: () => store.restoreFromTrash(id),
   );
 }
@@ -55,7 +56,7 @@ Future<void> copyNotesText(List<Note> notes) async {
       if (!note.isEmpty) note,
   ];
   if (copyable.isEmpty) {
-    showAppSnack('Nothing to copy');
+    showAppSnack(L10n.current.nothingToCopy);
     return;
   }
   final text = [
@@ -63,7 +64,7 @@ Future<void> copyNotesText(List<Note> notes) async {
   ].join('\n\n');
   await Clipboard.setData(ClipboardData(text: text));
   showAppSnack(
-    copyable.length == 1 ? 'Note copied' : '${copyable.length} notes copied',
+    L10n.current.notesCopied(copyable.length),
     icon: Icons.content_copy_outlined,
   );
 }
@@ -81,7 +82,7 @@ void moveNoteToWorkspace(NotesStore store, String noteId, String workspaceId) {
   store.moveNoteToWorkspace(noteId, workspaceId);
   if (droppedLabels > 0) {
     showAppSnack(
-      '$droppedLabels ${droppedLabels == 1 ? 'label was' : 'labels were'} removed when moving the note',
+      L10n.current.labelsDroppedOnMove(droppedLabels),
       icon: Icons.warning_amber_outlined,
       kind: SnackKind.warning,
     );
@@ -92,7 +93,7 @@ void moveNoteToWorkspace(NotesStore store, String noteId, String workspaceId) {
 /// to share yet. Answers whether the user left the note from that dialog.
 Future<bool> shareNote(BuildContext context, Note? note) async {
   if (note == null || note.isEmpty) {
-    showAppSnack('Add some content before sharing');
+    showAppSnack(L10n.current.addContentBeforeSharing);
     return false;
   }
   return ShareDialog.show(context, note.id);
@@ -109,13 +110,16 @@ Future<bool> rewriteWithAi(
     await store.rewriteNote(id, task);
   } catch (error) {
     showAppSnack(
-      "Couldn't rewrite the note. ${_rewriteFailure(error)}",
+      L10n.current.rewriteFailed(_rewriteFailure(error)),
       icon: Icons.error_outline,
       kind: SnackKind.danger,
     );
     return false;
   }
-  showAppSnack('${task.name} complete', icon: Icons.auto_fix_high_outlined);
+  showAppSnack(
+    L10n.current.taskComplete(task.label),
+    icon: Icons.auto_fix_high_outlined,
+  );
   return true;
 }
 
@@ -124,8 +128,8 @@ Future<bool> rewriteWithAi(
 String _rewriteFailure(Object error) {
   final reason = switch (error) {
     ApiException() => error.serverMessage,
-    TimeoutException() => 'the AI took too long to answer',
-    _ => 'the server could not be reached',
+    TimeoutException() => L10n.current.aiTooSlow,
+    _ => L10n.current.serverNotReached,
   };
   final sentence = reason.endsWith('.') ? reason : '$reason.';
   return sentence[0].toUpperCase() + sentence.substring(1);
@@ -140,7 +144,7 @@ List<DroppedFile> withinUploadLimit(List<DroppedFile> files) {
   ];
   if (accepted.length != files.length) {
     showAppSnack(
-      'Files are limited to ${maxUploadBytes ~/ _bytesPerMegabyte} MB',
+      L10n.current.filesLimited(maxUploadBytes ~/ _bytesPerMegabyte),
       icon: Icons.error_outline,
       kind: SnackKind.warning,
     );

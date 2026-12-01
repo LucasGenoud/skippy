@@ -1,0 +1,2535 @@
+{
+  "@@locale": "en",
+  "settingsAccount": "Account",
+  "settingsAppearance": "Appearance",
+  "settingsReminders": "Reminders",
+  "settingsAi": "AI & search",
+  "settingsSharing": "Sharing & access",
+  "settingsData": "Backup & import",
+  "settingsAbout": "About",
+  "settingsAccountSummary": "Your name, email, and password",
+  "settingsThemeAutomatic": "Automatic",
+  "settingsThemeAuto": "Auto",
+  "settingsThemeLight": "Light",
+  "settingsThemeDark": "Dark",
+  "settingsAppearanceSummary": "{theme} theme · {density} grid",
+  "@settingsAppearanceSummary": {
+    "placeholders": {
+      "theme": {
+        "type": "String"
+      },
+      "density": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsOnThisDevice": "On this device",
+  "settingsPush": "Push",
+  "settingsPlacesCount": "{count, plural, =1{1 place} other{{count} places}}",
+  "@settingsPlacesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsRemindersNowhere": "Not delivered anywhere yet",
+  "settingsAiProvider": "Provider: {model}",
+  "@settingsAiProvider": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAiNoProvider": "No AI provider yet",
+  "settingsSharingSummary": "Public links and assistant tokens",
+  "settingsDataSummary": "Backup, restore, Google Keep, export",
+  "settingsVersion": "Version {version}",
+  "@settingsVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsDangerZone": "Danger zone",
+  "settingsTheme": "Theme",
+  "settingsNotesGrid": "Notes grid",
+  "settingsNewNotesStartAs": "New notes start as",
+  "settingsNewNotesStartAsHint": "The composer and the N shortcut",
+  "settingsKindText": "Text",
+  "settingsKindList": "List",
+  "kindMarkdown": "Markdown",
+  "kindChecklist": "Checklist",
+  "kindAudio": "Audio",
+  "kindDrawing": "Drawing",
+  "kindTracker": "Counter or habit",
+  "settingsNewNoteTypes": "New note types",
+  "settingsNewNoteTypesHint": "Choose which kinds of note the new-note buttons offer. Notes you already have are not affected.",
+  "settingsNoteColors": "Note colors",
+  "settingsNoteColorsHint": "Personalize the colors available for your notes. Each color has a light-theme and a dark-theme shade.",
+  "settingsAddColor": "Add color",
+  "settingsResetToDefaults": "Reset to defaults",
+  "settingsDateTime": "Date & time",
+  "settingsDateFormat": "Date format",
+  "settingsDateToday": "Today: {date}",
+  "@settingsDateToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsTimeFormat": "Time format",
+  "settingsTimeNow": "Now: {time}",
+  "@settingsTimeNow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsPushNotifications": "Push notifications",
+  "settingsReminderNotifications": "Reminder notifications",
+  "settingsReminderNotificationsHint": "Send a push when a note's reminder comes due",
+  "settingsConfigureChannelFirst": "Configure a channel first",
+  "settingsSavedPlaces": "Saved places",
+  "settingsSearch": "Search",
+  "settingsSemanticSearch": "Semantic search",
+  "settingsSemanticSearchHint": "Search your notes by meaning, not just keywords",
+  "settingsAudioNotes": "Audio notes",
+  "settingsTranscribeRecordings": "Transcribe recordings",
+  "settingsTranscribeRecordingsHint": "Whisper writes out each new audio note",
+  "settingsYourAiProvider": "Your AI provider",
+  "settingsYourAiProviderHint": "Runs labeling, chat, and editing in the workspaces you own, for everyone in them. Each workspace turns these on or off in its own settings.",
+  "settingsAssistantAccessHint": "A workspace's owner decides whether assistants can reach its notes.",
+  "settingsNotSetUpHere": "Not set up on this server",
+  "settingsClientVersion": "Client version",
+  "settingsServerVersion": "Server version",
+  "settingsUnavailable": "Unavailable",
+  "settingsThisServer": "This server",
+  "settingsFindsByMeaning": "Finds notes by meaning",
+  "settingsVoiceTranscription": "Voice transcription",
+  "settingsWhisperTranscribes": "Whisper transcribes audio notes",
+  "settingsNoTranscription": "Not set up: audio notes record and play without a transcript",
+  "settingsTextInImages": "Text in images",
+  "settingsTextInImagesHint": "Words in pictures are read so search can find them",
+  "settingsKeyboardShortcuts": "Keyboard shortcuts",
+  "settingsKeyboardShortcutsHint": "Also opens with ? on the notes screen",
+  "aiFeatureLabeling": "labeling",
+  "aiFeatureChat": "chat",
+  "aiFeatureEditing": "editing",
+  "settingsAiOffHere": "AI is off here",
+  "settingsAiOn": "On: {features}",
+  "@settingsAiOn": {
+    "placeholders": {
+      "features": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAiIn": "AI in {workspace}",
+  "@settingsAiIn": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFont": "Font",
+  "settingsLanguage": "Language",
+  "settingsLanguageDevice": "Device language",
+  "settingsNotAvailableHere": "Not available on this server",
+  "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} gray{Gray} other{Color}}",
+  "@colorName": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "colorCustom": "Custom",
+  "dateFormatMonthFirst": "Month day year",
+  "dateFormatDayFirst": "Day month year",
+  "dateFormatNumericUs": "Month/day/year",
+  "dateFormatNumericEu": "Day.month.year",
+  "dateFormatIso": "Year-month-day",
+  "monthsShort": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
+  "monthsLong": "January,February,March,April,May,June,July,August,September,October,November,December",
+  "weekdaysShort": "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
+  "weekdaysLong": "Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday",
+  "gridCompact": "Compact",
+  "gridComfortable": "Comfortable",
+  "gridSpacious": "Spacious",
+  "gridCompactHint": "More, smaller cards",
+  "gridComfortableHint": "The default balance",
+  "gridSpaciousHint": "Fewer, larger cards",
+  "gridNarrow": "Narrow",
+  "gridMedium": "Medium",
+  "gridWide": "Wide",
+  "gridFull": "Full",
+  "whenToday": "Today {time}",
+  "@whenToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenTomorrow": "Tomorrow {time}",
+  "@whenTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "whenYesterday": "Yesterday {time}",
+  "@whenYesterday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "editedJustNow": "just now",
+  "editedMinutesAgo": "{minutes}m ago",
+  "@editedMinutesAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "fontSystemDefault": "System default",
+  "cancel": "Cancel",
+  "save": "Save",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "showPasswords": "Show passwords",
+  "hidePasswords": "Hide passwords",
+  "enterValidEmail": "Enter a valid email address",
+  "passwordTooShort": "Password must be at least 6 characters",
+  "passwordsDontMatch": "Passwords don't match",
+  "accountPicture": "Picture",
+  "accountAddPicture": "Add a picture",
+  "accountChangePicture": "Change your picture",
+  "accountRemovePicture": "Remove picture",
+  "accountName": "Name",
+  "accountEmail": "Email",
+  "accountPassword": "Password",
+  "accountPasswordHint": "Change your sign-in password",
+  "accountPictureUnreadable": "That picture couldn't be read",
+  "accountPictureSaveFailed": "Couldn't save the picture",
+  "accountPictureRemoveFailed": "Couldn't remove the picture",
+  "accountDelete": "Delete account",
+  "accountDeleteHint": "Permanently delete your notes and account",
+  "accountEnterCurrentPassword": "Enter your current password",
+  "accountCurrentPasswordWrong": "Current password is incorrect",
+  "accountDeleteFailed": "Couldn't delete your account",
+  "accountDeleteTitle": "Delete account?",
+  "accountDeleteBody": "This permanently deletes your account, every workspace you own, and every note inside those workspaces, including notes created by other people. Your other notes, attachments, settings, and sessions are also deleted. This cannot be undone.",
+  "accountCurrentPassword": "Current password",
+  "accountChangeName": "Change name",
+  "accountChangeEmail": "Change email",
+  "accountChangePassword": "Change password",
+  "accountEnterFullName": "Enter your full name",
+  "accountUpdateFailed": "Couldn't update your account",
+  "accountFullName": "Full name",
+  "accountNewEmail": "New email",
+  "accountNewPassword": "New password",
+  "accountConfirmNewPassword": "Confirm new password",
+  "accentColor": "Accent color",
+  "accentCustomEllipsis": "Custom…",
+  "accentCustom": "Custom accent",
+  "accentPreview": "Preview of the accent this seed produces.",
+  "accentUseColor": "Use color",
+  "gridDensity": "Grid density",
+  "gridContentWidth": "Content width",
+  "gridContentWidthHint": "How wide the grid grows on large screens",
+  "paletteEditColor": "Edit color",
+  "paletteRemoveColor": "Remove color",
+  "paletteName": "Name",
+  "paletteLightShade": "Light theme shade",
+  "paletteDarkShade": "Dark theme shade",
+  "probeUnreachable": "could not reach the server",
+  "probeFailed": "failed",
+  "managedByServer": "Managed by the server",
+  "mapZoomIn": "Zoom in",
+  "mapZoomOut": "Zoom out",
+  "embedNothing": "No notes to re-embed",
+  "embedDone": "{count, plural, =1{Re-embedded 1 note} other{Re-embedded {count} notes}}",
+  "@embedDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "embedFailed": "Could not re-embed",
+  "embedLoading": "Loading index stats…",
+  "embedUnavailable": "Index diagnostics are unavailable.",
+  "embedModel": "Model",
+  "embedDimensions": "Dimensions",
+  "embedNotesEmbedded": "Notes embedded",
+  "embedIncomplete": "some notes are not indexed yet",
+  "embedRunning": "Re-embedding…",
+  "embedRerun": "Re-run embeddings",
+  "embedIndex": "Embedding index",
+  "embedProgress": "{done} / {total} embedded",
+  "@embedProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deviceNotificationsBlocked": "Notifications are blocked for Skippy. Allow them in your system settings, then try again.",
+  "deviceReminders": "Reminders on this device",
+  "deviceRemindersInexact": "On, may be delayed a few minutes until exact alarms are allowed in system settings",
+  "deviceRemindersOn": "On, fires without a network or a channel",
+  "deviceRemindersOff": "Let this device raise the notification itself, no channel needed",
+  "deviceRemindersCaveat": "This device can only ring for reminders it already knows about. A reminder you set on another device arrives the next time Skippy syncs here, so if this app stays closed until after it was due, it will not ring. Add a notification channel above for delivery that does not depend on this device.",
+  "llmNotConfigured": "Not configured, works with Ollama or any OpenAI-compatible API",
+  "llmProvider": "AI provider",
+  "llmBehavior": "AI behavior",
+  "llmBehaviorDefault": "Default prompt and allowed note changes",
+  "llmBehaviorCustom": "Custom prompt and allowed note changes",
+  "llmRewriteTasks": "AI rewrite tasks",
+  "llmTaskCount": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@llmTaskCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "llmRewriteTasksHint": "These actions appear in each note menu. Language, note format, and response-safety instructions are added automatically.",
+  "llmRemoveTask": "Remove {name}",
+  "@llmRemoveTask": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "llmAddTask": "Add task",
+  "llmAddRewriteTask": "Add rewrite task",
+  "llmEditRewriteTask": "Edit rewrite task",
+  "llmTaskName": "Task name",
+  "llmPrompt": "Prompt",
+  "llmCustomInstructions": "Custom instructions",
+  "llmCustomInstructionsExample": "Example: Reply in French and keep notes concise.",
+  "llmCustomInstructionsHint": "Used by chat, labeling, note editing, and summaries.",
+  "llmSummarizeLinks": "Automatically summarize new links",
+  "llmSummarizeLinksHint": "In text and Markdown notes",
+  "llmSummaryLength": "Link summary length",
+  "llmSummaryBrief": "Brief",
+  "llmSummaryStandard": "Standard",
+  "llmSummaryDetailed": "Detailed",
+  "llmCreateNotes": "Create notes",
+  "llmEditContent": "Edit note content",
+  "llmOrganize": "Organize notes",
+  "llmOrganizeHint": "Pin, archive, trash, color, and reminders",
+  "llmServerUrl": "Server URL",
+  "setByServer": "Set by the server",
+  "llmServerUrlHint": "OpenAI-compatible endpoint, including /v1 (Ollama, OpenAI, LM Studio, …)",
+  "llmApiKey": "API key",
+  "llmApiKeyManaged": "•••••• (set by the server)",
+  "llmApiKeyHint": "Leave empty for Ollama",
+  "testConnection": "Test connection",
+  "connected": "Connected",
+  "notesCount": "{count, plural, =1{1 note} other{{count} notes}}",
+  "@notesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "@filesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspacesCount": "{count, plural, =1{1 workspace} other{{count} workspaces}}",
+  "@workspacesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsCount": "{count, plural, =1{1 label} other{{count} labels}}",
+  "@labelsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "columnsCount": "{count, plural, =1{1 column} other{{count} columns}}",
+  "@columnsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportNothing": "No notes to export",
+  "exportDone": "{count, plural, =1{Exported 1 note as {format}} other{Exported {count} notes as {format}}}",
+  "@exportDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "backupAttachmentFailed": "Couldn't download an attachment",
+  "backupFileFailed": "Couldn't download {filename}",
+  "@backupFileFailed": {
+    "placeholders": {
+      "filename": {
+        "type": "String"
+      }
+    }
+  },
+  "backupNothing": "Nothing to back up",
+  "backupPreparing": "Preparing backup…",
+  "backupAddingFiles": "Adding files… {done} of {total}",
+  "@backupAddingFiles": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "backupSaving": "Saving backup…",
+  "backupCreated": "{count, plural, =1{Backup created with 1 note} other{Backup created with {count} notes}}",
+  "@backupCreated": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupFailed": "Couldn't create the backup",
+  "restoreRunning": "Restoring backup…",
+  "restoreProgress": "Restoring… {done} of {total}",
+  "@restoreProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreDone": "Restored {notes} and {files} across {workspaces}",
+  "@restoreDone": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      },
+      "workspaces": {
+        "type": "String"
+      }
+    }
+  },
+  "restorePartial": "{message}. {count} notes were restored before it stopped.",
+  "@restorePartial": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keepImporting": "Importing from Google Keep…",
+  "keepProgress": "Importing… {done} of {total}",
+  "@keepProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "keepDone": "Imported {notes} and {files} from Google Keep",
+  "@keepDone": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      }
+    }
+  },
+  "keepPartial": "{message}. {count} notes were imported before it stopped.",
+  "@keepPartial": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupCreate": "Create backup",
+  "backupCreateHint": "A zip of every workspace you own: notes, labels, board columns, reminders, trash, and attached files",
+  "restoreBackup": "Restore backup",
+  "restoreBackupHint": "Replaces the workspaces you pick with their backed-up copy",
+  "keepImport": "Import from Google Keep",
+  "keepImportHint": "Adds the notes from a Google Takeout export, replacing nothing",
+  "exportNotes": "Export notes",
+  "exportNotesHint": "A readable copy, without trash or attached files",
+  "restoreChooseWorkspaces": "Choose workspaces to restore",
+  "restoreChooseHint": "Restoring replaces all notes, labels, and board columns in the workspaces you own. Workspaces shared with you are not changed. Only the selected backup workspaces are recreated.",
+  "restoreIrreversible": "This cannot be undone. Create a fresh backup first if you might need the current data.",
+  "restoreReplace": "Replace and restore",
+  "keepWillAdd": "{notes} and {files} will be added. Existing notes are not changed, and labels with the same name are shared.",
+  "@keepWillAdd": {
+    "placeholders": {
+      "notes": {
+        "type": "String"
+      },
+      "files": {
+        "type": "String"
+      }
+    }
+  },
+  "keepMissingFiles": "{count, plural, =1{1 attached file is missing from the export or larger than 25 MB, and will be skipped.} other{{count} attached files are missing from the export or larger than 25 MB, and will be skipped.}}",
+  "@keepMissingFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspace": "Workspace",
+  "collection": "Collection",
+  "keepAlsoTrash": "{count, plural, =1{Also import 1 note from Keep's trash} other{Also import {count} notes from Keep's trash}}",
+  "@keepAlsoTrash": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keepAlsoTrashHint": "They go to the trash here too",
+  "keepImportButton": "Import",
+  "serverUnreachableNow": "Can't reach the server right now",
+  "tokenCreateFailed": "Couldn't create the token",
+  "tokenRevokeTitle": "Revoke \"{name}\"?",
+  "@tokenRevokeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenRevokeBody": "Any assistant using this token loses access to your notes immediately.",
+  "revoke": "Revoke",
+  "tokenRevoked": "Token revoked",
+  "tokenRevokeFailed": "Couldn't revoke the token",
+  "assistantAccess": "Assistant access (MCP)",
+  "loading": "Loading…",
+  "tryAgain": "Try again",
+  "assistantAccessHint": "Let an AI assistant such as Claude search and read your notes, and add to them if you allow it.",
+  "tokensLive": "{count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}}",
+  "@tokensLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tokenNew": "New token",
+  "tokenOnly": "Only {workspace}",
+  "@tokenOnly": {
+    "placeholders": {
+      "workspace": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenOneWorkspace": "one workspace",
+  "tokenNeverUsed": "never used",
+  "tokenLastUsed": "last used {date}",
+  "@tokenLastUsed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenRevoke": "Revoke token",
+  "tokenEveryWorkspace": "every workspace you belong to",
+  "tokenNewTitle": "New assistant token",
+  "tokenNameExample": "Claude on my laptop",
+  "tokenWhatItMayDo": "What it may do",
+  "tokenWhere": "Where",
+  "allWorkspaces": "All workspaces",
+  "tokenReadHint": "Search, list and read notes in {where}.",
+  "@tokenReadHint": {
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenWriteHint": "Also create notes and add to existing ones. It cannot delete, move or share anything.",
+  "create": "Create",
+  "tokenCreated": "Token created",
+  "tokenCopyNow": "Copy the token now. It is not shown again; if it is lost, revoke it and create another.",
+  "token": "Token",
+  "tokenOtherClients": "Other MCP clients: add a Streamable HTTP server at the URL above, with the header Authorization: Bearer followed by the token.",
+  "done": "Done",
+  "copyThing": "Copy {thing}",
+  "@copyThing": {
+    "placeholders": {
+      "thing": {
+        "type": "String"
+      }
+    }
+  },
+  "thingCopied": "{thing} copied",
+  "@thingCopied": {
+    "placeholders": {
+      "thing": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenScopeRead": "Read only",
+  "tokenScopeWrite": "Read and add",
+  "shareTargetNote": "Note",
+  "shareTargetNotes": "Notes",
+  "shareTargetBoard": "Board",
+  "shareTargetLabel": "Label",
+  "placesHint": "Save personal places such as Home or Work, then attach an arrival or departure reminder to any note. Coordinates are private to your account and are not shared with collaborators.",
+  "placeRadius": "{meters} m radius",
+  "@placeRadius": {
+    "placeholders": {
+      "meters": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteThing": "Delete {name}",
+  "@deleteThing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "placeAdd": "Add saved location",
+  "placesMobileOnly": "Location reminders are monitored by the iOS or Android app.",
+  "enterValueBetween": "Enter a value from {min} to {max}",
+  "@enterValueBetween": {
+    "placeholders": {
+      "min": {
+        "type": "num"
+      },
+      "max": {
+        "type": "num"
+      }
+    }
+  },
+  "locationUnavailable": "Location is unavailable. Check the system location permission.",
+  "locationUnknown": "Could not determine the current location.",
+  "placeEdit": "Edit location",
+  "placeNameExample": "Home, Work, School…",
+  "enterName": "Enter a name",
+  "placeDragHint": "Drag the map to put the pin on the place. The circle is how close you have to be.",
+  "placeUseCurrent": "Use current location",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "placeRadiusLabel": "Radius in metres",
+  "placeRadiusHint": "100–150 m is usually reliable outdoors",
+  "placeRadiusInvalid": "Enter a radius from 50 to 5000 metres",
+  "linkRevokeTitle": "Revoke the link to \"{title}\"?",
+  "@linkRevokeTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkRevokeBody": "The page stops working immediately for everyone holding it. Nothing else about the notes changes.",
+  "linkRevoked": "Public link revoked",
+  "linkRevokeFailed": "Couldn't revoke the link",
+  "linkCopied": "Link copied",
+  "publicLinks": "Public links",
+  "publicLinksNone": "Nothing is shared publicly. Share a note or a view to create one.",
+  "refresh": "Refresh",
+  "publicLinksLive": "{count, plural, =1{1 link is readable by anyone holding the URL} other{{count} links are readable by anyone holding the URL}}",
+  "@publicLinksLive": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkShared": "shared {date}",
+  "@linkShared": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "linkExpires": "expires {date}",
+  "@linkExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "copyLink": "Copy link",
+  "linkRevoke": "Revoke link",
+  "notifyNotConfigured": "Not configured, get reminders via {channels}",
+  "@notifyNotConfigured": {
+    "placeholders": {
+      "channels": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyChannels": "Notification channels",
+  "orPair": "{first} or {second}",
+  "@orPair": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "orList": "{items}, or {last}",
+  "@orList": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "optionalField": "{label} (optional)",
+  "@optionalField": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "notifySendTest": "Send test",
+  "notifyTestSent": "Sent, check your device",
+  "ntfyBlurb": "Subscribe to the same topic in the ntfy app (ntfy.sh or self-hosted).",
+  "ntfyTopicUrl": "Topic URL",
+  "ntfyAccessToken": "Access token",
+  "ntfyAccessTokenHint": "Only needed for protected topics",
+  "telegramBlurb": "Create a bot with @BotFather and send it /start so it can message you.",
+  "telegramBotToken": "Bot token",
+  "telegramChatId": "Chat ID",
+  "telegramChatIdHint": "Your numeric id (ask @userinfobot) or a @channelname",
+  "emailBlurb": "Send reminders through an SMTP account. Your server may already provide one, in which case only the address below is yours to fill in.",
+  "smtpServer": "SMTP server",
+  "smtpSecurity": "Security",
+  "smtpNone": "None (port 25)",
+  "smtpPort": "Port",
+  "smtpPortHint": "Leave empty to use the standard port for the security above",
+  "smtpUsername": "Username",
+  "smtpUsernameHint": "Usually the full email address",
+  "smtpFrom": "From address",
+  "smtpFromHint": "Defaults to the username",
+  "smtpTo": "Send to",
+  "smtpToHint": "Where your reminders arrive",
+  "colorDefault": "Default",
+  "noteColor": "Note color",
+  "noteBackground": "Background",
+  "notePattern": "Pattern",
+  "loginEnterName": "Enter your name",
+  "loginEnterEmail": "Enter your email",
+  "loginEnterPassword": "Enter your password",
+  "signIn": "Sign in",
+  "createAccount": "Create account",
+  "show": "Show",
+  "hide": "Hide",
+  "forgotPassword": "Forgot password?",
+  "confirmPassword": "Confirm password",
+  "loginDemoItems": "Fill with demo items",
+  "loginDemoItemsHint": "Adds a Demo workspace with examples of every feature",
+  "ssoHint": "Sign in with your {provider} account.",
+  "@ssoHint": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "ssoContinue": "Continue with {provider}",
+  "@ssoContinue": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "or": "or",
+  "resetPassword": "Reset password",
+  "resetCheckEmail": "Check your email",
+  "resetSendLink": "Send link",
+  "resetIntro": "We'll email you a link to choose a new password.",
+  "resetSent": "If {email} has an account here, a link to choose a new password is on its way. It works once and expires in an hour.",
+  "@resetSent": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "serverEdit": "Edit Server",
+  "serverAdd": "Add Server",
+  "add": "Add",
+  "edit": "Edit",
+  "remove": "Remove",
+  "serverAddEllipsis": "Add server…",
+  "resetChoosePassword": "Choose a password",
+  "resetTooShort": "Use at least 6 characters",
+  "resetChooseNew": "Choose a new password",
+  "resetSetNew": "Set new password",
+  "resetBackToSignIn": "Back to sign in",
+  "resetUpdated": "Password updated",
+  "resetUpdatedHint": "Sign in as {email} with your new password. Any devices that were already signed in will need it too.",
+  "@resetUpdatedHint": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "shareUnavailable": "This link is not available",
+  "shareUnavailableHint": "It may have been revoked or expired. Ask whoever shared it for a new one.",
+  "sharedWithYou": "Shared with you",
+  "sharedBy": "Shared by {name}",
+  "@sharedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareNoteEmpty": "This note is empty",
+  "shareEmpty": "Nothing has been added here yet",
+  "unassigned": "Unassigned",
+  "moreCount": "+{count} more",
+  "@moreCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settings": "Settings",
+  "recordingSaveFailed": "Couldn't save the recording",
+  "semanticSearchDisabled": "Semantic search is not enabled on this server",
+  "publicScopeNotes": "Anyone with the link can read every live note in \"{name}\", including notes other members wrote. Archived and trashed notes stay private.",
+  "@publicScopeNotes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "boardOf": "{name} board",
+  "@boardOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "publicScopeBoard": "Anyone with the link can read the board of \"{name}\": its columns and the cards in them, including cards other members wrote.",
+  "@publicScopeBoard": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "publicScopeLabel": "Anyone with the link can read every live note labelled \"{name}\" in this collection, including notes other members wrote.",
+  "@publicScopeLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "smartViewSaved": "Smart view saved",
+  "collections": "Collections",
+  "archive": "Archive",
+  "trash": "Trash",
+  "smartView": "Smart view",
+  "dropUploadFailed": "Couldn't upload the dropped files",
+  "emptyTrashTitle": "Empty trash?",
+  "emptyTrashBody": "All notes in Trash will be permanently deleted.",
+  "emptyTrash": "Empty trash",
+  "trashEmptied": "Trash emptied",
+  "dropFilesHint": "Drop files to create a note",
+  "createCollection": "Create a collection",
+  "pinned": "Pinned",
+  "others": "Others",
+  "noMatchingNotes": "No matching notes",
+  "emptyNotes": "Notes you add appear here",
+  "emptyReminders": "Notes with reminders appear here",
+  "emptyArchive": "Your archived notes appear here",
+  "emptyTrashView": "No notes in Trash",
+  "emptyLabel": "No notes with this label yet",
+  "emptySmartView": "No notes match this smart view",
+  "browseNotes": "Browse notes",
+  "createNote": "Create note",
+  "moveCards": "Move {count} cards",
+  "@moveCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trashAutoDelete": "Notes in Trash are deleted after 7 days",
+  "offlineBanner": "Can't reach the server, showing your saved notes. Changes sync when the connection is back.",
+  "movedToTrash": "{count, plural, =1{1 note moved to Trash} other{{count} notes moved to Trash}}",
+  "@movedToTrash": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "movedToTrashSkipped": "{count, plural, =1{1 note moved to Trash; shared notes were skipped} other{{count} notes moved to Trash; shared notes were skipped}}",
+  "@movedToTrashSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "undo": "Undo",
+  "trashOwnersOnly": "Only note owners can move notes to Trash",
+  "workspaceGone": "This workspace is gone.",
+  "general": "General",
+  "ownedByYou": "Owned by you",
+  "ownedBy": "Owned by {name}",
+  "@ownedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "someoneElse": "someone else",
+  "renameWorkspace": "Rename workspace",
+  "layoutBoard": "Board",
+  "layoutCalendar": "Calendar",
+  "layoutList": "List",
+  "layoutMasonry": "Masonry",
+  "newCollection": "New collection",
+  "duplicateWorkspace": "Duplicate workspace",
+  "duplicateWorkspaceHint": "Copy structure, or structure and notes",
+  "statistics": "Statistics",
+  "people": "People",
+  "ai": "AI",
+  "you": "You",
+  "owner": "Owner",
+  "nameYou": "{name} (you)",
+  "@nameYou": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "member": "Member",
+  "leaveWorkspace": "Leave workspace",
+  "inviteByEmail": "Invite people by email",
+  "invite": "Invite",
+  "membersHint": "Everyone here can see and edit this workspace's notes and labels.",
+  "membersHintNotOwner": "Everyone here can see and edit this workspace's notes and labels. Only the owner can invite people.",
+  "deleteWorkspaceHint": "Permanently removes its notes, labels, and board columns.",
+  "deleteWorkspace": "Delete workspace",
+  "leaveWorkspaceHint": "Its notes stay with everyone else",
+  "defaultWorkspace": "Your default workspace",
+  "defaultWorkspaceHint": "It can't be deleted, so notes always have a home",
+  "deletedThing": "Deleted \"{name}\"",
+  "@deletedThing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteWorkspaceBody": "{count, plural, =0{Its labels and board columns are removed. This can't be undone.} =1{1 note and all its attachments will be permanently deleted. This can't be undone.} other{{count} notes and all their attachments will be permanently deleted. This can't be undone.}}",
+  "@deleteWorkspaceBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteThingTitle": "Delete \"{name}\"?",
+  "@deleteThingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "typeToConfirmBefore": "Type",
+  "copyWorkspaceName": "Copy workspace name",
+  "typeToConfirmAfter": "to confirm.",
+  "delete": "Delete",
+  "statsNothing": "Nothing to count yet. Add a note and come back.",
+  "statsContent": "Content",
+  "statsChecklists": "Checklists",
+  "statsActivity": "Activity",
+  "labels": "Labels",
+  "attachments": "Attachments",
+  "statsArchived": "Archived",
+  "statsInTrash": "In trash",
+  "statsDrawings": "Drawings",
+  "statsTrackers": "Trackers",
+  "statsItemsTicked": "{done} of {total} items ticked",
+  "@statsItemsTicked": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "statsNoListFinished": "No list is finished yet",
+  "statsListsFinished": "{count, plural, =1{1 list is fully ticked off} other{{count} lists are fully ticked off}}",
+  "@statsListsFinished": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsPerMonth": "Notes created each month",
+  "statsFirstNote": "First note",
+  "statsLastEdited": "Last edited",
+  "statsLabelsAllUsed": "{labels}, all in use",
+  "@statsLabelsAllUsed": {
+    "placeholders": {
+      "labels": {
+        "type": "String"
+      }
+    }
+  },
+  "statsLabelsUnused": "{labels}, {unused} on no note",
+  "@statsLabelsUnused": {
+    "placeholders": {
+      "labels": {
+        "type": "String"
+      },
+      "unused": {
+        "type": "int"
+      }
+    }
+  },
+  "statsNotesWritten": "notes written",
+  "statsFiles": "Files",
+  "statsPictures": "Pictures",
+  "statsRecordings": "Recordings",
+  "statsDocuments": "Documents",
+  "historyRestoreTitle": "Restore this version?",
+  "historyRestoreBody": "The note will roll back to how it was on {date}. The current version is saved to history first, so you can undo this.",
+  "@historyRestoreBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "restore": "Restore",
+  "historyRestored": "Restored version from {date}",
+  "@historyRestored": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "historyRestoreFailed": "Couldn't restore this version",
+  "versionHistory": "Version history",
+  "historyLoadFailed": "Couldn't load history",
+  "historyEmpty": "No earlier versions yet.\nEdits you make from now on are saved here automatically.",
+  "historyCurrent": "Current",
+  "emptyNote": "Empty note",
+  "closeNote": "Close note",
+  "findInNote": "Find in note",
+  "matchesFound": "{count} found",
+  "@matchesFound": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "closeSearch": "Close search",
+  "pin": "Pin",
+  "unpin": "Unpin",
+  "deleteForever": "Delete forever",
+  "noteDeletedForever": "Note deleted forever",
+  "dropFilesAttach": "Drop files to attach",
+  "cantEditInTrash": "Can't edit in Trash, restore the note first",
+  "title": "Title",
+  "editedStamp": "Edited {when}",
+  "@editedStamp": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingToPreview": "Nothing to preview",
+  "exitFullScreen": "Exit full screen",
+  "fullScreen": "Full screen",
+  "editMarkdown": "Edit markdown",
+  "preview": "Preview",
+  "chatUndoFailed": "Could not undo change",
+  "chatTitle": "Chat with your notes",
+  "readOnly": "Read-only",
+  "chatNew": "New conversation",
+  "chatHintReadOnly": "Ask about your notes (read-only)…",
+  "chatHint": "Ask about your notes…",
+  "send": "Send",
+  "chatIntro": "Ask about your notes, answers cite the notes they came from. You can also ask to create, edit, or organize them.",
+  "untitled": "Untitled",
+  "chatInterrupted": "Interrupted: {error}",
+  "@chatInterrupted": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatCreated": "Created: {title}",
+  "@chatCreated": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "chatUpdated": "Updated: {title}",
+  "@chatUpdated": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "undone": "Undone",
+  "uploadImageFailed": "Couldn't upload the image",
+  "uploadFileFailed": "Couldn't upload the file",
+  "pasteUploadFailed": "Couldn't upload the pasted files",
+  "duplicatedEditing": "Duplicated. You are now editing “{title}”",
+  "@duplicatedEditing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "pageSummaryAdded": "Page summary added",
+  "pageSummaryFailed": "Couldn't summarize page",
+  "chooseNote": "Choose a note",
+  "searchYourNotes": "Search your notes",
+  "noNotesYet": "No notes to show yet.",
+  "checklistAllDone": "All {count} done",
+  "@checklistAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checklistLeft": "{pending} of {total} left",
+  "@checklistLeft": {
+    "placeholders": {
+      "pending": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mainMenu": "Main menu",
+  "clearSearch": "Clear search",
+  "shareThisView": "Share this view",
+  "themeTapToChange": "Theme: {theme}, tap to change",
+  "@themeTapToChange": {
+    "placeholders": {
+      "theme": {
+        "type": "String"
+      }
+    }
+  },
+  "searchFilters": "Search filters",
+  "semanticOn": "Semantic search on, results ranked by meaning",
+  "searchByMeaning": "Search by meaning",
+  "selectNotes": "Select notes",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deselectAll": "Deselect all",
+  "selectAll": "Select all",
+  "moreSelectionActions": "More selected-note actions",
+  "moveToColumn": "Move to column",
+  "addLabel": "Add label",
+  "share": "Share",
+  "copyToClipboard": "Copy to clipboard",
+  "changeColor": "Change color",
+  "pinNotes": "Pin notes",
+  "unpinNotes": "Unpin notes",
+  "moveSelectedToColumn": "Move selected notes to a column",
+  "labelSelected": "Add label to selected notes",
+  "shareSelected": "Share selected notes",
+  "copySelected": "Copy selected notes",
+  "colorSelected": "Change selected note colors",
+  "pinSelected": "Pin selected notes",
+  "unpinSelected": "Unpin selected notes",
+  "archiveSelected": "Archive selected notes",
+  "unarchiveSelected": "Unarchive selected notes",
+  "restoreSelected": "Restore selected notes",
+  "trashSelected": "Move selected notes to Trash",
+  "cancelSelection": "Cancel selection",
+  "changesNeedAttention": "{count, plural, =1{1 change needs attention} other{{count} changes need attention}}",
+  "@changesNeedAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "offlineStorageAttentionLower": "offline storage needs attention",
+  "offlineStorageAttention": "Offline storage needs attention",
+  "syncStatusName": "{status, select, offline{offline} failed{failed} connecting{connecting} syncing{syncing} synced{synced} other{{status}}}",
+  "@syncStatusName": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "syncStatusLine": "Sync status: {status}",
+  "@syncStatusLine": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsMenuHint": "Account, theme, AI",
+  "asPublicLink": "As a public link",
+  "sortBy": "Sort by",
+  "sortByHint": "Order of the notes",
+  "themeIs": "Theme: {theme}",
+  "@themeIs": {
+    "placeholders": {
+      "theme": {
+        "type": "String"
+      }
+    }
+  },
+  "signOut": "Sign out",
+  "syncStatus": "Sync status",
+  "offlineCopyFailedHint": "This device could not save its offline copy. Keep the app open until changes reach the server.",
+  "retryOfflineSave": "Retry offline save",
+  "offlineCopyFailed": "Offline copy was not saved",
+  "offlineWillSync": "Offline. Changes will sync when you reconnect.",
+  "allChangesSaved": "All changes saved",
+  "pendingChanges": "{count, plural, =1{1 pending change} other{{count} pending changes}}",
+  "@pendingChanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "untitledNote": "Untitled note",
+  "syncConflictHint": "This note changed elsewhere. Copy your edit before loading the server version.",
+  "editCopied": "Edit copied",
+  "copyEdit": "Copy edit",
+  "retry": "Retry",
+  "loadServerVersion": "Load server version",
+  "dismiss": "Dismiss",
+  "offlineWillSyncShort": "Offline, changes will sync when you reconnect",
+  "changesNeedAttentionShort": "Changes need attention",
+  "connecting": "Connecting to the server…",
+  "syncing": "Syncing changes…",
+  "sortCustom": "Custom order",
+  "sortEdited": "Recently edited",
+  "sortNewest": "Recently added",
+  "sortOldest": "Oldest first",
+  "manageCollections": "Manage collections",
+  "createLabels": "Create labels",
+  "manageLabels": "Manage labels",
+  "smartViews": "Smart views",
+  "createSmartView": "Create a smart view",
+  "manageSmartViews": "Manage smart views",
+  "library": "Library",
+  "kindTrackerShort": "Tracker",
+  "close": "Close",
+  "newNote": "New note",
+  "otherKinds": "Other kinds of note",
+  "sortNewestFirst": "Newest first",
+  "newShort": "New",
+  "enterCollectionName": "Enter a collection name",
+  "deleteThingTitleBare": "Delete {name}?",
+  "@deleteThingTitleBare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteCollectionBody": "{count, plural, =1{1 note will move to workspace trash. You can restore them to another collection for 7 days.} other{{count} notes will move to workspace trash. You can restore them to another collection for 7 days.}}",
+  "@deleteCollectionBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteCollection": "Delete collection",
+  "layout": "Layout",
+  "sharedWithWorkspace": "Shared with everyone in the workspace.",
+  "sortNotesBy": "Sort notes by",
+  "color": "Color",
+  "customColor": "Custom color",
+  "themeDefault": "Theme default",
+  "icon": "Icon",
+  "nameTheCollection": "Name the collection",
+  "collectionSettings": "Collection settings",
+  "chooseCollection": "Choose a collection",
+  "createCollectionFirst": "Create a collection in this workspace first.",
+  "labelNotesCount": "Add label to {count} notes",
+  "@labelNotesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelNote": "Label note",
+  "enterLabelName": "Enter label name",
+  "createQuoted": "Create \"{name}\"",
+  "@createQuoted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noLabelsYet": "No labels yet, type a name to create one.",
+  "labelUnused": "No notes carry this label.",
+  "labelDeleteBody": "{count, plural, =1{It comes off 1 note, for everyone in this workspace. The notes stay.} other{It comes off {count} notes, for everyone in this workspace. The notes stay.}}",
+  "@labelDeleteBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteLabel": "Delete label",
+  "thisCollection": "this collection",
+  "labelLimitTitle": "Limit {label} to {collection}?",
+  "@labelLimitTitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "collection": {
+        "type": "String"
+      }
+    }
+  },
+  "labelLimitBody": "{count, plural, =1{It comes off 1 note in other collections, for everyone in this workspace.} other{It comes off {count} notes in other collections, for everyone in this workspace.}}",
+  "@labelLimitBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "limitLabel": "Limit label",
+  "editLabels": "Edit labels",
+  "createNewLabel": "Create new label",
+  "onlyIn": "Only in {collection}",
+  "@onlyIn": {
+    "placeholders": {
+      "collection": {
+        "type": "String"
+      }
+    }
+  },
+  "labelExists": "A label named \"{name}\" already exists",
+  "@labelExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newLabel": "New label",
+  "editLabel": "Edit label",
+  "customHex": "Custom hex",
+  "onlyInHint": "Otherwise offered in every collection",
+  "copy": "Copy",
+  "find": "Find",
+  "collaborators": "Collaborators",
+  "unarchive": "Unarchive",
+  "unarchiveHint": "Back to your notes",
+  "archiveAction": "Archive",
+  "archiveHint": "Out of the way, kept",
+  "moveToTrash": "Move to trash",
+  "transcribeAgain": "Transcribe again",
+  "transcribeAgainHint": "Replaces the transcript",
+  "moveToTarget": "{target, select, stage{Move to column} collection{Move to collection} workspace{Move to workspace} other{Move}}",
+  "@moveToTarget": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "moveToEllipsis": "Move to…",
+  "versionHistoryHint": "Restore an earlier copy",
+  "duplicate": "Duplicate",
+  "duplicateHint": "Make a copy",
+  "addToHomeScreen": "Add to Home Screen",
+  "asWidget": "As a widget",
+  "moveStageHint": "Another column on this board",
+  "moveCollectionHint": "Within this workspace",
+  "moveWorkspaceHint": "To another workspace",
+  "noteActions": "Note actions",
+  "turnInto": "Turn into",
+  "rewriteWithAi": "Rewrite with AI",
+  "cardWidth": "Card width",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "tomorrow": "Tomorrow",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "journalWritten": "{count, plural, =0{Nothing written} other{{count} written}}",
+  "@journalWritten": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalEdited": "{count, plural, =0{Nothing edited} other{{count} edited}}",
+  "@journalEdited": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "journalStreak": "{days}-day streak",
+  "@journalStreak": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "notesCountLower": "{count, plural, =0{no notes} =1{1 note} other{{count} notes}}",
+  "@notesCountLower": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allOfMonth": "All of {month}",
+  "@allOfMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "journalNoMatches": "No matching notes in {month}",
+  "@journalNoMatches": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "journalNothingThisMonth": "Nothing written yet this month",
+  "journalNothingIn": "Nothing written in {month}",
+  "@journalNothingIn": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "goTo": "Go to {target}",
+  "@goTo": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "journalCreated": "Created",
+  "journalCreatedHint": "File notes on the day they were written",
+  "journalEditedLabel": "Edited",
+  "journalEditedHint": "File notes on the day they last changed",
+  "hideCalendar": "Hide calendar",
+  "showCalendar": "Show calendar",
+  "journalNothingThisDay": "Nothing written on this day",
+  "onThisDay": "On this day",
+  "onThisDayHint": "{date} in earlier years",
+  "@onThisDayHint": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "yearsAgo": "{count, plural, =1{1 year ago} other{{count} years ago}}",
+  "@yearsAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "movedToDate": "Moved to {date}",
+  "@movedToDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "clearedPastReminders": "{count, plural, =1{Cleared 1 past reminder} other{Cleared {count} past reminders}}",
+  "@clearedPastReminders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "laterToday": "{count} later today",
+  "@laterToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "upcomingCount": "{count} upcoming",
+  "@upcomingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atPlacesCount": "{count, plural, =1{1 at a place} other{{count} at places}}",
+  "@atPlacesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nothingComingUp": "Nothing coming up",
+  "noMatchingReminders": "No matching reminders",
+  "nothingScheduled": "Nothing scheduled for a time",
+  "earlier": "Earlier",
+  "agenda": "Agenda",
+  "allReminders": "All reminders",
+  "noRemindersThisDay": "No reminders on this day",
+  "atAPlace": "At a place",
+  "arrivesOnPhone": "Arrives on your phone",
+  "clearAll": "Clear all",
+  "hideEarlier": "Hide earlier",
+  "showEarlier": "Show earlier",
+  "editReminder": "Edit reminder",
+  "removeReminder": "Remove reminder",
+  "reminderOptions": "Reminder options",
+  "markDone": "Mark done",
+  "locationReminderCap": "You can have up to {max} active location reminders.",
+  "@locationReminderCap": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "reminderRemoved": "Reminder removed",
+  "checkedOff": "Checked off “{title}”",
+  "@checkedOff": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersCountLower": "{count, plural, =0{no reminders} =1{1 reminder} other{{count} reminders}}",
+  "@remindersCountLower": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "patternName": "{name, select, none{Plain} dots{Dots} grid{Grid} lines{Lines} diagonal{Diagonal} checks{Checks} airplanes{Airplanes} cars{Cars} notes{Notes} ideas{Ideas} hearts{Hearts} stars{Stars} coffee{Coffee} leaves{Leaves} weather{Weather} music{Music} paws{Paws} space{Space} sea{Sea} food{Food} other{{name}}}",
+  "@patternName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatName": "{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} other{{repeat}}}",
+  "@repeatName": {
+    "placeholders": {
+      "repeat": {
+        "type": "String"
+      }
+    }
+  },
+  "placeTrigger": "{trigger, select, arrive{When I arrive} leave{When I leave} other{{trigger}}}",
+  "@placeTrigger": {
+    "placeholders": {
+      "trigger": {
+        "type": "String"
+      }
+    }
+  },
+  "placeTriggerEvery": "{trigger, select, arrive{Every time I arrive} leave{Every time I leave} other{{trigger}}}",
+  "@placeTriggerEvery": {
+    "placeholders": {
+      "trigger": {
+        "type": "String"
+      }
+    }
+  },
+  "presetTomorrowMorning": "Tomorrow morning",
+  "presetTomorrowNoon": "Tomorrow at noon",
+  "presetTomorrowEvening": "Tomorrow evening",
+  "presetNextWeek": "Next week",
+  "presetInSevenDays": "In 7 days",
+  "currentlyPlace": "{kind, select, arrive{Currently when you arrive} leave{Currently when you leave} arriveEvery{Currently every time you arrive} leaveEvery{Currently every time you leave} other{Currently at a place}}",
+  "@currentlyPlace": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "currentlyPlaceAt": "{kind, select, arrive{Currently when you arrive at {place}} leave{Currently when you leave at {place}} arriveEvery{Currently every time you arrive at {place}} leaveEvery{Currently every time you leave at {place}} other{Currently at {place}}}",
+  "@currentlyPlaceAt": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "currentlyAt": "Currently {when}",
+  "@currentlyAt": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "remindMeAt": "Remind me at",
+  "atATime": "At a time",
+  "repeat": "Repeat",
+  "doesNotRepeat": "Does not repeat",
+  "atTime": "At {time}",
+  "@atTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "quickReminderOptions": "Quick reminder options",
+  "quickAdd": "Quick add",
+  "customDateTime": "Custom date & time",
+  "once": "Once",
+  "everyTime": "Every time",
+  "placeRepeatsHint": "Stays on the note and reminds you on every visit.",
+  "placeOnceHint": "Comes off the note once it has reminded you.",
+  "placeWatchedOnPhone": "Watched for by Skippy on your phone, so the reminder arrives there.",
+  "saveLocationReminder": "Save location reminder",
+  "saveReminder": "Save reminder",
+  "setReminder": "Set reminder",
+  "newChecklist": "New checklist",
+  "newMarkdownNote": "New markdown note",
+  "uploadNamedFailed": "Couldn't upload {name}",
+  "@uploadNamedFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "addImageFailed": "Couldn't add the image",
+  "addFileFailed": "Couldn't add the file",
+  "addContentBeforeSharing": "Add some content before sharing",
+  "takeANote": "Take a note…",
+  "newNoteWithImage": "New note with image",
+  "markdownEllipsis": "Markdown…",
+  "removeThing": "Remove {name}",
+  "@removeThing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remindMe": "Remind me",
+  "addImage": "Add image",
+  "attachFile": "Attach file",
+  "more": "More",
+  "discardNote": "Discard note",
+  "convertToText": "Convert to text note",
+  "convertToChecklist": "Convert to checklist",
+  "convertToMarkdown": "Convert to markdown note",
+  "thisNote": "this note",
+  "publicScopeNote": "Anyone with the link can read this note and open its images. They cannot edit it, and they never see who else it is shared with.",
+  "untilIRevoke": "Until I revoke it",
+  "daysCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@daysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "publicLinkCreated": "Public link created and copied",
+  "revokeThisLink": "Revoke this link?",
+  "worksUntilRevoked": "Works until you revoke it",
+  "stopsWorkingOn": "Stops working on {date}",
+  "@stopsWorkingOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sharingThing": "Sharing {title}",
+  "@sharingThing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "linkLasts": "Link lasts",
+  "publicLink": "Public link",
+  "createLink": "Create link",
+  "smartViewGone": "This smart view is no longer available",
+  "enterSearch": "Enter a search",
+  "smartViewExists": "A smart view named \"{name}\" already exists",
+  "@smartViewExists": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noSuchFilter": "No such filter: {filters}",
+  "@noSuchFilter": {
+    "placeholders": {
+      "filters": {
+        "type": "String"
+      }
+    }
+  },
+  "smartViewDeleteBody": "The smart view goes away. The notes it showed are untouched.",
+  "newSmartView": "New smart view",
+  "editSmartView": "Edit smart view",
+  "sameFiltersAsSearch": "Same filters as the search box",
+  "editSmartViews": "Edit smart views",
+  "createNewSmartView": "Create new smart view",
+  "deleteSmartView": "Delete smart view",
+  "shortcutsNotesScreen": "Notes screen",
+  "newDrawing": "New drawing",
+  "newTracker": "New counter or habit",
+  "shortcutsExitSelection": "Exit selection / clear search",
+  "shortcutsShowHelp": "Show this help",
+  "shortcutsEditor": "Editor",
+  "redo": "Redo",
+  "closeAndSave": "Close and save",
+  "saveAndClose": "Save and close",
+  "noteGone": "Note is gone.",
+  "leaveNote": "Leave note",
+  "addPeopleByEmail": "Add people by email",
+  "publicLinkHint": "Read-only, for people without an account",
+  "everyoneCanEdit": "Everyone here can edit this note.",
+  "notesShared": "{count, plural, =1{1 note shared} other{{count} notes shared}}",
+  "@notesShared": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareNotesTitle": "{count, plural, =1{Share 1 note} other{Share {count} notes}}",
+  "@shareNotesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "everyoneAddedCanEdit": "Everyone you add can edit these notes.",
+  "sharedNotesExcluded": "{count, plural, =1{1 shared note is excluded because only owners can share.} other{{count} shared notes are excluded because only owners can share.}}",
+  "@sharedNotesExcluded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPersonByEmail": "Add person by email",
+  "theOwner": "The owner",
+  "aiRunsOnYours": "Runs on your AI provider, for everyone here",
+  "aiRunsOnOwners": "Runs on {owner}'s AI provider",
+  "@aiRunsOnOwners": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "aiNeedsYours": "Needs your AI provider",
+  "aiOwnerNoProvider": "{owner} hasn't set up an AI provider",
+  "@aiOwnerNoProvider": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "aiInThisWorkspace": "AI in this workspace",
+  "aiSetUpProvider": "Set up your AI provider",
+  "aiAutoLabeling": "Automatic labeling",
+  "aiAutoLabelingHint": "Apply this workspace's labels to new and edited notes",
+  "aiNotesChat": "Notes chat",
+  "aiNotesChatHint": "Ask questions about these notes",
+  "aiNeedsSemantic": "Needs semantic search on this server",
+  "aiNoteEditing": "AI note editing",
+  "aiNoteEditingHint": "Cleanup and rewrite actions in each note's menu",
+  "aiAssistantHint": "Members' access tokens can read and add to these notes",
+  "aiAppliesToEveryone": "These apply to everyone in this workspace.",
+  "aiOnlyOwnerChanges": "Only {owner} can change these.",
+  "@aiOnlyOwnerChanges": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "on": "On",
+  "off": "Off",
+  "addNote": "Add note",
+  "allCountClear": "All {count} · Clear",
+  "@allCountClear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "selectCount": "Select {count}",
+  "@selectCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deselectAllIn": "Deselect all in {title}",
+  "@deselectAllIn": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "selectAllIn": "Select all in {title}",
+  "@selectAllIn": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "collapseThing": "Collapse {title}",
+  "@collapseThing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "thingOptions": "{title} options",
+  "@thingOptions": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "selectAllCards": "Select all cards",
+  "renameColumn": "Rename column",
+  "deleteColumn": "Delete column",
+  "deleteColumnHint": "Its notes go back to Unassigned",
+  "expandThing": "Expand {title}",
+  "@expandThing": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "expand": "Expand",
+  "unplacedNotesHere": "Notes you have not placed yet appear here",
+  "dropNotesHere": "Drop notes here",
+  "showMore": "Show {count} more",
+  "@showMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchFiltersHint": "Tap to match, again to exclude, again to clear. Every filter you pick narrows the search further, and typing words narrows it more.",
+  "filterState": "State",
+  "filterContents": "Contents",
+  "filterKind": "Kind",
+  "buildSearchToSave": "Build a search to save it as a smart view",
+  "saveAsSmartView": "Save as smart view",
+  "excludingThing": "Excluding {token}",
+  "@excludingThing": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "matchThing": "Match {token}",
+  "@matchThing": {
+    "placeholders": {
+      "token": {
+        "type": "String"
+      }
+    }
+  },
+  "excludeInstead": "Exclude instead",
+  "clear": "Clear",
+  "mdBold": "Bold",
+  "mdItalic": "Italic",
+  "mdStrike": "Strikethrough",
+  "mdInlineCode": "Inline code",
+  "mdCodeBlock": "Code block",
+  "mdBullets": "Bulleted list",
+  "mdTask": "Task",
+  "mdNumbered": "Numbered list",
+  "mdQuote": "Quote",
+  "mdLink": "Link",
+  "mdHeading": "Heading {level}",
+  "@mdHeading": {
+    "placeholders": {
+      "level": {
+        "type": "int"
+      }
+    }
+  },
+  "addReminder": "Add reminder",
+  "unarchiveNote": "Unarchive note",
+  "archiveNote": "Archive note",
+  "moreNoteOptions": "More note options",
+  "aiEdit": "AI edit",
+  "moveToCollection": "Move to collection",
+  "moveToWorkspace": "Move to workspace",
+  "moveToTrashCap": "Move to Trash",
+  "onlyOwnerCanDelete": "Only the owner can delete",
+  "copyOf": "{name} copy",
+  "@copyOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "duplicateFailed": "Could not duplicate workspace. Check your connection and try again.",
+  "include": "Include",
+  "structureOnly": "Structure only",
+  "structureOnlyHint": "Collections, layouts, columns, labels and smart views.",
+  "structureAndNotes": "Structure and notes",
+  "structureAndNotesHint": "Also includes archived notes and attachments.",
+  "copyReminders": "Copy reminders",
+  "copyRemindersHint": "Keep scheduled reminders in the copied notes.",
+  "duplicateFootnote": "You own the copy. Sharing, trash and version history stay in the original workspace.",
+  "duplicating": "Duplicating…",
+  "editColumns": "Edit columns",
+  "addColumn": "Add column",
+  "showAsDropColumn": "Show as a board drop column",
+  "nameAColumn": "Name a column",
+  "columnExists": "That column already exists",
+  "editColumn": "Edit column",
+  "switchWorkspace": "Switch workspace",
+  "newWorkspace": "New workspace",
+  "workspaceSettings": "Workspace settings",
+  "workspaceName": "Workspace name",
+  "rename": "Rename",
+  "peopleCount": "{count, plural, =1{1 person} other{{count} people}}",
+  "@peopleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noteUnarchived": "Note unarchived",
+  "noteArchived": "Note archived",
+  "noteMovedToTrash": "Note moved to Trash",
+  "nothingToCopy": "Nothing to copy",
+  "notesCopied": "{count, plural, =1{Note copied} other{{count} notes copied}}",
+  "@notesCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelsDroppedOnMove": "{count, plural, =1{1 label was removed when moving the note} other{{count} labels were removed when moving the note}}",
+  "@labelsDroppedOnMove": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rewriteFailed": "Couldn't rewrite the note. {reason}",
+  "@rewriteFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "taskComplete": "{task} complete",
+  "@taskComplete": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      }
+    }
+  },
+  "aiTooSlow": "the AI took too long to answer",
+  "serverNotReached": "the server could not be reached",
+  "filesLimited": "Files are limited to {mb} MB",
+  "@filesLimited": {
+    "placeholders": {
+      "mb": {
+        "type": "int"
+      }
+    }
+  },
+  "allIcons": "All icons",
+  "chooseIcon": "Choose an icon",
+  "iconsCount": "{count} icons",
+  "@iconsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchIcons": "Search icons",
+  "all": "All",
+  "noIconsMatch": "No icons match \"{query}\"",
+  "@noIconsMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "addToNote": "Add to note",
+  "plusMore": "+ {count} more",
+  "@plusMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "plusFiles": "+{count} files",
+  "@plusFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sharedWithNames": "Shared with {names}",
+  "@sharedWithNames": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "imagesCount": "{count, plural, =1{1 image} other{{count} images}}",
+  "@imagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileWord": "file",
+  "imageWord": "image",
+  "tasksDone": "{done} of {total} tasks done",
+  "@tasksDone": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "imageCopied": "Image copied",
+  "imageCopyFailed": "Couldn't copy the image",
+  "viewThing": "View {name}",
+  "@viewThing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyImage": "Copy image",
+  "downloadImage": "Download image",
+  "removeImage": "Remove image",
+  "uploading": "Uploading… {size}",
+  "@uploading": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFile": "Remove file",
+  "addColumnsToBuild": "Add columns to build a board\nfor this workspace",
+  "addAColumn": "Add a column",
+  "countToday": "{count} today",
+  "@countToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "takeOneOff": "Take one off today",
+  "addOne": "Add one",
+  "dayStreak": "day streak",
+  "daysThisMonth": "days this month",
+  "doneToday": "Done today",
+  "markTodayDone": "Mark today done",
+  "remindAboutItem": "Remind me about this item",
+  "removeItem": "Remove item",
+  "listItem": "List item",
+  "closeKeyboard": "Close keyboard",
+  "checkedItems": "{count, plural, =1{1 checked item} other{{count} checked items}}",
+  "@checkedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearChecked": "Clear checked",
+  "widgetStep1": "Touch and hold an empty area of your Home Screen.",
+  "widgetStep2": "Tap the + button in the corner.",
+  "widgetStep3": "Search for Skippy and pick a widget size.",
+  "addSkippyWidget": "Add a Skippy widget",
+  "widgetChooseNote": "Touch and hold the new widget, tap Edit Widget, then choose \"{title}\".",
+  "@widgetChooseNote": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetTickItems": "Checklist items can be ticked straight from the widget.",
+  "gotIt": "Got it",
+  "closeImage": "Close image",
+  "imageOf": "Image {index} of {total}",
+  "@imageOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "previousImage": "Previous image",
+  "nextImage": "Next image",
+  "recordingUnsupported": "Audio recording isn't supported on this device.",
+  "microphoneFailed": "Couldn't access the microphone. Check your microphone permissions and try again.",
+  "recording": "Recording",
+  "waitingMicrophone": "Waiting for microphone…",
+  "saving": "Saving…",
+  "stop": "Stop",
+  "copyCode": "Copy code",
+  "codeCopied": "Code copied",
+  "duplicatedAs": "Duplicated as “{title}”",
+  "@duplicatedAs": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "open": "Open",
+  "cardSemantics": "{action, select, pick{Select} unpick{Deselect} other{Open}} {title}",
+  "@cardSemantics": {
+    "placeholders": {
+      "action": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "untitledNoteLower": "untitled note",
+  "unpinNote": "Unpin note",
+  "pinNote": "Pin note",
+  "deselectNote": "Deselect note",
+  "selectNote": "Select note",
+  "aiEditingNote": "AI editing note",
+  "column": "Column",
+  "moveTo": "Move to",
+  "drawingFull": "This drawing is full. Start another note.",
+  "penSize": "Pen size {size}",
+  "@penSize": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "eraser": "Eraser",
+  "ink": "Ink",
+  "pastedImageUnreadable": "Couldn't read the pasted image",
+  "stopSummarizing": "Stop summarizing",
+  "summarizePage": "Summarize page",
+  "openLink": "Open link",
+  "takePhoto": "Take photo",
+  "chooseFromLibrary": "Choose from library",
+  "chooseFromGallery": "Choose from gallery",
+  "noNotesToLink": "No notes to link to",
+  "noNotesMatch": "No notes match \"{query}\"",
+  "@noNotesMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "links": "Links",
+  "linkedFrom": "Linked from",
+  "audioPosition": "Audio playback position",
+  "secondsOf": "{position} of {duration} seconds",
+  "@secondsOf": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "duration": {
+        "type": "int"
+      }
+    }
+  },
+  "audioLoading": "Audio is loading",
+  "transcribing": "Transcribing…",
+  "transcribeFailed": "Couldn't transcribe this recording",
+  "summarizingLink": "Summarizing link",
+  "summarizingLinkEllipsis": "Summarizing link…",
+  "moveNotesToColumn": "Move {count} notes to column",
+  "@moveNotesToColumn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackUnsupported": "Playback is not supported on this platform yet. The recording is saved and plays on the phone, macOS and web apps.",
+  "audioFailed": "Audio failed: {error}",
+  "@audioFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "skippyLogo": "Skippy logo",
+  "allDone": "All done",
+  "somethingWentWrong": "Something went wrong. Try again in a moment.",
+  "netTimeout": "{host} did not respond in time. It may be starting up, or unreachable from this network.",
+  "@netTimeout": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netLookup": "Can't find {host}. Check the address for typos, and that this device can resolve it.",
+  "@netLookup": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netRefused": "Nothing is answering at {host}. Check the port, and that the server is running.",
+  "@netRefused": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netTls": "Couldn't open a secure connection to {host}. Its HTTPS certificate was rejected — a self-signed one has to be trusted on this device first.",
+  "@netTls": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netUnreachable": "Couldn't reach {host}. Check this device's connection, and that the server is reachable from it.",
+  "@netUnreachable": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netBrowser": "The browser couldn't reach {host}. It may be offline, using an untrusted certificate, or refusing this origin.",
+  "@netBrowser": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "netBadAddress": "That server address is not valid. It has to start with http:// or https://.",
+  "netGeneric": "Can't reach {host}. Check the server address and this device's connection.",
+  "@netGeneric": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "theServer": "the server",
+  "http400": "The server rejected the request (400).",
+  "http401": "Not signed in, or the session has expired (401).",
+  "http403": "You don't have access to that (403).",
+  "httpNotSkippy": "That address didn't answer like a Skippy server ({code}). Check the server URL.",
+  "@httpNotSkippy": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "http408": "The server gave up waiting for the request (408).",
+  "http409": "That conflicts with something already saved (409).",
+  "http413": "That is larger than this server accepts (413).",
+  "http429": "Too many requests — wait a moment and try again (429).",
+  "httpUnavailable": "The server is unavailable right now ({code}). It may be restarting, or behind a proxy that cannot reach it.",
+  "@httpUnavailable": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "httpServerError": "The server ran into an error ({code}).",
+  "@httpServerError": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "httpRefused": "The server refused the request ({code}).",
+  "@httpRefused": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "chatSignIn": "sign in to use chat",
+  "connectionLost": "connection lost",
+  "unknownError": "unknown error",
+  "wrongCredentials": "Wrong email or password",
+  "emailTaken": "That email is already registered",
+  "signInExpired": "This sign-in expired. Try again.",
+  "signInUnfinished": "sign-in did not finish",
+  "changeRejected": "Change was rejected",
+  "chooseWorkspaceToRestore": "Choose at least one workspace to restore",
+  "connectBeforeRestore": "Connect to the server before restoring a backup",
+  "connectBeforeImport": "Connect to the server before importing",
+  "connectForDemo": "Connect to the server to add the demo",
+  "connectBeforeDuplicate": "Connect and finish syncing before duplicating a workspace",
+  "restoreIncomplete": "Restore could not be completed",
+  "importIncomplete": "Import could not be completed",
+  "unknownPlace": "Unknown place",
+  "inOneHour": "In 1 hour",
+  "sharedTextNote": "Created a note from shared text",
+  "sharedFilesNote": "{count, plural, =1{Created a note from shared file} other{Created a note from shared files}}",
+  "@sharedFilesNote": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveFile": "Save {name}",
+  "@saveFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "remindersChannelHint": "Note reminders scheduled on this device",
+  "savedPlace": "saved place",
+  "arrivedAt": "Arrived at {place}",
+  "@arrivedAt": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "leftPlace": "Left {place}",
+  "@leftPlace": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "reminder": "Reminder",
+  "locationReminders": "Location reminders",
+  "locationRemindersHint": "Note reminders triggered at saved places",
+  "locationGrantsNeeded": "Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed.",
+  "keepTooLarge": "The export must be a zip under 512 MB",
+  "notAZip": "This file is not a readable zip",
+  "keepUnpackedTooLarge": "The unpacked export is larger than 512 MB",
+  "keepTooManyNotes": "The export has more than 10,000 notes",
+  "keepNoNotes": "No Google Keep notes were found in this zip",
+  "backupTooLarge": "Backup must be a non-empty zip under 512 MB",
+  "backupUnreadable": "This file is not a readable Skippy backup",
+  "backupUnsupported": "Unsupported Skippy backup version",
+  "myNotes": "My notes",
+  "plainText": "Plain text",
+  "rewriteTaskName": "{id, select, concise{Make concise} grammar{Fix grammar} other{{id}}}",
+  "@rewriteTaskName": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "starterWelcomeTitle": "Welcome to Skippy",
+  "starterChecklistTitle": "Try a checklist",
+  "starterGuideTitle": "Ways to organize",
+  "starterWelcomeBody": "These notes will get you started. Change or delete them whenever you like.\n\n- {checklist} shows how tasks and subtasks work.\n- {guide} explains collections, boards, labels, and smart views.\n\n**Things to try**\n\n- Type `[[` in a note to link to another one.\n- Keep writing offline. Your edits sync when you reconnect.\n- Share a note, or invite someone to a workspace, to work on it together.",
+  "@starterWelcomeBody": {
+    "placeholders": {
+      "checklist": {
+        "type": "String"
+      },
+      "guide": {
+        "type": "String"
+      }
+    }
+  },
+  "starterGuideBody": "**Collections** keep related notes together. Each one has its own layout.\n\n**Boards** are a collection layout. Drag notes between columns.\n\n**Labels** cut across collections. Everyone in a workspace shares them.\n\n**Smart views** save a search, so it stays one click away.",
+  "starterItemTick": "Tick this box",
+  "starterItemPlan": "Plan a weekend away",
+  "starterItemTrain": "Book the train",
+  "starterItemStay": "Find somewhere to stay"
+}

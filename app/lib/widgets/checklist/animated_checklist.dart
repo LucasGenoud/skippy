@@ -15,6 +15,7 @@ import '../measure_size.dart';
 import '../../state/checklist_tree.dart';
 import 'checklist_suggestions.dart';
 import 'pop_checkbox.dart';
+import '../../l10n/l10n.dart';
 
 part 'checklist_drag.dart';
 part 'checklist_row_input.dart';
@@ -1216,8 +1217,8 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
                           ? scheme.onSurfaceVariant
                           : scheme.primary,
                       tooltip: reminder == null
-                          ? 'Remind me about this item'
-                          : 'Edit reminder',
+                          ? L10n.current.remindAboutItem
+                          : L10n.current.editReminder,
                       onPressed: () => widget.onSetReminder!(item.id),
                     ),
                     // A row that already carries one keeps its bell lit: the
@@ -1232,7 +1233,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
                   _rowButton(
                     icon: Icons.close,
                     color: scheme.onSurfaceVariant,
-                    tooltip: 'Remove item',
+                    tooltip: L10n.current.removeItem,
                     onPressed: () => widget.onRemove(item.id),
                   ),
                   (hovered, focused, child) => _fadingControl(
@@ -1354,7 +1355,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
             _rowField(
               handles: _composer,
               style: textStyle,
-              hintText: 'List item',
+              hintText: L10n.current.listItem,
               onChanged: _composerChanged,
               // Enter starts the next item, leaving this one on the list.
               onSubmitted: _commitComposing,
@@ -1372,8 +1373,8 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
                     icon: Icons.close,
                     color: scheme.onSurfaceVariant,
                     tooltip: composing == null
-                        ? 'Close keyboard'
-                        : 'Remove item',
+                        ? L10n.current.closeKeyboard
+                        : L10n.current.removeItem,
                     onPressed: composing == null
                         ? _composer.focusNode.unfocus
                         : _discardComposing,
@@ -1427,7 +1428,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
             ),
             const SizedBox(width: kSpaceSm),
             Text(
-              '$count checked ${count == 1 ? 'item' : 'items'}',
+              L10n.current.checkedItems(count),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -1436,7 +1437,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
             if (!widget.readOnly && widget.onClearChecked != null)
               TextButton(
                 onPressed: widget.onClearChecked,
-                child: const Text('Clear checked'),
+                child: Text(L10n.current.clearChecked),
               ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Small "managed by the server" hint shown under a locked setting.
 class ManagedNote extends StatelessWidget {
@@ -16,7 +17,7 @@ class ManagedNote extends StatelessWidget {
           Icon(Icons.lock_outline, size: 13, color: scheme.onSurfaceVariant),
           const SizedBox(width: kSpaceXs),
           Text(
-            'Managed by the server',
+            context.l10n.managedByServer,
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

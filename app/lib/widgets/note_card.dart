@@ -51,6 +51,7 @@ import 'workspace_menu.dart';
 import 'note_markdown.dart';
 import 'note_pattern.dart';
 import 'roll_switcher.dart';
+import '../l10n/l10n.dart';
 
 part 'note_card/actions.dart';
 part 'note_card/content.dart';
@@ -237,7 +238,7 @@ class _NoteTileState extends State<NoteTile> {
       }
     } catch (_) {
       showAppSnack(
-        "Couldn't upload the image",
+        L10n.current.uploadImageFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -251,9 +252,9 @@ class _NoteTileState extends State<NoteTile> {
     // you are looking, so name it and offer the way in. Opening it outright
     // would get in the way of duplicating a few notes in a row.
     showAppSnack(
-      'Duplicated as “${copy.title}”',
+      L10n.current.duplicatedAs(copy.title),
       icon: Icons.copy_all_outlined,
-      actionLabel: 'Open',
+      actionLabel: L10n.current.open,
       onAction: () {
         if (!mounted) return;
         openNoteEditor(
@@ -474,8 +475,10 @@ class _NoteTileState extends State<NoteTile> {
 
     Widget cardSemantics(bool mode) => Semantics(
       button: true,
-      label:
-          '${mode ? (widget.selected ? 'Deselect' : 'Select') : 'Open'} ${note.title.isEmpty ? 'untitled note' : note.title}',
+      label: L10n.current.cardSemantics(
+        mode ? (widget.selected ? 'unpick' : 'pick') : 'open',
+        note.title.isEmpty ? L10n.current.untitledNoteLower : note.title,
+      ),
       child: cardContent,
     );
 
@@ -628,7 +631,9 @@ class _PinButton extends StatelessWidget {
               iconSize: 18,
               icon: PinIcon(pinned: note.pinned, size: 18),
               color: scheme.onSurfaceVariant,
-              tooltip: note.pinned ? 'Unpin note' : 'Pin note',
+              tooltip: note.pinned
+                  ? L10n.current.unpinNote
+                  : L10n.current.pinNote,
               onPressed: () => context.read<NotesStore>().togglePin(note.id),
             ),
           ),
@@ -682,7 +687,9 @@ class _SelectionButton extends StatelessWidget {
           child: _BuiltOnceShown(
             shown: visible,
             child: Tooltip(
-              message: selected ? 'Deselect note' : 'Select note',
+              message: selected
+                  ? L10n.current.deselectNote
+                  : L10n.current.selectNote,
               child: Material(
                 // Opaque: the badge overlaps the canvas as well as the card, so
                 // it has to read as one solid dot over both.
@@ -762,7 +769,7 @@ class _NoteRewriteProgress extends StatelessWidget {
       top: 11,
       right: 11,
       child: Semantics(
-        label: 'AI editing note',
+        label: L10n.current.aiEditingNote,
         child: SizedBox(
           key: const ValueKey('note-rewrite-progress'),
           width: 18,

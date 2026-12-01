@@ -19,6 +19,7 @@ import '../widgets/masonry.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
+import '../l10n/l10n.dart';
 
 /// The page behind a public link: someone else's notes, read only, with no
 /// account and no session.
@@ -96,14 +97,13 @@ class _Unavailable extends StatelessWidget {
               Icon(Icons.link_off, size: 48, color: scheme.onSurfaceVariant),
               const SizedBox(height: kSpaceLg),
               Text(
-                'This link is not available',
+                context.l10n.shareUnavailable,
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: kSpaceSm),
               Text(
-                'It may have been revoked or expired. Ask whoever shared it '
-                'for a new one.',
+                context.l10n.shareUnavailableHint,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -113,7 +113,7 @@ class _Unavailable extends StatelessWidget {
               TextButton.icon(
                 onPressed: onRetry,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Try again'),
+                label: Text(context.l10n.tryAgain),
               ),
             ],
           ),
@@ -198,7 +198,7 @@ class _Header extends StatelessWidget {
                       size: 16,
                       color: scheme.onSurfaceVariant,
                     ),
-                    label: const Text('Read only'),
+                    label: Text(context.l10n.tokenScopeRead),
                     labelStyle: theme.textTheme.labelSmall,
                     visualDensity: VisualDensity.compact,
                   ),
@@ -209,8 +209,8 @@ class _Header extends StatelessWidget {
               const SizedBox(height: kSpaceXs),
               Text(
                 share.sharedBy.isEmpty
-                    ? 'Shared with you'
-                    : 'Shared by ${share.sharedBy}',
+                    ? context.l10n.sharedWithYou
+                    : context.l10n.sharedBy(share.sharedBy),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -237,8 +237,8 @@ class _EmptyShare extends StatelessWidget {
       child: Center(
         child: Text(
           target == ShareTarget.note
-              ? 'This note is empty'
-              : 'Nothing has been added here yet',
+              ? context.l10n.shareNoteEmpty
+              : context.l10n.shareEmpty,
           style: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: scheme.onSurfaceVariant),
@@ -305,7 +305,7 @@ class _BoardColumns extends StatelessWidget {
       ..sort((a, b) => a.position.compareTo(b.position));
     final unassigned = share.notes.where((n) => n.stageId == null).toList();
     final columns = <(String, List<Note>)>[
-      if (unassigned.isNotEmpty) ('Unassigned', unassigned),
+      if (unassigned.isNotEmpty) (L10n.current.unassigned, unassigned),
       for (final stage in stages)
         (
           stage.name,
@@ -633,7 +633,7 @@ class _Checklist extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '+${items.length - shown.length} more',
+              context.l10n.moreCount(items.length - shown.length),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

@@ -16,6 +16,7 @@ import '../models/search_stats.dart';
 import '../models/share_link.dart';
 import '../models/workspace.dart';
 import '../util/runtime_config.dart';
+import '../l10n/l10n.dart';
 
 part 'api_transport.dart';
 
@@ -56,21 +57,17 @@ class ApiException implements Exception {
   /// arrive with no message of their own. The number stays in the text: on a
   /// self-hosted server it is the one detail worth relaying to whoever runs it.
   String get statusSummary => switch (statusCode) {
-    400 => 'The server rejected the request (400).',
-    401 => 'Not signed in, or the session has expired (401).',
-    403 => "You don't have access to that (403).",
-    404 || 405 =>
-      "That address didn't answer like a Skippy server "
-          '($statusCode). Check the server URL.',
-    408 => 'The server gave up waiting for the request (408).',
-    409 => 'That conflicts with something already saved (409).',
-    413 => 'That is larger than this server accepts (413).',
-    429 => 'Too many requests — wait a moment and try again (429).',
-    502 || 503 || 504 =>
-      'The server is unavailable right now ($statusCode). It may be '
-          'restarting, or behind a proxy that cannot reach it.',
-    _ when statusCode >= 500 => 'The server ran into an error ($statusCode).',
-    _ => 'The server refused the request ($statusCode).',
+    400 => L10n.current.http400,
+    401 => L10n.current.http401,
+    403 => L10n.current.http403,
+    404 || 405 => L10n.current.httpNotSkippy(statusCode),
+    408 => L10n.current.http408,
+    409 => L10n.current.http409,
+    413 => L10n.current.http413,
+    429 => L10n.current.http429,
+    502 || 503 || 504 => L10n.current.httpUnavailable(statusCode),
+    _ when statusCode >= 500 => L10n.current.httpServerError(statusCode),
+    _ => L10n.current.httpRefused(statusCode),
   };
 
   @override
@@ -1401,7 +1398,7 @@ class ApiClient extends _ApiTransport implements Api {
     controller.onListen = () async {
       final sessionToken = token;
       if (sessionToken == null) {
-        emit(const ChatErrorEvent('sign in to use chat'));
+        emit(ChatErrorEvent(L10n.current.chatSignIn));
         return;
       }
       try {
@@ -1420,10 +1417,10 @@ class ApiClient extends _ApiTransport implements Api {
             }
           },
           onDone: () {
-            if (!terminal) emit(const ChatErrorEvent('connection lost'));
+            if (!terminal) emit(ChatErrorEvent(L10n.current.connectionLost));
           },
           onError: (Object _) {
-            if (!terminal) emit(const ChatErrorEvent('connection lost'));
+            if (!terminal) emit(ChatErrorEvent(L10n.current.connectionLost));
           },
         );
         // As in [changeEvents]: the request frame has to wait for the
@@ -1444,7 +1441,7 @@ class ApiClient extends _ApiTransport implements Api {
           }),
         );
       } catch (_) {
-        emit(const ChatErrorEvent('could not reach the server'));
+        emit(ChatErrorEvent(L10n.current.probeUnreachable));
       }
     };
     controller.onCancel = () {

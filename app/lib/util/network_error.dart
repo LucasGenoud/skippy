@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../l10n/l10n.dart';
 
 /// Plain-language explanation of a request that never reached the server's
 /// application layer: DNS, TLS, routing and timeout failures.
@@ -19,48 +20,39 @@ String describeConnectionFailure(Object error, String baseUrl) {
   bool mentions(String needle) => text.toLowerCase().contains(needle);
 
   if (error is TimeoutException || mentions('timeout')) {
-    return '$host did not respond in time. It may be starting up, or '
-        'unreachable from this network.';
+    return L10n.current.netTimeout(host);
   }
   if (mentions('failed host lookup') ||
       mentions('nodename nor servname') ||
       mentions('name or service not known') ||
       mentions('no address associated')) {
-    return "Can't find $host. Check the address for typos, and that this "
-        'device can resolve it.';
+    return L10n.current.netLookup(host);
   }
   if (mentions('connection refused')) {
-    return 'Nothing is answering at $host. Check the port, and that the '
-        'server is running.';
+    return L10n.current.netRefused(host);
   }
   if (mentions('handshake') ||
       mentions('certificate') ||
       mentions('tls') && mentions('error')) {
-    return "Couldn't open a secure connection to $host. Its HTTPS certificate "
-        'was rejected — a self-signed one has to be trusted on this device '
-        'first.';
+    return L10n.current.netTls(host);
   }
   if (mentions('network is unreachable') ||
       mentions('no route to host') ||
       mentions('connection reset') ||
       mentions('connection closed') ||
       mentions('connection failed')) {
-    return "Couldn't reach $host. Check this device's connection, and that "
-        'the server is reachable from it.';
+    return L10n.current.netUnreachable(host);
   }
   // Flutter web never sees the real cause: the browser reports a blocked or
   // failed fetch identically whether the server is down, the certificate is
   // untrusted, or CORS refused the response.
   if (mentions('xmlhttprequest') || mentions('failed to fetch')) {
-    return "The browser couldn't reach $host. It may be offline, using an "
-        'untrusted certificate, or refusing this origin.';
+    return L10n.current.netBrowser(host);
   }
   if (error is FormatException || mentions('formatexception')) {
-    return 'That server address is not valid. It has to start with http:// '
-        'or https://.';
+    return L10n.current.netBadAddress;
   }
-  return "Can't reach $host. Check the server address and this device's "
-      'connection.';
+  return L10n.current.netGeneric(host);
 }
 
 /// The host to name in a message, falling back to whatever was configured when
@@ -68,6 +60,6 @@ String describeConnectionFailure(Object error, String baseUrl) {
 String _hostOf(String baseUrl) {
   final uri = Uri.tryParse(baseUrl);
   final host = uri?.host ?? '';
-  if (host.isEmpty) return baseUrl.isEmpty ? 'the server' : baseUrl;
+  if (host.isEmpty) return baseUrl.isEmpty ? L10n.current.theServer : baseUrl;
   return uri!.hasPort ? '$host:${uri.port}' : host;
 }

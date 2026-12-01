@@ -6,6 +6,7 @@ import '../../state/settings_store.dart';
 import '../form_dialog.dart';
 import 'probe_row.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Summary row for the user's notification channels; taps into the config
 /// dialog. Like the AI-provider tile there is no server capability,
@@ -19,11 +20,13 @@ class NotifyConfigTile extends StatelessWidget {
     final settings = context.watch<SettingsStore>();
     final channels = settings.configuredNotifyChannels;
     final summary = channels.isEmpty
-        ? 'Not configured, get reminders via ${_orList([for (final c in kNotifyChannels) c.label])}'
+        ? context.l10n.notifyNotConfigured(
+            _orList(context, [for (final c in kNotifyChannels) c.label]),
+          )
         : channels.join(' + ');
     return ListTile(
       leading: const Icon(Icons.send_to_mobile_outlined),
-      title: const Text('Notification channels'),
+      title: Text(context.l10n.notifyChannels),
       subtitle: Text(summary),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _NotifyConfigDialog.show(context),
@@ -33,12 +36,16 @@ class NotifyConfigTile extends StatelessWidget {
 
 /// "a or b", "a, b, or c": the channel list reads as a sentence however many
 /// connectors the registry grows to.
-String _orList(List<String> items) => switch (items.length) {
-  0 => '',
-  1 => items.first,
-  2 => '${items.first} or ${items.last}',
-  _ => '${items.sublist(0, items.length - 1).join(', ')}, or ${items.last}',
-};
+String _orList(BuildContext context, List<String> items) =>
+    switch (items.length) {
+      0 => '',
+      1 => items.first,
+      2 => context.l10n.orPair(items.first, items.last),
+      _ => context.l10n.orList(
+        items.sublist(0, items.length - 1).join(', '),
+        items.last,
+      ),
+    };
 
 /// Channel editor rendered entirely from [kNotifyChannels], with a delivery
 /// probe. Testing uses the current field values (not the saved settings), so
@@ -134,8 +141,10 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
   /// where the value came from.
   Widget _field(NotifyField field) {
     final managed = context.read<SettingsStore>().isManaged(field.key);
-    final label = field.mandatory ? field.label : '${field.label} (optional)';
-    final helper = managed ? 'Set by the server' : field.helper;
+    final label = field.mandatory
+        ? field.label
+        : context.l10n.optionalField(field.label);
+    final helper = managed ? context.l10n.setByServer : field.helper;
     final lock = managed ? const Icon(Icons.lock_outline, size: 18) : null;
     if (field.isChoice) {
       return DropdownButtonFormField<String>(
@@ -170,7 +179,7 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
       decoration: InputDecoration(
         labelText: label,
         hintText: managed && field.obscure
-            ? '•••••• (set by the server)'
+            ? context.l10n.llmApiKeyManaged
             : field.hint,
         helperText: helper,
         helperMaxLines: 2,
@@ -183,7 +192,7 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return FormDialog(
-      title: const Text('Notification channels'),
+      title: Text(context.l10n.notifyChannels),
       // The fields scroll inside the dialog, so it manages its own scrolling.
       scrollable: false,
       content: Column(
@@ -226,17 +235,17 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
             result: _testResult,
             onTest: _anyConfigured ? _test : null,
             icon: Icons.notifications_active_outlined,
-            label: 'Send test',
-            successText: 'Sent, check your device',
+            label: context.l10n.notifySendTest,
+            successText: context.l10n.notifyTestSent,
           ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(onPressed: _save, child: Text(context.l10n.save)),
       ],
     );
   }

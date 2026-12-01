@@ -8,6 +8,7 @@ import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/workspace.dart';
 import 'mime.dart';
+import '../l10n/l10n.dart';
 
 const _backupFormat = 'skippy-backup';
 const _backupVersion = 3;
@@ -372,14 +373,14 @@ Future<Uint8List> createBackupArchive({
 
 BackupBundle parseBackupArchive(Uint8List bytes) {
   if (bytes.isEmpty || bytes.length > maxBackupArchiveBytes) {
-    throw const FormatException('Backup must be a non-empty zip under 512 MB');
+    throw FormatException(L10n.current.backupTooLarge);
   }
 
   final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes, verify: true);
   } catch (_) {
-    throw const FormatException('This file is not a readable Skippy backup');
+    throw FormatException(L10n.current.backupUnreadable);
   }
 
   final entries = <String, ArchiveFile>{};
@@ -408,7 +409,7 @@ BackupBundle parseBackupArchive(Uint8List bytes) {
     throw const FormatException('Backup manifest is invalid');
   }
   if (manifest['format'] != _backupFormat) {
-    throw const FormatException('Unsupported Skippy backup version');
+    throw FormatException(L10n.current.backupUnsupported);
   }
 
   final version = manifest['version'];
@@ -416,7 +417,7 @@ BackupBundle parseBackupArchive(Uint8List bytes) {
     return _parseLegacyBackup(manifest, entries);
   }
   if (version != 2 && version != _backupVersion) {
-    throw const FormatException('Unsupported Skippy backup version');
+    throw FormatException(L10n.current.backupUnsupported);
   }
 
   final rawWorkspaces = _list(manifest['workspaces'], 'workspaces');
@@ -551,7 +552,7 @@ BackupBundle _parseLegacyBackup(
     workspaces: [
       BackupWorkspace(
         id: 'legacy-default',
-        name: 'My notes',
+        name: L10n.current.myNotes,
         isDefault: true,
         labels: parsed.labels,
         stages: const [],

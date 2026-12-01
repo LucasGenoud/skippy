@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../state/settings_store.dart';
 import '../form_dialog.dart';
+import '../../l10n/l10n.dart';
 
 /// One row in the note-color palette list: light/dark swatches, the name, and
 /// edit/remove actions.
@@ -23,19 +24,19 @@ class PaletteRow extends StatelessWidget {
           _Swatch(color: entry.dark, icon: Icons.dark_mode_outlined),
         ],
       ),
-      title: Text(entry.name),
+      title: Text(entry.label),
       onTap: () => PaletteEditDialog.show(context, entry),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
             icon: const Icon(Icons.edit_outlined, size: 20),
-            tooltip: 'Edit color',
+            tooltip: context.l10n.paletteEditColor,
             onPressed: () => PaletteEditDialog.show(context, entry),
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline, size: 20),
-            tooltip: 'Remove color',
+            tooltip: context.l10n.paletteRemoveColor,
             onPressed: settings.palette.length <= 1
                 ? null
                 : () => settings.removePaletteColor(entry.key),
@@ -149,29 +150,33 @@ class _PaletteEditDialogState extends State<PaletteEditDialog> {
   @override
   Widget build(BuildContext context) {
     return FormDialog(
-      title: Text(widget.entry == null ? 'Add color' : 'Edit color'),
+      title: Text(
+        widget.entry == null
+            ? context.l10n.settingsAddColor
+            : context.l10n.paletteEditColor,
+      ),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _name,
-            decoration: const InputDecoration(
-              labelText: 'Name',
+            decoration: InputDecoration(
+              labelText: context.l10n.paletteName,
               border: kFieldBorder,
               isDense: true,
             ),
           ),
           const SizedBox(height: kSpaceLg),
           _ShadeEditor(
-            label: 'Light theme shade',
+            label: context.l10n.paletteLightShade,
             color: _light,
             swatches: _lightSwatches,
             onChanged: (c) => setState(() => _light = c),
           ),
           const SizedBox(height: kSpaceLg),
           _ShadeEditor(
-            label: 'Dark theme shade',
+            label: context.l10n.paletteDarkShade,
             color: _dark,
             swatches: _darkSwatches,
             onChanged: (c) => setState(() => _dark = c),
@@ -181,9 +186,9 @@ class _PaletteEditDialogState extends State<PaletteEditDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(onPressed: _save, child: Text(context.l10n.save)),
       ],
     );
   }

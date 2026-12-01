@@ -9,6 +9,7 @@
 library;
 
 import '../models/note.dart';
+import '../l10n/l10n.dart';
 
 /// Keys in the shared store (App Group on iOS, `HomeWidgetPreferences` on
 /// Android). Native widget code reads these by the same literal names, so they
@@ -63,7 +64,7 @@ String widgetDisplayTitle(Note note) {
     final trimmed = item.text.trim();
     if (trimmed.isNotEmpty) return _cap(trimmed, 60);
   }
-  return 'Untitled note';
+  return L10n.current.untitledNote;
 }
 
 String _cap(String value, int max) {

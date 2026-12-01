@@ -14,6 +14,7 @@ import '../note_card.dart';
 import '../note_zoom.dart';
 import '../rolling_count.dart';
 import 'stage_editor.dart';
+import '../../l10n/l10n.dart';
 
 /// One column of the board: a header and the cards filed in it.
 ///
@@ -308,7 +309,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
                             ),
                             onPressed: () => addCardToStage(context, _stageId),
                             icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Add note'),
+                            label: Text(context.l10n.addNote),
                           ),
                         ),
                       ),
@@ -339,7 +340,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             draggableIds: widget.selectionMode ? widget.selectedIds : null,
             dragFeedbackLabel:
                 widget.selectionMode && widget.selectedIds.length > 1
-                ? 'Move ${widget.selectedIds.length} cards'
+                ? context.l10n.moveCards(widget.selectedIds.length)
                 : null,
             scrollController: _scrollController,
             onReorder: _reorderWithin,
@@ -474,9 +475,13 @@ class _SelectColumnButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final all = selection == _ColumnSelection.all;
     final duration = Motion.reduced(context) ? Duration.zero : Motion.fast;
-    final label = all ? 'All $count · Clear' : 'Select $count';
+    final label = all
+        ? context.l10n.allCountClear(count)
+        : context.l10n.selectCount(count);
     return Tooltip(
-      message: all ? 'Deselect all in $title' : 'Select all in $title',
+      message: all
+          ? context.l10n.deselectAllIn(title)
+          : context.l10n.selectAllIn(title),
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
@@ -562,7 +567,7 @@ class _BoardColumnHeader extends StatelessWidget {
               if (onToggleCollapsed != null)
                 IconButton(
                   icon: const Icon(Icons.keyboard_double_arrow_left, size: 20),
-                  tooltip: 'Collapse ${column.title}',
+                  tooltip: context.l10n.collapseThing(column.title),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(
                     width: 36,
@@ -603,7 +608,7 @@ class _BoardColumnHeader extends StatelessWidget {
               if (_hasMenu)
                 IconButton(
                   icon: const Icon(Icons.more_vert, size: 18),
-                  tooltip: '${column.title} options',
+                  tooltip: context.l10n.thingOptions(column.title),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(
                     width: 36,
@@ -632,19 +637,19 @@ class _BoardColumnHeader extends StatelessWidget {
             if (onToggleSelection != null && selection != _ColumnSelection.all)
               ListTile(
                 leading: const Icon(Icons.select_all),
-                title: const Text('Select all cards'),
+                title: Text(context.l10n.selectAllCards),
                 onTap: () => Navigator.pop(context, _ColumnAction.selectAll),
               ),
             if (stage != null) ...[
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Rename column'),
+                title: Text(context.l10n.renameColumn),
                 onTap: () => Navigator.pop(context, _ColumnAction.rename),
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Delete column'),
-                subtitle: const Text('Its notes go back to Unassigned'),
+                title: Text(context.l10n.deleteColumn),
+                subtitle: Text(context.l10n.deleteColumnHint),
                 onTap: () => Navigator.pop(context, _ColumnAction.delete),
               ),
             ],
@@ -677,7 +682,7 @@ class _CollapsedColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: 'Expand ${column.title}',
+      message: context.l10n.expandThing(column.title),
       child: InkWell(
         onTap: onExpand,
         mouseCursor: SystemMouseCursors.click,
@@ -710,7 +715,7 @@ class _CollapsedColumn extends StatelessWidget {
                     RotatedBox(
                       quarterTurns: 3,
                       child: Text(
-                        'Expand',
+                        context.l10n.expand,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -817,8 +822,8 @@ class _EmptyColumn extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Text(
           column.isUnassigned
-              ? 'Notes you have not placed yet appear here'
-              : 'Drop notes here',
+              ? context.l10n.unplacedNotesHere
+              : context.l10n.dropNotesHere,
           textAlign: TextAlign.center,
           style: Theme.of(
             context,
@@ -849,7 +854,7 @@ class _ShowAllTile extends StatelessWidget {
           side: BorderSide(color: hairlineColor(scheme)),
           shape: const RoundedRectangleBorder(borderRadius: kBorderRadius),
         ),
-        child: Text('Show $hidden more'),
+        child: Text(context.l10n.showMore(hidden)),
       ),
     );
   }

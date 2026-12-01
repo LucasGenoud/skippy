@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../api/api_client.dart';
 import '../state_cross_fade.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Run a settings probe (LLM test, notification test), folding transport
 /// errors into the same `(ok, error)` shape the server reports.
@@ -14,7 +15,7 @@ Future<({bool ok, String? error})> runSettingsProbe(
   } on ApiException catch (e) {
     return (ok: false, error: e.serverMessage);
   } catch (_) {
-    return (ok: false, error: 'could not reach the server');
+    return (ok: false, error: L10n.current.probeUnreachable);
   }
 }
 
@@ -76,7 +77,9 @@ class ProbeRow extends StatelessWidget {
                       const SizedBox(width: kSpaceInline),
                       Expanded(
                         child: Text(
-                          result.ok ? successText : (result.error ?? 'failed'),
+                          result.ok
+                              ? successText
+                              : (result.error ?? context.l10n.probeFailed),
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall

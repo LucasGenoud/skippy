@@ -18,14 +18,24 @@ import '../util/motion.dart';
 import 'screen_width.dart';
 import 'app_icon_button.dart';
 import 'user_avatar.dart';
+import '../l10n/l10n.dart';
 
 /// The top bar displays the active setting, matching Settings → Appearance.
 /// Tapping still cycles to the next choice.
 ({IconData icon, String label}) _currentThemeAction(ThemeMode current) =>
     switch (current) {
-      ThemeMode.system => (icon: Icons.brightness_auto_outlined, label: 'Auto'),
-      ThemeMode.light => (icon: Icons.light_mode_outlined, label: 'Light'),
-      ThemeMode.dark => (icon: Icons.dark_mode_outlined, label: 'Dark'),
+      ThemeMode.system => (
+        icon: Icons.brightness_auto_outlined,
+        label: L10n.current.settingsThemeAuto,
+      ),
+      ThemeMode.light => (
+        icon: Icons.light_mode_outlined,
+        label: L10n.current.settingsThemeLight,
+      ),
+      ThemeMode.dark => (
+        icon: Icons.dark_mode_outlined,
+        label: L10n.current.settingsThemeDark,
+      ),
     };
 
 enum _SelectionAction { stage, label, share, copy, color, pin }
@@ -220,7 +230,7 @@ class HomeTopBar extends StatelessWidget {
         children: [
           AppIconButton(
             icon: const Icon(Icons.menu),
-            tooltip: 'Main menu',
+            tooltip: context.l10n.mainMenu,
             onPressed: onToggleSidebar,
           ),
           const SizedBox(width: kSpaceSm),
@@ -278,7 +288,7 @@ class HomeTopBar extends StatelessWidget {
                             textInputAction: TextInputAction.search,
                             style: Theme.of(context).textTheme.bodyMedium,
                             decoration: InputDecoration(
-                              hintText: 'Search',
+                              hintText: context.l10n.settingsSearch,
                               hintStyle: TextStyle(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -294,7 +304,7 @@ class HomeTopBar extends StatelessWidget {
                                 ? const SizedBox.shrink()
                                 : AppIconButton(
                                     icon: const Icon(Icons.close, size: 18),
-                                    tooltip: 'Clear search',
+                                    tooltip: context.l10n.clearSearch,
                                     onPressed: () {
                                       controller.clear();
                                       onQuery('');
@@ -328,14 +338,14 @@ class HomeTopBar extends StatelessWidget {
                     AppIconButton(
                       key: const ValueKey('chat'),
                       icon: const Icon(Icons.forum_outlined),
-                      tooltip: 'Chat with your notes',
+                      tooltip: context.l10n.chatTitle,
                       onPressed: () => ChatScreen.open(context),
                     ),
                   if (onShareView != null)
                     AppIconButton(
                       key: const ValueKey('share-view'),
                       icon: const Icon(Icons.ios_share),
-                      tooltip: 'Share this view',
+                      tooltip: context.l10n.shareThisView,
                       onPressed: onShareView,
                     ),
                 ],
@@ -360,12 +370,12 @@ class HomeTopBar extends StatelessWidget {
                     key: ValueKey(settings.themeMode),
                   ),
                 ),
-                tooltip: 'Theme: ${themeAction.label}, tap to change',
+                tooltip: context.l10n.themeTapToChange(themeAction.label),
                 onPressed: settings.cycleThemeMode,
               ),
               AppIconButton(
                 icon: const Icon(Icons.settings_outlined),
-                tooltip: 'Settings',
+                tooltip: context.l10n.settings,
                 onPressed: () =>
                     Navigator.of(context).push(SettingsScreen.route()),
               ),
@@ -382,7 +392,7 @@ class HomeTopBar extends StatelessWidget {
   /// The in-pill filter control: opens the cheat sheet of search operators.
   Widget _filtersControl() => AppIconButton(
     icon: const Icon(Icons.tune, size: 20),
-    tooltip: 'Search filters',
+    tooltip: L10n.current.searchFilters,
     onPressed: onOpenFilters,
   );
 
@@ -408,8 +418,8 @@ class HomeTopBar extends StatelessWidget {
                 color: semantic ? scheme.primary : null,
               ),
               tooltip: semantic
-                  ? 'Semantic search on, results ranked by meaning'
-                  : 'Search by meaning',
+                  ? L10n.current.semanticOn
+                  : L10n.current.searchByMeaning,
               onPressed: onToggleSemantic,
             ),
     );
@@ -439,7 +449,7 @@ class HomeTopBar extends StatelessWidget {
             const SizedBox(width: _narrowPillInset),
             AppIconButton(
               icon: const Icon(Icons.menu),
-              tooltip: 'Main menu',
+              tooltip: context.l10n.mainMenu,
               onPressed: onToggleSidebar,
             ),
             Expanded(
@@ -450,7 +460,7 @@ class HomeTopBar extends StatelessWidget {
                 textInputAction: TextInputAction.search,
                 style: Theme.of(context).textTheme.bodyLarge,
                 decoration: InputDecoration(
-                  hintText: 'Search your notes',
+                  hintText: context.l10n.searchYourNotes,
                   hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                   border: InputBorder.none,
                   isDense: true,
@@ -475,7 +485,7 @@ class HomeTopBar extends StatelessWidget {
                       if (searching)
                         AppIconButton(
                           icon: const Icon(Icons.close, size: 20),
-                          tooltip: 'Clear search',
+                          tooltip: context.l10n.clearSearch,
                           onPressed: () {
                             controller.clear();
                             onQuery('');
@@ -494,7 +504,7 @@ class HomeTopBar extends StatelessWidget {
                       if (chatAvailable)
                         AppIconButton(
                           icon: const Icon(Icons.forum_outlined),
-                          tooltip: 'Chat with your notes',
+                          tooltip: context.l10n.chatTitle,
                           onPressed: () => ChatScreen.open(context),
                         ),
                       _UserAvatarMenu(onShareView: onShareView),
@@ -518,8 +528,8 @@ class HomeTopBar extends StatelessWidget {
   ) {
     final narrow = !showsTitle(context);
     final selectionLabel = selection.count == 0
-        ? 'Select notes'
-        : '${selection.count} selected';
+        ? context.l10n.selectNotes
+        : context.l10n.selectedCount(selection.count);
     final controls = <Widget>[
       AppIconButton(
         icon: _fadeScale(
@@ -528,14 +538,16 @@ class HomeTopBar extends StatelessWidget {
             key: ValueKey(selection.allSelected),
           ),
         ),
-        tooltip: selection.allSelected ? 'Deselect all' : 'Select all',
+        tooltip: selection.allSelected
+            ? context.l10n.deselectAll
+            : context.l10n.selectAll,
         onPressed: selection.onToggleSelectAll,
       ),
       if (narrow)
         PopupMenuButton<_SelectionAction>(
           popUpAnimationStyle: Motion.menuFor(context),
           enabled: selection.count > 0,
-          tooltip: 'More selected-note actions',
+          tooltip: context.l10n.moreSelectionActions,
           onSelected: (action) async {
             if (action != _SelectionAction.pin &&
                 action != _SelectionAction.copy) {
@@ -559,36 +571,39 @@ class HomeTopBar extends StatelessWidget {
           },
           itemBuilder: (context) => [
             if (selection.canMoveToStage)
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: _SelectionAction.stage,
                 child: MenuRow(
                   icon: Icons.view_kanban_outlined,
-                  label: 'Move to column',
+                  label: context.l10n.moveToColumn,
                 ),
               ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _SelectionAction.label,
-              child: MenuRow(icon: Icons.label_outline, label: 'Add label'),
+              child: MenuRow(
+                icon: Icons.label_outline,
+                label: context.l10n.addLabel,
+              ),
             ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _SelectionAction.share,
               child: MenuRow(
                 icon: Icons.person_add_alt_outlined,
-                label: 'Share',
+                label: context.l10n.share,
               ),
             ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _SelectionAction.copy,
               child: MenuRow(
                 icon: Icons.content_copy_outlined,
-                label: 'Copy to clipboard',
+                label: context.l10n.copyToClipboard,
               ),
             ),
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _SelectionAction.color,
               child: MenuRow(
                 icon: Icons.palette_outlined,
-                label: 'Change color',
+                label: context.l10n.changeColor,
               ),
             ),
             PopupMenuItem(
@@ -597,7 +612,9 @@ class HomeTopBar extends StatelessWidget {
                 icon: selection.pinSelected
                     ? Icons.push_pin_outlined
                     : Icons.push_pin,
-                label: selection.pinSelected ? 'Pin notes' : 'Unpin notes',
+                label: selection.pinSelected
+                    ? context.l10n.pinNotes
+                    : context.l10n.unpinNotes,
               ),
             ),
           ],
@@ -611,34 +628,34 @@ class HomeTopBar extends StatelessWidget {
         if (selection.canMoveToStage)
           AppIconButton(
             icon: const Icon(Icons.view_kanban_outlined),
-            tooltip: 'Move selected notes to a column',
+            tooltip: context.l10n.moveSelectedToColumn,
             onPressed: selection.count == 0 ? null : selection.onMoveToStage,
           ),
         AppIconButton(
           icon: const Icon(Icons.label_outline),
-          tooltip: 'Add label to selected notes',
+          tooltip: context.l10n.labelSelected,
           onPressed: selection.count == 0 ? null : selection.onAddLabel,
         ),
         AppIconButton(
           icon: const Icon(Icons.person_add_alt_outlined),
-          tooltip: 'Share selected notes',
+          tooltip: context.l10n.shareSelected,
           onPressed: selection.count == 0 ? null : selection.onShare,
         ),
         AppIconButton(
           icon: const Icon(Icons.content_copy_outlined),
-          tooltip: 'Copy selected notes',
+          tooltip: context.l10n.copySelected,
           onPressed: selection.count == 0 ? null : selection.onCopy,
         ),
         AppIconButton(
           icon: const Icon(Icons.palette_outlined),
-          tooltip: 'Change selected note colors',
+          tooltip: context.l10n.colorSelected,
           onPressed: selection.count == 0 ? null : selection.onSetColor,
         ),
         AppIconButton(
           icon: PinIcon(pinned: !selection.pinSelected),
           tooltip: selection.pinSelected
-              ? 'Pin selected notes'
-              : 'Unpin selected notes',
+              ? context.l10n.pinSelected
+              : context.l10n.unpinSelected,
           onPressed: selection.count == 0 ? null : selection.onPin,
         ),
       ],
@@ -653,20 +670,20 @@ class HomeTopBar extends StatelessWidget {
             ),
           ),
           tooltip: selection.archiveSelected
-              ? 'Archive selected notes'
-              : 'Unarchive selected notes',
+              ? context.l10n.archiveSelected
+              : context.l10n.unarchiveSelected,
           onPressed: selection.count == 0 ? null : selection.onArchive,
         ),
       if (selection.canRestore)
         AppIconButton(
           icon: const Icon(Icons.restore_outlined),
-          tooltip: 'Restore selected notes',
+          tooltip: context.l10n.restoreSelected,
           onPressed: selection.count == 0 ? null : selection.onRestore,
         ),
       if (selection.canTrash)
         AppIconButton(
           icon: Icon(Icons.delete_outline, color: scheme.error),
-          tooltip: 'Move selected notes to Trash',
+          tooltip: context.l10n.trashSelected,
           onPressed: selection.count == 0 ? null : selection.onTrash,
         ),
     ];
@@ -743,7 +760,7 @@ class _SelectionBar extends StatelessWidget {
             0,
             AppIconButton(
               icon: const Icon(Icons.close),
-              tooltip: 'Cancel selection',
+              tooltip: context.l10n.cancelSelection,
               onPressed: onCancel,
             ),
           ),
@@ -857,20 +874,18 @@ class _UserAvatarMenu extends StatelessWidget {
     final cacheFailure = context.select<NotesStore, String?>(
       (s) => s.cacheFailure,
     );
-    final issueLabel = issueCount == 1
-        ? '1 change needs attention'
-        : '$issueCount changes need attention';
+    final issueLabel = context.l10n.changesNeedAttention(issueCount);
     final themeAction = _currentThemeAction(settings.themeMode);
 
     return PopupMenuButton<String>(
       popUpAnimationStyle: Motion.menuFor(context),
       offset: const Offset(0, 48),
       tooltip:
-          '${name.isEmpty ? 'Account' : name}, ${cacheFailure != null
-              ? 'offline storage needs attention'
+          '${name.isEmpty ? context.l10n.settingsAccount : name}, ${cacheFailure != null
+              ? context.l10n.offlineStorageAttentionLower
               : issueCount > 0
               ? issueLabel
-              : syncStatus.name}',
+              : context.l10n.syncStatusName(syncStatus.name)}',
       itemBuilder: (context) => [
         PopupMenuItem<String>(
           enabled: false,
@@ -935,10 +950,12 @@ class _UserAvatarMenu extends StatelessWidget {
               Flexible(
                 child: Text(
                   cacheFailure != null
-                      ? 'Offline storage needs attention'
+                      ? context.l10n.offlineStorageAttention
                       : issueCount > 0
                       ? issueLabel
-                      : 'Sync status: ${syncStatus.name}',
+                      : context.l10n.syncStatusLine(
+                          context.l10n.syncStatusName(syncStatus.name),
+                        ),
                   maxLines: 2,
                 ),
               ),
@@ -951,8 +968,11 @@ class _UserAvatarMenu extends StatelessWidget {
             children: [
               Icon(Icons.settings_outlined, size: 20, color: scheme.onSurface),
               const SizedBox(width: kSpaceMd),
-              const Expanded(
-                child: MenuLabel('Settings', hint: 'Account, theme, AI'),
+              Expanded(
+                child: MenuLabel(
+                  context.l10n.settings,
+                  hint: context.l10n.settingsMenuHint,
+                ),
               ),
             ],
           ),
@@ -965,10 +985,10 @@ class _UserAvatarMenu extends StatelessWidget {
                 children: [
                   Icon(Icons.ios_share, size: 20, color: scheme.onSurface),
                   const SizedBox(width: kSpaceMd),
-                  const Expanded(
+                  Expanded(
                     child: MenuLabel(
-                      'Share this view',
-                      hint: 'As a public link',
+                      context.l10n.shareThisView,
+                      hint: context.l10n.asPublicLink,
                     ),
                   ),
                 ],
@@ -980,8 +1000,11 @@ class _UserAvatarMenu extends StatelessWidget {
               children: [
                 Icon(Icons.swap_vert, size: 20, color: scheme.onSurface),
                 const SizedBox(width: kSpaceMd),
-                const Expanded(
-                  child: MenuLabel('Sort by', hint: 'Order of the notes'),
+                Expanded(
+                  child: MenuLabel(
+                    context.l10n.sortBy,
+                    hint: context.l10n.sortByHint,
+                  ),
                 ),
               ],
             ),
@@ -992,7 +1015,7 @@ class _UserAvatarMenu extends StatelessWidget {
               children: [
                 Icon(themeAction.icon, size: 20, color: scheme.onSurface),
                 const SizedBox(width: kSpaceMd),
-                Text('Theme: ${themeAction.label}'),
+                Text(context.l10n.themeIs(themeAction.label)),
               ],
             ),
           ),
@@ -1004,7 +1027,7 @@ class _UserAvatarMenu extends StatelessWidget {
             children: [
               Icon(Icons.logout, size: 20, color: scheme.error),
               const SizedBox(width: kSpaceMd),
-              Text('Sign out', style: TextStyle(color: scheme.error)),
+              Text(context.l10n.signOut, style: TextStyle(color: scheme.error)),
             ],
           ),
         ),
@@ -1075,42 +1098,42 @@ void _showSyncSheet(BuildContext context) {
             shrinkWrap: true,
             children: [
               Text(
-                'Sync status',
+                context.l10n.syncStatus,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: kSpaceSm),
               if (store.cacheFailure != null) ...[
-                const Text(
-                  'This device could not save its offline copy. Keep the app open until changes reach the server.',
-                ),
+                Text(context.l10n.offlineCopyFailedHint),
                 TextButton(
                   onPressed: store.retryCacheWrite,
-                  child: const Text('Retry offline save'),
+                  child: Text(context.l10n.retryOfflineSave),
                 ),
               ],
               Text(
                 store.syncIssues.isEmpty
                     ? store.cacheFailure != null
-                          ? 'Offline copy was not saved'
+                          ? context.l10n.offlineCopyFailed
                           : store.syncStatus == SyncStatus.offline
-                          ? 'Offline. Changes will sync when you reconnect.'
+                          ? context.l10n.offlineWillSync
                           : store.pendingChanges == 0
-                          ? 'All changes saved'
-                          : '${store.pendingChanges} pending changes'
-                    : store.syncIssues.length == 1
-                    ? '1 change needs attention'
-                    : '${store.syncIssues.length} changes need attention',
+                          ? context.l10n.allChangesSaved
+                          : context.l10n.pendingChanges(store.pendingChanges)
+                    : context.l10n.changesNeedAttention(
+                        store.syncIssues.length,
+                      ),
               ),
               for (final issue in store.syncIssues) ...[
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    issue.label.isEmpty ? 'Untitled note' : issue.label,
+                    issue.label.isEmpty
+                        ? context.l10n.untitledNote
+                        : issue.label,
                   ),
                   subtitle: Text(
                     issue.isConflict
-                        ? 'This note changed elsewhere. Copy your edit before loading the server version.'
+                        ? context.l10n.syncConflictHint
                         : issue.message,
                   ),
                 ),
@@ -1123,17 +1146,17 @@ void _showSyncSheet(BuildContext context) {
                           await Clipboard.setData(ClipboardData(text: text));
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Edit copied')),
+                              SnackBar(content: Text(context.l10n.editCopied)),
                             );
                           }
                         },
                         icon: const Icon(Icons.copy_outlined),
-                        label: const Text('Copy edit'),
+                        label: Text(context.l10n.copyEdit),
                       ),
                     if (!issue.isConflict)
                       TextButton(
                         onPressed: () => store.retrySyncIssue(issue),
-                        child: const Text('Retry'),
+                        child: Text(context.l10n.retry),
                       ),
                     if (issue.isConflict)
                       TextButton(
@@ -1141,11 +1164,11 @@ void _showSyncSheet(BuildContext context) {
                           await store.refresh();
                           if (context.mounted) Navigator.pop(context);
                         },
-                        child: const Text('Load server version'),
+                        child: Text(context.l10n.loadServerVersion),
                       ),
                     TextButton(
                       onPressed: () => store.dismissSyncIssue(issue),
-                      child: const Text('Dismiss'),
+                      child: Text(context.l10n.dismiss),
                     ),
                   ],
                 ),
@@ -1211,28 +1234,28 @@ class _SyncBadgeState extends State<_SyncBadge>
       SyncStatus.offline => (
         Icons.cloud_off_rounded,
         scheme.error,
-        'Offline, changes will sync when you reconnect',
+        context.l10n.offlineWillSyncShort,
       ),
       SyncStatus.failed => (
         Icons.error_rounded,
         scheme.error,
-        'Changes need attention',
+        context.l10n.changesNeedAttentionShort,
       ),
       SyncStatus.connecting => (
         Icons.sync_rounded,
         scheme.primary,
-        'Connecting to the server…',
+        context.l10n.connecting,
       ),
       SyncStatus.syncing => (
         Icons.sync_rounded,
         scheme.primary,
-        'Syncing changes…',
+        context.l10n.syncing,
       ),
       SyncStatus.synced => (
         Icons.cloud_done_rounded,
         // A calm green that reads the same in light and dark.
         const Color(0xFF34A853),
-        'All changes saved',
+        context.l10n.allChangesSaved,
       ),
     };
     return Tooltip(
@@ -1258,11 +1281,11 @@ class _SyncBadgeState extends State<_SyncBadge>
 
 /// Sort control: the available "Sort by" options. Anything but custom order
 /// disables drag-to-reorder (positions stay untouched).
-const _sortModes = [
-  (SortMode.custom, 'Custom order'),
-  (SortMode.edited, 'Recently edited'),
-  (SortMode.newest, 'Recently added'),
-  (SortMode.oldest, 'Oldest first'),
+List<(SortMode, String)> get _sortModes => [
+  (SortMode.custom, L10n.current.sortCustom),
+  (SortMode.edited, L10n.current.sortEdited),
+  (SortMode.newest, L10n.current.sortNewest),
+  (SortMode.oldest, L10n.current.sortOldest),
 ];
 
 class _SortButton extends StatelessWidget {
@@ -1281,7 +1304,7 @@ class _SortButton extends StatelessWidget {
       // path than the neighboring IconButtons, which made this control read
       // as a different colour in the top bar.
       iconColor: scheme.onSurfaceVariant,
-      tooltip: 'Sort by',
+      tooltip: context.l10n.sortBy,
       initialValue: sortMode,
       onSelected: store.setSortMode,
       itemBuilder: (context) => [

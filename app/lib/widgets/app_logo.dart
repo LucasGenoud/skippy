@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../l10n/l10n.dart';
 
 /// The app's brand mark (the stacked sticky-notes logo), rendered from the
 /// bundled SVG so it stays crisp at any size.
@@ -14,7 +15,7 @@ class AppLogo extends StatelessWidget {
       'assets/logo.svg',
       width: size,
       height: size,
-      semanticsLabel: 'Skippy logo',
+      semanticsLabel: L10n.current.skippyLogo,
     );
   }
 }

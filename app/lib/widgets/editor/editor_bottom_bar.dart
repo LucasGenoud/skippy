@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../form_dialog.dart';
+import '../../l10n/l10n.dart';
 
 /// The editor's bottom action strip: everything that puts something *into* the
 /// note on the left, the edited stamp in the middle, undo/redo on the right.
@@ -72,13 +73,13 @@ class EditorBottomBar extends StatelessWidget {
                 children: [
                   ListTile(
                     leading: const Icon(Icons.image_outlined),
-                    title: const Text('Add image'),
+                    title: Text(context.l10n.addImage),
                     enabled: onImage != null,
                     onTap: () => Navigator.pop(context, 'image'),
                   ),
                   ListTile(
                     leading: const Icon(Icons.attach_file),
-                    title: const Text('Attach file'),
+                    title: Text(context.l10n.attachFile),
                     enabled: onAttach != null,
                     onTap: () => Navigator.pop(context, 'attach'),
                   ),
@@ -111,23 +112,23 @@ class EditorBottomBar extends StatelessWidget {
             children: [
               action(
                 icon: Icons.palette_outlined,
-                tooltip: 'Note color',
+                tooltip: context.l10n.noteColor,
                 onPressed: onPalette,
               ),
               action(
                 icon: Icons.label_outline,
-                tooltip: 'Labels',
+                tooltip: context.l10n.labels,
                 onPressed: onLabels,
               ),
               action(
                 icon: Icons.notification_add_outlined,
-                tooltip: 'Remind me',
+                tooltip: context.l10n.remindMe,
                 onPressed: onReminder,
               ),
               if (veryNarrow)
                 action(
                   icon: Icons.add_circle_outline,
-                  tooltip: 'Add to note',
+                  tooltip: context.l10n.addToNote,
                   // Nothing to insert into a trashed note.
                   onPressed: onImage == null && onAttach == null
                       ? null
@@ -136,12 +137,12 @@ class EditorBottomBar extends StatelessWidget {
               else ...[
                 action(
                   icon: Icons.image_outlined,
-                  tooltip: 'Add image',
+                  tooltip: context.l10n.addImage,
                   onPressed: onImage,
                 ),
                 action(
                   icon: Icons.attach_file,
-                  tooltip: 'Attach file',
+                  tooltip: context.l10n.attachFile,
                   onPressed: onAttach,
                 ),
               ],
@@ -164,8 +165,16 @@ class EditorBottomBar extends StatelessWidget {
                 const Spacer(),
               // Editing should never require opening a menu, including on the
               // smallest phones.
-              action(icon: Icons.undo, tooltip: 'Undo', onPressed: onUndo),
-              action(icon: Icons.redo, tooltip: 'Redo', onPressed: onRedo),
+              action(
+                icon: Icons.undo,
+                tooltip: context.l10n.undo,
+                onPressed: onUndo,
+              ),
+              action(
+                icon: Icons.redo,
+                tooltip: context.l10n.redo,
+                onPressed: onRedo,
+              ),
             ],
           ),
         );

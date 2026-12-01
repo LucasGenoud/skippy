@@ -5,6 +5,7 @@ import '../util/label_style.dart';
 import '../util/motion.dart';
 import '../util/platform.dart';
 import 'form_dialog.dart';
+import '../l10n/l10n.dart';
 
 /// The colour and icon pickers shared by everything that carries the app's
 /// label glyph vocabulary: labels themselves, and saved smart views. One
@@ -141,7 +142,7 @@ class IconGrid extends StatelessWidget {
     final cells = <Widget>[
       _GlyphCell(
         icon: defaultIcon,
-        name: 'Default',
+        name: context.l10n.colorDefault,
         selected: !known,
         tint: tint,
         size: null,
@@ -228,11 +229,11 @@ class _MoreCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: 'All icons',
+      message: context.l10n.allIcons,
       waitDuration: Motion.slow,
       child: Semantics(
         button: true,
-        label: 'All icons',
+        label: context.l10n.allIcons,
         excludeSemantics: true,
         child: Material(
           color: scheme.surfaceContainerHighest,
@@ -425,8 +426,8 @@ class _IconBrowserState extends State<IconBrowser> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ModalHeader(
-            title: 'Choose an icon',
-            subtitle: '${kGlyphs.length} icons',
+            title: context.l10n.chooseIcon,
+            subtitle: context.l10n.iconsCount(kGlyphs.length),
             onClose: sheet ? null : () => Navigator.of(context).pop(),
           ),
           const SizedBox(height: kSpaceSm),
@@ -549,7 +550,7 @@ class _SearchField extends StatelessWidget {
       decoration: InputDecoration(
         isDense: true,
         border: kFieldBorder,
-        hintText: 'Search icons',
+        hintText: context.l10n.searchIcons,
         prefixIcon: const Icon(Icons.search, size: kCompactIconSize),
         suffixIcon: AnimatedSwitcher(
           duration: Motion.fast,
@@ -561,7 +562,7 @@ class _SearchField extends StatelessWidget {
               ? const SizedBox.shrink(key: ValueKey('empty'))
               : IconButton(
                   key: const ValueKey('clear'),
-                  tooltip: 'Clear',
+                  tooltip: context.l10n.clear,
                   icon: const Icon(Icons.close, size: kCompactIconSize),
                   onPressed: () {
                     controller.clear();
@@ -588,7 +589,7 @@ class _CategoryRail extends StatelessWidget {
       children: [
         _CategoryRow(
           icon: Icons.apps,
-          label: 'All',
+          label: context.l10n.all,
           selected: selected == null,
           onTap: () => onSelected(null),
         ),
@@ -695,7 +696,7 @@ class _CategoryStrip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: kModalInset),
         children: [
           _CategoryChip(
-            label: 'All',
+            label: context.l10n.all,
             selected: selected == null,
             onTap: () => onSelected(null),
           ),
@@ -784,7 +785,7 @@ class _NoMatches extends StatelessWidget {
           Icon(Icons.search_off, size: 32, color: scheme.onSurfaceVariant),
           const SizedBox(height: kSpaceMd),
           Text(
-            'No icons match "$query"',
+            context.l10n.noIconsMatch(query),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,

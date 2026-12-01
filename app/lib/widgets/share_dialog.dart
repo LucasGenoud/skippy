@@ -11,6 +11,7 @@ import 'public_link_dialog.dart';
 import 'form_error_banner.dart';
 import 'row_aligned_field.dart';
 import 'user_avatar.dart';
+import '../l10n/l10n.dart';
 
 /// Collaborator management for a note. Owners add/remove people by email;
 /// collaborators can see the roster and leave.
@@ -64,7 +65,7 @@ class _ShareDialogState extends State<ShareDialog> {
     } on ApiException catch (e) {
       _error = e.serverMessage;
     } catch (_) {
-      _error = "Can't reach the server right now";
+      _error = L10n.current.serverUnreachableNow;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -76,12 +77,12 @@ class _ShareDialogState extends State<ShareDialog> {
     final note = store.noteById(widget.noteId);
     if (note == null) {
       return FormDialog(
-        title: const Text('Collaborators'),
-        content: const Text('Note is gone.'),
+        title: Text(context.l10n.collaborators),
+        content: Text(context.l10n.noteGone),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Close'),
+            child: Text(context.l10n.close),
           ),
         ],
       );
@@ -91,7 +92,7 @@ class _ShareDialogState extends State<ShareDialog> {
     final scheme = Theme.of(context).colorScheme;
 
     return FormDialog(
-      title: const Text('Collaborators'),
+      title: Text(context.l10n.collaborators),
       width: kDialogWidth,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -108,8 +109,8 @@ class _ShareDialogState extends State<ShareDialog> {
                 (note.owner?.name ?? '?').substring(0, 1).toUpperCase(),
               ),
             ),
-            title: Text(note.owner?.name ?? 'You'),
-            subtitle: const Text('Owner'),
+            title: Text(note.owner?.name ?? context.l10n.you),
+            subtitle: Text(context.l10n.owner),
             dense: true,
           ),
           for (final collaborator in note.collaborators)
@@ -127,7 +128,7 @@ class _ShareDialogState extends State<ShareDialog> {
               ),
               title: Text(
                 collaborator.id == me
-                    ? '${collaborator.name} (you)'
+                    ? context.l10n.nameYou(collaborator.name)
                     : collaborator.name,
               ),
               trailing: (isOwner || collaborator.id == me)
@@ -135,7 +136,9 @@ class _ShareDialogState extends State<ShareDialog> {
                       icon: Icon(
                         collaborator.id == me ? Icons.logout : Icons.close,
                       ),
-                      tooltip: collaborator.id == me ? 'Leave note' : 'Remove',
+                      tooltip: collaborator.id == me
+                          ? context.l10n.leaveNote
+                          : context.l10n.remove,
                       onPressed: () {
                         final leaving = collaborator.id == me;
                         store.removeCollaborator(
@@ -161,7 +164,7 @@ class _ShareDialogState extends State<ShareDialog> {
                     child: TextField(
                       controller: _controller,
                       decoration: rowAlignedFieldDecoration(
-                        hint: 'Add people by email',
+                        hint: context.l10n.addPeopleByEmail,
                         icon: Icons.person_add_alt,
                         indent: kModalRowPadding.left,
                       ),
@@ -192,7 +195,7 @@ class _ShareDialogState extends State<ShareDialog> {
                         : IconButton(
                             key: const ValueKey('send'),
                             icon: const Icon(Icons.send),
-                            tooltip: 'Share',
+                            tooltip: context.l10n.share,
                             onPressed: _add,
                           ),
                   ),
@@ -212,8 +215,8 @@ class _ShareDialogState extends State<ShareDialog> {
               contentPadding: kModalRowPadding,
               shape: kRoundedShape,
               leading: const Icon(Icons.link),
-              title: const Text('Public link'),
-              subtitle: const Text('Read-only, for people without an account'),
+              title: Text(context.l10n.publicLink),
+              subtitle: Text(context.l10n.publicLinkHint),
               onTap: () => PublicLinkDialog.show(
                 context,
                 target: PublicLinkTarget.note(widget.noteId, note.title),
@@ -224,7 +227,7 @@ class _ShareDialogState extends State<ShareDialog> {
             Padding(
               padding: const EdgeInsets.symmetric(vertical: kSpaceLg),
               child: Text(
-                'Everyone here can edit this note.',
+                context.l10n.everyoneCanEdit,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -235,7 +238,7 @@ class _ShareDialogState extends State<ShareDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );
@@ -290,13 +293,13 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
       if (!mounted) return;
       Navigator.of(context).pop();
       showAppSnack(
-        '$shared ${shared == 1 ? 'note' : 'notes'} shared',
+        L10n.current.notesShared(shared),
         icon: Icons.person_add_alt_outlined,
       );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.serverMessage);
     } catch (_) {
-      if (mounted) setState(() => _error = "Can't reach the server right now");
+      if (mounted) setState(() => _error = L10n.current.serverUnreachableNow);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -311,17 +314,15 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
     ];
     final skipped = widget.noteIds.length - ownedIds.length;
     final scheme = Theme.of(context).colorScheme;
-    final plural = ownedIds.length == 1 ? 'note' : 'notes';
-
     return FormDialog(
-      title: Text('Share ${ownedIds.length} $plural'),
+      title: Text(context.l10n.shareNotesTitle(ownedIds.length)),
       width: kDialogWidth,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Everyone you add can edit these notes.',
+            context.l10n.everyoneAddedCanEdit,
             style: Theme.of(
               context,
             ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -330,7 +331,7 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                '$skipped shared ${skipped == 1 ? 'note is' : 'notes are'} excluded because only owners can share.',
+                context.l10n.sharedNotesExcluded(skipped),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -343,7 +344,7 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
             enabled: ownedIds.isNotEmpty && !_busy,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
-              hintText: 'Add person by email',
+              hintText: context.l10n.addPersonByEmail,
               prefixIcon: const Icon(Icons.person_add_alt_outlined),
               errorText: _error,
             ),
@@ -354,7 +355,7 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton.icon(
           onPressed: ownedIds.isEmpty || _busy ? null : () => _share(ownedIds),
@@ -365,7 +366,7 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.person_add_alt_outlined),
-          label: const Text('Share'),
+          label: Text(context.l10n.share),
         ),
       ],
     );

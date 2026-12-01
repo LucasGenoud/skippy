@@ -8,6 +8,7 @@ import '../util/search_query.dart';
 import 'form_dialog.dart';
 import 'roll_switcher.dart';
 import 'search_query_controller.dart';
+import '../l10n/l10n.dart';
 
 /// What the sheet asked the search box to do once it closes. Filter toggling
 /// is not in here: the sheet edits the query directly and stays open, so
@@ -93,13 +94,10 @@ class SearchFiltersSheet extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const ModalHeader(
+              ModalHeader(
                 icon: Icons.tune,
-                title: 'Search filters',
-                subtitle:
-                    'Tap to match, again to exclude, again to clear. Every '
-                    'filter you pick narrows the search further, and typing '
-                    'words narrows it more.',
+                title: context.l10n.searchFilters,
+                subtitle: context.l10n.searchFiltersHint,
               ),
               Flexible(
                 child: ListView(
@@ -108,7 +106,7 @@ class SearchFiltersSheet extends StatelessWidget {
                   children: [
                     if (labels.isNotEmpty)
                       _Group(
-                        title: 'Labels',
+                        title: context.l10n.labels,
                         tokens: [
                           for (final label in labels)
                             _quoted('label', label.name),
@@ -117,7 +115,7 @@ class SearchFiltersSheet extends StatelessWidget {
                         onCycle: _cycle,
                       ),
                     _Group(
-                      title: 'State',
+                      title: context.l10n.filterState,
                       tokens: const [
                         'is:pinned',
                         'is:archived',
@@ -130,7 +128,7 @@ class SearchFiltersSheet extends StatelessWidget {
                       onCycle: _cycle,
                     ),
                     _Group(
-                      title: 'Contents',
+                      title: context.l10n.filterContents,
                       tokens: const [
                         'has:reminder',
                         'has:attachment',
@@ -143,7 +141,7 @@ class SearchFiltersSheet extends StatelessWidget {
                       onCycle: _cycle,
                     ),
                     _Group(
-                      title: 'Kind',
+                      title: context.l10n.filterKind,
                       tokens: const [
                         'kind:text',
                         'kind:checklist',
@@ -154,7 +152,7 @@ class SearchFiltersSheet extends StatelessWidget {
                       onCycle: _cycle,
                     ),
                     _Group(
-                      title: 'Color',
+                      title: context.l10n.color,
                       tokens: const [
                         'color:red',
                         'color:yellow',
@@ -175,7 +173,7 @@ class SearchFiltersSheet extends StatelessWidget {
                     // query it is editing has to be visible from in here.
                     child: Text(
                       query.trim().isEmpty
-                          ? 'Build a search to save it as a smart view'
+                          ? context.l10n.buildSearchToSave
                           : query.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -193,7 +191,7 @@ class SearchFiltersSheet extends StatelessWidget {
                             context,
                           ).pop(const SaveAsSmartView()),
                     icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                    label: const Text('Save as smart view'),
+                    label: Text(context.l10n.saveAsSmartView),
                   ),
                 ],
               ),
@@ -312,14 +310,16 @@ class _FilterCycleChip extends StatelessWidget {
             label: shown,
             // Read out as words: a screen reader saying "hasnot colon link"
             // explains nothing.
-            semanticsLabel: excluding ? 'Excluding $token' : token,
+            semanticsLabel: excluding
+                ? context.l10n.excludingThing(token)
+                : token,
           ),
         ),
         labelStyle: theme.textTheme.bodySmall,
         tooltip: switch (state) {
-          _Cycle.off => 'Match $token',
-          _Cycle.matching => 'Exclude instead',
-          _Cycle.excluding => 'Clear',
+          _Cycle.off => context.l10n.matchThing(token),
+          _Cycle.matching => context.l10n.excludeInstead,
+          _Cycle.excluding => context.l10n.clear,
         },
         visualDensity: VisualDensity.compact,
         selected: state != _Cycle.off,

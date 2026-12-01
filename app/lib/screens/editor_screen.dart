@@ -68,6 +68,7 @@ import '../widgets/transcribing_indicator.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
+import '../l10n/l10n.dart';
 
 part 'editor_screen_actions.dart';
 part 'editor_screen_checklist.dart';
@@ -196,7 +197,7 @@ Future<void> openNoteEditor(
         ? null
         : RouteSettings(name: noteRouteName(noteId)),
     barrierDismissible: true,
-    barrierLabel: 'Close note',
+    barrierLabel: L10n.current.closeNote,
     barrierColor: Colors.black.withValues(alpha: 0.45),
     transitionDuration: Motion.slow,
     // The morph wraps the dialog itself in the page, where its laid-out size
@@ -787,11 +788,11 @@ class _EditorScreenState extends State<EditorScreen> {
                 focusNode: _findFocus,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: 'Find in note',
+                  hintText: context.l10n.findInNote,
                   border: InputBorder.none,
                   suffixText: _findController.text.trim().isEmpty
                       ? null
-                      : '$_matchCount found',
+                      : context.l10n.matchesFound(_matchCount),
                 ),
               )
             : const SizedBox.shrink(key: ValueKey('no-find-field')),
@@ -807,7 +808,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 ? AppIconButton(
                     key: const ValueKey('find-close'),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Close search',
+                    tooltip: context.l10n.closeSearch,
                     onPressed: _closeFind,
                   )
                 : Row(
@@ -826,13 +827,15 @@ class _EditorScreenState extends State<EditorScreen> {
                       if (!trashed) ...[
                         AppIconButton(
                           icon: PinIcon(pinned: pinned),
-                          tooltip: pinned ? 'Unpin' : 'Pin',
+                          tooltip: pinned
+                              ? context.l10n.unpin
+                              : context.l10n.pin,
                           onPressed: _togglePin,
                         ),
                       ] else ...[
                         AppIconButton(
                           icon: const Icon(Icons.restore_from_trash_outlined),
-                          tooltip: 'Restore',
+                          tooltip: context.l10n.restore,
                           onPressed: () async {
                             await CollectionPicker.restore(context, note!.id);
                             if (mounted) {
@@ -842,12 +845,12 @@ class _EditorScreenState extends State<EditorScreen> {
                         ),
                         AppIconButton(
                           icon: const Icon(Icons.delete_forever_outlined),
-                          tooltip: 'Delete forever',
+                          tooltip: context.l10n.deleteForever,
                           onPressed: () {
                             _store.deleteForever(note!.id);
                             Navigator.of(context).pop();
                             showAppSnack(
-                              'Note deleted forever',
+                              L10n.current.noteDeletedForever,
                               icon: Icons.delete_forever_outlined,
                               kind: SnackKind.danger,
                             );
@@ -975,7 +978,7 @@ class _EditorScreenState extends State<EditorScreen> {
         enabled: !trashed,
         onFiles: _addPastedFiles,
         child: FileDropArea(
-          hint: 'Drop files to attach',
+          hint: context.l10n.dropFilesAttach,
           onFiles: _addDroppedFiles,
           child: AnimatedContainer(
             duration: Motion.base,
@@ -1050,9 +1053,7 @@ class _EditorScreenState extends State<EditorScreen> {
     required String query,
   }) {
     return GestureDetector(
-      onTap: trashed
-          ? () => showAppSnack("Can't edit in Trash, restore the note first")
-          : null,
+      onTap: trashed ? () => showAppSnack(L10n.current.cantEditInTrash) : null,
       onTapUp: trashed ? null : _onTapBelowContent,
       child: NotificationListener<ScrollNotification>(
         onNotification: _hideKeyboardOnPull,
@@ -1208,8 +1209,8 @@ class _EditorScreenState extends State<EditorScreen> {
       style: Theme.of(
         context,
       ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-      decoration: const InputDecoration(
-        hintText: 'Title',
+      decoration: InputDecoration(
+        hintText: context.l10n.title,
         border: InputBorder.none,
       ),
     );
@@ -1298,7 +1299,9 @@ class _EditorScreenState extends State<EditorScreen> {
             trashed: trashed,
             editedStamp: note == null
                 ? ''
-                : 'Edited ${settings.editedLabel(note.updatedAt)}',
+                : context.l10n.editedStamp(
+                    settings.editedLabel(note.updatedAt),
+                  ),
             onPalette: trashed
                 ? null
                 : () => ColorPickerSheet.show(
@@ -1454,7 +1457,7 @@ class _EditorScreenState extends State<EditorScreen> {
       // selection highlight on web.
       child: MarkdownBody(
         data: _contentController.text.isEmpty
-            ? '*Nothing to preview*'
+            ? '*${context.l10n.nothingToPreview}*'
             : markdownNoteLinks(
                 _contentController.text,
                 titleFor: _store.linkTitleFor,
@@ -1533,7 +1536,9 @@ class _EditorScreenState extends State<EditorScreen> {
         expansion.value ? Icons.close_fullscreen : Icons.open_in_full,
         size: 20,
       ),
-      tooltip: expansion.value ? 'Exit full screen' : 'Full screen',
+      tooltip: expansion.value
+          ? context.l10n.exitFullScreen
+          : context.l10n.fullScreen,
       onPressed: () => expansion.value = !expansion.value,
     ),
   );
@@ -1545,7 +1550,9 @@ class _EditorScreenState extends State<EditorScreen> {
       icon: Icon(
         _previewMarkdown ? Icons.edit_outlined : Icons.visibility_outlined,
       ),
-      tooltip: _previewMarkdown ? 'Edit markdown' : 'Preview',
+      tooltip: _previewMarkdown
+          ? context.l10n.editMarkdown
+          : context.l10n.preview,
       onPressed: () => _setMarkdownPreview(!_previewMarkdown),
     ),
   );

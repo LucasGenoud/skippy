@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../../l10n/l10n.dart';
 import 'tracker_editor.dart' show AnimatedCount;
 
 /// Days of history a habit card shows, ending today.
@@ -44,11 +45,11 @@ class TrackerCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnimatedCount(value: tracker.total, style: number),
-            Text('${tracker.on(today)} today', style: caption),
+            Text(L10n.current.countToday(tracker.on(today)), style: caption),
           ],
         ),
         IconButton.filledTonal(
-          tooltip: 'Add one',
+          tooltip: L10n.current.addOne,
           icon: const Icon(Icons.add),
           onPressed: change == null
               ? null
@@ -60,11 +61,13 @@ class TrackerCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnimatedCount(value: tracker.streak(today), style: number),
-            Text('day streak', style: caption),
+            Text(L10n.current.dayStreak, style: caption),
           ],
         ),
         IconButton.filledTonal(
-          tooltip: doneToday ? 'Done today' : 'Mark today done',
+          tooltip: doneToday
+              ? L10n.current.doneToday
+              : L10n.current.markTodayDone,
           isSelected: doneToday,
           icon: const Icon(Icons.check),
           onPressed: change == null

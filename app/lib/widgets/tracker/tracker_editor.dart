@@ -7,6 +7,7 @@ import '../../theme.dart';
 import '../../util/motion.dart';
 import '../roll_switcher.dart';
 import '../state_cross_fade.dart';
+import '../../l10n/l10n.dart';
 
 /// The big counter button and its smaller undo neighbour.
 const double _plusSize = 72;
@@ -100,7 +101,7 @@ class _CountView extends StatelessWidget {
           ),
         ),
         Text(
-          '$todayCount today',
+          L10n.current.countToday(todayCount),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -111,7 +112,7 @@ class _CountView extends StatelessWidget {
           children: [
             _RoundButton(
               size: _minusSize,
-              tooltip: 'Take one off today',
+              tooltip: L10n.current.takeOneOff,
               icon: Icons.remove,
               fill: toolbarTrayColor(scheme),
               ink: scheme.onSurface,
@@ -122,7 +123,7 @@ class _CountView extends StatelessWidget {
             const SizedBox(width: kSpaceLg),
             _RoundButton(
               size: _plusSize,
-              tooltip: 'Add one',
+              tooltip: L10n.current.addOne,
               icon: Icons.add,
               fill: scheme.primaryContainer,
               ink: scheme.onPrimaryContainer,
@@ -184,12 +185,15 @@ class _HabitViewState extends State<_HabitView> {
         Row(
           children: [
             Expanded(
-              child: _Stat(value: tracker.streak(today), label: 'day streak'),
+              child: _Stat(
+                value: tracker.streak(today),
+                label: L10n.current.dayStreak,
+              ),
             ),
             Expanded(
               child: _Stat(
                 value: tracker.daysInMonth(today),
-                label: 'days this month',
+                label: L10n.current.daysThisMonth,
               ),
             ),
           ],
@@ -201,14 +205,16 @@ class _HabitViewState extends State<_HabitView> {
                 ? null
                 : () => change(tracker.toggle(today)),
             icon: Icon(doneToday ? Icons.check_circle : Icons.circle_outlined),
-            label: Text(doneToday ? 'Done today' : 'Mark today done'),
+            label: Text(
+              doneToday ? L10n.current.doneToday : L10n.current.markTodayDone,
+            ),
           ),
         ),
         const SizedBox(height: kSpaceLg),
         Row(
           children: [
             IconButton(
-              tooltip: 'Previous month',
+              tooltip: L10n.current.previousMonth,
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _shiftMonth(-1),
             ),
@@ -222,7 +228,7 @@ class _HabitViewState extends State<_HabitView> {
               ),
             ),
             IconButton(
-              tooltip: 'Next month',
+              tooltip: L10n.current.nextMonth,
               icon: const Icon(Icons.chevron_right),
               onPressed: atCurrentMonth ? null : () => _shiftMonth(1),
             ),

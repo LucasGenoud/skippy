@@ -41,6 +41,11 @@
 	<string>Skippy uses your position to save places for personal reminders.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Skippy monitors saved places so arrival and departure reminders work while the app is closed.</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>fr</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

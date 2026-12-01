@@ -8,6 +8,7 @@ import '../../util/snack.dart';
 import '../form_dialog.dart';
 import 'location_map_picker.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 class SavedLocationsSection extends StatelessWidget {
   const SavedLocationsSection({super.key});
@@ -21,9 +22,7 @@ class SavedLocationsSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text(
-            'Save personal places such as Home or Work, then attach an '
-            'arrival or departure reminder to any note. Coordinates are '
-            'private to your account and are not shared with collaborators.',
+            context.l10n.placesHint,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -37,11 +36,11 @@ class SavedLocationsSection extends StatelessWidget {
             subtitle: Text(
               '${location.latitude.toStringAsFixed(5)}, '
               '${location.longitude.toStringAsFixed(5)} · '
-              '${location.radiusMeters.round()} m radius',
+              '${context.l10n.placeRadius(location.radiusMeters.round())}',
             ),
             onTap: () => SavedLocationDialog.show(context, location),
             trailing: IconButton(
-              tooltip: 'Delete ${location.name}',
+              tooltip: context.l10n.deleteThing(location.name),
               icon: const Icon(Icons.delete_outline),
               onPressed: () => settings.removeSavedLocation(location.id),
             ),
@@ -53,17 +52,15 @@ class SavedLocationsSection extends StatelessWidget {
             child: TextButton.icon(
               key: const ValueKey('add-saved-location'),
               icon: const Icon(Icons.add_location_alt_outlined),
-              label: const Text('Add saved location'),
+              label: Text(context.l10n.placeAdd),
               onPressed: () => SavedLocationDialog.show(context, null),
             ),
           ),
         ),
         if (!LocationGeofences.supported)
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-            child: Text(
-              'Location reminders are monitored by the iOS or Android app.',
-            ),
+            child: Text(context.l10n.placesMobileOnly),
           ),
       ],
     );
@@ -174,7 +171,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
   String? _coordinateValidator(String? raw, double min, double max) {
     final value = double.tryParse(raw?.trim() ?? '');
     if (value == null || value < min || value > max) {
-      return 'Enter a value from $min to $max';
+      return context.l10n.enterValueBetween(min, max);
     }
     return null;
   }
@@ -187,7 +184,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
       if (!mounted) return;
       if (position == null) {
         showAppSnack(
-          'Location is unavailable. Check the system location permission.',
+          context.l10n.locationUnavailable,
           icon: Icons.location_disabled_outlined,
           kind: SnackKind.warning,
         );
@@ -198,7 +195,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
     } catch (_) {
       if (mounted) {
         showAppSnack(
-          'Could not determine the current location.',
+          context.l10n.locationUnknown,
           icon: Icons.location_disabled_outlined,
           kind: SnackKind.warning,
         );
@@ -240,7 +237,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
   @override
   Widget build(BuildContext context) => FormDialog(
     title: Text(
-      widget.location == null ? 'Add saved location' : 'Edit location',
+      widget.location == null ? context.l10n.placeAdd : context.l10n.placeEdit,
     ),
     content: Form(
       key: _formKey,
@@ -251,12 +248,13 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
             controller: _name,
             autofocus: widget.location == null,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Home, Work, School…',
+            decoration: InputDecoration(
+              labelText: context.l10n.paletteName,
+              hintText: context.l10n.placeNameExample,
             ),
-            validator: (value) =>
-                value == null || value.trim().isEmpty ? 'Enter a name' : null,
+            validator: (value) => value == null || value.trim().isEmpty
+                ? context.l10n.enterName
+                : null,
           ),
           const SizedBox(height: kSpaceMd),
           LocationMapPicker(
@@ -270,8 +268,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
             children: [
               Expanded(
                 child: Text(
-                  'Drag the map to put the pin on the place. The circle is '
-                  'how close you have to be.',
+                  context.l10n.placeDragHint,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -281,7 +278,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
                 const SizedBox(width: kSpaceSm),
                 IconButton.filledTonal(
                   key: const ValueKey('use-current-location'),
-                  tooltip: 'Use current location',
+                  tooltip: context.l10n.placeUseCurrent,
                   onPressed: _locating ? null : _useCurrentPosition,
                   icon: _locating
                       ? const SizedBox(
@@ -300,7 +297,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
               Expanded(
                 child: TextFormField(
                   controller: _latitude,
-                  decoration: const InputDecoration(labelText: 'Latitude'),
+                  decoration: InputDecoration(labelText: context.l10n.latitude),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                     signed: true,
@@ -312,7 +309,9 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
               Expanded(
                 child: TextFormField(
                   controller: _longitude,
-                  decoration: const InputDecoration(labelText: 'Longitude'),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.longitude,
+                  ),
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                     signed: true,
@@ -325,15 +324,15 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
           const SizedBox(height: kSpaceMd),
           TextFormField(
             controller: _radius,
-            decoration: const InputDecoration(
-              labelText: 'Radius in metres',
-              helperText: '100–150 m is usually reliable outdoors',
+            decoration: InputDecoration(
+              labelText: context.l10n.placeRadiusLabel,
+              helperText: context.l10n.placeRadiusHint,
             ),
             keyboardType: TextInputType.number,
             validator: (raw) {
               final value = double.tryParse(raw?.trim() ?? '');
               if (value == null || value < 50 || value > 5000) {
-                return 'Enter a radius from 50 to 5000 metres';
+                return context.l10n.placeRadiusInvalid;
               }
               return null;
             },
@@ -344,9 +343,9 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
 }

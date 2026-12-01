@@ -35,6 +35,7 @@ import 'reminder_picker.dart';
 import 'reminders/reminder_editing.dart';
 import 'share_dialog.dart';
 import 'state_cross_fade.dart';
+import '../l10n/l10n.dart';
 
 /// Pads the 18px upload spinner to the 48px of the button it replaces.
 const double _kBusyInset = 15;
@@ -52,16 +53,20 @@ const double _kBusyInset = 15;
 /// the grid, and, because a draft is created with these already set, they
 /// ride along on the create request instead of trailing behind it.
 /// The kinds the collapsed bar offers a button for, in order.
-const _kBarKinds = [
-  (icon: Icons.edit_outlined, tooltip: 'New note', kind: NoteKind.text),
+List<({IconData icon, String tooltip, NoteKind kind})> get _kBarKinds => [
+  (
+    icon: Icons.edit_outlined,
+    tooltip: L10n.current.newNote,
+    kind: NoteKind.text,
+  ),
   (
     icon: Icons.check_box_outlined,
-    tooltip: 'New checklist',
+    tooltip: L10n.current.newChecklist,
     kind: NoteKind.checklist,
   ),
   (
     icon: Icons.notes_outlined,
-    tooltip: 'New markdown note',
+    tooltip: L10n.current.newMarkdownNote,
     kind: NoteKind.markdown,
   ),
 ];
@@ -243,7 +248,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
         await store.uploadFile(noteId, file.bytes, file.mime, file.name);
       } catch (_) {
         showAppSnack(
-          "Couldn't upload ${file.name}",
+          L10n.current.uploadNamedFailed(file.name),
           icon: Icons.error_outline,
           kind: SnackKind.danger,
         );
@@ -410,7 +415,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
       if (picked.isEmpty || !mounted) return;
       _addFiles(picked);
     } catch (_) {
-      showAppSnack("Couldn't add the image");
+      showAppSnack(L10n.current.addImageFailed);
     }
   });
 
@@ -420,7 +425,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
       if (!mounted) return;
       _addFiles(picked);
     } catch (_) {
-      showAppSnack("Couldn't add the file");
+      showAppSnack(L10n.current.addFileFailed);
     }
   });
 
@@ -436,7 +441,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
   /// to the dialog.
   Future<void> _share() => _withModal(() async {
     if (!_hasContent) {
-      showAppSnack('Add some content before sharing');
+      showAppSnack(L10n.current.addContentBeforeSharing);
       return;
     }
     final id = _commit();
@@ -497,9 +502,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
         picked,
         labelIds: widget.labelIds,
       );
-      if (id == null) showAppSnack("Couldn't upload the image");
+      if (id == null) showAppSnack(L10n.current.uploadImageFailed);
     } catch (_) {
-      showAppSnack("Couldn't upload the image");
+      showAppSnack(L10n.current.uploadImageFailed);
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
@@ -610,7 +615,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
               const SizedBox(width: kSpaceSm),
               Expanded(
                 child: Text(
-                  'Take a note…',
+                  context.l10n.takeANote,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -637,7 +642,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                     : IconButton(
                         icon: const Icon(Icons.image_outlined, size: 22),
                         color: scheme.onSurfaceVariant,
-                        tooltip: 'New note with image',
+                        tooltip: context.l10n.newNoteWithImage,
                         onPressed: _quickImageNote,
                       ),
               ),
@@ -678,8 +683,8 @@ class _QuickAddBarState extends State<QuickAddBar> {
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'Title',
+                      decoration: InputDecoration(
+                        hintText: context.l10n.title,
                         border: InputBorder.none,
                         isCollapsed: true,
                         contentPadding: EdgeInsets.symmetric(vertical: 8),
@@ -690,7 +695,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                     icon: PinIcon(pinned: _pinned),
                     iconSize: 20,
                     visualDensity: VisualDensity.compact,
-                    tooltip: _pinned ? 'Unpin' : 'Pin',
+                    tooltip: _pinned ? context.l10n.unpin : context.l10n.pin,
                     onPressed: () => setState(() => _pinned = !_pinned),
                   ),
                 ],
@@ -757,7 +762,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
             )
           : Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.4),
       decoration: InputDecoration(
-        hintText: _kind == NoteKind.markdown ? 'Markdown…' : 'Take a note…',
+        hintText: _kind == NoteKind.markdown
+            ? context.l10n.markdownEllipsis
+            : context.l10n.takeANote,
         border: InputBorder.none,
         isCollapsed: true,
         contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -809,7 +816,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
               top: 0,
               right: 0,
               child: _RemoveFileButton(
-                tooltip: 'Remove ${file.name}',
+                tooltip: context.l10n.removeThing(file.name),
                 onPressed: () => setState(() => _files.remove(file)),
               ),
             ),
@@ -922,44 +929,44 @@ class _QuickAddBarState extends State<QuickAddBar> {
         children: [
           action(
             icon: Icons.palette_outlined,
-            tooltip: 'Note color',
+            tooltip: context.l10n.noteColor,
             onPressed: _pickColor,
           ),
           action(
             icon: Icons.label_outline,
-            tooltip: 'Labels',
+            tooltip: context.l10n.labels,
             onPressed: _editLabels,
           ),
           action(
             icon: Icons.notification_add_outlined,
-            tooltip: 'Remind me',
+            tooltip: context.l10n.remindMe,
             onPressed: _editReminder,
           ),
           action(
             icon: Icons.image_outlined,
-            tooltip: 'Add image',
+            tooltip: context.l10n.addImage,
             onPressed: _addImage,
           ),
           action(
             icon: Icons.attach_file,
-            tooltip: 'Attach file',
+            tooltip: context.l10n.attachFile,
             onPressed: _attachFiles,
           ),
           action(
             icon: Icons.person_add_alt_outlined,
-            tooltip: 'Collaborators',
+            tooltip: context.l10n.collaborators,
             onPressed: _share,
           ),
           action(
             icon: Icons.archive_outlined,
-            tooltip: 'Archive',
+            tooltip: context.l10n.archiveAction,
             onPressed: _archive,
           ),
           PopupMenuButton<String>(
             popUpAnimationStyle: Motion.menuFor(context),
             icon: const Icon(Icons.more_vert, size: 20),
             iconSize: 20,
-            tooltip: 'More',
+            tooltip: context.l10n.more,
             onOpened: () => _modalOpen = true,
             onCanceled: () => _modalOpen = false,
             onSelected: _onMenuSelected,
@@ -978,13 +985,16 @@ class _QuickAddBarState extends State<QuickAddBar> {
               _menuItem(
                 value: 'discard',
                 icon: Icons.delete_outline,
-                label: 'Discard note',
+                label: context.l10n.discardNote,
                 color: Theme.of(context).colorScheme.error,
               ),
             ],
           ),
           const Spacer(),
-          TextButton(onPressed: _saveAndCollapse, child: const Text('Close')),
+          TextButton(
+            onPressed: _saveAndCollapse,
+            child: Text(context.l10n.close),
+          ),
         ],
       ),
     );
@@ -1017,10 +1027,10 @@ class _QuickAddBarState extends State<QuickAddBar> {
     );
   }
 
-  static const _kindLabels = {
-    NoteKind.text: 'Convert to text note',
-    NoteKind.checklist: 'Convert to checklist',
-    NoteKind.markdown: 'Convert to markdown note',
+  static Map<NoteKind, String> get _kindLabels => {
+    NoteKind.text: L10n.current.convertToText,
+    NoteKind.checklist: L10n.current.convertToChecklist,
+    NoteKind.markdown: L10n.current.convertToMarkdown,
   };
 
   static const _kindIcons = {

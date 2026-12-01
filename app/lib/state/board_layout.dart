@@ -2,6 +2,7 @@ import '../models/note.dart';
 import '../util/search_query.dart';
 import 'note_collection.dart';
 import 'sparse_position.dart';
+import '../l10n/l10n.dart';
 
 /// One column of the board: a stage and the cards filed in it.
 ///
@@ -30,7 +31,7 @@ class BoardColumn {
   /// Cards held back by the unassigned cap.
   int get hiddenCount => totalCount - notes.length;
 
-  String get title => stage?.name ?? 'Unassigned';
+  String get title => stage?.name ?? L10n.current.unassigned;
 }
 
 /// A board: its columns, left to right.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../form_dialog.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// How to add a widget where the app cannot do it itself.
 ///
@@ -17,14 +18,14 @@ class AddToHomeScreenHelp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const steps = [
-      'Touch and hold an empty area of your Home Screen.',
-      'Tap the + button in the corner.',
-      'Search for Skippy and pick a widget size.',
+    final steps = [
+      context.l10n.widgetStep1,
+      context.l10n.widgetStep2,
+      context.l10n.widgetStep3,
     ];
     return AppDialog(
       icon: const Icon(Icons.widgets_outlined),
-      title: const Text('Add a Skippy widget'),
+      title: Text(context.l10n.addSkippyWidget),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -36,13 +37,11 @@ class AddToHomeScreenHelp extends StatelessWidget {
             ),
           _Step(
             number: steps.length + 1,
-            text:
-                'Touch and hold the new widget, tap Edit Widget, '
-                'then choose "$noteTitle".',
+            text: context.l10n.widgetChooseNote(noteTitle),
           ),
           const SizedBox(height: kSpaceMd),
           Text(
-            'Checklist items can be ticked straight from the widget.',
+            context.l10n.widgetTickItems,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -52,7 +51,7 @@ class AddToHomeScreenHelp extends StatelessWidget {
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Got it'),
+          child: Text(context.l10n.gotIt),
         ),
       ],
     );

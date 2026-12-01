@@ -9,6 +9,7 @@ import '../util/motion.dart';
 import 'form_dialog.dart';
 import 'menu_label.dart';
 import 'note_actions.dart';
+import '../l10n/l10n.dart';
 
 /// The workspace switcher that heads the drawer and the sidebar: the open
 /// workspace's name, and a menu to switch, create, or manage.
@@ -33,7 +34,7 @@ class WorkspaceMenu extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // Before the first load resolves a workspace there is nothing to switch
     // between; the header stays put rather than flashing a placeholder name.
-    final name = active?.name ?? 'Workspace';
+    final name = active?.name ?? context.l10n.workspace;
 
     return Padding(
       // Inset to the same 12px as the sidebar items below, so the card lines
@@ -49,7 +50,7 @@ class WorkspaceMenu extends StatelessWidget {
           message: compact ? name : '',
           child: PopupMenuButton<String>(
             popUpAnimationStyle: Motion.menuFor(context),
-            tooltip: 'Switch workspace',
+            tooltip: context.l10n.switchWorkspace,
             position: PopupMenuPosition.under,
             onSelected: (value) => _onSelected(context, store, value),
             itemBuilder: (context) => [
@@ -101,16 +102,19 @@ class WorkspaceMenu extends StatelessWidget {
                   ),
                 ),
               const PopupMenuDivider(),
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'create',
-                child: MenuRow(icon: Icons.add, label: 'New workspace'),
+                child: MenuRow(
+                  icon: Icons.add,
+                  label: context.l10n.newWorkspace,
+                ),
               ),
               PopupMenuItem(
                 value: 'manage',
                 enabled: active != null,
-                child: const MenuRow(
+                child: MenuRow(
                   icon: Icons.settings_outlined,
-                  label: 'Workspace settings',
+                  label: context.l10n.workspaceSettings,
                 ),
               ),
             ],
@@ -280,15 +284,17 @@ class _WorkspaceNameDialogState extends State<WorkspaceNameDialog> {
   Widget build(BuildContext context) {
     final creating = widget.workspace == null;
     return FormDialog(
-      title: Text(creating ? 'New workspace' : 'Rename workspace'),
+      title: Text(
+        creating ? context.l10n.newWorkspace : context.l10n.renameWorkspace,
+      ),
       width: kDialogWidthCompact,
       content: TextField(
         controller: _controller,
         autofocus: true,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          hintText: 'Workspace name',
+        decoration: InputDecoration(
+          hintText: context.l10n.workspaceName,
           prefixIcon: Icon(Icons.workspaces_outlined),
         ),
         onSubmitted: (_) => _submit(),
@@ -296,11 +302,11 @@ class _WorkspaceNameDialogState extends State<WorkspaceNameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _submit,
-          child: Text(creating ? 'Create' : 'Rename'),
+          child: Text(creating ? context.l10n.create : context.l10n.rename),
         ),
       ],
     );
@@ -321,7 +327,7 @@ class MoveToWorkspaceSheet {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const ModalHeader(title: 'Move to workspace'),
+            ModalHeader(title: context.l10n.moveToWorkspace),
             const SizedBox(height: kSpaceSm),
             for (final workspace in store.workspaces)
               ListTile(
@@ -333,7 +339,9 @@ class MoveToWorkspaceSheet {
                 ),
                 title: Text(workspace.name),
                 subtitle: workspace.isShared
-                    ? Text('${workspace.members.length + 1} people')
+                    ? Text(
+                        context.l10n.peopleCount(workspace.members.length + 1),
+                      )
                     : null,
               ),
             const SizedBox(height: kSpaceSm),

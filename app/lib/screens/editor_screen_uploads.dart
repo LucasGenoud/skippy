@@ -44,10 +44,10 @@ extension _EditorUploads on _EditorScreenState {
     _ensureNote();
     try {
       final picked = await pickNoteImages(context);
-      await _uploadAll(picked, failureMessage: "Couldn't upload the image");
+      await _uploadAll(picked, failureMessage: L10n.current.uploadImageFailed);
     } catch (_) {
       showAppSnack(
-        "Couldn't upload the image",
+        L10n.current.uploadImageFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -63,11 +63,11 @@ extension _EditorUploads on _EditorScreenState {
     try {
       await _uploadAll(
         await pickAnyFiles(),
-        failureMessage: "Couldn't upload the file",
+        failureMessage: L10n.current.uploadFileFailed,
       );
     } catch (_) {
       showAppSnack(
-        "Couldn't upload the file",
+        L10n.current.uploadFileFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -77,16 +77,13 @@ extension _EditorUploads on _EditorScreenState {
   /// Files dragged in from the OS attach to this note (web only).
   Future<void> _addDroppedFiles(List<DroppedFile> files) async {
     if (_note?.trashed ?? false) return;
-    await _uploadAll(
-      files,
-      failureMessage: "Couldn't upload the dropped files",
-    );
+    await _uploadAll(files, failureMessage: L10n.current.dropUploadFailed);
   }
 
   /// Files on the clipboard attach to this note: a pasted screenshot renders
   /// inline like any other image, a pasted file becomes a download tile.
   Future<void> _addPastedFiles(List<DroppedFile> files) async {
     if (_note?.trashed ?? false) return;
-    await _uploadAll(files, failureMessage: "Couldn't upload the pasted files");
+    await _uploadAll(files, failureMessage: L10n.current.pasteUploadFailed);
   }
 }

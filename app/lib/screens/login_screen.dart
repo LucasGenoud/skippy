@@ -13,6 +13,7 @@ import '../state/starter_notes.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
 import '../widgets/screen_width.dart';
+import '../l10n/l10n.dart';
 
 /// The check beside the active server, and the blank that keeps the other
 /// servers' names lined up with it.
@@ -135,9 +136,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
     // Presence check, show an inline error and focus the first empty field
     // instead of returning silently (the old behaviour gave no feedback).
-    final nameError = _creating && name.isEmpty ? 'Enter your name' : null;
-    final emailError = email.isEmpty ? 'Enter your email' : null;
-    final passwordError = password.isEmpty ? 'Enter your password' : null;
+    final nameError = _creating && name.isEmpty
+        ? context.l10n.loginEnterName
+        : null;
+    final emailError = email.isEmpty ? context.l10n.loginEnterEmail : null;
+    final passwordError = password.isEmpty
+        ? context.l10n.loginEnterPassword
+        : null;
     if (nameError != null || emailError != null || passwordError != null) {
       setState(() {
         _nameError = nameError;
@@ -154,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     if (_creating && password != _confirm.text) {
-      setState(() => _confirmError = "Passwords don't match");
+      setState(() => _confirmError = context.l10n.passwordsDontMatch);
       _confirmFocus.requestFocus();
       return;
     }
@@ -261,15 +266,15 @@ class _LoginScreenState extends State<LoginScreen> {
                               // No leading icons: on narrow phone widths the icon
                               // stole enough room that "Create account" wrapped to
                               // two lines. The labels alone read clearly.
-                              segments: const [
+                              segments: [
                                 ButtonSegment(
                                   value: false,
-                                  label: Text('Sign in'),
+                                  label: Text(context.l10n.signIn),
                                 ),
                                 ButtonSegment(
                                   value: true,
                                   label: Text(
-                                    'Create account',
+                                    context.l10n.createAccount,
                                     maxLines: 1,
                                     softWrap: false,
                                     overflow: TextOverflow.fade,
@@ -298,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: LoginField(
                                         controller: _name,
                                         focusNode: _nameFocus,
-                                        label: 'Full name',
+                                        label: context.l10n.accountFullName,
                                         icon: Icons.badge_outlined,
                                         autofillHint: AutofillHints.name,
                                         autofocus: true,
@@ -322,7 +327,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             LoginField(
                               controller: _email,
                               focusNode: _emailFocus,
-                              label: 'Email',
+                              label: context.l10n.accountEmail,
                               icon: Icons.email_outlined,
                               // Desktop password managers pair a
                               // `username` field with `current-password`.
@@ -349,7 +354,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             LoginField(
                               controller: _password,
                               focusNode: _passwordFocus,
-                              label: 'Password',
+                              label: context.l10n.accountPassword,
                               icon: Icons.lock_outline,
                               autofillHint: creating
                                   ? AutofillHints.newPassword
@@ -361,7 +366,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               errorText: _passwordError,
                               rejected: passwordRejected,
                               suffixIcon: IconButton(
-                                tooltip: _obscure ? 'Show' : 'Hide',
+                                tooltip: _obscure
+                                    ? context.l10n.show
+                                    : context.l10n.hide,
                                 icon: Icon(
                                   _obscure
                                       ? Icons.visibility_outlined
@@ -396,7 +403,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextButton.styleFrom(
                                           visualDensity: VisualDensity.compact,
                                         ),
-                                        child: const Text('Forgot password?'),
+                                        child: Text(
+                                          context.l10n.forgotPassword,
+                                        ),
                                       ),
                                     )
                                   : const SizedBox.shrink(),
@@ -412,7 +421,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       child: LoginField(
                                         controller: _confirm,
                                         focusNode: _confirmFocus,
-                                        label: 'Confirm password',
+                                        label: context.l10n.confirmPassword,
                                         icon: Icons.lock_outline,
                                         autofillHint: AutofillHints.newPassword,
                                         obscureText: _obscure,
@@ -453,12 +462,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                                 ? StarterContent.demo
                                                 : StarterContent.welcome,
                                           ),
-                                          title: const Text(
-                                            'Fill with demo items',
+                                          title: Text(
+                                            context.l10n.loginDemoItems,
                                           ),
-                                          subtitle: const Text(
-                                            'Adds a Demo workspace with '
-                                            'examples of every feature',
+                                          subtitle: Text(
+                                            context.l10n.loginDemoItemsHint,
                                           ),
                                         ),
                                       ),
@@ -488,7 +496,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                           : Icons.login_outlined,
                                     ),
                               label: Text(
-                                creating ? 'Create account' : 'Sign in',
+                                creating
+                                    ? context.l10n.createAccount
+                                    : context.l10n.signIn,
                               ),
                             ),
                           ],
@@ -497,7 +507,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const _OrDivider()
                             else ...[
                               Text(
-                                'Sign in with your $name account.',
+                                context.l10n.ssoHint(name),
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: scheme.onSurfaceVariant,
@@ -522,7 +532,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     )
                                   : const Icon(Icons.key_outlined),
-                              label: Text('Continue with $name'),
+                              label: Text(context.l10n.ssoContinue(name)),
                             ),
                           ],
                         ],
@@ -565,7 +575,7 @@ class _OrDivider extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: kSpaceMd),
             child: Text(
-              'or',
+              context.l10n.or,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -623,7 +633,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     if (_busy) return;
     final email = _email.text.trim();
     if (email.isEmpty) {
-      setState(() => _error = 'Enter your email');
+      setState(() => _error = context.l10n.loginEnterEmail);
       return;
     }
     setState(() {
@@ -657,7 +667,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
     final theme = Theme.of(context);
     final sentTo = _sentTo;
     return FormDialog(
-      title: Text(sentTo == null ? 'Reset password' : 'Check your email'),
+      title: Text(
+        sentTo == null
+            ? context.l10n.resetPassword
+            : context.l10n.resetCheckEmail,
+      ),
       width: kDialogWidth,
       content: AnimatedSize(
         duration: Motion.fast,
@@ -669,7 +683,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
           ? [
               TextButton(
                 onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                child: Text(context.l10n.cancel),
               ),
               FilledButton(
                 onPressed: _busy ? null : _send,
@@ -679,13 +693,13 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Send link'),
+                    : Text(context.l10n.resetSendLink),
               ),
             ]
           : [
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
+                child: Text(context.l10n.done),
               ),
             ],
     );
@@ -699,7 +713,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          "We'll email you a link to choose a new password.",
+          context.l10n.resetIntro,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -715,8 +729,8 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             if (_error != null) setState(() => _error = null);
           },
           onSubmitted: (_) => _send(),
-          decoration: const InputDecoration(
-            labelText: 'Email',
+          decoration: InputDecoration(
+            labelText: context.l10n.accountEmail,
             border: kFieldBorder,
             prefixIcon: Icon(Icons.email_outlined),
           ),
@@ -736,8 +750,7 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
         const SizedBox(width: kSpaceMd),
         Expanded(
           child: Text(
-            'If $email has an account here, a link to choose a new password '
-            'is on its way. It works once and expires in an hour.',
+            context.l10n.resetSent(email),
             style: theme.textTheme.bodyMedium?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -785,14 +798,14 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
   @override
   Widget build(BuildContext context) {
     return FormDialog(
-      title: Text(_editing ? 'Edit Server' : 'Add Server'),
+      title: Text(_editing ? context.l10n.serverEdit : context.l10n.serverAdd),
       width: kDialogWidth,
       content: TextField(
         controller: _url,
         autofocus: true,
         keyboardType: TextInputType.url,
-        decoration: const InputDecoration(
-          labelText: 'Server URL',
+        decoration: InputDecoration(
+          labelText: context.l10n.llmServerUrl,
           hintText: 'http://example.com:8787',
           border: kFieldBorder,
           prefixIcon: Icon(Icons.dns_outlined),
@@ -802,11 +815,11 @@ class _ServerUrlDialogState extends State<_ServerUrlDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_url.text.trim()),
-          child: Text(_editing ? 'Save' : 'Add'),
+          child: Text(_editing ? context.l10n.save : context.l10n.add),
         ),
       ],
     );
@@ -894,7 +907,7 @@ class _BackendUrlSelector extends StatelessWidget {
                       color: scheme.onSurfaceVariant,
                     ),
                     onPressed: () => onEdit(url),
-                    tooltip: 'Edit',
+                    tooltip: context.l10n.edit,
                     visualDensity: VisualDensity.compact,
                   ),
                   if (savedUrls.length > 1 && url != activeUrl)
@@ -905,7 +918,7 @@ class _BackendUrlSelector extends StatelessWidget {
                         color: scheme.onSurfaceVariant,
                       ),
                       onPressed: () => onRemove(url),
-                      tooltip: 'Remove',
+                      tooltip: context.l10n.remove,
                       visualDensity: VisualDensity.compact,
                     ),
                 ],
@@ -925,7 +938,10 @@ class _BackendUrlSelector extends StatelessWidget {
           MenuItemButton(
             leadingIcon: Icon(Icons.add, size: 18, color: scheme.primary),
             onPressed: onAdd,
-            child: Text('Add server…', style: TextStyle(color: scheme.primary)),
+            child: Text(
+              context.l10n.serverAddEllipsis,
+              style: TextStyle(color: scheme.primary),
+            ),
           ),
         ],
       ),

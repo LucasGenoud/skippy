@@ -35,6 +35,7 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - Offline edits with automatic synchronization when the connection returns
 - Semantic search, optional transcription, OCR, and OpenAI-compatible AI tools
 - Share-sheet intake, keyboard shortcuts, dark mode, exports, and home-screen widgets
+- English and French, chosen per account under Settings > Account
 - New notes from Siri, Shortcuts, Control Center and the Action Button on iOS,
   and from a quick-settings tile or the app icon's shortcuts on Android
 - Import from Google Keep through a Google Takeout export

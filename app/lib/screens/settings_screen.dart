@@ -8,6 +8,7 @@ import '../widgets/screen_width.dart';
 import '../widgets/settings/settings_pages.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/user_avatar.dart';
+import '../l10n/l10n.dart';
 
 export '../widgets/settings/settings_pages.dart' show SettingsPage;
 
@@ -52,7 +53,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (ScreenWidth.isAtLeast(context, SettingsScreen.splitBreakpoint)) {
       return Scaffold(
         backgroundColor: background,
-        appBar: AppBar(title: const Text('Settings')),
+        appBar: AppBar(title: Text(context.l10n.settings)),
         body: _split(),
       );
     }
@@ -60,7 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final page = widget.page;
     return Scaffold(
       backgroundColor: background,
-      appBar: AppBar(title: Text(page?.title ?? 'Settings')),
+      appBar: AppBar(title: Text(page?.title ?? context.l10n.settings)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(

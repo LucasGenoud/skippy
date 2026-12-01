@@ -12,6 +12,7 @@ import '../util/motion.dart';
 import '../util/snack.dart';
 import 'note_zoom.dart';
 import 'recording_sheet.dart';
+import '../l10n/l10n.dart';
 
 /// The note-creation button. One button at rest, so nothing covers the grid;
 /// tapping it unfolds the kinds of note above it:
@@ -178,14 +179,35 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           onRecord: () => _setOpen(false),
         ),
       if (offers(NoteKind.tracker))
-        _noteKind(Icons.track_changes_outlined, 'Tracker', NoteKind.tracker),
+        _noteKind(
+          Icons.track_changes_outlined,
+          context.l10n.kindTrackerShort,
+          NoteKind.tracker,
+        ),
       if (offers(NoteKind.drawing))
-        _noteKind(Icons.draw_outlined, 'Drawing', NoteKind.drawing),
+        _noteKind(
+          Icons.draw_outlined,
+          context.l10n.kindDrawing,
+          NoteKind.drawing,
+        ),
       if (inPlace && offers(NoteKind.markdown))
-        _noteKind(Icons.article_outlined, 'Markdown', NoteKind.markdown),
+        _noteKind(
+          Icons.article_outlined,
+          context.l10n.kindMarkdown,
+          NoteKind.markdown,
+        ),
       if (inPlace && offers(NoteKind.checklist))
-        _noteKind(Icons.check_box_outlined, 'Checklist', NoteKind.checklist),
-      if (inPlace) _noteKind(Icons.edit_outlined, 'Note', NoteKind.text),
+        _noteKind(
+          Icons.check_box_outlined,
+          context.l10n.kindChecklist,
+          NoteKind.checklist,
+        ),
+      if (inPlace)
+        _noteKind(
+          Icons.edit_outlined,
+          context.l10n.shareTargetNote,
+          NoteKind.text,
+        ),
     ];
     if (kinds.isEmpty) {
       return const SizedBox.shrink();
@@ -221,10 +243,10 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           const SizedBox(height: kSpaceXs),
           Tooltip(
             message: _open
-                ? 'Close'
+                ? context.l10n.close
                 : inPlace
-                ? 'New note'
-                : 'Other kinds of note',
+                ? context.l10n.newNote
+                : context.l10n.otherKinds,
             child: _HoverLift(
               child: Material(
                 color: scheme.primaryContainer,
@@ -322,7 +344,7 @@ class _AudioNoteFab extends StatelessWidget {
       labelIds: labelIds,
       transcriptionAvailable: transcriptionAvailable,
     );
-    if (id == null) showAppSnack("Couldn't save the recording");
+    if (id == null) showAppSnack(L10n.current.recordingSaveFailed);
   }
 
   @override
@@ -335,7 +357,7 @@ class _AudioNoteFab extends StatelessWidget {
       shape: kRoundedShape,
       child: InkWell(
         onTap: () => _record(context),
-        child: const _KindFace(icon: Icons.mic_none, label: 'Audio'),
+        child: _KindFace(icon: Icons.mic_none, label: context.l10n.kindAudio),
       ),
     );
   }

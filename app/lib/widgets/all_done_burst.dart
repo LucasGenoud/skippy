@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../util/motion.dart';
+import '../l10n/l10n.dart';
 
 /// The flourish for finishing a checklist: confetti thrown out over the list,
 /// and a short-lived "All done" pill in the middle of it.
@@ -147,7 +148,7 @@ class _AllDonePill extends StatelessWidget {
             ),
             const SizedBox(width: kSpaceInline),
             Text(
-              'All done',
+              L10n.current.allDone,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: scheme.onPrimaryContainer,
                 fontWeight: FontWeight.w600,

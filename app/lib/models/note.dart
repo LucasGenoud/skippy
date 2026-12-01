@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../l10n/l10n.dart';
 
 enum NoteKind {
   text,
@@ -32,29 +33,28 @@ enum NoteKind {
 /// The texture drawn under a note, chosen beside its colour. The wire values
 /// are shared with the backend, which stores them without interpreting them.
 enum NotePattern {
-  none('Plain'),
-  dots('Dots'),
-  grid('Grid'),
-  lines('Lines'),
-  diagonal('Diagonal'),
-  checks('Checks'),
-  airplanes('Airplanes'),
-  cars('Cars'),
-  notes('Notes'),
-  ideas('Ideas'),
-  hearts('Hearts'),
-  stars('Stars'),
-  coffee('Coffee'),
-  leaves('Leaves'),
-  weather('Weather'),
-  music('Music'),
-  paws('Paws'),
-  space('Space'),
-  sea('Sea'),
-  food('Food');
+  none,
+  dots,
+  grid,
+  lines,
+  diagonal,
+  checks,
+  airplanes,
+  cars,
+  notes,
+  ideas,
+  hearts,
+  stars,
+  coffee,
+  leaves,
+  weather,
+  music,
+  paws,
+  space,
+  sea,
+  food;
 
-  final String label;
-  const NotePattern(this.label);
+  String get label => L10n.current.patternName(name);
 
   String get wire => name;
 
@@ -68,14 +68,15 @@ enum NotePattern {
 /// Optional cadence for a note reminder. The wire values are shared with the
 /// backend; null on [Note.reminderRepeat] means a one-shot reminder.
 enum ReminderRepeat {
-  daily('daily', 'Every day'),
-  weekly('weekly', 'Every week'),
-  monthly('monthly', 'Every month'),
-  yearly('yearly', 'Every year');
+  daily('daily'),
+  weekly('weekly'),
+  monthly('monthly'),
+  yearly('yearly');
 
   final String wire;
-  final String label;
-  const ReminderRepeat(this.wire, this.label);
+  const ReminderRepeat(this.wire);
+
+  String get label => L10n.current.repeatName(wire);
 
   static ReminderRepeat? fromWire(String? value) {
     for (final repeat in values) {
@@ -116,6 +117,19 @@ class NoteRewriteTask {
 
   @override
   int get hashCode => Object.hash(id, name, prompt);
+}
+
+/// The name to show: a stock task still under its stock name is shown in
+/// the app's language, one the user renamed as they wrote it.
+extension RewriteTaskLabel on NoteRewriteTask {
+  String get label {
+    for (final stock in kDefaultNoteRewriteTasks) {
+      if (stock.id == id && stock.name == name) {
+        return L10n.current.rewriteTaskName(id);
+      }
+    }
+    return name;
+  }
 }
 
 const List<NoteRewriteTask> kDefaultNoteRewriteTasks = [

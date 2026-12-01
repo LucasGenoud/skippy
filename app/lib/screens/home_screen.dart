@@ -50,6 +50,7 @@ import '../widgets/shortcut_help.dart';
 import '../widgets/skeleton.dart';
 import 'editor_screen.dart';
 import '../widgets/view_swap.dart';
+import '../l10n/l10n.dart';
 
 part 'home_screen_selection.dart';
 part 'home_screen_shortcuts.dart';
@@ -203,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
       transcriptionAvailable: transcriptionAvailable,
     );
     if (id == null) {
-      showAppSnack("Couldn't save the recording");
+      showAppSnack(L10n.current.recordingSaveFailed);
     }
   }
 
@@ -306,7 +307,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _semanticAvailable = false;
             _semanticIds = null;
           });
-          showAppSnack('Semantic search is not enabled on this server');
+          showAppSnack(L10n.current.semanticSearchDisabled);
         }
       } catch (_) {
         // Network hiccup: keep whatever results we had.
@@ -440,21 +441,21 @@ class _HomeScreenState extends State<HomeScreen> {
           workspaceId: workspace.id,
           collectionId: store.activeCollection?.id,
           title: store.activeCollection?.name ?? workspace.name,
-          scopeDescription:
-              'Anyone with the link can read every live note in '
-              '"${store.activeCollection?.name ?? workspace.name}", including notes other members wrote. '
-              'Archived and trashed notes stay private.',
+          scopeDescription: context.l10n.publicScopeNotes(
+            store.activeCollection?.name ?? workspace.name,
+          ),
         );
       case NoteView.board:
         return PublicLinkTarget(
           target: ShareTarget.board,
           workspaceId: workspace.id,
           collectionId: store.activeCollection?.id,
-          title: '${store.activeCollection?.name ?? workspace.name} board',
-          scopeDescription:
-              'Anyone with the link can read the board of '
-              '"${store.activeCollection?.name ?? workspace.name}": its columns and the cards in them, '
-              'including cards other members wrote.',
+          title: context.l10n.boardOf(
+            store.activeCollection?.name ?? workspace.name,
+          ),
+          scopeDescription: context.l10n.publicScopeBoard(
+            store.activeCollection?.name ?? workspace.name,
+          ),
         );
       case NoteView.label:
         final label = store.labelById(_selection.labelId!);
@@ -464,9 +465,7 @@ class _HomeScreenState extends State<HomeScreen> {
           labelId: label.id,
           collectionId: store.activeCollection?.id,
           title: label.name,
-          scopeDescription:
-              'Anyone with the link can read every live note labelled '
-              '"${label.name}" in this collection, including notes other members wrote.',
+          scopeDescription: context.l10n.publicScopeLabel(label.name),
         );
       case NoteView.reminders:
       case NoteView.archive:
@@ -488,17 +487,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final saved = await SavedViewDialog.show(context, initialQuery: query);
     if (!mounted || saved == null) return;
     _selectView(ViewSelection.smart(saved.id));
-    showAppSnack('Smart view saved', icon: Icons.bookmark_added_outlined);
+    showAppSnack(
+      L10n.current.smartViewSaved,
+      icon: Icons.bookmark_added_outlined,
+    );
   }
 
   String _viewTitle(NotesStore store) => switch (_selection.view) {
     NoteView.notes ||
-    NoteView.board => store.activeCollection?.name ?? 'Collections',
-    NoteView.reminders => 'Reminders',
-    NoteView.archive => 'Archive',
-    NoteView.trash => 'Trash',
+    NoteView.board => store.activeCollection?.name ?? L10n.current.collections,
+    NoteView.reminders => L10n.current.settingsReminders,
+    NoteView.archive => L10n.current.archive,
+    NoteView.trash => L10n.current.trash,
     NoteView.label => store.labelById(_selection.labelId!)?.name ?? '',
-    NoteView.smart => _savedView?.name ?? 'Smart view',
+    NoteView.smart => _savedView?.name ?? L10n.current.smartView,
   };
 
   /// The saved view the current selection points at, or null when the
@@ -538,7 +540,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final id = await store.createNoteWithFiles(accepted, labelIds: labelIds);
     if (id == null) {
       showAppSnack(
-        "Couldn't upload the dropped files",
+        L10n.current.dropUploadFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -549,16 +551,16 @@ class _HomeScreenState extends State<HomeScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: const Text('Empty trash?'),
-        content: const Text('All notes in Trash will be permanently deleted.'),
+        title: Text(context.l10n.emptyTrashTitle),
+        content: Text(context.l10n.emptyTrashBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Empty trash'),
+            child: Text(context.l10n.emptyTrash),
           ),
         ],
       ),
@@ -566,7 +568,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed == true) {
       store.emptyTrash();
       showAppSnack(
-        'Trash emptied',
+        L10n.current.trashEmptied,
         icon: Icons.delete_sweep_outlined,
         kind: SnackKind.danger,
       );
@@ -717,7 +719,7 @@ class _HomeScreenState extends State<HomeScreen> {
           focusNode: _pageFocus,
           autofocus: true,
           child: FileDropArea(
-            hint: 'Drop files to create a note',
+            hint: context.l10n.dropFilesHint,
             onFiles: _createNoteFromDrop,
             child: GestureDetector(
               excludeFromSemantics: true,
@@ -1100,7 +1102,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? FilledButton.icon(
                     onPressed: () => CollectionSettings.show(context),
                     icon: const Icon(Icons.add),
-                    label: const Text('Create a collection'),
+                    label: Text(context.l10n.createCollection),
                   )
                 : QuickAddBar(labelIds: _composeLabelIds),
           ),
@@ -1140,10 +1142,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final sections = view.sections;
     final pinned = sections.pinned.isNotEmpty;
     return [
-      _sectionLabel('Pinned', grid, shown: pinned),
+      _sectionLabel(context.l10n.pinned, grid, shown: pinned),
       _grid(store, sections.pinned, grid, view, section: 'pinned'),
       _sectionLabel(
-        'Others',
+        context.l10n.others,
         grid,
         shown: pinned && sections.others.isNotEmpty,
       ),
@@ -1172,34 +1174,25 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _emptyState(_HomeView view) {
     if (view.searching) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.search_off,
-        message: 'No matching notes',
+        message: context.l10n.noMatchingNotes,
       );
     }
 
     final (icon, message) = switch (_selection.view) {
-      NoteView.notes => (
-        Icons.sticky_note_2_outlined,
-        'Notes you add appear here',
-      ),
-      NoteView.board => (
-        Icons.view_kanban_outlined,
-        'Notes you add appear here',
-      ),
+      NoteView.notes => (Icons.sticky_note_2_outlined, context.l10n.emptyNotes),
+      NoteView.board => (Icons.view_kanban_outlined, context.l10n.emptyNotes),
       NoteView.reminders => (
         Icons.notifications_outlined,
-        'Notes with reminders appear here',
+        context.l10n.emptyReminders,
       ),
-      NoteView.archive => (
-        Icons.archive_outlined,
-        'Your archived notes appear here',
-      ),
-      NoteView.trash => (Icons.delete_outline, 'No notes in Trash'),
-      NoteView.label => (Icons.label_outline, 'No notes with this label yet'),
+      NoteView.archive => (Icons.archive_outlined, context.l10n.emptyArchive),
+      NoteView.trash => (Icons.delete_outline, context.l10n.emptyTrashView),
+      NoteView.label => (Icons.label_outline, context.l10n.emptyLabel),
       NoteView.smart => (
         Icons.filter_alt_outlined,
-        'No notes match this smart view',
+        context.l10n.emptySmartView,
       ),
     };
 
@@ -1210,7 +1203,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return EmptyState(
           icon: icon,
           message: message,
-          actionLabel: 'Browse notes',
+          actionLabel: context.l10n.browseNotes,
           actionIcon: Icons.sticky_note_2_outlined,
           onAction: () => _selectView(_primaryView(context.read<NotesStore>())),
         );
@@ -1221,7 +1214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return EmptyState(
           icon: icon,
           message: message,
-          actionLabel: 'Create note',
+          actionLabel: context.l10n.createNote,
           onAction: _newNote,
           showBrandMark: _selection.view == NoteView.notes,
         );
@@ -1350,7 +1343,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   reorderGroupIds: customOrder ? _selectedNoteIds : const {},
                   dragFeedbackLabel:
                       _selectionMode && _selectedNoteIds.length > 1
-                      ? 'Move ${_selectedNoteIds.length} cards'
+                      ? context.l10n.moveCards(_selectedNoteIds.length)
                       : null,
                   scrollController: _scrollController,
                   // A sidebar drop owns the gesture; crossing grid tiles on the
@@ -1399,12 +1392,12 @@ class _ViewHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return PageHeader(
       title: HomeTopBar.showsTitle(context) ? null : title,
-      subtitle: isTrash ? 'Notes in Trash are deleted after 7 days' : null,
+      subtitle: isTrash ? context.l10n.trashAutoDelete : null,
       trailing: isTrash && hasTrashedNotes
           ? TextButton.icon(
               onPressed: onEmptyTrash,
               icon: const Icon(Icons.delete_forever_outlined, size: 20),
-              label: const Text('Empty trash'),
+              label: Text(context.l10n.emptyTrash),
             )
           : null,
     );
@@ -1459,8 +1452,7 @@ class _OfflineBannerState extends State<_OfflineBanner> {
           const SizedBox(width: kSpaceMd),
           Expanded(
             child: Text(
-              "Can't reach the server, showing your saved notes. "
-              'Changes sync when the connection is back.',
+              context.l10n.offlineBanner,
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

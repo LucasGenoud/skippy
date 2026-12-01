@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import '../l10n/l10n.dart';
 
 /// The typefaces the app can be set in. [system] is each platform's own UI
 /// font (Roboto, San Francisco, Segoe UI) and needs nothing loaded.
@@ -11,15 +12,18 @@ import 'package:flutter/services.dart';
 /// declared font before its first frame, and nobody should wait on 2.7 MB of
 /// typefaces they never picked. [AppFontLoader] reads a family on first use.
 enum AppFont {
-  system(label: 'System default'),
+  system(label: null),
   inter(label: 'Inter', family: 'Inter'),
   nunito(label: 'Nunito', family: 'Nunito'),
   lora(label: 'Lora', family: 'Lora'),
   jetBrainsMono(label: 'JetBrains Mono', family: 'JetBrainsMono');
 
-  final String label;
+  /// Null for the platform's own face, which has no name of its own.
+  final String? _name;
+
+  String get label => _name ?? L10n.current.fontSystemDefault;
   final String? family;
-  const AppFont({required this.label, this.family});
+  const AppFont({required String? label, this.family}) : _name = label;
 }
 
 /// Registers bundled families with the engine on demand and says when each

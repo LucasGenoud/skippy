@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// A named place the user can reuse for location-based note reminders.
 ///
 /// Saved places and the reminders that reference them live in the user's
@@ -62,19 +64,19 @@ class SavedLocation {
 }
 
 enum LocationReminderTrigger {
-  arrive('arrive', 'When I arrive', 'Every time I arrive'),
-  leave('leave', 'When I leave', 'Every time I leave');
+  arrive('arrive'),
+  leave('leave');
 
   final String wire;
 
   /// How a one-shot reminder on this trigger reads.
-  final String label;
+  String get label => L10n.current.placeTrigger(wire);
 
   /// How a repeating one reads, which is a different sentence rather than the
   /// same one with a badge: the distinction is what the reminder *does*.
-  final String repeatingLabel;
+  String get repeatingLabel => L10n.current.placeTriggerEvery(wire);
 
-  const LocationReminderTrigger(this.wire, this.label, this.repeatingLabel);
+  const LocationReminderTrigger(this.wire);
 
   static LocationReminderTrigger? fromWire(String? value) {
     for (final trigger in values) {

@@ -13,6 +13,7 @@ import 'form_dialog.dart';
 import 'glyph_picker.dart';
 import 'settings/accent_color.dart' show kAccentPresets;
 import 'staggered_entrance.dart';
+import '../l10n/l10n.dart';
 
 /// A small colour dot with the label's icon inside, the shared leading glyph
 /// for a label across the assign sheet, the editor list, and the drawer.
@@ -199,8 +200,8 @@ class _LabelsSheetState extends State<LabelsSheet> {
           children: [
             ModalHeader(
               title: isMultiple
-                  ? 'Add label to ${notes.length} notes'
-                  : 'Label note',
+                  ? context.l10n.labelNotesCount(notes.length)
+                  : context.l10n.labelNote,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -212,8 +213,8 @@ class _LabelsSheetState extends State<LabelsSheet> {
               child: TextField(
                 controller: _controller,
                 autofocus: false,
-                decoration: const InputDecoration(
-                  hintText: 'Enter label name',
+                decoration: InputDecoration(
+                  hintText: context.l10n.enterLabelName,
                   isDense: true,
                   prefixIcon: Icon(Icons.search, size: 20),
                   border: UnderlineInputBorder(),
@@ -237,7 +238,7 @@ class _LabelsSheetState extends State<LabelsSheet> {
                     ListTile(
                       key: const ValueKey('create'),
                       leading: const Icon(Icons.add),
-                      title: Text('Create "${_query.trim()}"'),
+                      title: Text(context.l10n.createQuoted(_query.trim())),
                       onTap: () {
                         final label = store.createLabel(
                           _query.trim(),
@@ -286,10 +287,10 @@ class _LabelsSheetState extends State<LabelsSheet> {
                         onChanged: (_) => toggle(label),
                       ),
                   if (visible.isEmpty && q.isEmpty)
-                    const Padding(
+                    Padding(
                       key: ValueKey('empty'),
                       padding: EdgeInsets.all(20),
-                      child: Text('No labels yet, type a name to create one.'),
+                      child: Text(context.l10n.noLabelsYet),
                     ),
                 ],
               ),
@@ -316,21 +317,20 @@ Future<void> _confirmDelete(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AppDialog(
-      title: Text('Delete ${label.name}?'),
+      title: Text(context.l10n.deleteThingTitleBare(label.name)),
       content: Text(
         count == 0
-            ? 'No notes carry this label.'
-            : 'It comes off $count ${count == 1 ? 'note' : 'notes'}, for '
-                  'everyone in this workspace. The notes stay.',
+            ? context.l10n.labelUnused
+            : context.l10n.labelDeleteBody(count),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Delete label'),
+          child: Text(context.l10n.deleteLabel),
         ),
       ],
     ),
@@ -342,7 +342,7 @@ Future<void> _confirmDelete(
 
 String _collectionName(NotesStore store, String id) =>
     store.collections.where((c) => c.id == id).firstOrNull?.name ??
-    'this collection';
+    L10n.current.thisCollection;
 
 /// Asks before limiting [label] to [collectionId] when that takes it off notes
 /// in other collections. True when the change may go ahead.
@@ -358,20 +358,20 @@ Future<bool> _confirmNarrow(
     context: context,
     builder: (context) => AppDialog(
       title: Text(
-        'Limit ${label.name} to ${_collectionName(store, collectionId)}?',
+        context.l10n.labelLimitTitle(
+          label.name,
+          _collectionName(store, collectionId),
+        ),
       ),
-      content: Text(
-        'It comes off $count ${count == 1 ? 'note' : 'notes'} in other '
-        'collections, for everyone in this workspace.',
-      ),
+      content: Text(context.l10n.labelLimitBody(count)),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Limit label'),
+          child: Text(context.l10n.limitLabel),
         ),
       ],
     ),
@@ -404,7 +404,7 @@ class EditLabelsDialog extends StatelessWidget {
     final store = context.watch<NotesStore>();
     final labels = store.labels;
     return FormDialog(
-      title: const Text('Edit labels'),
+      title: Text(context.l10n.editLabels),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -412,7 +412,7 @@ class EditLabelsDialog extends StatelessWidget {
             contentPadding: kModalRowPadding,
             shape: kRoundedShape,
             leading: const Icon(Icons.add),
-            title: const Text('Create new label'),
+            title: Text(context.l10n.createNewLabel),
             onTap: () => LabelEditorDialog.show(context, null),
           ),
           const Divider(height: 8),
@@ -435,13 +435,15 @@ class EditLabelsDialog extends StatelessWidget {
                 ),
                 title: Text(label.name, overflow: TextOverflow.ellipsis),
                 subtitle: switch (label.collectionId) {
-                  final id? => Text('Only in ${_collectionName(store, id)}'),
+                  final id? => Text(
+                    context.l10n.onlyIn(_collectionName(store, id)),
+                  ),
                   null => null,
                 },
                 onTap: () => LabelEditorDialog.show(context, label.id),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete label',
+                  tooltip: context.l10n.deleteLabel,
                   onPressed: () => _confirmDelete(context, store, label),
                 ),
               ),
@@ -452,7 +454,7 @@ class EditLabelsDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );
@@ -559,7 +561,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
   /// of another label in the workspace, whichever collection it is limited to
   /// (the server rejects duplicates, so catch it up front).
   String? _validate(NotesStore store, String name) {
-    if (name.isEmpty) return 'Enter a name';
+    if (name.isEmpty) return context.l10n.enterName;
     final clash = store
         .labelsInWorkspace(store.activeWorkspace?.id)
         .any(
@@ -567,7 +569,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
               l.id != widget.labelId &&
               l.name.toLowerCase() == name.toLowerCase(),
         );
-    if (clash) return 'A label named "$name" already exists';
+    if (clash) return context.l10n.labelExists(name);
     return null;
   }
 
@@ -576,7 +578,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
     final scheme = Theme.of(context).colorScheme;
     final store = context.watch<NotesStore>();
     return FormDialog(
-      title: Text(_isNew ? 'New label' : 'Edit label'),
+      title: Text(_isNew ? context.l10n.newLabel : context.l10n.editLabel),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -586,7 +588,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
             autofocus: _isNew,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Name',
+              labelText: context.l10n.paletteName,
               isDense: true,
               border: kFieldBorder,
               // Non-null errorText turns the border + label red and shows
@@ -600,7 +602,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
             onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 20),
-          const FormSectionLabel('Color'),
+          FormSectionLabel(context.l10n.color),
           const SizedBox(height: kSpaceMd),
           Wrap(
             spacing: kSpaceSm,
@@ -632,10 +634,10 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
             width: 150,
             child: TextField(
               controller: _hex,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 isDense: true,
                 border: kFieldBorder,
-                labelText: 'Custom hex',
+                labelText: context.l10n.customHex,
                 hintText: '#RRGGBB',
               ),
               onChanged: (value) {
@@ -649,7 +651,7 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
             ),
           ),
           const SizedBox(height: 20),
-          const FormSectionLabel('Icon'),
+          FormSectionLabel(context.l10n.icon),
           const SizedBox(height: kSpaceMd),
           IconGrid(
             selected: _icon,
@@ -663,8 +665,8 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               shape: kRoundedShape,
-              title: Text('Only in ${_collectionName(store, target)}'),
-              subtitle: const Text('Otherwise offered in every collection'),
+              title: Text(context.l10n.onlyIn(_collectionName(store, target))),
+              subtitle: Text(context.l10n.onlyInHint),
               value: _collectionId != null,
               onChanged: (limited) =>
                   setState(() => _collectionId = limited ? target : null),
@@ -675,9 +677,12 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: Text(_isNew ? 'Create' : 'Save')),
+        FilledButton(
+          onPressed: _save,
+          child: Text(_isNew ? context.l10n.create : context.l10n.save),
+        ),
       ],
     );
   }

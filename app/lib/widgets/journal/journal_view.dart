@@ -21,6 +21,7 @@ import '../note_card.dart';
 import '../note_zoom.dart';
 import '../page_header.dart';
 import '../roll_switcher.dart';
+import '../../l10n/l10n.dart';
 import '../reminders/reminder_tiles.dart'
     show ReminderGroup, ReminderGroupHeader;
 
@@ -41,15 +42,7 @@ const double _timeTopInset = 14;
 /// Room under the last entry for the phone's floating new-note buttons.
 const double _fabClearance = 96;
 
-const List<String> _weekdayNames = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
+List<String> get _weekdayNames => L10n.current.weekdayNames;
 
 /// Whether the calendar and the timeline share the width or stack.
 enum _Panes { one, two }
@@ -179,14 +172,17 @@ class _JournalViewState extends State<JournalView> {
       _month,
       _monthEnd,
     ).values.fold(0, (sum, n) => sum + n);
-    final verb = _by == JournalDate.created ? 'written' : 'edited';
     // The month is named beside it, on the calendar or its bar.
-    final parts = [count == 0 ? 'Nothing $verb' : '$count $verb'];
+    final parts = [
+      _by == JournalDate.created
+          ? context.l10n.journalWritten(count)
+          : context.l10n.journalEdited(count),
+    ];
     final streak = _by == JournalDate.created
         ? journalStreak(widget.notes, _by, _now)
         : 0;
     if (streak > 1) {
-      parts.add('$streak-day streak');
+      parts.add(context.l10n.journalStreak(streak));
     }
     return parts.join(' · ');
   }
@@ -224,9 +220,7 @@ class _JournalViewState extends State<JournalView> {
       pastMarks: PastMarks.plain,
       counts: (start, end) => journalCounts(widget.notes, _by, start, end),
       describe: (count) => switch (count) {
-        0 => 'no notes',
-        1 => '1 note',
-        _ => '$count notes',
+        _ => context.l10n.notesCountLower(count),
       },
     ),
   );
@@ -375,7 +369,7 @@ class _JournalViewState extends State<JournalView> {
           notes: days.firstOrNull?.notes ?? const [],
           card: _card,
           onClose: () => setState(() => _selectedDay = null),
-          closeLabel: 'All of ${kMonthNames[_month.month - 1]}',
+          closeLabel: context.l10n.allOfMonth(kMonthNames[_month.month - 1]),
         ),
         if (showLookBack)
           _OnThisDay(
@@ -427,13 +421,13 @@ class _JournalViewState extends State<JournalView> {
       child: EmptyState(
         icon: _searching ? Icons.search_off : Icons.edit_calendar_outlined,
         message: _searching
-            ? 'No matching notes in $month'
+            ? context.l10n.journalNoMatches(month)
             : _month == _monthOf(_now)
-            ? 'Nothing written yet this month'
-            : 'Nothing written in $month ${_month.year}',
+            ? context.l10n.journalNothingThisMonth
+            : context.l10n.journalNothingIn('$month ${_month.year}'),
         actionLabel: jump == null
             ? null
-            : 'Go to ${kMonthNames[jump.month - 1]} ${jump.year}',
+            : context.l10n.goTo('${kMonthNames[jump.month - 1]} ${jump.year}'),
         actionIcon: Icons.history,
         onAction: jump == null ? null : () => _showMonth(jump),
       ),
@@ -463,16 +457,16 @@ class _BasisToggle extends StatelessWidget {
   Widget build(BuildContext context) => SegmentedButton<JournalDate>(
     showSelectedIcon: false,
     style: const ButtonStyle(visualDensity: VisualDensity.compact),
-    segments: const [
+    segments: [
       ButtonSegment(
         value: JournalDate.created,
-        label: Text('Created'),
-        tooltip: 'File notes on the day they were written',
+        label: Text(context.l10n.journalCreated),
+        tooltip: context.l10n.journalCreatedHint,
       ),
       ButtonSegment(
         value: JournalDate.edited,
-        label: Text('Edited'),
-        tooltip: 'File notes on the day they last changed',
+        label: Text(context.l10n.journalEditedLabel),
+        tooltip: context.l10n.journalEditedHint,
       ),
     ],
     selected: {by},
@@ -514,7 +508,9 @@ class _MonthBar extends StatelessWidget {
             child: Semantics(
               button: true,
               expanded: open,
-              label: open ? 'Hide calendar' : 'Show calendar',
+              label: open
+                  ? context.l10n.hideCalendar
+                  : context.l10n.showCalendar,
               child: InkWell(
                 onTap: onToggle,
                 borderRadius: kBorderRadius,
@@ -558,16 +554,16 @@ class _MonthBar extends StatelessWidget {
             curve: Motion.standard,
             child: TextButton(
               onPressed: showingToday ? null : onToday,
-              child: const Text('Today'),
+              child: Text(context.l10n.today),
             ),
           ),
           IconButton(
-            tooltip: 'Previous month',
+            tooltip: context.l10n.previousMonth,
             icon: const Icon(Icons.chevron_left),
             onPressed: () => onStep(-1),
           ),
           IconButton(
-            tooltip: 'Next month',
+            tooltip: context.l10n.nextMonth,
             icon: const Icon(Icons.chevron_right),
             onPressed: () => onStep(1),
           ),
@@ -607,8 +603,8 @@ class _DayHeader extends StatelessWidget {
     final weekday = _weekdayNames[day.weekday - 1];
     final offset = _daysBetween(now, day);
     final relative = switch (offset) {
-      0 => 'Today',
-      -1 => 'Yesterday',
+      0 => context.l10n.today,
+      -1 => context.l10n.yesterday,
       < -1 && > -DateTime.daysPerWeek => weekday,
       _ => null,
     };
@@ -667,14 +663,14 @@ class _DaySection extends StatelessWidget {
               : TextButton.icon(
                   onPressed: onClose,
                   icon: const Icon(Icons.close, size: 18),
-                  label: Text(closeLabel ?? 'Close'),
+                  label: Text(closeLabel ?? context.l10n.close),
                 ),
         ),
         if (notes.isEmpty)
           Padding(
             padding: const EdgeInsets.all(kSpaceLg),
             child: Text(
-              'Nothing written on this day',
+              context.l10n.journalNothingThisDay,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -774,8 +770,8 @@ class _OnThisDay extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ReminderGroupHeader(
-                  title: 'On this day',
-                  subtitle: '$date in earlier years',
+                  title: context.l10n.onThisDay,
+                  subtitle: context.l10n.onThisDayHint(date),
                   count: notes.length,
                 ),
                 ReminderGroup(
@@ -815,7 +811,7 @@ class _LookBackRow extends StatelessWidget {
       return title;
     }
     final firstLine = note.prose.trim().split('\n').first.trim();
-    return firstLine.isEmpty ? 'Untitled note' : firstLine;
+    return firstLine.isEmpty ? L10n.current.untitledNote : firstLine;
   }
 
   @override
@@ -885,7 +881,7 @@ class _LookBackRow extends StatelessWidget {
               ),
               const SizedBox(width: kSpaceSm),
               Text(
-                years == 1 ? '1 year ago' : '$years years ago',
+                context.l10n.yearsAgo(years),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),

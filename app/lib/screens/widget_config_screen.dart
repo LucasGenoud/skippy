@@ -8,6 +8,7 @@ import '../util/motion.dart';
 import '../util/widget_payload.dart';
 import '../widgets/state_cross_fade.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// Picks the note a newly added Android widget will show.
 ///
@@ -75,16 +76,16 @@ class _WidgetConfigScreenState extends State<WidgetConfigScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Choose a note'),
+        title: Text(context.l10n.chooseNote),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               autofocus: false,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search your notes',
+                hintText: context.l10n.searchYourNotes,
                 isDense: true,
                 border: kFieldBorder,
               ),
@@ -100,7 +101,7 @@ class _WidgetConfigScreenState extends State<WidgetConfigScreen> {
         child: store.loading
             ? const Center(child: CircularProgressIndicator())
             : notes.isEmpty
-            ? const Center(child: Text('No notes to show yet.'))
+            ? Center(child: Text(context.l10n.noNotesYet))
             : ListView.builder(
                 itemCount: notes.length,
                 itemBuilder: (context, index) {
@@ -137,8 +138,8 @@ class _NoteRow extends StatelessWidget {
     final pending = note.items.where((i) => !i.done).length;
     final subtitle = note.kind == NoteKind.checklist && note.items.isNotEmpty
         ? (pending == 0
-              ? 'All ${note.items.length} done'
-              : '$pending of ${note.items.length} left')
+              ? context.l10n.checklistAllDone(note.items.length)
+              : context.l10n.checklistLeft(pending, note.items.length))
         : null;
     return ListTile(
       enabled: enabled,

@@ -7,6 +7,7 @@ import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import 'notes_store.dart';
 import 'share_payload.dart';
+import '../l10n/l10n.dart';
 
 /// Mobile intake for the OS share sheet: listens for content shared into the
 /// app and creates a note for it (text/link → text note; media/files → an
@@ -80,7 +81,7 @@ class ShareIntake {
     switch (payload) {
       case SharedTextPayload(:final text):
         final id = await store.createTextNote(text);
-        if (id != null) showMessage('Created a note from shared text');
+        if (id != null) showMessage(L10n.current.sharedTextNote);
       case SharedFilesPayload(:final files):
         final dropped = <DroppedFile>[];
         for (final f in files) {
@@ -102,8 +103,7 @@ class ShareIntake {
         if (dropped.isEmpty) return;
         final id = await store.createNoteWithFiles(dropped);
         if (id != null) {
-          final noun = dropped.length == 1 ? 'file' : 'files';
-          showMessage('Created a note from shared $noun');
+          showMessage(L10n.current.sharedFilesNote(dropped.length));
         }
     }
   }

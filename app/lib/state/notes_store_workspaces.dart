@@ -44,9 +44,7 @@ extension NotesStoreWorkspaces on NotesStore {
     flushForBackground();
     await _drainQueue();
     if (_connectionDown || _queue.isNotEmpty) {
-      throw StateError(
-        'Connect and finish syncing before duplicating a workspace',
-      );
+      throw StateError(L10n.current.connectBeforeDuplicate);
     }
     final copy = await api.duplicateWorkspace(
       id,

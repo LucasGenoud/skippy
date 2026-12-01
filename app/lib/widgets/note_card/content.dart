@@ -268,7 +268,9 @@ class _NoteCardContent extends StatelessWidget {
                                       top: kSpaceHair,
                                     ),
                                     child: Text(
-                                      '+ ${unchecked.length - previewItems.length} more',
+                                      L10n.current.plusMore(
+                                        unchecked.length - previewItems.length,
+                                      ),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -278,7 +280,7 @@ class _NoteCardContent extends StatelessWidget {
                               ],
                               if (note.isEmpty)
                                 Text(
-                                  'Empty note',
+                                  L10n.current.emptyNote,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
@@ -343,7 +345,11 @@ class _NoteCardContent extends StatelessWidget {
                 for (final file in files.take(visibleFileCount))
                   _FileChip(file: file),
                 if (files.length > visibleFileCount)
-                  _LabelChip(name: '+${files.length - visibleFileCount} files'),
+                  _LabelChip(
+                    name: L10n.current.plusFiles(
+                      files.length - visibleFileCount,
+                    ),
+                  ),
                 if (showLabelsInBody) ...[
                   for (final tag in labels.take(visibleLabelCount))
                     _LabelChip.of(tag),
@@ -413,13 +419,13 @@ class _NoteCardContent extends StatelessWidget {
 
   String _sharedTooltip(Note note, {required String? sharedBy}) {
     if (sharedBy != null && note.owner != null) {
-      return 'Shared by ${note.owner!.name}';
+      return L10n.current.sharedBy(note.owner!.name);
     }
     final names = [
       if (note.owner != null) note.owner!.name,
       ...note.collaborators.map((c) => c.name),
     ];
-    return 'Shared with ${names.join(', ')}';
+    return L10n.current.sharedWithNames(names.join(', '));
   }
 }
 
@@ -650,7 +656,7 @@ class _ImageGrid extends StatelessWidget {
     final hidden = images.length - shown.length;
     final single = shown.length == 1;
     return Semantics(
-      label: images.length == 1 ? '1 image' : '${images.length} images',
+      label: L10n.current.imagesCount(images.length),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: ImageMosaic(
@@ -731,7 +737,7 @@ class _CardImageTile extends StatelessWidget {
                   label: hidden > 0 ? '+$hidden' : '',
                   alignment: Alignment.center,
                   style: count,
-                  semanticsLabel: '$hidden more',
+                  semanticsLabel: L10n.current.moreCount(hidden),
                 ),
               ),
             ),
@@ -778,7 +784,7 @@ class _FileChip extends StatelessWidget {
           const SizedBox(width: kSpaceXs),
           Flexible(
             child: Text(
-              file.filename.isEmpty ? 'file' : file.filename,
+              file.filename.isEmpty ? L10n.current.fileWord : file.filename,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(
@@ -817,7 +823,7 @@ class _AudioPill extends StatelessWidget {
             Icon(Icons.graphic_eq, size: 15, color: scheme.primary),
             const SizedBox(width: kSpaceInline),
             Text(
-              'Audio',
+              L10n.current.kindAudio,
               style: Theme.of(
                 context,
               ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -845,7 +851,7 @@ class _TaskProgress extends StatelessWidget {
     final complete = done == total;
     final color = complete ? scheme.primary : scheme.onSurfaceVariant;
     return Semantics(
-      label: '$done of $total tasks done',
+      label: L10n.current.tasksDone(done, total),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

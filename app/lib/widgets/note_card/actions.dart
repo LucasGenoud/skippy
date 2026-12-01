@@ -87,7 +87,7 @@ class _NoteActions extends StatelessWidget {
         children: [
           _button(
             icon: Icons.palette_outlined,
-            tooltip: 'Note color',
+            tooltip: context.l10n.noteColor,
             onPressed: () => ColorPickerSheet.show(
               context,
               selected: () => store.noteById(note.id)?.color ?? 'default',
@@ -99,26 +99,30 @@ class _NoteActions extends StatelessWidget {
           ),
           _button(
             icon: Icons.label_outline,
-            tooltip: 'Add label',
+            tooltip: context.l10n.addLabel,
             onPressed: () => LabelsSheet.show(context, note.id),
           ),
           _button(
             icon: !hasReminder
                 ? Icons.notification_add_outlined
                 : Icons.notifications_active_outlined,
-            tooltip: !hasReminder ? 'Add reminder' : 'Edit reminder',
+            tooltip: !hasReminder
+                ? context.l10n.addReminder
+                : context.l10n.editReminder,
             onPressed: onReminder,
           ),
           _button(
             icon: Icons.image_outlined,
-            tooltip: 'Add image',
+            tooltip: context.l10n.addImage,
             onPressed: onImage,
           ),
           _button(
             icon: note.archived
                 ? Icons.unarchive_outlined
                 : Icons.archive_outlined,
-            tooltip: note.archived ? 'Unarchive note' : 'Archive note',
+            tooltip: note.archived
+                ? context.l10n.unarchiveNote
+                : context.l10n.archiveNote,
             onPressed: onArchive,
           ),
           MenuAnchor(
@@ -126,7 +130,7 @@ class _NoteActions extends StatelessWidget {
             onClose: onMenuClosed,
             builder: (context, controller, child) => _button(
               icon: Icons.more_vert,
-              tooltip: 'More note options',
+              tooltip: context.l10n.moreNoteOptions,
               color: scheme.onSurfaceVariant,
               onPressed: controller.isOpen ? controller.close : controller.open,
             ),
@@ -140,10 +144,10 @@ class _NoteActions extends StatelessWidget {
                         onPressed: rewriting
                             ? null
                             : () => rewriteWithAi(store, note.id, task),
-                        child: Text(task.name),
+                        child: Text(task.label),
                       ),
                   ],
-                  child: const Text('AI edit'),
+                  child: Text(context.l10n.aiEdit),
                 ),
                 const Divider(height: 1),
               ],
@@ -153,19 +157,19 @@ class _NoteActions extends StatelessWidget {
                   context,
                   () => shareNote(context, store.noteById(note.id)),
                 ),
-                child: const Text('Share'),
+                child: Text(context.l10n.share),
               ),
               // Both live in the menu rather than the action row: six
               // controls already share a card's width.
               MenuItemButton(
                 leadingIcon: const Icon(Icons.content_copy_outlined),
                 onPressed: can.canCopy ? () => copyNoteText(note) : null,
-                child: const Text('Copy to clipboard'),
+                child: Text(context.l10n.copyToClipboard),
               ),
               MenuItemButton(
                 leadingIcon: const Icon(Icons.copy_all_outlined),
                 onPressed: can.canDuplicate ? onDuplicate : null,
-                child: const Text('Duplicate'),
+                child: Text(context.l10n.duplicate),
               ),
               if (showMoveToStage && can.canMoveToStage)
                 MenuItemButton(
@@ -174,7 +178,7 @@ class _NoteActions extends StatelessWidget {
                     context,
                     () => MoveToStageSheet.show(context, note.id),
                   ),
-                  child: const Text('Move to column'),
+                  child: Text(context.l10n.moveToColumn),
                 ),
               if (can.canMoveToCollection)
                 MenuItemButton(
@@ -188,7 +192,7 @@ class _NoteActions extends StatelessWidget {
                       store.moveToCollection(note.id, target);
                     }
                   }),
-                  child: const Text('Move to collection'),
+                  child: Text(context.l10n.moveToCollection),
                 ),
               if (can.canMoveToWorkspace)
                 MenuItemButton(
@@ -197,7 +201,7 @@ class _NoteActions extends StatelessWidget {
                     context,
                     () => MoveToWorkspaceSheet.show(context, note.id),
                   ),
-                  child: const Text('Move to workspace'),
+                  child: Text(context.l10n.moveToWorkspace),
                 ),
               MenuItemButton(
                 leadingIcon: Icon(
@@ -208,7 +212,9 @@ class _NoteActions extends StatelessWidget {
                     ? () => trashNote(store, note.id)
                     : null,
                 child: Text(
-                  can.canTrash ? 'Move to Trash' : 'Only the owner can delete',
+                  can.canTrash
+                      ? context.l10n.moveToTrashCap
+                      : context.l10n.onlyOwnerCanDelete,
                   style: can.canTrash ? TextStyle(color: scheme.error) : null,
                 ),
               ),

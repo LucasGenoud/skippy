@@ -15,6 +15,7 @@ import '../rolling_count.dart';
 import 'board_column_view.dart';
 import 'stage_editor.dart';
 import '../screen_width.dart';
+import '../../l10n/l10n.dart';
 
 /// The board: one column per stage, plus Unassigned.
 ///
@@ -375,7 +376,7 @@ class _AddColumnTile extends StatelessWidget {
               Icon(Icons.add, size: 18, color: scheme.onSurfaceVariant),
               const SizedBox(width: kSpaceSm),
               Text(
-                'Add column',
+                L10n.current.addColumn,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -406,7 +407,7 @@ class _BoardActionTarget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final title = trash ? 'Trash' : 'Archive';
+    final title = trash ? L10n.current.trash : L10n.current.archive;
     final icon = trash ? Icons.delete_outline : Icons.archive_outlined;
     return DragTarget<String>(
       onWillAcceptWithDetails: (details) => onWillDrop(details.data),
@@ -449,7 +450,7 @@ class _BoardActionTarget extends StatelessWidget {
                     Text(title, style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: kSpaceXs),
                     Text(
-                      'Drop notes here',
+                      L10n.current.dropNotesHere,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -669,7 +670,7 @@ class _AddColumnChip extends StatelessWidget {
             Icon(Icons.add, size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: kSpaceInline),
             Text(
-              'Add column',
+              L10n.current.addColumn,
               style: Theme.of(
                 context,
               ).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
@@ -773,12 +774,10 @@ class _NoStagesYet extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Expanded(
+        Expanded(
           child: EmptyState(
             icon: Icons.view_kanban_outlined,
-            message:
-                'Add columns to build a board\n'
-                'for this workspace',
+            message: L10n.current.addColumnsToBuild,
           ),
         ),
         Padding(
@@ -786,7 +785,7 @@ class _NoStagesYet extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: () => EditStagesDialog.show(context),
             icon: const Icon(Icons.add),
-            label: const Text('Add a column'),
+            label: Text(L10n.current.addAColumn),
           ),
         ),
       ],

@@ -5,6 +5,7 @@ import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../form_dialog.dart';
+import '../../l10n/l10n.dart';
 
 /// Picks the column one or more notes belong in.
 ///
@@ -48,8 +49,8 @@ class MoveToStageSheet extends StatelessWidget {
     };
     final current = stageIds.length == 1 ? stageIds.single : null;
     final title = noteIds.length == 1
-        ? 'Move to column'
-        : 'Move ${noteIds.length} notes to column';
+        ? L10n.current.moveToColumn
+        : L10n.current.moveNotesToColumn(noteIds.length);
     return SafeArea(
       child: SingleChildScrollView(
         child: Column(
@@ -59,7 +60,7 @@ class MoveToStageSheet extends StatelessWidget {
             ModalHeader(title: title),
             const SizedBox(height: kSpaceSm),
             _StageOption(
-              label: 'Unassigned',
+              label: L10n.current.unassigned,
               color: null,
               selected: stageIds.length == 1 && current == null,
               onTap: () => _move(context, store, null),

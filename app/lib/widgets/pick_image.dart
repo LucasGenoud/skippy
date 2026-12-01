@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import 'form_dialog.dart';
+import '../l10n/l10n.dart';
 
 /// Whether this device can hand back a freshly taken picture. Only the mobile
 /// platforms carry a real camera intent: the web picker's camera support
@@ -76,15 +77,15 @@ Future<ImageSource?> chooseImageSource(BuildContext context) =>
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take photo'),
+              title: Text(L10n.current.takePhoto),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: Text(
                 defaultTargetPlatform == TargetPlatform.iOS
-                    ? 'Choose from library'
-                    : 'Choose from gallery',
+                    ? L10n.current.chooseFromLibrary
+                    : L10n.current.chooseFromGallery,
               ),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),

@@ -6,6 +6,7 @@ import '../screens/settings_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import 'settings/managed_note.dart';
+import '../l10n/l10n.dart';
 
 /// A workspace's AI switches. Everything runs on the owner's provider, so the
 /// owner decides, and everyone else sees what they chose:
@@ -32,7 +33,7 @@ class WorkspaceAiSection extends StatelessWidget {
     final settings = context.watch<SettingsStore>();
     final ai = workspace.ai;
     final switches = ai.switches;
-    final ownerName = workspace.owner?.name ?? 'The owner';
+    final ownerName = workspace.owner?.name ?? context.l10n.theOwner;
 
     void set(AiSwitches next) =>
         context.read<NotesStore>().updateWorkspaceAi(workspace.id, next);
@@ -52,12 +53,12 @@ class WorkspaceAiSection extends StatelessWidget {
     final String status;
     if (ai.providerReady) {
       status = isOwner
-          ? 'Runs on your AI provider, for everyone here'
-          : "Runs on $ownerName's AI provider";
+          ? context.l10n.aiRunsOnYours
+          : context.l10n.aiRunsOnOwners(ownerName);
     } else {
       status = isOwner
-          ? 'Needs your AI provider'
-          : "$ownerName hasn't set up an AI provider";
+          ? context.l10n.aiNeedsYours
+          : context.l10n.aiOwnerNoProvider(ownerName);
     }
 
     // A member reads what is in effect; the switches are the owner's.
@@ -67,7 +68,7 @@ class WorkspaceAiSection extends StatelessWidget {
       children: [
         _AiRow(
           icon: Icons.auto_awesome_outlined,
-          title: 'AI in this workspace',
+          title: context.l10n.aiInThisWorkspace,
           subtitle: status,
           readOnly: readOnly,
           value: switches.enabled,
@@ -76,7 +77,7 @@ class WorkspaceAiSection extends StatelessWidget {
         if (isOwner && !ai.providerReady)
           ListTile(
             leading: const SizedBox(width: 24),
-            title: const Text('Set up your AI provider'),
+            title: Text(context.l10n.aiSetUpProvider),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(
               context,
@@ -84,8 +85,8 @@ class WorkspaceAiSection extends StatelessWidget {
           ),
         _AiRow(
           icon: Icons.label_outline,
-          title: 'Automatic labeling',
-          subtitle: "Apply this workspace's labels to new and edited notes",
+          title: context.l10n.aiAutoLabeling,
+          subtitle: context.l10n.aiAutoLabelingHint,
           indent: true,
           readOnly: readOnly,
           managed: settings.isManaged('llm_labeling'),
@@ -99,10 +100,10 @@ class WorkspaceAiSection extends StatelessWidget {
         ),
         _AiRow(
           icon: Icons.forum_outlined,
-          title: 'Notes chat',
+          title: context.l10n.aiNotesChat,
           subtitle: settings.semanticSearchCapable
-              ? 'Ask questions about these notes'
-              : 'Needs semantic search on this server',
+              ? context.l10n.aiNotesChatHint
+              : context.l10n.aiNeedsSemantic,
           indent: true,
           readOnly: readOnly,
           managed: settings.isManaged('llm_chat'),
@@ -111,8 +112,8 @@ class WorkspaceAiSection extends StatelessWidget {
         ),
         _AiRow(
           icon: Icons.auto_fix_high_outlined,
-          title: 'AI note editing',
-          subtitle: "Cleanup and rewrite actions in each note's menu",
+          title: context.l10n.aiNoteEditing,
+          subtitle: context.l10n.aiNoteEditingHint,
           indent: true,
           readOnly: readOnly,
           managed: settings.isManaged('llm_writing'),
@@ -126,8 +127,8 @@ class WorkspaceAiSection extends StatelessWidget {
         ),
         _AiRow(
           icon: Icons.smart_toy_outlined,
-          title: 'Assistant access (MCP)',
-          subtitle: "Members' access tokens can read and add to these notes",
+          title: context.l10n.assistantAccess,
+          subtitle: context.l10n.aiAssistantHint,
           readOnly: readOnly,
           value: switches.assistantAccess,
           onChanged: (value) => set(switches.copyWith(assistantAccess: value)),
@@ -136,8 +137,8 @@ class WorkspaceAiSection extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           child: Text(
             isOwner
-                ? 'These apply to everyone in this workspace.'
-                : 'Only $ownerName can change these.',
+                ? context.l10n.aiAppliesToEveryone
+                : context.l10n.aiOnlyOwnerChanges(ownerName),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -185,7 +186,7 @@ class _AiRow extends StatelessWidget {
         title: Text(title),
         subtitle: subtitle,
         trailing: Text(
-          value ? 'On' : 'Off',
+          value ? context.l10n.on : context.l10n.off,
           style: Theme.of(context).textTheme.labelLarge,
         ),
       );

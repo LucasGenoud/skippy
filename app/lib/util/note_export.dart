@@ -4,17 +4,21 @@ import '../models/note.dart';
 import '../state/note_links.dart';
 import '../state/tracker.dart';
 import '../models/workspace.dart';
+import '../l10n/l10n.dart';
 
 /// Serialization targets for a bulk note export.
 enum ExportFormat {
   json('JSON', 'json', 'application/json'),
   markdown('Markdown', 'md', 'text/markdown'),
-  text('Plain text', 'txt', 'text/plain');
+  text('', 'txt', 'text/plain');
 
-  final String label;
+  final String _name;
+
+  /// Plain text has no name of its own, so it takes the app's language.
+  String get label => _name.isEmpty ? L10n.current.plainText : _name;
   final String extension;
   final String mime;
-  const ExportFormat(this.label, this.extension, this.mime);
+  const ExportFormat(this._name, this.extension, this.mime);
 }
 
 /// A timestamped, filesystem-safe download name, e.g.

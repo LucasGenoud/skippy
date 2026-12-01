@@ -1,6 +1,7 @@
 import '../models/note.dart';
 import '../models/saved_location.dart';
 import '../util/widget_payload.dart';
+import '../l10n/l10n.dart';
 
 /// Pure rules behind the Reminders view: which reminders exist, when they
 /// fall, and how they group into days. The widgets only lay these out.
@@ -246,7 +247,7 @@ class PlaceReminder {
   const PlaceReminder(this.note, this.reminder, this.place);
 
   String get title => widgetDisplayTitle(note);
-  String get placeName => place?.name ?? 'Unknown place';
+  String get placeName => place?.name ?? L10n.current.unknownPlace;
 }
 
 /// [reminders] joined with their notes and places, grouped by place name and
@@ -287,13 +288,15 @@ const int _morningHour = 9;
 /// from when it was due, so snoozing something already late never lands it in
 /// the past again.
 enum ReminderSnooze {
-  hour('In 1 hour'),
-  tomorrow('Tomorrow morning'),
-  nextWeek('Next week');
+  hour,
+  tomorrow,
+  nextWeek;
 
-  final String label;
-
-  const ReminderSnooze(this.label);
+  String get label => switch (this) {
+    ReminderSnooze.hour => L10n.current.inOneHour,
+    ReminderSnooze.tomorrow => L10n.current.presetTomorrowMorning,
+    ReminderSnooze.nextWeek => L10n.current.presetNextWeek,
+  };
 
   DateTime after(DateTime now) => switch (this) {
     hour => DateTime(now.year, now.month, now.day, now.hour + 1, now.minute),

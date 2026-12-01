@@ -21,6 +21,7 @@ import 'workspace_stats_screen.dart';
 import '../widgets/form_error_banner.dart';
 import '../widgets/row_aligned_field.dart';
 import '../widgets/user_avatar.dart';
+import '../l10n/l10n.dart';
 
 /// Settings for one workspace: its name, which views it offers, who is in it,
 /// what AI it allows, what it holds, and how to delete or leave it.
@@ -46,10 +47,10 @@ class WorkspaceSettingsScreen extends StatelessWidget {
     if (workspace == null) {
       // Deleted or left on another device while this page was open.
       return Scaffold(
-        appBar: AppBar(title: const Text('Workspace')),
-        body: const EmptyState(
+        appBar: AppBar(title: Text(context.l10n.workspace)),
+        body: EmptyState(
           icon: Icons.workspaces_outlined,
-          message: 'This workspace is gone.',
+          message: context.l10n.workspaceGone,
         ),
       );
     }
@@ -68,26 +69,28 @@ class WorkspaceSettingsScreen extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              const SectionHeader('General'),
+              SectionHeader(context.l10n.general),
               ListTile(
                 leading: const Icon(Icons.workspaces_outlined),
                 title: Text(workspace.name),
                 subtitle: Text(
                   isOwner
-                      ? 'Owned by you'
-                      : 'Owned by ${workspace.owner?.name ?? 'someone else'}',
+                      ? context.l10n.ownedByYou
+                      : context.l10n.ownedBy(
+                          workspace.owner?.name ?? context.l10n.someoneElse,
+                        ),
                 ),
                 trailing: isOwner
                     ? IconButton(
                         icon: const Icon(Icons.edit_outlined),
-                        tooltip: 'Rename workspace',
+                        tooltip: context.l10n.renameWorkspace,
                         onPressed: () =>
                             WorkspaceNameDialog.rename(context, workspace),
                       )
                     : null,
               ),
               const Divider(height: 32),
-              const SectionHeader('Collections'),
+              SectionHeader(context.l10n.collections),
               for (final c in workspace.collections)
                 ListTile(
                   leading: Icon(
@@ -98,37 +101,37 @@ class WorkspaceSettingsScreen extends StatelessWidget {
                   ),
                   title: Text(c.name, overflow: TextOverflow.ellipsis),
                   subtitle: Text(switch (c.layout) {
-                    'board' => 'Board',
-                    'calendar' => 'Calendar',
-                    'list' => 'List',
-                    _ => 'Masonry',
+                    'board' => context.l10n.layoutBoard,
+                    'calendar' => context.l10n.layoutCalendar,
+                    'list' => context.l10n.layoutList,
+                    _ => context.l10n.layoutMasonry,
                   }),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => CollectionSettings.show(context, collection: c),
                 ),
               ListTile(
                 leading: const Icon(Icons.add),
-                title: const Text('New collection'),
+                title: Text(context.l10n.newCollection),
                 onTap: () =>
                     CollectionSettings.show(context, workspaceId: workspace.id),
               ),
               const Divider(height: 32),
               ListTile(
                 leading: const Icon(Icons.copy_outlined),
-                title: const Text('Duplicate workspace'),
-                subtitle: const Text('Copy structure, or structure and notes'),
+                title: Text(context.l10n.duplicateWorkspace),
+                subtitle: Text(context.l10n.duplicateWorkspaceHint),
                 onTap: () => DuplicateWorkspaceDialog.show(context, workspace),
               ),
-              const SectionHeader('Statistics'),
+              SectionHeader(context.l10n.statistics),
               _StatisticsTile(workspaceId: workspace.id),
               const Divider(height: 32),
-              const SectionHeader('People'),
+              SectionHeader(context.l10n.people),
               _PeopleSection(workspace: workspace, isOwner: isOwner),
               const Divider(height: 32),
-              const SectionHeader('AI'),
+              SectionHeader(context.l10n.ai),
               WorkspaceAiSection(workspace: workspace, isOwner: isOwner),
               const Divider(height: 32),
-              const SectionHeader('Danger zone'),
+              SectionHeader(context.l10n.settingsDangerZone),
               _DangerZone(workspace: workspace, isOwner: isOwner),
             ],
           ),
@@ -148,10 +151,7 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      child: Text(
-        title,
-        style: sectionLabelStyle(Theme.of(context)),
-      ),
+      child: Text(title, style: sectionLabelStyle(Theme.of(context))),
     );
   }
 }
@@ -174,19 +174,16 @@ class _StatisticsTile extends StatelessWidget {
     );
     return ListTile(
       leading: const Icon(Icons.insights_outlined),
-      title: const Text('Statistics'),
+      title: Text(context.l10n.statistics),
       subtitle: Text(
-        '${_count(stats.activeNotes, 'note')} · '
-        '${_count(stats.labelCount, 'label')}',
+        '${context.l10n.notesCount(stats.activeNotes)} · '
+        '${context.l10n.labelsCount(stats.labelCount)}',
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () =>
           Navigator.of(context).push(WorkspaceStatsScreen.route(workspaceId)),
     );
   }
-
-  static String _count(int n, String noun) =>
-      '$n ${n == 1 ? noun : '${noun}s'}';
 }
 
 class _PeopleSection extends StatefulWidget {
@@ -233,7 +230,7 @@ class _PeopleSectionState extends State<_PeopleSection> {
     } on ApiException catch (e) {
       _error = e.serverMessage;
     } catch (_) {
-      _error = "Can't reach the server right now";
+      _error = L10n.current.serverUnreachableNow;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -267,9 +264,11 @@ class _PeopleSectionState extends State<_PeopleSection> {
             fallback: Text(workspaceInitial(workspace.owner?.name ?? '?')),
           ),
           title: Text(
-            widget.isOwner ? 'You' : (workspace.owner?.name ?? 'Owner'),
+            widget.isOwner
+                ? context.l10n.you
+                : (workspace.owner?.name ?? context.l10n.owner),
           ),
-          subtitle: const Text('Owner'),
+          subtitle: Text(context.l10n.owner),
         ),
         for (final member in workspace.members)
           ListTile(
@@ -281,12 +280,16 @@ class _PeopleSectionState extends State<_PeopleSection> {
               backgroundColor: scheme.secondaryContainer,
               fallback: Text(workspaceInitial(member.name)),
             ),
-            title: Text(member.id == me ? '${member.name} (you)' : member.name),
-            subtitle: const Text('Member'),
+            title: Text(
+              member.id == me ? context.l10n.nameYou(member.name) : member.name,
+            ),
+            subtitle: Text(context.l10n.member),
             trailing: (widget.isOwner || member.id == me)
                 ? IconButton(
                     icon: Icon(member.id == me ? Icons.logout : Icons.close),
-                    tooltip: member.id == me ? 'Leave workspace' : 'Remove',
+                    tooltip: member.id == me
+                        ? context.l10n.leaveWorkspace
+                        : context.l10n.remove,
                     onPressed: () => _remove(member.id),
                   )
                 : null,
@@ -307,7 +310,7 @@ class _PeopleSectionState extends State<_PeopleSection> {
                     controller: _controller,
                     keyboardType: TextInputType.emailAddress,
                     decoration: rowAlignedFieldDecoration(
-                      hint: 'Invite people by email',
+                      hint: context.l10n.inviteByEmail,
                       icon: Icons.person_add_alt,
                     ),
                     onSubmitted: (_) => _invite(),
@@ -322,7 +325,7 @@ class _PeopleSectionState extends State<_PeopleSection> {
                       )
                     : IconButton(
                         icon: const Icon(Icons.send),
-                        tooltip: 'Invite',
+                        tooltip: context.l10n.invite,
                         onPressed: _invite,
                       ),
               ],
@@ -337,8 +340,8 @@ class _PeopleSectionState extends State<_PeopleSection> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: Text(
             widget.isOwner
-                ? 'Everyone here can see and edit this workspace\'s notes and labels.'
-                : 'Everyone here can see and edit this workspace\'s notes and labels. Only the owner can invite people.',
+                ? context.l10n.membersHint
+                : context.l10n.membersHintNotOwner,
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -367,7 +370,7 @@ class _DangerZone extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Permanently removes its notes, labels, and board columns.',
+              context.l10n.deleteWorkspaceHint,
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -380,7 +383,7 @@ class _DangerZone extends StatelessWidget {
                 minimumSize: const Size.fromHeight(48),
               ),
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete workspace'),
+              label: Text(context.l10n.deleteWorkspace),
               onPressed: () => _confirmDelete(context, store),
             ),
           ],
@@ -390,8 +393,8 @@ class _DangerZone extends StatelessWidget {
     if (!isOwner) {
       return ListTile(
         leading: const Icon(Icons.logout),
-        title: const Text('Leave workspace'),
-        subtitle: const Text('Its notes stay with everyone else'),
+        title: Text(context.l10n.leaveWorkspace),
+        subtitle: Text(context.l10n.leaveWorkspaceHint),
         onTap: () {
           final me = store.currentUserId;
           if (me == null) return;
@@ -404,8 +407,8 @@ class _DangerZone extends StatelessWidget {
     // over to, so it can be neither deleted nor left.
     return ListTile(
       leading: Icon(Icons.lock_outline, color: scheme.onSurfaceVariant),
-      title: const Text('Your default workspace'),
-      subtitle: const Text('It can\'t be deleted, so notes always have a home'),
+      title: Text(context.l10n.defaultWorkspace),
+      subtitle: Text(context.l10n.defaultWorkspaceHint),
       enabled: false,
     );
   }
@@ -427,7 +430,7 @@ class _DangerZone extends StatelessWidget {
     store.deleteWorkspace(workspace.id);
     navigator.pop();
     showAppSnack(
-      'Deleted "${workspace.name}"',
+      L10n.current.deletedThing(workspace.name),
       icon: Icons.delete_outline,
       kind: SnackKind.danger,
     );
@@ -470,17 +473,9 @@ class _DeleteWorkspaceDialogState extends State<_DeleteWorkspaceDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final noteCount = widget.noteCount;
-    final deletionMessage = switch (noteCount) {
-      0 => 'Its labels and board columns are removed. This can\'t be undone.',
-      1 =>
-        '1 note and all its attachments will be permanently deleted. '
-            'This can\'t be undone.',
-      _ =>
-        '$noteCount notes and all their attachments will be permanently '
-            'deleted. This can\'t be undone.',
-    };
+    final deletionMessage = context.l10n.deleteWorkspaceBody(noteCount);
     return AppDialog(
-      title: Text('Delete "${widget.workspace.name}"?'),
+      title: Text(context.l10n.deleteThingTitle(widget.workspace.name)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,16 +486,22 @@ class _DeleteWorkspaceDialogState extends State<_DeleteWorkspaceDialog> {
             spacing: kSpaceInline,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text('Type', style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                context.l10n.typeToConfirmBefore,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               ActionChip(
                 avatar: const Icon(Icons.copy_outlined, size: 16),
                 label: Text(widget.workspace.name),
-                tooltip: 'Copy workspace name',
+                tooltip: context.l10n.copyWorkspaceName,
                 onPressed: () => Clipboard.setData(
                   ClipboardData(text: widget.workspace.name),
                 ),
               ),
-              Text('to confirm.', style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                context.l10n.typeToConfirmAfter,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
           ),
           const SizedBox(height: kSpaceSm),
@@ -519,12 +520,12 @@ class _DeleteWorkspaceDialogState extends State<_DeleteWorkspaceDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: scheme.error),
           onPressed: _matches ? _submit : null,
-          child: const Text('Delete'),
+          child: Text(context.l10n.delete),
         ),
       ],
     );

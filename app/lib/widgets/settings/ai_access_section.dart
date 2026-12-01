@@ -12,6 +12,7 @@ import '../animated_reveal.dart';
 import '../form_dialog.dart';
 import '../state_cross_fade.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 const _maxNameLength = 80;
 
@@ -57,7 +58,7 @@ class _AiAccessSectionState extends State<AiAccessSection> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Can't reach the server right now";
+        _error = context.l10n.serverUnreachableNow;
       });
     }
   }
@@ -80,7 +81,7 @@ class _AiAccessSectionState extends State<AiAccessSection> {
       );
     } catch (_) {
       showAppSnack(
-        "Couldn't create the token",
+        L10n.current.tokenCreateFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -101,19 +102,16 @@ class _AiAccessSectionState extends State<AiAccessSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: Text('Revoke "${token.name}"?'),
-        content: const Text(
-          'Any assistant using this token loses access to your notes '
-          'immediately.',
-        ),
+        title: Text(context.l10n.tokenRevokeTitle(token.name)),
+        content: Text(context.l10n.tokenRevokeBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
+            child: Text(context.l10n.revoke),
           ),
         ],
       ),
@@ -123,10 +121,10 @@ class _AiAccessSectionState extends State<AiAccessSection> {
       await api.deleteApiToken(token.id);
       if (!mounted) return;
       setState(() => _revoked.add(token.id));
-      showAppSnack('Token revoked', icon: Icons.key_off_outlined);
+      showAppSnack(L10n.current.tokenRevoked, icon: Icons.key_off_outlined);
     } catch (_) {
       showAppSnack(
-        "Couldn't revoke the token",
+        L10n.current.tokenRevokeFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -155,20 +153,20 @@ class _AiAccessSectionState extends State<AiAccessSection> {
   Widget _content(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (_loading) {
-      return const ListTile(
+      return ListTile(
         leading: Icon(Icons.smart_toy_outlined),
-        title: Text('Assistant access (MCP)'),
-        subtitle: Text('Loading…'),
+        title: Text(context.l10n.assistantAccess),
+        subtitle: Text(context.l10n.loading),
       );
     }
     if (_error != null) {
       return ListTile(
         leading: Icon(Icons.smart_toy_outlined, color: scheme.error),
-        title: const Text('Assistant access (MCP)'),
+        title: Text(context.l10n.assistantAccess),
         subtitle: Text(_error!),
         trailing: IconButton(
           icon: const Icon(Icons.refresh),
-          tooltip: 'Try again',
+          tooltip: context.l10n.tryAgain,
           onPressed: _load,
         ),
       );
@@ -181,18 +179,16 @@ class _AiAccessSectionState extends State<AiAccessSection> {
       children: [
         ListTile(
           leading: const Icon(Icons.smart_toy_outlined),
-          title: const Text('Assistant access (MCP)'),
+          title: Text(context.l10n.assistantAccess),
           subtitle: Text(
             live == 0
-                ? 'Let an AI assistant such as Claude search and read your '
-                      'notes, and add to them if you allow it.'
-                : '$live ${live == 1 ? 'token' : 'tokens'} can reach your '
-                      'notes',
+                ? context.l10n.assistantAccessHint
+                : context.l10n.tokensLive(live),
           ),
           trailing: TextButton.icon(
             key: const Key('new-api-token'),
             icon: const Icon(Icons.add),
-            label: const Text('New token'),
+            label: Text(context.l10n.tokenNew),
             onPressed: _create,
           ),
         ),
@@ -212,7 +208,7 @@ class _AiAccessSectionState extends State<AiAccessSection> {
     final workspaceId = token.workspaceId;
     final reach = workspaceId == null
         ? ''
-        : 'Only ${context.read<NotesStore>().workspaceById(workspaceId)?.name ?? 'one workspace'} · ';
+        : '${context.l10n.tokenOnly(context.read<NotesStore>().workspaceById(workspaceId)?.name ?? context.l10n.tokenOneWorkspace)} · ';
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.only(left: 32, right: 8),
@@ -225,12 +221,12 @@ class _AiAccessSectionState extends State<AiAccessSection> {
       title: Text(token.name, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         '${token.scope.label} · $reach'
-        '${used == null ? 'never used' : 'last used ${settings.formatDate(used)}'}',
+        '${used == null ? context.l10n.tokenNeverUsed : context.l10n.tokenLastUsed(settings.formatDate(used))}',
         overflow: TextOverflow.ellipsis,
       ),
       trailing: IconButton(
         icon: const Icon(Icons.key_off_outlined, size: 18),
-        tooltip: 'Revoke token',
+        tooltip: context.l10n.tokenRevoke,
         onPressed: () => _revoke(token),
       ),
     );
@@ -281,14 +277,14 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
         return workspace.name;
       }
     }
-    return 'every workspace you belong to';
+    return context.l10n.tokenEveryWorkspace;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return FormDialog(
-      title: const Text('New assistant token'),
+      title: Text(context.l10n.tokenNewTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -298,15 +294,15 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
             controller: _name,
             autofocus: true,
             maxLength: _maxNameLength,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Claude on my laptop',
+            decoration: InputDecoration(
+              labelText: context.l10n.paletteName,
+              hintText: context.l10n.tokenNameExample,
             ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: kSpaceSm),
-          const FormSectionLabel('What it may do'),
+          FormSectionLabel(context.l10n.tokenWhatItMayDo),
           SegmentedButton<TokenScope>(
             showSelectedIcon: false,
             segments: [
@@ -323,15 +319,15 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
             DropdownButtonFormField<String?>(
               key: const Key('api-token-workspace'),
               initialValue: _workspaceId,
-              decoration: const InputDecoration(
-                labelText: 'Where',
+              decoration: InputDecoration(
+                labelText: context.l10n.tokenWhere,
                 isDense: true,
                 border: kFieldBorder,
               ),
               items: [
-                const DropdownMenuItem(
+                DropdownMenuItem(
                   value: null,
-                  child: Text('All workspaces'),
+                  child: Text(context.l10n.allWorkspaces),
                 ),
                 for (final workspace in widget.workspaces)
                   DropdownMenuItem(
@@ -345,9 +341,8 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
           const SizedBox(height: kSpaceSm),
           Text(
             _scope == TokenScope.read
-                ? 'Search, list and read notes in ${_where()}.'
-                : 'Also create notes and add to existing ones. It cannot '
-                      'delete, move or share anything.',
+                ? context.l10n.tokenReadHint(_where())
+                : context.l10n.tokenWriteHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -357,12 +352,12 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           key: const Key('create-api-token'),
           onPressed: _name.text.trim().isEmpty ? null : _submit,
-          child: const Text('Create'),
+          child: Text(context.l10n.create),
         ),
       ],
     );
@@ -380,7 +375,7 @@ class _TokenCreatedDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AppDialog(
-      title: const Text('Token created'),
+      title: Text(context.l10n.tokenCreated),
       scrollable: true,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -389,22 +384,22 @@ class _TokenCreatedDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Copy the token now. It is not shown again; if it is lost, '
-              'revoke it and create another.',
+              context.l10n.tokenCopyNow,
               style: TextStyle(color: theme.colorScheme.error),
             ),
             const SizedBox(height: kSpaceLg),
-            _CopyField(label: 'Token', value: created.secret),
-            _CopyField(label: 'Server URL', value: mcpUrl(baseUrl)),
+            _CopyField(label: context.l10n.token, value: created.secret),
+            _CopyField(
+              label: context.l10n.llmServerUrl,
+              value: mcpUrl(baseUrl),
+            ),
             _CopyField(
               label: 'Claude Code',
               value: claudeCodeCommand(baseUrl, created.secret),
             ),
             const SizedBox(height: kSpaceXs),
             Text(
-              'Other MCP clients: add a Streamable HTTP server at the URL '
-              'above, with the header Authorization: Bearer followed by the '
-              'token.',
+              context.l10n.tokenOtherClients,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -416,7 +411,7 @@ class _TokenCreatedDialog extends StatelessWidget {
         FilledButton(
           key: const Key('api-token-done'),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );
@@ -450,10 +445,13 @@ class _CopyField extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.content_copy, size: 18),
-                tooltip: 'Copy ${label.toLowerCase()}',
+                tooltip: context.l10n.copyThing(label.toLowerCase()),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: value));
-                  showAppSnack('$label copied', icon: Icons.content_copy);
+                  showAppSnack(
+                    L10n.current.thingCopied(label),
+                    icon: Icons.content_copy,
+                  );
                 },
               ),
             ],

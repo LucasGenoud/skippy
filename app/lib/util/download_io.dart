@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../l10n/l10n.dart';
 
 /// Native downloads take one of two shapes, both mirroring the web build's
 /// [downloadTextFile]/[downloadBytesFile]/[downloadUrl] API so callers never
@@ -60,7 +61,7 @@ Future<void> _saveToChosenFile(
   final safe = _sanitize(filename);
   try {
     await FilePicker.saveFile(
-      dialogTitle: 'Save $safe',
+      dialogTitle: L10n.current.saveFile(safe),
       fileName: safe,
       bytes: bytes,
       mimeType: _bareMime(mime),

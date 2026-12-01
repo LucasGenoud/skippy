@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../menu_label.dart';
 import '../move_note_sheet.dart';
+import '../../l10n/l10n.dart';
 
 /// Everything you do *to* a note, as opposed to what you put *into* it.
 ///
@@ -91,10 +92,10 @@ class NoteActionsButton extends StatelessWidget {
 
   /// Chip labels: the heading above them already says "Turn into", so the
   /// chips name only the destination.
-  static const _kindLabels = {
-    NoteKind.text: 'Text',
-    NoteKind.checklist: 'Checklist',
-    NoteKind.markdown: 'Markdown',
+  static Map<NoteKind, String> get _kindLabels => {
+    NoteKind.text: L10n.current.settingsKindText,
+    NoteKind.checklist: L10n.current.kindChecklist,
+    NoteKind.markdown: L10n.current.kindMarkdown,
   };
 
   static const _kindIcons = {
@@ -124,93 +125,93 @@ class NoteActionsButton extends StatelessWidget {
 
   List<_NoteAction> _quick(ColorScheme scheme) => [
     if (onCopy != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'copy',
         icon: Icons.content_copy_outlined,
-        label: 'Copy',
-        hint: 'Copy to clipboard',
+        label: L10n.current.copy,
+        hint: L10n.current.copyToClipboard,
       ),
     if (onFind != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'find',
         icon: Icons.search,
-        label: 'Find',
-        hint: 'Find in note',
+        label: L10n.current.find,
+        hint: L10n.current.findInNote,
       ),
     if (onShare != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'share',
         icon: Icons.person_add_alt_outlined,
-        label: 'Share',
-        hint: 'Collaborators',
+        label: L10n.current.share,
+        hint: L10n.current.collaborators,
       ),
     if (onArchive != null)
       archived
-          ? const _NoteAction(
+          ? _NoteAction(
               value: 'archive',
               icon: Icons.unarchive_outlined,
-              label: 'Unarchive',
-              hint: 'Back to your notes',
+              label: L10n.current.unarchive,
+              hint: L10n.current.unarchiveHint,
             )
-          : const _NoteAction(
+          : _NoteAction(
               value: 'archive',
               icon: Icons.archive_outlined,
-              label: 'Archive',
-              hint: 'Out of the way, kept',
+              label: L10n.current.archiveAction,
+              hint: L10n.current.archiveHint,
             ),
     if (isOwner && onDelete != null)
       _NoteAction(
         value: 'delete',
         icon: Icons.delete_outline,
-        label: 'Delete',
-        hint: 'Move to trash',
+        label: L10n.current.delete,
+        hint: L10n.current.moveToTrash,
         color: scheme.error,
       ),
   ];
 
   List<_NoteAction> get _rows => [
     if (onTranscribe != null && kind == NoteKind.audio)
-      const _NoteAction(
+      _NoteAction(
         value: 'transcribe',
         icon: Icons.graphic_eq,
-        label: 'Transcribe again',
-        hint: 'Replaces the transcript',
+        label: L10n.current.transcribeAgain,
+        hint: L10n.current.transcribeAgainHint,
       ),
     if (_offersMove)
       moveTargets.length == 1
           ? _NoteAction(
               value: 'move:${moveTargets.single.name}',
               icon: _moveIcon(moveTargets.single),
-              label: 'Move to ${moveTargets.single.label.toLowerCase()}',
+              label: L10n.current.moveToTarget(moveTargets.single.name),
               hint: _moveHint(moveTargets.single),
             )
           : _NoteAction(
               value: 'move:${moveTargets.first.name}',
               icon: Icons.drive_file_move_outlined,
-              label: 'Move to…',
+              label: L10n.current.moveToEllipsis,
               hint: moveTargets.map((t) => t.label).join(', '),
             ),
     if (onHistory != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'history',
         icon: Icons.history,
-        label: 'Version history',
-        hint: 'Restore an earlier copy',
+        label: L10n.current.versionHistory,
+        hint: L10n.current.versionHistoryHint,
       ),
     if (onDuplicate != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'duplicate',
         icon: Icons.copy_all_outlined,
-        label: 'Duplicate',
-        hint: 'Make a copy',
+        label: L10n.current.duplicate,
+        hint: L10n.current.duplicateHint,
       ),
     // Only where the device has a home screen to put it on.
     if (onAddToHomeScreen != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'homescreen',
         icon: Icons.widgets_outlined,
-        label: 'Add to Home Screen',
-        hint: 'As a widget',
+        label: L10n.current.addToHomeScreen,
+        hint: L10n.current.asWidget,
       ),
   ];
 
@@ -221,9 +222,9 @@ class NoteActionsButton extends StatelessWidget {
   };
 
   static String _moveHint(NoteMoveTarget target) => switch (target) {
-    NoteMoveTarget.stage => 'Another column on this board',
-    NoteMoveTarget.collection => 'Within this workspace',
-    NoteMoveTarget.workspace => 'To another workspace',
+    NoteMoveTarget.stage => L10n.current.moveStageHint,
+    NoteMoveTarget.collection => L10n.current.moveCollectionHint,
+    NoteMoveTarget.workspace => L10n.current.moveWorkspaceHint,
   };
 
   void _dispatch(String value) {
@@ -275,7 +276,7 @@ class NoteActionsButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2.25),
             )
           : const Icon(Icons.more_vert),
-      tooltip: 'Note actions',
+      tooltip: context.l10n.noteActions,
       onPressed: empty
           ? null
           : () async {
@@ -355,7 +356,7 @@ class _NoteActionsSheet extends StatelessWidget {
                 child: Text(
                   (title?.trim().isNotEmpty ?? false)
                       ? title!.trim()
-                      : 'Note actions',
+                      : context.l10n.noteActions,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,
@@ -384,7 +385,7 @@ class _NoteActionsSheet extends StatelessWidget {
                 const Divider(height: 24),
               if (convertTargets.isNotEmpty)
                 _ChipRow(
-                  title: 'Turn into',
+                  title: context.l10n.turnInto,
                   chips: [
                     for (final target in convertTargets)
                       NoteActionsButton._kindChip(context, target),
@@ -392,7 +393,7 @@ class _NoteActionsSheet extends StatelessWidget {
                 ),
               if (offersRewrite)
                 _ChipRow(
-                  title: 'Rewrite with AI',
+                  title: context.l10n.rewriteWithAi,
                   chips: [
                     for (final task in rewriteTasks)
                       ActionChip(
@@ -400,7 +401,7 @@ class _NoteActionsSheet extends StatelessWidget {
                           Icons.auto_fix_high_outlined,
                           size: 18,
                         ),
-                        label: Text(task.name),
+                        label: Text(task.label),
                         onPressed: rewriting
                             ? null
                             : () =>
@@ -410,11 +411,15 @@ class _NoteActionsSheet extends StatelessWidget {
                 ),
               if (offersGridSpan)
                 _ChipRow(
-                  title: 'Card width',
+                  title: context.l10n.cardWidth,
                   chips: [
                     for (var span = 1; span <= 3; span++)
                       ChoiceChip(
-                        label: Text(span == 1 ? 'Standard' : '$span columns'),
+                        label: Text(
+                          span == 1
+                              ? context.l10n.llmSummaryStandard
+                              : context.l10n.columnsCount(span),
+                        ),
                         selected: gridSpan == span,
                         onSelected: (_) => Navigator.pop(context, 'span:$span'),
                       ),

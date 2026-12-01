@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
+import 'l10n/l10n.dart';
 import 'screens/editor_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -405,34 +407,47 @@ class _SkippyAppState extends State<SkippyApp> {
         builder: (context, _) => MaterialApp(
           title: 'Skippy',
           debugShowCheckedModeBanner: false,
+          // Null follows the device, as it does before anyone signs in.
+          locale: settings?.language.locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          localeResolutionCallback: (locale, _) => L10n.resolve(locale),
           navigatorKey: _navigatorKey,
           navigatorObservers: [_openNotes],
           scaffoldMessengerKey: scaffoldMessengerKey,
-          builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-            // No screen in the tree owns an AppBar consistently enough to set
-            // this itself, so nothing was asserting it: the icons kept
-            // whatever style the launch screen (or the last screen before a
-            // background trip) happened to leave behind, which on iOS could
-            // land as light-on-light over a light background. Set from the
-            // resolved theme (this `context` sits inside MaterialApp's
-            // AnimatedTheme, so brightness already reflects `themeMode`) on
-            // every build, including the one BackgroundGuard's onForeground
-            // triggers after a resume.
-            value:
-                (Theme.of(context).brightness == Brightness.dark
-                        ? SystemUiOverlayStyle.light
-                        : SystemUiOverlayStyle.dark)
-                    .copyWith(statusBarColor: Colors.transparent),
-            child: BackgroundGuard(
-              onBackground: () => _store?.flushForBackground(),
-              onForeground: () {
-                unawaited(_refreshForegroundServices());
-              },
-              // Publishes the screen width once for the whole app, so the
-              // screens that branch on it are not also tied to the height.
-              child: ScreenWidth(child: child ?? const SizedBox.shrink()),
-            ),
-          ),
+          builder: (context, child) {
+            L10n.use(Localizations.localeOf(context));
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              // No screen in the tree owns an AppBar consistently enough to set
+              // this itself, so nothing was asserting it: the icons kept
+              // whatever style the launch screen (or the last screen before a
+              // background trip) happened to leave behind, which on iOS could
+              // land as light-on-light over a light background. Set from the
+              // resolved theme (this `context` sits inside MaterialApp's
+              // AnimatedTheme, so brightness already reflects `themeMode`) on
+              // every build, including the one BackgroundGuard's onForeground
+              // triggers after a resume.
+              value:
+                  (Theme.of(context).brightness == Brightness.dark
+                          ? SystemUiOverlayStyle.light
+                          : SystemUiOverlayStyle.dark)
+                      .copyWith(statusBarColor: Colors.transparent),
+              child: BackgroundGuard(
+                onBackground: () => _store?.flushForBackground(),
+                onForeground: () {
+                  unawaited(_refreshForegroundServices());
+                },
+                // Publishes the screen width once for the whole app, so the
+                // screens that branch on it are not also tied to the height.
+                child: ScreenWidth(child: child ?? const SizedBox.shrink()),
+              ),
+            );
+          },
           theme: buildTheme(
             Brightness.light,
             seed: settings?.accentColor ?? kDefaultAccent,

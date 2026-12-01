@@ -16,6 +16,7 @@ import '../../util/snack.dart';
 import '../animated_reveal.dart';
 import '../file_drop.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Human-readable exports plus a portable zip backup/restore that includes
 /// attachment bytes. All paths are shared by web, desktop, Android, and iOS:
@@ -36,7 +37,7 @@ class _ExportSectionState extends State<ExportSection> {
     final store = context.read<NotesStore>();
     final notes = store.notesForExport;
     if (notes.isEmpty) {
-      showAppSnack('No notes to export');
+      showAppSnack(L10n.current.exportNothing);
       return;
     }
     final content = exportNotes(
@@ -47,9 +48,7 @@ class _ExportSectionState extends State<ExportSection> {
     );
     downloadTextFile(exportFilename(format), content, format.mime);
     final count = notes.length;
-    showAppSnack(
-      'Exported $count ${count == 1 ? 'note' : 'notes'} as ${format.label}',
-    );
+    showAppSnack(L10n.current.exportDone(count, format.label));
   }
 
   Future<Uint8List> _readAttachment(
@@ -60,7 +59,9 @@ class _ExportSectionState extends State<ExportSection> {
       return await store.attachmentBytes(attachment);
     } on ApiException {
       throw StateError(
-        "Couldn't download ${attachment.filename.isEmpty ? 'an attachment' : attachment.filename}",
+        attachment.filename.isEmpty
+            ? L10n.current.backupAttachmentFailed
+            : L10n.current.backupFileFailed(attachment.filename),
       );
     }
   }
@@ -70,12 +71,12 @@ class _ExportSectionState extends State<ExportSection> {
     final workspaces = store.ownedWorkspaces;
     final notes = store.notesForBackup;
     if (workspaces.isEmpty) {
-      showAppSnack('Nothing to back up');
+      showAppSnack(L10n.current.backupNothing);
       return;
     }
     setState(() {
       _busy = true;
-      _status = 'Preparing backup…';
+      _status = L10n.current.backupPreparing;
       _progress = null;
     });
     try {
@@ -88,21 +89,20 @@ class _ExportSectionState extends State<ExportSection> {
         onProgress: (done, total) {
           if (!mounted) return;
           setState(() {
-            _status = 'Adding files… $done of $total';
+            _status = L10n.current.backupAddingFiles(done, total);
             _progress = total == 0 ? null : done / total;
           });
         },
       );
       if (!mounted) return;
       setState(() {
-        _status = 'Saving backup…';
+        _status = L10n.current.backupSaving;
         _progress = null;
       });
       await downloadBytesFile(backupFilename(), bytes, 'application/zip');
       if (mounted) {
         showAppSnack(
-          'Backup created with ${notes.length} '
-          '${notes.length == 1 ? 'note' : 'notes'}',
+          L10n.current.backupCreated(notes.length),
           icon: Icons.inventory_2_outlined,
         );
       }
@@ -111,7 +111,7 @@ class _ExportSectionState extends State<ExportSection> {
         showAppSnack(
           error is StateError
               ? error.message.toString()
-              : "Couldn't create the backup",
+              : L10n.current.backupFailed,
           icon: Icons.error_outline,
           kind: SnackKind.danger,
         );
@@ -152,7 +152,7 @@ class _ExportSectionState extends State<ExportSection> {
 
     setState(() {
       _busy = true;
-      _status = 'Restoring backup…';
+      _status = L10n.current.restoreRunning;
       _progress = 0;
     });
     try {
@@ -162,19 +162,18 @@ class _ExportSectionState extends State<ExportSection> {
         onProgress: (done, total) {
           if (!mounted) return;
           setState(() {
-            _status = 'Restoring… $done of $total';
+            _status = L10n.current.restoreProgress(done, total);
             _progress = total == 0 ? null : done / total;
           });
         },
       );
       if (mounted) {
         showAppSnack(
-          'Restored ${result.notes} '
-          '${result.notes == 1 ? 'note' : 'notes'} and '
-          '${result.attachments} '
-          '${result.attachments == 1 ? 'file' : 'files'} across '
-          '${result.workspaces} '
-          '${result.workspaces == 1 ? 'workspace' : 'workspaces'}',
+          L10n.current.restoreDone(
+            L10n.current.notesCount(result.notes),
+            L10n.current.filesCount(result.attachments),
+            L10n.current.workspacesCount(result.workspaces),
+          ),
           icon: Icons.check_circle_outline,
         );
       }
@@ -182,8 +181,7 @@ class _ExportSectionState extends State<ExportSection> {
       if (mounted) {
         final partial = error.restoredNotes == 0
             ? error.message
-            : '${error.message}. ${error.restoredNotes} notes were restored '
-                  'before it stopped.';
+            : L10n.current.restorePartial(error.message, error.restoredNotes);
         showAppSnack(
           partial,
           icon: Icons.error_outline,
@@ -230,7 +228,7 @@ class _ExportSectionState extends State<ExportSection> {
 
     setState(() {
       _busy = true;
-      _status = 'Importing from Google Keep…';
+      _status = L10n.current.keepImporting;
       _progress = 0;
     });
     try {
@@ -242,17 +240,17 @@ class _ExportSectionState extends State<ExportSection> {
         onProgress: (done, total) {
           if (!mounted) return;
           setState(() {
-            _status = 'Importing… $done of $total';
+            _status = L10n.current.keepProgress(done, total);
             _progress = total == 0 ? null : done / total;
           });
         },
       );
       if (mounted) {
         showAppSnack(
-          'Imported ${result.notes} '
-          '${result.notes == 1 ? 'note' : 'notes'} and '
-          '${result.attachments} '
-          '${result.attachments == 1 ? 'file' : 'files'} from Google Keep',
+          L10n.current.keepDone(
+            L10n.current.notesCount(result.notes),
+            L10n.current.filesCount(result.attachments),
+          ),
           icon: Icons.check_circle_outline,
         );
       }
@@ -260,8 +258,7 @@ class _ExportSectionState extends State<ExportSection> {
       if (mounted) {
         final partial = error.restoredNotes == 0
             ? error.message
-            : '${error.message}. ${error.restoredNotes} notes were imported '
-                  'before it stopped.';
+            : L10n.current.keepPartial(error.message, error.restoredNotes);
         showAppSnack(
           partial,
           icon: Icons.error_outline,
@@ -290,39 +287,30 @@ class _ExportSectionState extends State<ExportSection> {
       children: [
         ListTile(
           leading: const Icon(Icons.inventory_2_outlined),
-          title: const Text('Create backup'),
-          subtitle: const Text(
-            'A zip of every workspace you own: notes, labels, board columns, '
-            'reminders, trash, and attached files',
-          ),
+          title: Text(context.l10n.backupCreate),
+          subtitle: Text(context.l10n.backupCreateHint),
           enabled: !_busy,
           onTap: _exportBackup,
         ),
         ListTile(
           leading: const Icon(Icons.settings_backup_restore),
-          title: const Text('Restore backup'),
-          subtitle: const Text(
-            'Replaces the workspaces you pick with their backed-up copy',
-          ),
+          title: Text(context.l10n.restoreBackup),
+          subtitle: Text(context.l10n.restoreBackupHint),
           enabled: !_busy,
           onTap: _restoreBackup,
         ),
         ListTile(
           key: const Key('import-keep'),
           leading: const Icon(Icons.move_to_inbox_outlined),
-          title: const Text('Import from Google Keep'),
-          subtitle: const Text(
-            'Adds the notes from a Google Takeout export, replacing nothing',
-          ),
+          title: Text(context.l10n.keepImport),
+          subtitle: Text(context.l10n.keepImportHint),
           enabled: !_busy,
           onTap: _importKeep,
         ),
         ListTile(
           leading: const Icon(Icons.download_outlined),
-          title: const Text('Export notes'),
-          subtitle: const Text(
-            'A readable copy, without trash or attached files',
-          ),
+          title: Text(context.l10n.exportNotes),
+          subtitle: Text(context.l10n.exportNotesHint),
           enabled: !_busy && count > 0,
         ),
         Padding(
@@ -382,7 +370,7 @@ class _RestoreBackupDialogState extends State<RestoreBackupDialog> {
   @override
   Widget build(BuildContext context) {
     return AppDialog(
-      title: const Text('Choose workspaces to restore'),
+      title: Text(context.l10n.restoreChooseWorkspaces),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: SingleChildScrollView(
@@ -390,11 +378,7 @@ class _RestoreBackupDialogState extends State<RestoreBackupDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Restoring replaces all notes, labels, and board columns in '
-                'the workspaces you own. Workspaces shared with you are not '
-                'changed. Only the selected backup workspaces are recreated.',
-              ),
+              Text(context.l10n.restoreChooseHint),
               const SizedBox(height: kSpaceMd),
               for (final workspace in widget.backup.workspaces)
                 CheckboxListTile(
@@ -403,12 +387,11 @@ class _RestoreBackupDialogState extends State<RestoreBackupDialog> {
                   value: _selected.contains(workspace.id),
                   title: Text(workspace.name),
                   subtitle: Text(
-                    '${workspace.notes.length} '
-                    '${workspace.notes.length == 1 ? 'note' : 'notes'} · '
-                    '${workspace.labels.length} '
-                    '${workspace.labels.length == 1 ? 'label' : 'labels'} · '
-                    '${workspace.stages.length} '
-                    '${workspace.stages.length == 1 ? 'column' : 'columns'}',
+                    [
+                      context.l10n.notesCount(workspace.notes.length),
+                      context.l10n.labelsCount(workspace.labels.length),
+                      context.l10n.columnsCount(workspace.stages.length),
+                    ].join(' · '),
                   ),
                   onChanged: (checked) {
                     setState(() {
@@ -422,8 +405,7 @@ class _RestoreBackupDialogState extends State<RestoreBackupDialog> {
                 ),
               const SizedBox(height: kSpaceSm),
               Text(
-                'This cannot be undone. Create a fresh backup first if you '
-                'might need the current data.',
+                context.l10n.restoreIrreversible,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
@@ -433,14 +415,14 @@ class _RestoreBackupDialogState extends State<RestoreBackupDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton.icon(
           onPressed: _selected.isEmpty
               ? null
               : () => Navigator.pop(context, Set<String>.from(_selected)),
           icon: const Icon(Icons.settings_backup_restore),
-          label: const Text('Replace and restore'),
+          label: Text(context.l10n.restoreReplace),
         ),
       ],
     );
@@ -505,7 +487,7 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
     final scheme = Theme.of(context).colorScheme;
 
     return AppDialog(
-      title: const Text('Import from Google Keep'),
+      title: Text(context.l10n.keepImport),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: SingleChildScrollView(
@@ -514,18 +496,15 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '$kept ${kept == 1 ? 'note' : 'notes'} and $files '
-                '${files == 1 ? 'file' : 'files'} will be added. Existing '
-                'notes are not changed, and labels with the same name are '
-                'shared.',
+                context.l10n.keepWillAdd(
+                  context.l10n.notesCount(kept),
+                  context.l10n.filesCount(files),
+                ),
               ),
               if (widget.archive.missingFiles > 0) ...[
                 const SizedBox(height: kSpaceSm),
                 Text(
-                  '${widget.archive.missingFiles} attached '
-                  '${widget.archive.missingFiles == 1 ? 'file is' : 'files are'} '
-                  'missing from the export or larger than 25 MB, and will be '
-                  'skipped.',
+                  context.l10n.keepMissingFiles(widget.archive.missingFiles),
                   style: TextStyle(color: scheme.onSurfaceVariant),
                 ),
               ],
@@ -533,7 +512,7 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
               DropdownButtonFormField<String>(
                 key: const Key('keep-import-workspace'),
                 initialValue: _workspaceId,
-                decoration: const InputDecoration(labelText: 'Workspace'),
+                decoration: InputDecoration(labelText: context.l10n.workspace),
                 items: [
                   for (final workspace in widget.workspaces)
                     DropdownMenuItem(
@@ -551,7 +530,7 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
                 // Rebuilt per workspace, so its value always belongs to it.
                 key: ValueKey('keep-import-collection-$_workspaceId'),
                 initialValue: _collectionId,
-                decoration: const InputDecoration(labelText: 'Collection'),
+                decoration: InputDecoration(labelText: context.l10n.collection),
                 items: [
                   for (final collection in collections)
                     DropdownMenuItem(
@@ -566,11 +545,8 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
                   contentPadding: kModalRowPadding,
                   shape: kRoundedShape,
                   value: _includeTrash,
-                  title: Text(
-                    'Also import $trashed ${trashed == 1 ? 'note' : 'notes'} '
-                    "from Keep's trash",
-                  ),
-                  subtitle: const Text('They go to the trash here too'),
+                  title: Text(context.l10n.keepAlsoTrash(trashed)),
+                  subtitle: Text(context.l10n.keepAlsoTrashHint),
                   onChanged: (checked) =>
                       setState(() => _includeTrash = checked ?? false),
                 ),
@@ -581,7 +557,7 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton.icon(
           key: const Key('keep-import-confirm'),
@@ -596,7 +572,7 @@ class _KeepImportDialogState extends State<KeepImportDialog> {
                   ),
                 ),
           icon: const Icon(Icons.move_to_inbox_outlined),
-          label: const Text('Import'),
+          label: Text(context.l10n.keepImportButton),
         ),
       ],
     );

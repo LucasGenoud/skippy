@@ -126,10 +126,12 @@ extension _HomeSelection on _HomeScreenState {
     _cancelSelection();
     if (notes.isNotEmpty) {
       showAppSnack(
-        '${notes.length} ${notes.length == 1 ? 'note' : 'notes'} moved to Trash${skipped > 0 ? '; shared notes were skipped' : ''}',
+        skipped > 0
+            ? L10n.current.movedToTrashSkipped(notes.length)
+            : L10n.current.movedToTrash(notes.length),
         icon: Icons.delete_outline,
         kind: SnackKind.danger,
-        actionLabel: 'Undo',
+        actionLabel: L10n.current.undo,
         onAction: () {
           for (final note in notes) {
             store.restoreFromTrash(note.id);
@@ -138,7 +140,7 @@ extension _HomeSelection on _HomeScreenState {
       );
     } else if (skipped > 0) {
       showAppSnack(
-        'Only note owners can move notes to Trash',
+        L10n.current.trashOwnersOnly,
         icon: Icons.error_outline,
         kind: SnackKind.warning,
       );

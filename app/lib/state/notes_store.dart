@@ -29,6 +29,7 @@ import 'starter_notes.dart';
 import 'sync_issue.dart';
 import 'sync_retry_policy.dart';
 import 'workspace_reconciliation.dart';
+import '../l10n/l10n.dart';
 
 export 'note_collection.dart'
     show NoteSections, NoteView, SortMode, ViewSelection, WorkspaceScope;
@@ -512,13 +513,13 @@ class NotesStore extends ChangeNotifier {
         if (workspaceIds?.contains(workspace.id) ?? true) workspace,
     ];
     if (selected.isEmpty) {
-      throw const BackupRestoreException(
-        'Choose at least one workspace to restore',
+      throw BackupRestoreException(
+        L10n.current.chooseWorkspaceToRestore,
         restoredNotes: 0,
       );
     }
 
-    return _bulkWrite('Connect to the server before restoring a backup', () {
+    return _bulkWrite(L10n.current.connectBeforeRestore, () {
       final owned = ownedWorkspaces;
       final ownedIds = {for (final workspace in owned) workspace.id};
       final defaultId = defaultWorkspace?.id;
@@ -563,7 +564,7 @@ class NotesStore extends ChangeNotifier {
     KeepTrash trash = KeepTrash.skip,
     BackupProgress? onProgress,
   }) => _bulkWrite(
-    'Connect to the server before importing',
+    L10n.current.connectBeforeImport,
     () => BulkImporter(api, currentUserId).importKeep(
       archive,
       workspaceId: workspaceId,
@@ -860,7 +861,7 @@ class NotesStore extends ChangeNotifier {
       final photos = await loadDemoPhotos();
       final demo = demoWorkspace(DateTime.now(), photos: photos);
       final id = await _bulkWrite(
-        'Connect to the server to add the demo',
+        L10n.current.connectForDemo,
         () => BulkImporter(api, currentUserId).addWorkspace(demo),
       );
       if (!_disposed) {

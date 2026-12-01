@@ -9,6 +9,7 @@ import '../../util/location_geofences.dart';
 import '../../util/location_reminder_grants.dart';
 import '../../util/snack.dart';
 import '../reminder_picker.dart';
+import '../../l10n/l10n.dart';
 
 /// Most location reminders one account may hold at once; the settings store
 /// refuses the next one.
@@ -80,7 +81,7 @@ Future<bool> editNoteReminder(
 /// as the settings store allows.
 void showLocationReminderCap() {
   showAppSnack(
-    'You can have up to $_maxLocationReminders active location reminders.',
+    L10n.current.locationReminderCap(_maxLocationReminders),
     icon: Icons.location_disabled_outlined,
     kind: SnackKind.warning,
   );
@@ -127,9 +128,9 @@ void removeReminder(BuildContext context, ReminderOccurrence reminder) {
   final store = context.read<NotesStore>();
   rescheduleReminder(store, reminder, null);
   showAppSnack(
-    'Reminder removed',
+    L10n.current.reminderRemoved,
     icon: Icons.notifications_off_outlined,
-    actionLabel: 'Undo',
+    actionLabel: L10n.current.undo,
     onAction: () => rescheduleReminder(store, reminder, reminder.at),
   );
 }
@@ -144,9 +145,9 @@ void completeReminderItem(BuildContext context, ReminderOccurrence reminder) {
   final store = context.read<NotesStore>();
   store.setChecklistItemDone(reminder.note.id, item.id, true);
   showAppSnack(
-    'Checked off “${reminder.title}”',
+    L10n.current.checkedOff(reminder.title),
     icon: Icons.check_circle_outline,
-    actionLabel: 'Undo',
+    actionLabel: L10n.current.undo,
     onAction: () {
       store.setChecklistItemDone(reminder.note.id, item.id, false);
       rescheduleReminder(store, reminder, reminder.at);
@@ -159,9 +160,9 @@ void removePlaceReminder(BuildContext context, LocationReminder reminder) {
   final settings = context.read<SettingsStore>();
   settings.removeLocationReminder(reminder.noteId);
   showAppSnack(
-    'Reminder removed',
+    L10n.current.reminderRemoved,
     icon: Icons.location_off_outlined,
-    actionLabel: 'Undo',
+    actionLabel: L10n.current.undo,
     onAction: () => settings.setLocationReminder(
       reminder.noteId,
       reminder.locationId,
