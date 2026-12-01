@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderSliver;
 import '../theme.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -254,6 +255,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   static const double _estimatedHeight = 120;
   static const int _buildBatchSize = 20;
 
+  /// How many off-screen cards in the margin around the viewport join per
+  /// frame; see [_cardsToBuild].
+  static const int _marginBatchSize = 3;
+
   /// How long the pointer has to stay on one target before the grid reflows
   /// around it. Sweeping across a large grid would otherwise re-lay out every
   /// card passed on the way.
@@ -462,9 +467,9 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   }
 
   /// Before the grid has a place on screen: the first cards, but none that
-  /// starts more than a screen below the grid's top. The margin around the
-  /// viewport follows a frame later, which keeps a new grid's first frame,
-  /// the one a switch waits on, as short as what it has to show.
+  /// starts below the bottom of the screen. The margin around the viewport
+  /// follows later, which keeps a new grid's first frame, the one a switch
+  /// waits on, as short as what it has to show.
   Set<String> _firstScreen(_Layout layout) {
     final first = _orderIds.take(_buildBatchSize);
     final controller = widget.scrollController!;
@@ -473,12 +478,66 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     }
 
     final position = controller.position;
-    final bottom = position.pixels + position.viewportDimension;
+    final bottom =
+        position.pixels + position.viewportDimension - _offsetInScroll();
     return {
       for (final id in first)
         if (layout.slots[id] case final _Slot slot)
           if (slot.y < bottom) id,
     };
+  }
+
+  /// How far down the scrolled content this grid starts, as far as the
+  /// layout in progress knows: what the slivers before it take up, such as
+  /// the pinned grid above the rest. Zero outside a sliver.
+  ///
+  /// Only valid while this grid lays out, inside its sliver's layout.
+  double _offsetInScroll() {
+    final sliver = context.findAncestorRenderObjectOfType<RenderSliver>();
+    return sliver?.constraints.precedingScrollExtent ?? 0;
+  }
+
+  /// [_cardsNearViewport], except that the margin around the screen joins a
+  /// few cards a frame. Nobody sees those arrive, and building them all at
+  /// once made the frame after a switch as heavy as the switch itself:
+  ///
+  ///   frame 1   cards on screen          (the switch)
+  ///   frame 2   + 3 margin cards
+  ///   frame 3   + 3 margin cards ...     until the margin is full
+  ///
+  /// A card scrolled onto the screen is always built at once.
+  Set<String> _cardsToBuild(_Layout layout) {
+    final near = _cardsNearViewport(layout);
+    final viewport = _viewportBounds;
+    if (viewport == null) {
+      return near;
+    }
+
+    var budget = _marginBatchSize;
+    final cards = <String>{};
+    for (final id in _orderIds) {
+      if (!near.contains(id)) {
+        continue;
+      }
+
+      if (_visibleIds.contains(id) || _isOnScreen(layout, id, viewport)) {
+        cards.add(id);
+      } else if (budget > 0) {
+        budget--;
+        cards.add(id);
+      }
+    }
+    return cards;
+  }
+
+  bool _isOnScreen(_Layout layout, String id, Rect viewport) {
+    final slot = layout.slots[id];
+    if (slot == null) {
+      return false;
+    }
+
+    final height = _heights[id] ?? _estimatedHeight;
+    return slot.y <= viewport.bottom && slot.y + height >= viewport.top;
   }
 
   void _onScroll() => _scheduleViewportUpdate();
@@ -498,8 +557,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
         box.globalToLocal(viewport.topLeft),
         box.globalToLocal(viewport.bottomRight),
       );
-      final next = _cardsNearViewport(_layout!);
-      if (!setEquals(next, _visibleIds)) setState(() => _visibleIds = next);
+      // The build decides which of them join this frame; see [_cardsToBuild].
+      if (!setEquals(_cardsNearViewport(_layout!), _visibleIds)) {
+        setState(() {});
+      }
     });
   }
 
@@ -1076,7 +1137,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
             });
           });
         }
-        _visibleIds = _cardsNearViewport(layout);
+        _visibleIds = _cardsToBuild(layout);
         _scheduleViewportUpdate();
         final snap = _snapFrame;
         // Re-arm the glide animation for the frames that follow this one.

@@ -143,7 +143,9 @@ class Motion {
   /// down while the new one rose dragged two grids through each other.
   ///
   /// The outgoing child runs this same builder with the animation reversed,
-  /// which is how it is told apart.
+  /// which is how it is told apart. Both directions build the same widget
+  /// shape: a leaving view that lost its [Transform] would be thrown away
+  /// and built again, every card of it, only to fade out.
   static Widget viewSwap(Widget child, Animation<double> animation) =>
       AnimatedBuilder(
         animation: animation,
@@ -154,7 +156,10 @@ class Motion {
               animation.status == AnimationStatus.reverse ||
               animation.status == AnimationStatus.dismissed;
           if (leaving) {
-            return Opacity(opacity: value, child: child);
+            return Opacity(
+              opacity: value,
+              child: Transform.translate(offset: Offset.zero, child: child),
+            );
           }
 
           return viewEnter(value, child!);

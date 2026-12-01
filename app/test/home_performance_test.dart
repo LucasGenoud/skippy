@@ -360,6 +360,77 @@ void main() {
       await flushTimers(tester);
     });
 
+    /// An Ideas collection of [count] cards, the first [pinned] of them pinned.
+    Future<NotesStore> manyIdeas({required int count, int pinned = 0}) async {
+      final api = FakeApi();
+      for (var i = 0; i < count; i++) {
+        api.notes['i$i'] = serverNote(
+          'i$i',
+          title: 'Idea $i',
+          position: i.toDouble(),
+          pinned: i < pinned,
+          workspaceId: 'w-default',
+        ).copyWith(collectionId: ideas);
+      }
+      final store = NotesStore(api: api, currentUserId: 'u-me');
+      await store.load();
+      store.saveCollection(
+        const NoteCollection(
+          id: ideas,
+          workspaceId: 'w-default',
+          name: 'Ideas',
+        ),
+      );
+      return store;
+    }
+
+    testWidgets('a grid below the pinned cards mounts only what shows', (
+      tester,
+    ) async {
+      final store = await manyIdeas(count: 40, pinned: 6);
+      addTearDown(store.dispose);
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+      final ideaCards = find.textContaining('Idea ', skipOffstage: false);
+
+      store.selectCollection(ideas);
+      await tester.pump();
+      final screen =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final tops = [
+        for (final card in ideaCards.evaluate())
+          (card.renderObject! as RenderBox).localToGlobal(Offset.zero).dy,
+      ];
+      // The grid of the rest starts below the pinned one, so a screen down
+      // from its own top would mount cards well past the bottom edge.
+      expect(tops, everyElement(lessThan(screen)));
+      await tester.pumpAndSettle();
+      await flushTimers(tester);
+    });
+
+    testWidgets('the outgoing grid fades out as it is, without rebuilding', (
+      tester,
+    ) async {
+      desktopWindow(tester);
+      final store = await twoCollections();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+      final outgoing = tester.state(find.byType(AnimatedMasonry));
+
+      store.selectCollection(ideas);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      // Remounting it would build every one of its cards again to fade out.
+      expect(
+        tester.stateList(find.byType(AnimatedMasonry, skipOffstage: false)),
+        contains(same(outgoing)),
+      );
+      await tester.pumpAndSettle();
+      await flushTimers(tester);
+    });
+
     testWidgets('the outgoing grid fades out while the new one fades in', (
       tester,
     ) async {
