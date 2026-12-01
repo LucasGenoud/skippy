@@ -447,6 +447,7 @@ async fn apply_note_update_inner(
         record.last_editor_id = Some(user_id.to_string());
     }
 
+    let collection_before = record.collection_id.clone();
     body.apply_to(&mut record);
     // Applies to every write, not just one carrying items: an edit that
     // changes the kind can leave rows behind that no longer have a parent.
@@ -474,9 +475,10 @@ async fn apply_note_update_inner(
     }
 
     // A moved note leaves its old workspace's labels behind, they are that
-    // workspace's taxonomy, not this note's. Runs before the patch's own
-    // label_ids so an explicit set still wins.
-    if moving_to.is_some() {
+    // workspace's taxonomy, not this note's, and likewise the labels limited
+    // to the collection it left. Runs before the patch's own label_ids so an
+    // explicit set still wins.
+    if moving_to.is_some() || record.collection_id != collection_before {
         state.repo.prune_foreign_labels(id).await?;
     }
     // Same rule for the board column, which is that workspace's too: a move

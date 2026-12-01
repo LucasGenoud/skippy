@@ -28,6 +28,17 @@ impl<E: Into<anyhow::Error>> From<E> for RepoError {
 
 pub type RepoResult<T> = Result<T, RepoError>;
 
+/// A label's editable fields. `collection_id` is `None` to keep the label's
+/// scope, `Some(None)` to offer it across the workspace, and `Some(Some(id))`
+/// to limit it to one collection.
+pub struct LabelEdit<'a> {
+    pub name: &'a str,
+    pub color: Option<&'a str>,
+    pub icon: Option<&'a str>,
+    pub position: Option<f64>,
+    pub collection_id: Option<Option<&'a str>>,
+}
+
 /// External state that must be reconciled after a relational transaction.
 /// Jobs are inserted in the same SQLite transaction as the row deletion, so a
 /// process crash can delay cleanup but cannot lose the intent to perform it.

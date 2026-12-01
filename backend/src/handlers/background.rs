@@ -494,11 +494,13 @@ impl AppState {
                 return;
             }
         };
-        // Only the taxonomy of the note's own workspace is on offer, a label
-        // from another workspace could not be attached anyway.
+        // Only the labels offered where the note is filed are on offer, any
+        // other could not be attached anyway.
         let labels: Vec<Label> = labels
             .into_iter()
-            .filter(|l| l.workspace_id == record.workspace_id)
+            .filter(|l| {
+                l.workspace_id == record.workspace_id && l.fits(record.collection_id.as_deref())
+            })
             .collect();
         if labels.is_empty() {
             return;

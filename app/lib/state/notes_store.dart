@@ -230,9 +230,24 @@ class NotesStore extends ChangeNotifier {
         : a.name.toLowerCase().compareTo(b.name.toLowerCase());
   }
 
-  /// Labels of the open workspace. Labels are a workspace's shared taxonomy,
-  /// so switching workspaces switches the whole sidebar.
-  List<Label> get labels => labelsInWorkspace(_activeWorkspaceId);
+  /// Labels offered in the open collection: the workspace's own plus those
+  /// limited to that collection. Labels are a workspace's shared taxonomy,
+  /// so switching workspaces or collections switches the sidebar.
+  List<Label> get labels => List.unmodifiable([
+    for (final label in labelsInWorkspace(_activeWorkspaceId))
+      if (label.fits(activeCollection?.id)) label,
+  ]);
+
+  /// Labels [note] may carry where it is filed.
+  List<Label> labelsForNote(Note note) => [
+    for (final label in labelsInWorkspace(note.workspaceId))
+      if (label.fits(_collectionOf(note))) label,
+  ];
+
+  /// The collection [note] is filed in. A note from before collections has
+  /// none on record and counts as filed in General.
+  static String _collectionOf(Note note) =>
+      note.collectionId ?? NoteCollection.generalId(note.workspaceId);
 
   /// Labels filed in [workspaceId], for screens that name a workspace instead
   /// of following the open one.

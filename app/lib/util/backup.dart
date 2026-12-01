@@ -110,12 +110,17 @@ class BackupLabel {
   final String? icon;
   final double position;
 
+  /// The collection the label is limited to, or null for every collection.
+  /// Absent in backups written before labels could be limited.
+  final String? collectionId;
+
   const BackupLabel({
     required this.id,
     required this.name,
     this.color,
     this.icon,
     this.position = 0,
+    this.collectionId,
   });
 }
 
@@ -338,6 +343,7 @@ Future<Uint8List> createBackupArchive({
             'color': label.color,
             'icon': label.icon,
             'position': label.position,
+            'collection_id': label.collectionId,
           },
       ],
       'stages': [
@@ -581,6 +587,7 @@ BackupWorkspace _parseWorkspaceContents(
         color: _optionalString(label['color'], max: 32),
         icon: _optionalString(label['icon'], max: 64),
         position: _number(label['position'], legacy ? 0.0 : null),
+        collectionId: _optionalString(label['collection_id'], max: 200),
       ),
     );
   }

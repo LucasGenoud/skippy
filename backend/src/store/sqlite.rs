@@ -150,6 +150,12 @@ impl SqliteRepository {
             .await?;
         sqlx::query("UPDATE notes SET trashed=1,stage_id=NULL,trashed_at=COALESCE(trashed_at,?),updated_at=? WHERE collection_id=?")
             .bind(now()).bind(now()).bind(id).execute(&mut *tx).await?;
+        // Labels limited to the collection go with it: its notes can only be
+        // restored into another collection, where they never applied.
+        sqlx::query("DELETE FROM labels WHERE collection_id=?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(Some(ids))
     }

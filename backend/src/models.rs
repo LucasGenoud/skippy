@@ -582,6 +582,18 @@ pub struct Label {
     /// Order in the sidebar's label list. Same sparse-position trick as
     /// [`Stage::position`].
     pub position: f64,
+    /// The one collection the label is offered in, or `None` for every
+    /// collection of its workspace. A note outside that collection never
+    /// carries it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collection_id: Option<String>,
+}
+
+impl Label {
+    /// Whether a note filed in `collection_id` may carry this label.
+    pub fn fits(&self, collection_id: Option<&str>) -> bool {
+        self.collection_id.is_none() || self.collection_id.as_deref() == collection_id
+    }
 }
 
 /// A board column. Stages are workspace state like labels, every member sees
@@ -1033,6 +1045,11 @@ pub struct LabelPayload {
     /// present when the list is reordered, mirroring [`StagePayload::position`].
     #[serde(default)]
     pub position: Option<f64>,
+    /// The collection the label is limited to. Absent leaves an existing
+    /// label's scope alone (a client predating scopes sends none), `null`
+    /// offers it in the whole workspace.
+    #[serde(default, with = "double_option")]
+    pub collection_id: Option<Option<String>>,
 }
 
 /// Create/update body for a board stage. `position` is absent on create (the

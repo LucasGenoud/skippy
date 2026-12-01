@@ -120,6 +120,14 @@ async fn copy_contents(
         let old = label.id.clone();
         label.id = super::new_id();
         label.workspace_id = target.id.clone();
+        if let Some(collection) = &label.collection_id {
+            // Labels of a deleted collection went with it, so every scoped
+            // label's collection was copied above.
+            let Some(copy) = collections.get(collection) else {
+                continue;
+            };
+            label.collection_id = Some(copy.clone());
+        }
         state.repo.insert_label(&label).await?;
         labels.insert(old, label.id);
     }

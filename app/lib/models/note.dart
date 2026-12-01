@@ -696,6 +696,10 @@ class Label {
   /// [Stage.position].
   final double position;
 
+  /// The one collection the label is offered in, or null for every
+  /// collection of its workspace. A note filed elsewhere never carries it.
+  final String? collectionId;
+
   const Label({
     required this.id,
     required this.name,
@@ -703,6 +707,7 @@ class Label {
     this.color,
     this.icon,
     this.position = 0,
+    this.collectionId,
   });
 
   factory Label.fromJson(Map<String, dynamic> json) => Label(
@@ -712,6 +717,7 @@ class Label {
     color: json['color'] as String?,
     icon: json['icon'] as String?,
     position: (json['position'] as num?)?.toDouble() ?? 0,
+    collectionId: json['collection_id'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -721,7 +727,12 @@ class Label {
     if (color != null) 'color': color,
     if (icon != null) 'icon': icon,
     'position': position,
+    if (collectionId != null) 'collection_id': collectionId,
   };
+
+  /// Whether a note filed in [collectionId] may carry this label.
+  bool fits(String? collectionId) =>
+      this.collectionId == null || this.collectionId == collectionId;
 
   Label copyWith({
     String? name,
@@ -735,7 +746,15 @@ class Label {
     color: color ?? this.color,
     icon: icon ?? this.icon,
     position: position ?? this.position,
+    collectionId: collectionId,
   );
+}
+
+/// A label's new scope: [collectionId], or the whole workspace when null.
+/// Passing no scope at all leaves the label's scope as it is.
+class LabelScope {
+  final String? collectionId;
+  const LabelScope(this.collectionId);
 }
 
 /// A board column. Stages are workspace state like labels, every member sees

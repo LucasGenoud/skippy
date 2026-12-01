@@ -251,6 +251,7 @@ abstract class Api {
     String id,
     String name, {
     required String workspaceId,
+    String? collectionId,
     String? color,
     String? icon,
     double? position,
@@ -261,6 +262,7 @@ abstract class Api {
     String? color,
     String? icon,
     double? position,
+    LabelScope? scope,
   });
   Future<void> deleteLabel(String id);
 
@@ -935,6 +937,7 @@ class ApiClient extends _ApiTransport implements Api {
     String id,
     String name, {
     required String workspaceId,
+    String? collectionId,
     String? color,
     String? icon,
     double? position,
@@ -948,6 +951,7 @@ class ApiClient extends _ApiTransport implements Api {
         body: jsonEncode({
           'id': id,
           if (workspaceId.isNotEmpty) 'workspace_id': workspaceId,
+          'collection_id': ?collectionId,
           'name': name,
           'color': color ?? '',
           'icon': icon ?? '',
@@ -964,12 +968,15 @@ class ApiClient extends _ApiTransport implements Api {
     String? color,
     String? icon,
     double? position,
+    LabelScope? scope,
   }) async {
     await _patch('/labels/$id', {
       'name': name,
       'color': color ?? '',
       'icon': icon ?? '',
       'position': ?position,
+      // Absent keeps the label's scope; null offers it workspace-wide.
+      if (scope != null) 'collection_id': scope.collectionId,
     });
   }
 

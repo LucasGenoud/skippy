@@ -124,10 +124,20 @@ extension NotesStoreWorkspaces on NotesStore {
         else
           w,
     ];
+    // Labels limited to the collection go with it, as on the server.
+    final gone = {
+      for (final l in _labels)
+        if (l.collectionId == id) l.id,
+    };
+    _labels.removeWhere((l) => gone.contains(l.id));
     _notes = [
       for (final n in _notes)
         if (n.collectionId == id)
-          n.copyWith(trashed: true, stageId: null)
+          n.copyWith(
+            trashed: true,
+            stageId: null,
+            labelIds: n.labelIds.difference(gone),
+          )
         else
           n,
     ];
@@ -147,10 +157,16 @@ extension NotesStoreWorkspaces on NotesStore {
     if (note == null || !_hasCollection(note.workspaceId, collectionId)) {
       return;
     }
-    _patch(noteId, note.copyWith(collectionId: collectionId, stageId: null), {
-      'collection_id': collectionId,
-      'stage_id': null,
-    });
+    // The server drops the labels limited to the collection the note left.
+    _patch(
+      noteId,
+      note.copyWith(
+        collectionId: collectionId,
+        stageId: null,
+        labelIds: _labelsKeptIn(note, note.workspaceId, collectionId),
+      ),
+      {'collection_id': collectionId, 'stage_id': null},
+    );
   }
 
   /// Files the note in [collectionId] as a live note: one waiting in the
@@ -170,6 +186,7 @@ extension NotesStoreWorkspaces on NotesStore {
       note.copyWith(
         collectionId: collectionId,
         stageId: null,
+        labelIds: _labelsKeptIn(note, note.workspaceId, collectionId),
         archived: false,
         trashed: false,
       ),
@@ -477,15 +494,12 @@ extension NotesStoreWorkspaces on NotesStore {
         workspaceById(workspaceId) == null) {
       return;
     }
-    final kept = {
-      for (final id in note.labelIds)
-        if (labelById(id)?.workspaceId == workspaceId) id,
-    };
     final collections = workspaceById(workspaceId)!.collections;
     if (collections.isEmpty) {
       return;
     }
     final collectionId = collections.first.id;
+    final kept = _labelsKeptIn(note, workspaceId, collectionId);
     _patch(
       noteId,
       note.copyWith(

@@ -1,7 +1,7 @@
 //! Label CRUD. Labels belong to a workspace and are shared by everyone in it,
-//! so any member may create, restyle, or remove them. Assigning labels to
-//! notes happens through the note-update endpoint (`label_ids` on the patch
-//! body), not here.
+//! so any member may create, restyle, or remove them. A label may be limited
+//! to one collection of that workspace. Assigning labels to notes happens
+//! through the note-update endpoint (`label_ids` on the patch body), not here.
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -11,7 +11,9 @@ use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
 use crate::models::*;
+use crate::store::LabelEdit;
 
+use super::collections::resolve_collection;
 use super::{new_id, resolve_workspace};
 
 pub async fn list_labels(
@@ -31,6 +33,10 @@ pub async fn create_label(
         return Err(ApiError::BadRequest("label name is empty".to_string()));
     }
     let workspace_id = resolve_workspace(&state, &user_id, body.workspace_id.as_deref()).await?;
+    let collection_id = match body.collection_id.flatten() {
+        Some(id) => Some(resolve_collection(&state, &user_id, &workspace_id, Some(&id)).await?),
+        None => None,
+    };
     // A new label goes to the end of the sidebar list unless the caller places it.
     let position = match body.position {
         Some(p) => p,
@@ -46,6 +52,7 @@ pub async fn create_label(
         color: clean(body.color),
         icon: clean(body.icon),
         position,
+        collection_id,
     };
     state.repo.insert_label(&label).await?;
     state.notify_workspace(&label.workspace_id).await;
@@ -70,18 +77,21 @@ pub async fn update_label(
     }
     let color = clean(body.color);
     let icon = clean(body.icon);
-    if !state
-        .repo
-        .update_label(
-            &user_id,
-            &id,
-            &name,
-            color.as_deref(),
-            icon.as_deref(),
-            body.position,
-        )
-        .await?
-    {
+    // A collection must be a live one in the label's own workspace.
+    if let Some(Some(collection_id)) = &body.collection_id {
+        let label = find_label(&state, &user_id, &id)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+        resolve_collection(&state, &user_id, &label.workspace_id, Some(collection_id)).await?;
+    }
+    let edit = LabelEdit {
+        name: &name,
+        color: color.as_deref(),
+        icon: icon.as_deref(),
+        position: body.position,
+        collection_id: body.collection_id.as_ref().map(Option::as_deref),
+    };
+    if !state.repo.update_label(&user_id, &id, &edit).await? {
         return Err(ApiError::NotFound);
     }
     let label = find_label(&state, &user_id, &id)

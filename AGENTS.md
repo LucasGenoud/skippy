@@ -241,6 +241,8 @@ SQLite repository queries are participant-scoped. A non-participant should norma
 
 Labels are a workspace's shared taxonomy, not personal state: every member sees and applies the same set. Someone who reached a note through a direct share is not in its workspace, so they see none of its labels and their `label_ids` patch is ignored rather than clearing what members attached. Pin, archive, reminder, color, and custom ordering are shared note state.
 
+A label is offered in its whole workspace (`labels.collection_id` NULL) or limited to one collection. A note only carries labels offered where it is filed: `set_note_labels` skips the others, `prune_foreign_labels` drops them when the note changes collection or workspace, narrowing a label strips it from notes elsewhere in the same transaction, and deleting a collection deletes its labels. Names stay unique across the workspace. A label PATCH without `collection_id` keeps the scope, so a client predating scopes cannot widen one; `null` widens it. On the client, `NotesStore.labels` is what the open collection offers and `labelsForNote` what a note may carry; `labelById` still resolves any label for display.
+
 Stages (board columns) belong to collections and inherit workspace membership, and are deliberately a separate system from labels: a note carries any number of labels via `note_labels` and at most one stage via `notes.stage_id`, so the exclusivity a board needs is a schema fact rather than a rule the client maintains. The two must stay independent. Do not merge `handlers/stages.rs` into `handlers/labels.rs` or introduce a shared "workspace taxonomy" abstraction, they read alike, and the duplication is the cheaper side of that trade. A patch carrying `stage_id` must never write `note_labels`, and one carrying `label_ids` must never write `stage_id`; `backend/tests/api/stages.rs` pins both directions. Shared code between the two is allowed only over primitives (both resolve a hex colour through `PaletteEntry.hexToColor`), never over each other's types.
 
 A note's stage must belong to the note's collection (and workspace). `prune_foreign_stage` is the single-stage counterpart of `prune_foreign_labels` and is what stops a stray or foreign stage id from sticking; a workspace move clears the stage for the same reason it drops the old labels. `stage_position` orders cards within a column and is separate from `position` on purpose, so arranging the board never reshuffles the grid. A move is one patch carrying both `stage_id` and `stage_position`, not a stage change chased by a reorder.
@@ -252,15 +254,17 @@ Recheck the entire permission matrix when adding a note-related endpoint. Do not
 Every note is filed in one collection inside its owning workspace. Collections
 share membership permissions; all members can change settings, move notes
 between collections, delete collections and duplicate workspaces. A collection
-move preserves labels and clears the stage. Deleting a collection tombstones
+move preserves workspace labels, drops labels limited to the old collection,
+and clears the stage. Deleting a collection tombstones
 it and sends its notes to workspace trash; restore requires a live destination.
 Workspace deletion and permanent note deletion retain their owner-only rules.
 General is an ordinary, renameable and deletable base collection. The upgrade
 files existing workspace notes and stages into General without rewriting IDs.
 
 Collection layout, icon, color and default sort are shared settings. Active
-collection and temporary sort choices are local navigation state. Labels and
-smart views remain workspace-wide definitions, applied within the collection.
+collection and temporary sort choices are local navigation state. Labels are
+workspace definitions, each offered everywhere or in one collection; smart
+views remain workspace-wide definitions, applied within the collection.
 Archive, reminders and trash retain workspace scope. Queued note creates keep
 their original filing fields so later moves cannot overtake collection creation.
 

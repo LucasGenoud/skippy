@@ -193,10 +193,13 @@ class BulkImporter {
     final labelMap = <String, String>{};
     for (final backupLabel in backupWorkspace.labels) {
       final id = _uuid.v4();
+      // A label limited to a collection the backup lacks is offered across
+      // the workspace rather than lost.
       await _api.createLabel(
         id,
         backupLabel.name,
         workspaceId: targetWorkspaceId,
+        collectionId: collectionMap[backupLabel.collectionId],
         color: backupLabel.color,
         icon: backupLabel.icon,
         position: backupLabel.position,

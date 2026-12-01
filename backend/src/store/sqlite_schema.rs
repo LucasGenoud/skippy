@@ -318,8 +318,34 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrate_token_workspace(pool).await?;
     migrate_note_kinds(pool).await?;
     migrate_collection_layouts(pool).await?;
+    migrate_label_collections(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     import_personal_views(pool).await?;
+    Ok(())
+}
+
+/// Labels gained an optional collection. NULL offers a label in every
+/// collection of its workspace, so existing labels keep working unchanged.
+/// The triggers mirror the ones on stages: a label's collection is a live one
+/// in its own workspace.
+async fn migrate_label_collections(pool: &SqlitePool) -> anyhow::Result<()> {
+    const LABEL_COLLECTIONS: &str = r#"
+        ALTER TABLE labels ADD COLUMN collection_id TEXT REFERENCES collections(id);
+        CREATE INDEX idx_labels_collection ON labels(collection_id) WHERE collection_id IS NOT NULL;
+        CREATE TRIGGER label_collection_create BEFORE INSERT ON labels WHEN NEW.collection_id IS NOT NULL BEGIN
+            SELECT RAISE(ABORT,'invalid collection') WHERE NOT EXISTS (
+                SELECT 1 FROM collections WHERE id=NEW.collection_id AND workspace_id=NEW.workspace_id AND deleted=0);
+        END;
+        CREATE TRIGGER label_collection_check BEFORE UPDATE OF collection_id ON labels WHEN NEW.collection_id IS NOT NULL BEGIN
+            SELECT RAISE(ABORT,'invalid collection') WHERE NOT EXISTS (
+                SELECT 1 FROM collections WHERE id=NEW.collection_id AND workspace_id=NEW.workspace_id AND deleted=0);
+        END;
+    "#;
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "labels", "collection_id").await? {
+        sqlx::raw_sql(LABEL_COLLECTIONS).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
     Ok(())
 }
 

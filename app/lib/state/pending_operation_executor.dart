@@ -51,6 +51,7 @@ class PendingOperationExecutor {
           op.id!,
           op.data['name'] as String,
           workspaceId: op.data['workspaceId'] as String? ?? '',
+          collectionId: op.data['collectionId'] as String?,
           color: op.data['color'] as String?,
           icon: op.data['icon'] as String?,
           position: (op.data['position'] as num?)?.toDouble(),
@@ -62,6 +63,10 @@ class PendingOperationExecutor {
           color: op.data['color'] as String?,
           icon: op.data['icon'] as String?,
           position: (op.data['position'] as num?)?.toDouble(),
+          // Only a scope change records one; anything else keeps the scope.
+          scope: op.data.containsKey('collectionId')
+              ? LabelScope(op.data['collectionId'] as String?)
+              : null,
         );
       case PendingOpKind.labelDelete:
         return api.deleteLabel(op.id!);

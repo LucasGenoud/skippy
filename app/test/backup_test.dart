@@ -488,4 +488,54 @@ void main() {
       expect(restored('habit').content, tracker);
     },
   );
+
+  test('a label limited to a collection stays limited after restore', () async {
+    final bytes = await createBackupArchive(
+      workspaces: const [
+        Workspace(
+          id: 'w-default',
+          name: 'My notes',
+          isDefault: true,
+          collections: [
+            NoteCollection(
+              id: 'old-general',
+              workspaceId: 'w-default',
+              name: 'General',
+            ),
+            NoteCollection(
+              id: 'old-reading',
+              workspaceId: 'w-default',
+              name: 'Reading',
+            ),
+          ],
+        ),
+      ],
+      notes: const [],
+      labels: const [
+        Label(id: 'everywhere', workspaceId: 'w-default', name: 'Urgent'),
+        Label(
+          id: 'scoped',
+          workspaceId: 'w-default',
+          name: 'Fiction',
+          collectionId: 'old-reading',
+        ),
+      ],
+      stages: const [],
+      readAttachment: (_) async => Uint8List(0),
+    );
+
+    final api = FakeApi();
+    final store = NotesStore(api: api, currentUserId: 'u-me');
+    addTearDown(store.dispose);
+    await store.load();
+    await store.restoreBackup(parseBackupArchive(bytes));
+
+    final reading = api.workspaces.values
+        .expand((w) => w.collections)
+        .singleWhere((c) => c.name == 'Reading');
+    Label restored(String name) =>
+        api.labels.values.singleWhere((l) => l.name == name);
+    expect(restored('Fiction').collectionId, reading.id);
+    expect(restored('Urgent').collectionId, isNull);
+  });
 }

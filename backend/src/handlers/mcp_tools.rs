@@ -109,7 +109,8 @@ pub(super) fn definitions(scope: TokenScope) -> Vec<Value> {
         "title": "Create a note",
         "description": "Create a note. Give items for a checklist, content for text. \
             To link to another note, write [[note-id|Title]] in the content. Labels \
-            are matched by name to the workspace's existing labels.",
+            are matched by name to the existing labels offered in the note's \
+            collection; unknown_labels lists the names that matched none.",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -344,11 +345,17 @@ async fn list_workspaces(state: &AppState, reach: Reach<'_>) -> Outcome {
                 "id": w.id,
                 "name": w.name,
                 "is_default": w.is_default,
+                // A collection lists the labels limited to it; the
+                // workspace's own list is offered in all of them.
                 "collections": w.collections.iter().map(|c| json!({
                     "id": c.id, "name": c.name,
+                    "labels": labels.iter()
+                        .filter(|l| l.collection_id.as_deref() == Some(&c.id))
+                        .map(|l| l.name.clone())
+                        .collect::<Vec<_>>(),
                 })).collect::<Vec<_>>(),
                 "labels": labels.iter()
-                    .filter(|l| l.workspace_id == w.id)
+                    .filter(|l| l.workspace_id == w.id && l.collection_id.is_none())
                     .map(|l| l.name.clone())
                     .collect::<Vec<_>>(),
             })
@@ -390,8 +397,9 @@ async fn create_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcom
     if !open_to_assistants(state, reach, &workspace_id).await? {
         return Err(CLOSED.into());
     }
-    let (label_ids, unknown_labels) =
+    let (matched, unknown_labels) =
         labels_named(state, user_id, &workspace_id, &strings(args, "labels")).await?;
+    let label_ids: Vec<String> = matched.iter().map(|(_, id)| id.clone()).collect();
     let (content, items) = if kind == KIND_CHECKLIST {
         (content, items.iter().map(|text| item(text)).collect())
     } else {
@@ -412,6 +420,16 @@ async fn create_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcom
     let view = create_note_for_user(state, user_id, body)
         .await
         .map_err(message)?;
+    // A label limited to another collection was named right but not applied.
+    let unknown_labels: Vec<String> = unknown_labels
+        .into_iter()
+        .chain(
+            matched
+                .into_iter()
+                .filter(|(_, id)| !view.label_ids.contains(id))
+                .map(|(name, _)| name),
+        )
+        .collect();
     Ok(json!({
         "id": view.note.id,
         "title": view.note.title,
@@ -590,14 +608,15 @@ fn summary(view: &NoteView, names: &Names) -> Value {
     })
 }
 
-/// The ids of the workspace's labels named in `wanted`, and the names it has
-/// no label for. Labels are never created here: the taxonomy is the members'.
+/// The workspace's labels named in `wanted` as `(name, id)`, and the names it
+/// has no label for. Labels are never created here: the taxonomy is the
+/// members'.
 async fn labels_named(
     state: &AppState,
     user_id: &str,
     workspace_id: &str,
     wanted: &[String],
-) -> Result<(Vec<String>, Vec<String>), String> {
+) -> Result<(Vec<(String, String)>, Vec<String>), String> {
     let labels = state
         .repo
         .labels_for_user(user_id)
@@ -610,7 +629,7 @@ async fn labels_named(
             .iter()
             .find(|l| l.workspace_id == workspace_id && l.name.eq_ignore_ascii_case(name.trim()));
         match found {
-            Some(label) => ids.push(label.id.clone()),
+            Some(label) => ids.push((name.clone(), label.id.clone())),
             None => unknown.push(name.clone()),
         }
     }
