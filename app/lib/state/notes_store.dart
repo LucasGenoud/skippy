@@ -23,6 +23,7 @@ import 'note_links.dart';
 import 'notes_cache_doc.dart';
 import 'pending_operation.dart';
 import 'pending_operation_executor.dart';
+import 'snapshot_reuse.dart';
 import 'sparse_position.dart';
 import 'starter_notes.dart';
 import 'sync_issue.dart';
@@ -763,10 +764,30 @@ class NotesStore extends ChangeNotifier {
                 (n) => MapEntry(n.id, n.updatedAt.toUtc().toIso8601String()),
               ),
             );
-          _notes = notes..sort((a, b) => a.position.compareTo(b.position));
-          _labels = labels;
-          _stages = stages;
-          _workspaces = workspaces;
+          _notes = keepUnchanged(
+            notes..sort((a, b) => a.position.compareTo(b.position)),
+            _notes,
+            idOf: (n) => n.id,
+            wireOf: (n) => [n.toJson(), n.summarizingLinks],
+          );
+          _labels = keepUnchanged(
+            labels,
+            _labels,
+            idOf: (l) => l.id,
+            wireOf: (l) => l.toJson(),
+          );
+          _stages = keepUnchanged(
+            stages,
+            _stages,
+            idOf: (s) => s.id,
+            wireOf: (s) => s.toJson(),
+          );
+          _workspaces = keepUnchanged(
+            workspaces,
+            _workspaces,
+            idOf: (w) => w.id,
+            wireOf: (w) => w.toJson(),
+          );
           _reconcileActiveWorkspace();
           _checklistHistory = history;
           _reloadPending = false;

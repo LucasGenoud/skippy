@@ -99,4 +99,56 @@ void main() {
       findsOneWidget,
     );
   });
+
+  // The editor listens only to the notes it shows, so these pin that a
+  // linked note's rename still reaches it.
+  testWidgets('a linked note renamed elsewhere retitles its link', (
+    tester,
+  ) async {
+    api.notes[_source] = serverNote(
+      _source,
+      title: 'Plan',
+      content: 'see [[$_target|Groceries]]',
+    );
+    api.notes[_target] = serverNote(_target, title: 'Groceries');
+    await store.load();
+    await tester.pumpWidget(
+      harness(store, const EditorScreen(noteId: _source)),
+    );
+    await tester.pumpAndSettle();
+
+    api.notes[_target] = api.notes[_target]!.copyWith(title: 'Shopping');
+    await store.refresh();
+    await tester.pumpAndSettle();
+
+    final chip = find.byKey(const ValueKey('Links-$_target'));
+    expect(
+      find.descendant(of: chip, matching: find.text('Shopping')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a backlink renamed elsewhere is retitled', (tester) async {
+    api.notes[_source] = serverNote(
+      _source,
+      title: 'Plan',
+      content: 'see [[$_target|Groceries]]',
+    );
+    api.notes[_target] = serverNote(_target, title: 'Groceries');
+    await store.load();
+    await tester.pumpWidget(
+      harness(store, const EditorScreen(noteId: _target)),
+    );
+    await tester.pumpAndSettle();
+
+    api.notes[_source] = api.notes[_source]!.copyWith(title: 'Big plan');
+    await store.refresh();
+    await tester.pumpAndSettle();
+
+    final chip = find.byKey(const ValueKey('Linked from-$_source'));
+    expect(
+      find.descendant(of: chip, matching: find.text('Big plan')),
+      findsOneWidget,
+    );
+  });
 }

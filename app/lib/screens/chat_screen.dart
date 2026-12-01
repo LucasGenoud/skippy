@@ -394,7 +394,15 @@ class _Bubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final store = context.watch<NotesStore>();
+    // Only the cited notes' text reaches a chip label; watching the whole
+    // store re-rendered every bubble's markdown on each note edit.
+    context.select<NotesStore, List<String?>>(
+      (s) => [
+        for (final source in [...turn.sources, ?turn.created?.note])
+          s.noteById(source.id)?.content,
+      ],
+    );
+    final store = context.read<NotesStore>();
     final isUser = turn.role == 'user';
 
     // Failed before any text arrived: the error IS the bubble. Otherwise the

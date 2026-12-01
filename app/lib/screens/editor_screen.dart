@@ -918,8 +918,25 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Watch so external changes (labels, collaborator edits) rebuild.
-    context.watch<NotesStore>();
+    // select, not watch: sync status, queue progress and edits to unrelated
+    // notes change nothing drawn here, and a rebuild costs the whole note
+    // body. Linked notes count only through their titles and backlinks.
+    context.select<NotesStore, List<Object?>>((s) {
+      final note = _noteId == null ? null : s.noteById(_noteId!);
+      return [
+        note,
+        s.workspaces,
+        if (note != null) ...[
+          for (final link in findNoteLinks(note.content))
+            s.linkTitleFor(link.noteId),
+          s.backlinks(note.id),
+          for (final id in note.labelIds) s.labelById(id),
+          s.stagesForNote(note),
+          s.isRewritingNote(note.id),
+          s.canAutoDiscard(note.id),
+        ],
+      ];
+    });
     final settings = context.watch<SettingsStore>();
     final note = _note;
 

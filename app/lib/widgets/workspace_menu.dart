@@ -24,8 +24,12 @@ class WorkspaceMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = context.watch<NotesStore>();
-    final active = store.activeWorkspace;
+    // select, not watch: the sidebar keeps this mounted, and only the open
+    // workspace shows; the menu items are built when it opens.
+    final active = context.select<NotesStore, Workspace?>(
+      (s) => s.activeWorkspace,
+    );
+    final store = context.read<NotesStore>();
     final scheme = Theme.of(context).colorScheme;
     // Before the first load resolves a workspace there is nothing to switch
     // between; the header stays put rather than flashing a placeholder name.
