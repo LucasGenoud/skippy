@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
+import { useT } from "@/lib/i18n";
 import { semanticSearchAvailable, useSession, useSettings, useUi, useUiController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { querySegments } from "./search-rules";
@@ -32,6 +33,7 @@ export function SearchField({
   /** The phone bar's controls while not searching (chat, avatar). */
   idleControls?: React.ReactNode;
 }) {
+  const t = useT();
   const ui = useUiController();
   const session = useSession();
   const dialogs = useShellDialogs();
@@ -78,7 +80,7 @@ export function SearchField({
           <motion.span key="clear" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
             <IconButton
               size="sm"
-              label="Clear search"
+              label={t.clearSearch}
               icon={<X />}
               onClick={() => {
                 ui.clearQuery();
@@ -88,7 +90,7 @@ export function SearchField({
           </motion.span>
         ) : null}
       </AnimatePresence>
-      <IconButton size="sm" label="Search filters" icon={<SlidersHorizontal />} onClick={() => dialogs.open({ type: "filters" })} />
+      <IconButton size="sm" label={t.searchFilters} icon={<SlidersHorizontal />} onClick={() => dialogs.open({ type: "filters" })} />
       {semantic ? (
         <span className="inline-grid">
           <AnimatePresence initial={false}>
@@ -96,20 +98,20 @@ export function SearchField({
               <motion.span
                 key="busy"
                 role="status"
-                aria-label="Ranking by meaning"
+                aria-label={t.searchByMeaning}
                 className="inline-flex size-8 items-center justify-center [grid-area:1/1]"
                 initial={{ opacity: 0, scale: 0.6 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.6 }}
                 transition={fade}
               >
-                <LoaderCircle className="size-4 animate-spin text-primary" />
+                <LoaderCircle className="size-4 animate-spin-pulse text-primary" />
               </motion.span>
             ) : (
               <motion.span key="toggle" className="[grid-area:1/1]" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
                 <IconButton
                   size="sm"
-                  label={ranking ? "Semantic search on, results ranked by meaning" : "Search by meaning"}
+                  label={ranking ? t.semanticOn : t.searchByMeaning}
                   active={ranking}
                   icon={<Sparkles className={ranking ? "text-primary" : undefined} />}
                   onClick={() => session.toggleSemanticRanking()}
@@ -170,11 +172,11 @@ export function SearchField({
           ref={input}
           type="search"
           role="searchbox"
-          aria-label="Search notes"
+          aria-label={t.searchYourNotes}
           enterKeyHint="search"
           autoComplete="off"
           spellCheck={false}
-          placeholder={variant === "wide" ? "Search" : "Search your notes"}
+          placeholder={variant === "wide" ? t.settingsSearch : t.searchYourNotes}
           value={query}
           onChange={(e) => ui.setQuery(e.target.value)}
           onScroll={syncScroll}

@@ -1,32 +1,26 @@
+import { L10n, calendarNames, type Messages } from "@/lib/i18n";
 import { dayOf, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
-import type { AppDateFormat } from "@/lib/store";
 
-// Wording and calendar arithmetic of the Reminders view, kept pure so the
-// rules are testable without rendering (`reminders_view.dart`,
-// `reminder_calendar.dart`).
+// Wording of the Reminders view, kept pure so the rules are testable without
+// rendering (`reminders_view.dart`). The month grid is the shared
+// `MonthCalendar`.
 
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 86_400_000;
-/** A month is always drawn as six weeks, so paging never changes its height. */
-export const WEEKS_SHOWN = 6;
-
-export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-export const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
-export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
 
 /** "2 later today · 5 upcoming", or "Nothing coming up". */
-export function remindersSummary(scheduled: readonly ReminderOccurrence[], now: Date): string {
+export function remindersSummary(scheduled: readonly ReminderOccurrence[], now: Date, t: Messages = L10n.current): string {
   const today = dayOf(now).getTime();
   const upcoming = scheduled.filter((r) => r.at.getTime() > now.getTime());
   const laterToday = upcoming.filter((r) => dayOf(r.at).getTime() === today).length;
   const parts: string[] = [];
   if (laterToday > 0) {
-    parts.push(`${laterToday} later today`);
+    parts.push(t.laterToday(laterToday));
   }
   if (upcoming.length > 0) {
-    parts.push(`${upcoming.length} upcoming`);
+    parts.push(t.upcomingCount(upcoming.length));
   }
-  return parts.length === 0 ? "Nothing coming up" : parts.join(" · ");
+  return parts.length === 0 ? t.nothingComingUp : parts.join(" · ");
 }
 
 /** Whole calendar days from [from] to [to], so a daylight-saving night still counts as one. */
@@ -43,21 +37,26 @@ export interface DayHeading {
   readonly isToday: boolean;
 }
 
+/** The weekday's full name; the catalogue lists them Monday first, Date.getDay() starts on Sunday. */
+function weekdayName(day: Date, t: Messages): string {
+  return calendarNames(t).weekdays[(day.getDay() + DAYS_PER_WEEK - 1) % DAYS_PER_WEEK] ?? "";
+}
+
 /**
  * A day group's title line: "Today  Wednesday, 7 Oct", "Friday  9 Oct",
  * "14 Nov  Saturday". [formatDate] renders the date in the user's format.
  */
-export function dayHeading(day: Date, now: Date, formatDate: (day: Date, withYear: boolean) => string): DayHeading {
+export function dayHeading(day: Date, now: Date, formatDate: (day: Date, withYear: boolean) => string, t: Messages = L10n.current): DayHeading {
   const date = formatDate(day, day.getFullYear() !== now.getFullYear());
-  const weekday = WEEKDAY_NAMES[day.getDay()] ?? "";
+  const weekday = weekdayName(day, t);
   const offset = daysBetween(now, day);
   let relative: string | null = null;
   if (offset === -1) {
-    relative = "Yesterday";
+    relative = t.yesterday;
   } else if (offset === 0) {
-    relative = "Today";
+    relative = t.today;
   } else if (offset === 1) {
-    relative = "Tomorrow";
+    relative = t.tomorrow;
   } else if (offset > 1 && offset < DAYS_PER_WEEK) {
     relative = weekday;
   }
@@ -67,33 +66,7 @@ export function dayHeading(day: Date, now: Date, formatDate: (day: Date, withYea
   return { title: relative, subtitle: relative === weekday ? date : `${weekday}, ${date}`, isToday: offset === 0 };
 }
 
-/** Countries that write the month first also start the week on Sunday. */
-export function weekStartsOn(format: AppDateFormat): 0 | 1 {
-  return format === "monthFirst" || format === "numericUS" ? 0 : 1;
-}
-
-export const monthOf = (t: Date): Date => new Date(t.getFullYear(), t.getMonth(), 1);
-export const addMonths = (month: Date, n: number): Date => new Date(month.getFullYear(), month.getMonth() + n, 1);
-export const sameMonth = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
-
-/** The first and one-past-last day a month grid draws: the tail of the month before through the head of the next. */
-export function monthGridRange(month: Date, weekStart: 0 | 1): { start: Date; end: Date } {
-  const first = monthOf(month);
-  const lead = (first.getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
-  const start = new Date(first.getFullYear(), first.getMonth(), 1 - lead);
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WEEKS_SHOWN * DAYS_PER_WEEK);
-  return { start, end };
-}
-
-/** "no reminders", "1 reminder", "3 reminders". */
-export function reminderCountLabel(count: number): string {
-  if (count === 0) {
-    return "no reminders";
-  }
-  return count === 1 ? "1 reminder" : `${count} reminders`;
-}
-
-/** "Cleared 1 past reminder" / "Cleared 3 past reminders". */
-export function clearedLabel(count: number): string {
-  return count === 1 ? "Cleared 1 past reminder" : `Cleared ${count} past reminders`;
+/** Which of the agenda's empty states applies (`_agenda`): no places on the web. */
+export function emptyAgendaMessage(searching: boolean, t: Messages = L10n.current): string {
+  return searching ? t.noMatchingReminders : t.emptyReminders;
 }

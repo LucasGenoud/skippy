@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
+import { L10n, useT, type Messages } from "@/lib/i18n";
 import type { Stage } from "@/lib/models/note";
 import { boardExitsFor, listIdentityEqual, useActiveCollection, useNotesController, useSettings, useSettingsController, useStages } from "@/lib/store";
 import { ACCENT_PRESETS } from "@/lib/theme/accent";
@@ -32,16 +33,16 @@ const STAGGER_S = 0.03;
 const STAGGER_MAX_S = 0.15;
 
 /** Why a column name is refused, or null when it is fine (`_validate`). */
-export function stageNameError(name: string, stages: readonly Stage[], editingId: string | null): string | null {
+export function stageNameError(name: string, stages: readonly Stage[], editingId: string | null, t: Messages = L10n.current): string | null {
   const trimmed = name.trim();
   if (trimmed === "") {
-    return "Name a column";
+    return t.nameAColumn;
   }
   const lower = trimmed.toLowerCase();
   // The server enforces this too; catching it here keeps the optimistic
   // create from being refused later.
   const clash = stages.some((s) => s.id !== editingId && s.name.toLowerCase() === lower);
-  return clash ? "That column already exists" : null;
+  return clash ? t.columnExists : null;
 }
 
 /** The dot that stands for a column in lists: a stage's whole identity. */
@@ -69,6 +70,7 @@ export function StageEditorDialog({ stageId, open, onOpenChange }: { stageId: st
 }
 
 function StageForm({ stageId, onDone }: { stageId: string | null; onDone(): void }) {
+  const t = useT();
   const notes = useNotesController();
   const stages = useStages();
   const [initial] = useState(() => (stageId === null ? null : notes.stageById(stageId)));
@@ -78,7 +80,7 @@ function StageForm({ stageId, onDone }: { stageId: string | null; onDone(): void
   const isNew = stageId === null;
 
   const save = (): void => {
-    const problem = stageNameError(name, stages, stageId);
+    const problem = stageNameError(name, stages, stageId, t);
     if (problem !== null) {
       setError(problem);
       return;
@@ -100,11 +102,11 @@ function StageForm({ stageId, onDone }: { stageId: string | null; onDone(): void
       }}
     >
       <DialogHeader>
-        <DialogTitle>{isNew ? "Add column" : "Edit column"}</DialogTitle>
-        <DialogDescription className="sr-only">Name the column and pick its colour.</DialogDescription>
+        <DialogTitle>{isNew ? t.addColumn : t.editColumn}</DialogTitle>
+        <DialogDescription className="sr-only">{t.paletteName}</DialogDescription>
       </DialogHeader>
       <div className="grid gap-1.5">
-        <Label htmlFor="stage-name">Name</Label>
+        <Label htmlFor="stage-name">{t.paletteName}</Label>
         <Input
           id="stage-name"
           autoFocus
@@ -119,9 +121,9 @@ function StageForm({ stageId, onDone }: { stageId: string | null; onDone(): void
         <Reveal>{error ? <p className="text-xs text-error">{error}</p> : null}</Reveal>
       </div>
       <div className="grid gap-2">
-        <SectionLabel>Colour</SectionLabel>
-        <div role="radiogroup" aria-label="Colour" className="flex flex-wrap gap-2">
-          <Swatch label="No colour" size="sm" selected={color === null} onSelect={() => setColor(null)}>
+        <SectionLabel>{t.color}</SectionLabel>
+        <div role="radiogroup" aria-label={t.color} className="flex flex-wrap gap-2">
+          <Swatch label={t.themeDefault} size="sm" selected={color === null} onSelect={() => setColor(null)}>
             <Ban className="size-4 text-on-surface-variant" />
           </Swatch>
           {ACCENT_PRESETS.map((preset) => {
@@ -137,9 +139,9 @@ function StageForm({ stageId, onDone }: { stageId: string | null; onDone(): void
       </div>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
+          {t.cancel}
         </Button>
-        <Button type="submit">{isNew ? "Add" : "Save"}</Button>
+        <Button type="submit">{isNew ? t.add : t.save}</Button>
       </DialogFooter>
     </form>
   );
@@ -155,17 +157,18 @@ const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 
 /** The board's column manager (`EditStagesDialog`). */
 export function EditStagesDialog({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit columns</DialogTitle>
-          <DialogDescription className="sr-only">Add, rename, reorder or remove the board&apos;s columns.</DialogDescription>
+          <DialogTitle>{t.editColumns}</DialogTitle>
+          <DialogDescription className="sr-only">{t.editColumns}</DialogDescription>
         </DialogHeader>
         <StageManager />
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Done
+            {t.done}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -176,6 +179,7 @@ export function EditStagesDialog({ open, onOpenChange }: { open: boolean; onOpen
 type EditorTarget = { stageId: string | null } | null;
 
 function StageManager() {
+  const t = useT();
   const notes = useNotesController();
   const settings = useSettingsController();
   const stages = useStages();
@@ -213,7 +217,7 @@ function StageManager() {
         className="flex h-10 items-center gap-3 rounded-md px-2 text-left text-sm text-on-surface transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Plus className="size-4 text-on-surface-variant" />
-        Add column
+        {t.addColumn}
       </button>
       <Separator className="my-1" />
       <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[verticalOnly]} onDragEnd={onDragEnd}>
@@ -227,19 +231,18 @@ function StageManager() {
           </ul>
         </SortableContext>
       </DndContext>
-      {stages.length === 0 ? <p className="px-2 py-2 text-xs text-on-surface-variant">No columns yet. Notes you have not placed sit in Unassigned.</p> : null}
       <Separator className="my-1" />
       {(
         [
-          { id: "archive", label: "Archive", icon: Archive },
-          { id: "trash", label: "Trash", icon: Trash2 },
+          { id: "archive", label: t.archive, icon: Archive },
+          { id: "trash", label: t.trash, icon: Trash2 },
         ] as const
       ).map(({ id, label, icon: Icon }) => (
         <label key={id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed">
           <Icon className="size-4 text-on-surface-variant" />
           <span className="grid flex-1">
             <span className="text-sm text-on-surface">{label}</span>
-            <span className="text-xs text-on-surface-variant">Show as a board drop column</span>
+            <span className="text-xs text-on-surface-variant">{t.showAsDropColumn}</span>
           </span>
           <Switch
             checked={exits.includes(id)}
@@ -258,6 +261,7 @@ function StageManager() {
 }
 
 function StageRow({ stage, index, onEdit, onDelete }: { stage: Stage; index: number; onEdit(): void; onDelete(): void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: stage.id,
@@ -285,7 +289,7 @@ function StageRow({ stage, index, onEdit, onDelete }: { stage: Stage; index: num
         <button
           type="button"
           ref={setActivatorNodeRef}
-          aria-label={`Reorder ${stage.name}`}
+          aria-label={t.dragToReorder}
           className="flex size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-on-surface-variant outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
           {...attributes}
           {...listeners}
@@ -296,7 +300,7 @@ function StageRow({ stage, index, onEdit, onDelete }: { stage: Stage; index: num
           <StageDot color={stage.color} />
           <span className="truncate">{stage.name}</span>
         </button>
-        <IconButton label="Delete column" size="sm" icon={<Trash2 />} onClick={onDelete} />
+        <IconButton label={t.deleteColumn} size="sm" icon={<Trash2 />} onClick={onDelete} />
       </div>
     </motion.li>
   );

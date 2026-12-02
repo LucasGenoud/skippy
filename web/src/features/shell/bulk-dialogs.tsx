@@ -1,9 +1,10 @@
 "use client";
 
-import { Check, Folder, TriangleAlert, Users } from "lucide-react";
+import { Check, Folder, TriangleAlert } from "lucide-react";
 import { cn } from "cn";
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { showAppSnack } from "@/components/common/snack";
+import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
 import { isWorkspaceShared, type NoteCollection } from "@/lib/models/workspace";
 import { noteAvailability } from "@/lib/state/note-availability";
@@ -11,6 +12,7 @@ import { useNotesController, useNotesSelector, useSettings, useWorkspace, useWor
 import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
+import { collectionLayoutName } from "./collections-dialog";
 import { GlyphBadge } from "./form-bits";
 import { useBrightness } from "./responsive";
 import { commonValue, labelsDroppedByMove } from "./selection-rules";
@@ -31,10 +33,9 @@ function useNotes(ids: readonly string[]): Note[] {
   return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
 }
 
-const COLLECTION_LAYOUT_NAMES: Record<string, string> = { board: "Board", list: "List" };
-
 /** Colour and pattern for every selected note; the check sits where they all agree. */
 export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const palette = useSettings((s) => s.palette);
@@ -43,7 +44,7 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
   const pattern = commonValue<NotePatternId>(selected.map((n) => n.pattern as NotePatternId), "none" as NotePatternId);
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={selected.length === 1 ? "Background" : `Background of ${selected.length} notes`}>
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.noteBackground}>
       <div className="py-1">
         <BackgroundPicker
           color={color}
@@ -59,8 +60,9 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
 }
 
 function CollectionChoices({ collections, selectedId, onPick }: { collections: readonly NoteCollection[]; selectedId: string | null; onPick(id: string): void }) {
+  const t = useT();
   if (collections.length === 0) {
-    return <p className="py-6 text-center text-sm text-on-surface-variant">Create a collection in this workspace first.</p>;
+    return <p className="py-6 text-center text-sm text-on-surface-variant">{t.createCollectionFirst}</p>;
   }
   return (
     <div role="listbox" className="flex flex-col gap-0.5 pb-1">
@@ -71,7 +73,7 @@ function CollectionChoices({ collections, selectedId, onPick }: { collections: r
           onPick={() => onPick(c.id)}
           leading={<GlyphBadge icon={c.icon} color={c.color} fallback={c.icon === null ? Folder : labelIconFor(c.icon)} />}
           title={c.name}
-          subtitle={COLLECTION_LAYOUT_NAMES[c.layout] ?? "Masonry"}
+          subtitle={collectionLayoutName(c.layout, t)}
         />
       ))}
     </div>
@@ -106,6 +108,7 @@ function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boo
 
 /** File the selection in another collection of its workspace; labels stay, the column clears. */
 export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspace = useWorkspace(notes.activeWorkspaceId);
@@ -122,7 +125,7 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
   };
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Move to collection">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToCollection}>
       <CollectionChoices collections={collections} selectedId={current} onPick={pick} />
     </AdaptiveSurface>
   );
@@ -130,6 +133,7 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
 
 /** Restore notes whose collection is gone into one the user picks (`CollectionPicker.restore`). */
 export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId }: SurfaceProps & { noteIds: readonly string[]; workspaceId: string }) {
+  const t = useT();
   const notes = useNotesController();
   const workspace = useWorkspace(workspaceId);
   const pick = (collectionId: string): void => {
@@ -139,7 +143,7 @@ export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId 
     onOpenChange(false);
   };
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Choose a collection" description="The collection these notes were in no longer exists.">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.chooseCollection}>
       <CollectionChoices collections={workspace?.collections ?? []} selectedId={null} onPick={pick} />
     </AdaptiveSurface>
   );
@@ -150,6 +154,7 @@ export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId 
  * and labels that do not exist there are dropped, which the user is told.
  */
 export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspaces = useWorkspaces();
@@ -157,13 +162,12 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
 
   const pick = (workspaceId: string): void => {
     let dropped = 0;
-    let refused = 0;
     for (const note of selected) {
       if (note.workspaceId === workspaceId) {
         continue;
       }
+      // Only a note's owner may move it; the others stay where they are.
       if (!noteAvailability(notes, note).canMoveToWorkspace) {
-        refused++;
         continue;
       }
       dropped += labelsDroppedByMove(note, workspaceId, (id) => notes.labelById(id));
@@ -171,14 +175,12 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
     }
     onOpenChange(false);
     if (dropped > 0) {
-      showAppSnack(`${dropped} ${dropped === 1 ? "label was" : "labels were"} removed when moving`, { icon: TriangleAlert, kind: "warning" });
-    } else if (refused > 0) {
-      showAppSnack("Only the owner can move a note to another workspace", { icon: TriangleAlert, kind: "warning" });
+      showAppSnack(t.labelsDroppedOnMove(dropped), { icon: TriangleAlert, kind: "warning" });
     }
   };
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Move to workspace">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToWorkspace}>
       <div role="listbox" className="flex flex-col gap-0.5 pb-1">
         {workspaces.map((w) => (
           <PickRow
@@ -191,16 +193,10 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
               </span>
             }
             title={w.name}
-            subtitle={isWorkspaceShared(w) ? `${w.members.length + 1} people` : undefined}
+            subtitle={isWorkspaceShared(w) ? t.peopleCount(w.members.length + 1) : undefined}
           />
         ))}
       </div>
-      {workspaces.some(isWorkspaceShared) ? (
-        <p className="flex items-center gap-1.5 pb-1 text-xs text-on-surface-variant">
-          <Users aria-hidden className="size-3.5" />
-          Everyone in the destination workspace will see the moved notes.
-        </p>
-      ) : null}
     </AdaptiveSurface>
   );
 }

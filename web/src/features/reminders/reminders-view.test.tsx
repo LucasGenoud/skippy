@@ -72,6 +72,20 @@ describe("RemindersView", () => {
     expect(session.notes.noteById("b")?.reminderAt).toBeNull();
   });
 
+  it("marks days on the shared month calendar and lists a picked day", async () => {
+    api.seedNote({ id: "next", title: "Dentist", reminderAt: new Date(2026, 10, 13, 9, 0) });
+    await renderView();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Calendar" }));
+
+    // Today starts picked; the day with a reminder reads out its count.
+    expect(await screen.findByText("No reminders on this day")).toBeTruthy();
+    const marked = screen.getAllByRole("button", { name: /, 1 reminder$/ });
+    expect(marked).toHaveLength(1);
+    fireEvent.click(marked[0]!);
+    expect(await screen.findByRole("heading", { name: "Tomorrow" })).toBeTruthy();
+    expect(screen.getByText("Dentist")).toBeTruthy();
+  });
+
   it("ticks off a checklist row's reminder from its row", async () => {
     api.seedNote({
       id: "list",

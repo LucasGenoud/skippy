@@ -5,6 +5,7 @@ import { ArrowUpDown, CircleAlert, CloudCheck, CloudOff, LogOut, Monitor, Moon, 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { MenuLabel } from "@/components/common/menu-label";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useT, type Messages } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { SORT_MODES, type SortMode } from "@/lib/state/note-collection";
 import {
@@ -26,6 +28,7 @@ import {
   useActiveSort,
   useAuth,
   useAuthController,
+  useAvatarUrl,
   useLabel,
   useNotesSelector,
   useSession,
@@ -39,22 +42,29 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { isWorkspaceOwnedBy } from "@/lib/models/workspace";
 import type { PublicLinkTarget } from "@/features/editor/public-link-dialog";
 import { useShellDialogs } from "./shell-dialogs";
-import { syncMenuLabel } from "./sync-rules";
+import { accountLabel, syncMenuLabel } from "./sync-rules";
 import { viewLink } from "./view-rules";
 
 const ViewLinkDialog = lazy(() => import("@/features/editor/public-link-dialog").then((m) => ({ default: m.ViewLinkDialog })));
 
-const SORT_LABELS: Record<SortMode, string> = {
-  custom: "Custom order",
-  edited: "Recently edited",
-  newest: "Recently added",
-  oldest: "Oldest first",
-};
+/** A sort mode's name (`_sortModes`). */
+export function sortLabel(mode: SortMode, t: Messages): string {
+  switch (mode) {
+    case "custom":
+      return t.sortCustom;
+    case "edited":
+      return t.sortEdited;
+    case "newest":
+      return t.sortNewest;
+    case "oldest":
+      return t.sortOldest;
+  }
+}
 
-const THEME: Record<ThemeMode, { icon: LucideIcon; label: string }> = {
-  system: { icon: Monitor, label: "Auto" },
-  light: { icon: Sun, label: "Light" },
-  dark: { icon: Moon, label: "Dark" },
+const THEME: Record<ThemeMode, { icon: LucideIcon; label: (t: Messages) => string }> = {
+  system: { icon: Monitor, label: (t) => t.settingsThemeAuto },
+  light: { icon: Sun, label: (t) => t.settingsThemeLight },
+  dark: { icon: Moon, label: (t) => t.settingsThemeDark },
 };
 
 /** Sorting and the grid/list switch apply to a collection's own grid only. */
@@ -68,6 +78,7 @@ function useGridControls(): { collectionId: string | null; layout: string; grid:
 
 /** Sort override for the open collection; anything but custom order stops drag reordering. */
 export function SortMenu() {
+  const t = useT();
   const ui = useUiController();
   const sort = useActiveSort();
   const { collectionId } = useGridControls();
@@ -81,7 +92,7 @@ export function SortMenu() {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              aria-label="Sort by"
+              aria-label={t.sortBy}
               className={cn(
                 "inline-flex size-9 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-hover",
                 sort !== "custom" && "text-primary",
@@ -91,10 +102,10 @@ export function SortMenu() {
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>Sort by: {SORT_LABELS[sort]}</TooltipContent>
+        <TooltipContent>{t.sortBy}: {sortLabel(sort, t)}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+        <DropdownMenuLabel>{t.sortBy}</DropdownMenuLabel>
         <SortItems collectionId={collectionId} sort={sort} onPick={(mode) => ui.setSortOverride(collectionId, mode)} />
       </DropdownMenuContent>
     </DropdownMenu>
@@ -102,38 +113,16 @@ export function SortMenu() {
 }
 
 function SortItems({ sort, onPick }: { collectionId: string; sort: SortMode; onPick(mode: SortMode): void }) {
+  const t = useT();
   return (
     <DropdownMenuRadioGroup value={sort} onValueChange={(v) => onPick(v as SortMode)}>
       {SORT_MODES.map((mode) => (
         <DropdownMenuRadioItem key={mode} value={mode}>
-          {SORT_LABELS[mode]}
+          {sortLabel(mode, t)}
         </DropdownMenuRadioItem>
       ))}
     </DropdownMenuRadioGroup>
   );
-}
-
-/** The next layout the switch moves to, and whether that matches the shared one. */
-export function nextGridLayout(current: string): "masonry" | "list" {
-  return current === "list" ? "masonry" : "list";
-}
-
-/**
- * Flip this device between grid and list for the open collection. The shared
- * layout (and the board) stays in collection settings; returning to it clears
- * the local override.
- */
-export function useToggleGridLayout(): (() => void) | null {
-  const ui = useUiController();
-  const collection = useActiveCollection();
-  const { layout, grid } = useGridControls();
-  if (!grid || collection === null) {
-    return null;
-  }
-  return () => {
-    const next = nextGridLayout(layout);
-    ui.setLayoutOverride(collection.id, next === collection.layout ? null : next);
-  };
 }
 
 /** The link "Share this view" would publish for the open view, or null when it is private. */
@@ -167,6 +156,7 @@ function useShareView(): { share: (() => void) | null; dialog: ReactNode } {
 
 /** "Share this view" (`HomeTopBar`): publishes the open collection, board or label. */
 export function ShareViewButton() {
+  const t = useT();
   const { share, dialog } = useShareView();
   const reduced = useReducedMotion();
   return (
@@ -181,7 +171,7 @@ export function ShareViewButton() {
               exit={{ opacity: 0, scale: 0.6 }}
               transition={transitionFor(TRANSITION.fast, reduced)}
             >
-              <IconButton label="Share this view" icon={<Share />} onClick={share} />
+              <IconButton label={t.shareThisView} icon={<Share />} onClick={share} />
             </motion.span>
           ) : null}
         </AnimatePresence>
@@ -192,13 +182,14 @@ export function ShareViewButton() {
 
 /** Shows the current theme; a tap cycles to the next (matches Settings, Appearance). */
 export function ThemeToggle() {
+  const t = useT();
   const mode = useSettings((s) => s.themeMode);
   const settings = useSettingsController();
   const reduced = useReducedMotion();
   const { icon: Icon, label } = THEME[mode];
   return (
     <IconButton
-      label={`Theme: ${label}, click to change`}
+      label={t.themeTapToChange(label(t))}
       onClick={() => settings.cycleThemeMode()}
       icon={
         <span className="inline-grid">
@@ -226,6 +217,7 @@ export function ThemeToggle() {
  * has no room for (`_UserAvatarMenu`).
  */
 export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
+  const t = useT();
   const auth = useAuthController();
   const user = useAuth((s) => s.user);
   const activeUrl = useAuth((s) => s.activeUrl);
@@ -240,9 +232,10 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
   const pending = useNotesSelector((s) => s.pendingChanges);
   const issues = useNotesSelector((s) => s.syncIssues.length);
   const cacheFailure = useNotesSelector((s) => s.cacheFailure !== null);
+  const avatar = useAvatarUrl(user?.id, user?.avatar);
   const name = user?.name ?? "";
-  const initial = name.trim() === "" ? "?" : Array.from(name.trim())[0]!.toUpperCase();
-  const syncLabel = syncMenuLabel({ status, pending, issues, cacheFailure });
+  const facts = { status, pending, issues, cacheFailure };
+  const syncLabel = syncMenuLabel(facts, t);
   const trouble = issues > 0 || cacheFailure;
   const theme = THEME[mode];
 
@@ -250,15 +243,15 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
     <>
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`${name === "" ? "Account" : name}, ${syncLabel}`}
+        aria-label={accountLabel(name, facts, t)}
         className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <span className="inline-flex size-8 items-center justify-center rounded-full bg-primary-container text-sm font-semibold text-on-primary-container">{initial}</span>
+        <UserAvatar name={name} src={avatar} size={32} tone="accent" className="font-semibold" />
         <SyncBadge status={status} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <div className="flex items-center gap-3 px-2.5 py-2">
-          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-base font-semibold text-on-primary-container">{initial}</span>
+          <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-semibold text-on-surface">{name}</span>
             <span className="truncate text-2xs text-on-surface-variant">{user?.email ?? activeUrl}</span>
@@ -267,28 +260,28 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => dialogs.open({ type: "sync" })}>
           {trouble ? <CircleAlert className="text-error!" /> : status === "offline" ? <CloudOff /> : <CloudCheck />}
-          <MenuLabel label={syncLabel} hint={!trouble && pending > 0 ? `${pending} queued` : undefined} />
+          <MenuLabel label={syncLabel} hint={!trouble && pending > 0 ? t.pendingChanges(pending) : undefined} />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate({ name: "settings", page: null })}>
           <Settings />
-          <MenuLabel label="Settings" hint="Account, theme, AI" />
+          <MenuLabel label={t.settings} hint={t.settingsMenuHint} />
         </DropdownMenuItem>
         {variant === "compact" ? (
           <>
             {share ? (
               <DropdownMenuItem onSelect={share}>
                 <Share />
-                <MenuLabel label="Share this view" hint="As a public link" />
+                <MenuLabel label={t.shareThisView} hint={t.asPublicLink} />
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onSelect={() => settings.cycleThemeMode()}>
               <theme.icon />
-              <MenuLabel label={`Theme: ${theme.label}`} />
+              <MenuLabel label={t.themeIs(theme.label(t))} />
             </DropdownMenuItem>
             {collectionId !== null ? (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+                <DropdownMenuLabel>{t.sortBy}</DropdownMenuLabel>
                 <SortItems collectionId={collectionId} sort={sort} onPick={(m) => ui.setSortOverride(collectionId, m)} />
               </>
             ) : null}
@@ -297,7 +290,7 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => auth.signOut()}>
           <LogOut />
-          Sign out
+          {t.signOut}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -313,7 +306,7 @@ function SyncBadge({ status }: { status: string }) {
   const tone = status === "offline" || status === "failed" ? "text-error" : spinning ? "text-primary" : "text-on-surface-variant";
   return (
     <span aria-hidden className="absolute -right-0.5 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-xs bg-surface">
-      <Icon className={cn("size-3 transition-colors duration-150 ease-standard", tone, spinning && "animate-spin")} strokeWidth={2.5} />
+      <Icon className={cn("size-3 transition-colors duration-150 ease-standard", tone, spinning && "animate-spin-pulse")} strokeWidth={2.5} />
     </span>
   );
 }

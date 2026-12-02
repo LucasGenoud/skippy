@@ -1,12 +1,13 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "cn";
 import { SyncPill } from "@/components/common/sync-pill";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useActiveCollection, useActiveLayout, useNotesSelector, useUi, useUiController } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { useActiveCollection, useActiveLayout, useNotesSelector, useUi, useUiController, useViewSelection } from "@/lib/store";
 import { FileDropOverlay, useFileIntake } from "./file-intake";
 import { HomeFabs } from "./home-fabs";
 import { useWide } from "./responsive";
@@ -17,6 +18,7 @@ import { pillState } from "./sync-rules";
 import { TopBar } from "./top-bar";
 import { useHomeShortcuts } from "./use-shortcuts";
 import { OfflineBanner, ViewEmptyState, ViewHeader } from "./view-chrome";
+import { showsQuickAdd } from "./view-rules";
 
 export { useShellScrollRoot } from "./shell-actions";
 export { openShortcutHelp, ShortcutHelpHost } from "./shortcut-help";
@@ -43,8 +45,38 @@ function useGridView(): boolean {
   return destination !== "reminders" && !(destination === "notes" && layout === "board");
 }
 
+/** A calendar collection's journal heads its own days, so the shell adds no header over it. */
+function useJournal(): boolean {
+  const selection = useViewSelection();
+  const layout = useActiveLayout();
+  return (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
+}
+
+/** [ref]'s width, kept current as it resizes. */
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) {
+      return;
+    }
+    setWidth(element.clientWidth);
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
+
 function ShellFrame({ children }: { children: ReactNode }) {
+  const t = useT();
   const wide = useWide();
+  const journal = useJournal();
+  const content = useRef<HTMLDivElement | null>(null);
+  const contentWidth = useWidth(content);
   const ui = useUiController();
   const sidebarOpen = useUi((s) => s.sidebarOpen);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -68,7 +100,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
         <div className="flex min-h-0 flex-1">
           {wide ? (
             <aside
-              aria-label="Sidebar"
+              aria-label={t.mainMenu}
               className="shrink-0 overflow-hidden border-r border-hairline bg-sidebar transition-[width] duration-240 ease-emphasized motion-reduce:transition-none"
               style={{ width: sidebarOpen ? SIDEBAR_OPEN_PX : SIDEBAR_RAIL_PX }}
             >
@@ -79,7 +111,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               </ScrollArea>
             </aside>
           ) : null}
-          <div className="relative min-w-0 flex-1">
+          <div ref={content} className="relative min-w-0 flex-1">
             <main
               ref={scrollRoot}
               data-shell-scroll
@@ -87,7 +119,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
             >
               <div className={cn("shrink-0", grid ? "px-4 lg:px-8" : "px-4")}>
                 <OfflineBanner />
-                {grid ? <ViewHeader /> : null}
+                {grid && !journal ? <ViewHeader /> : null}
               </div>
               {grid ? (
                 <>
@@ -100,14 +132,14 @@ function ShellFrame({ children }: { children: ReactNode }) {
                 <div className="min-h-0 flex-1">{children}</div>
               )}
             </main>
-            <CornerControls wide={wide} />
+            <CornerControls wide={wide} width={contentWidth} />
           </div>
         </div>
         {wide ? null : (
           <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
             <SheetContent side="left" showCloseButton={false} className="w-[288px] max-w-[85vw] gap-0 bg-sidebar p-0 pt-[env(safe-area-inset-top)]">
-              <SheetTitle className="sr-only">Main menu</SheetTitle>
-              <SheetDescription className="sr-only">Workspaces, collections, labels, smart views and the library</SheetDescription>
+              <SheetTitle className="sr-only">{t.mainMenu}</SheetTitle>
+              <SheetDescription className="sr-only">{t.collections}</SheetDescription>
               <ScrollArea className="h-full">
                 <SidebarContent compact={false} placement="drawer" onNavigate={() => setDrawerOpen(false)} />
               </ScrollArea>
@@ -120,8 +152,17 @@ function ShellFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The new-note button, and on a wide window the sync pill centred beside it. */
-function CornerControls({ wide }: { wide: boolean }) {
+/**
+ * The new-note button, and on a wide window the sync pill centred beside it.
+ * Beside the quick-add bar the button holds only the kinds the bar cannot
+ * start ([width] is the content area's).
+ */
+function CornerControls({ wide, width }: { wide: boolean; width: number }) {
+  const t = useT();
+  const selection = useViewSelection();
+  const layout = useActiveLayout();
+  const searching = useUi((s) => s.query.trim() !== "");
+  const menu = width > 0 && showsQuickAdd(selection, layout, searching, width) ? "editorKinds" : "everyKind";
   const collection = useActiveCollection();
   const status = useNotesSelector((s) => s.syncStatus);
   const pending = useNotesSelector((s) => s.pendingChanges);
@@ -135,15 +176,15 @@ function CornerControls({ wide }: { wide: boolean }) {
               type="button"
               onClick={() => dialogs.open({ type: "sync" })}
               className="pointer-events-auto mb-3.5 rounded-md outline-none transition-[filter] duration-150 ease-standard hover:brightness-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:brightness-110"
-              aria-label="Sync status details"
+              aria-label={t.syncStatus}
             >
               <SyncPill state={pillState(status)} count={pending} />
             </button>
           </TooltipTrigger>
-          <TooltipContent side="top">Sync details</TooltipContent>
+          <TooltipContent side="top">{t.syncStatus}</TooltipContent>
         </Tooltip>
       ) : null}
-      {collection !== null ? <HomeFabs /> : null}
+      {collection !== null ? <HomeFabs menu={menu} /> : null}
     </div>
   );
 }

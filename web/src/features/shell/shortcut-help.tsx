@@ -5,21 +5,23 @@ import { Kbd } from "@/components/common/kbd";
 import { SectionLabel } from "@/components/common/section-label";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/lib/i18n";
 import { usePlatformName } from "./responsive";
 import { modifierName, shortcutSections } from "./shortcuts";
 
 /** The keyboard shortcut reference, opened with "?" (`ShortcutHelpDialog`). */
 export function ShortcutHelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const mod = modifierName(usePlatformName());
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[360px]">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription className="sr-only">Keys for the notes screen, the editor and quick add</DialogDescription>
+          <DialogTitle>{t.settingsKeyboardShortcuts}</DialogTitle>
+          <DialogDescription className="sr-only">{t.settingsKeyboardShortcutsHint}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          {shortcutSections(mod).map((section) => (
+          {shortcutSections(mod, t).map((section) => (
             <section key={section.title} className="flex flex-col gap-1.5">
               <SectionLabel className="px-0">{section.title}</SectionLabel>
               <dl className="grid grid-cols-[8.5rem_1fr] items-center gap-x-3 gap-y-1.5">
@@ -28,7 +30,7 @@ export function ShortcutHelpDialog({ open, onOpenChange }: { open: boolean; onOp
                     <dt className="flex flex-wrap items-center gap-1">
                       {row.keys.map((key, i) => (
                         <Fragment key={key}>
-                          {i > 0 ? <span className="text-xs text-on-surface-variant">or</span> : null}
+                          {i > 0 ? <span className="text-xs text-on-surface-variant">{t.or}</span> : null}
                           <span className="inline-flex gap-0.5">
                             {key.split(" ").map((part) => (
                               <Kbd key={part}>{part}</Kbd>
@@ -46,7 +48,7 @@ export function ShortcutHelpDialog({ open, onOpenChange }: { open: boolean; onOp
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Close
+            {t.close}
           </Button>
         </DialogFooter>
       </DialogContent>

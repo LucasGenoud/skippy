@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useBrightness } from "@/features/board/use-viewport";
+import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { noteDisplayTitle } from "@/lib/state/display-title";
 import { REMINDER_SNOOZES, occurrenceKey, occurrenceTitle, snoozeAfter, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
@@ -93,13 +94,14 @@ function NoteBadge({ noteId }: { noteId: string }) {
 
 /** The box a checklist row's reminder is ticked off with; the tick lands before the row leaves. */
 function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
+  const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
   const [checked, setChecked] = useState(false);
   const enabled = !reminder.projected;
   return (
     <Checkbox
-      aria-label="Mark done"
+      aria-label={t.markDone}
       checked={checked}
       disabled={!enabled}
       className="relative z-[1] size-5"
@@ -116,6 +118,7 @@ function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
 }
 
 export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: { reminder: ReminderOccurrence; now: Date; timeStyle?: ReminderTimeStyle; draggable: boolean }) {
+  const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
   const [editing, setEditing] = useState(false);
@@ -173,7 +176,7 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
             <span className="flex flex-wrap gap-x-3 gap-y-0.5">
               {reminder.item ? <Meta icon={ListTodo}>{noteDisplayTitle(reminder.note)}</Meta> : null}
               {reminder.repeat ? <Meta icon={Repeat}>{REPEAT_LABELS[reminder.repeat]}</Meta> : null}
-              {reminder.note.archived ? <Meta icon={Archive}>Archived</Meta> : null}
+              {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
             </span>
           ) : null}
         </span>
@@ -188,6 +191,7 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
 }
 
 function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence; onEdit(): void; onRemove(): void }) {
+  const t = useT();
   const notes = useNotesController();
   // Snoozing a repeating reminder would move the whole series.
   const snoozes = reminder.projected || reminder.repeat !== null ? [] : REMINDER_SNOOZES;
@@ -195,7 +199,7 @@ function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconButton
-          label="Reminder options"
+          label={t.reminderOptions}
           size="sm"
           icon={<EllipsisVertical />}
           className="text-on-surface-variant opacity-0 transition-opacity duration-150 ease-standard group-hover/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
@@ -204,7 +208,7 @@ function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence
       <DropdownMenuContent align="end" className="min-w-52">
         <DropdownMenuItem onSelect={onEdit}>
           <CalendarClock />
-          <MenuLabel label="Edit reminder" />
+          <MenuLabel label={t.editReminder} />
         </DropdownMenuItem>
         {snoozes.map((snooze) => (
           <DropdownMenuItem key={snooze.id} onSelect={() => rescheduleReminder(notes, reminder, snoozeAfter(snooze.id, new Date()))}>
@@ -217,7 +221,7 @@ function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={onRemove}>
               <BellOff />
-              <MenuLabel label="Remove reminder" tone="destructive" />
+              <MenuLabel label={t.removeReminder} tone="destructive" />
             </DropdownMenuItem>
           </>
         )}
@@ -241,6 +245,7 @@ function useStoredValue(reminder: ReminderOccurrence): ReminderValue | null {
 }
 
 export function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const notes = useNotesController();
   const use24h = useSettings((s) => s.use24hTime);
   const value = useStoredValue(reminder);
@@ -261,7 +266,7 @@ export function EditReminderDialog({ reminder, open, onOpenChange }: { reminder:
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="truncate">{occurrenceTitle(reminder)}</DialogTitle>
-          <DialogDescription>{reminder.item ? "Reminder for this item" : "Reminder for this note"}</DialogDescription>
+          <DialogDescription>{t.editReminder}</DialogDescription>
         </DialogHeader>
         {open ? <ReminderPicker value={value} onChange={apply} use24h={use24h} /> : null}
       </DialogContent>

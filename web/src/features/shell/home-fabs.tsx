@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { FileText, ListChecks, Mic, PenLine, Plus, type LucideIcon } from "lucide-react";
+import { Brush, FileText, ListChecks, Mic, PenLine, Plus, Target, type LucideIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
-import { composeLabelIdsOf, useUiController } from "@/lib/store";
+import { composeLabelIdsOf, useSettings, useUiController, type SettingsState } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useNewNote } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
@@ -14,23 +15,59 @@ import { useShellDialogs } from "./shell-dialogs";
 // covers the grid; tapping it unfolds the kinds of note above it:
 //
 //         [ mic  Audio     ]
+//         [ tgt  Tracker   ]
+//         [ brs  Drawing   ]
 //         [ doc  Markdown  ]
 //         [ box  Checklist ]
 //         [ pen  Note      ]
 //                       [+]
+//
+// Beside the quick-add bar it holds only what the bar cannot start: the kinds
+// that need the whole editor.
 
 /** How far into the unfold each kind starts after the one below it. */
 const STAGGER_S = 0.035;
 
-/** The kinds the button unfolds, top to bottom. */
-const KINDS: readonly { kind: NoteKind | "audio-recording"; icon: LucideIcon; label: string }[] = [
-  { kind: "audio-recording", icon: Mic, label: "Audio" },
-  { kind: "markdown", icon: FileText, label: "Markdown" },
-  { kind: "checklist", icon: ListChecks, label: "Checklist" },
-  { kind: "text", icon: PenLine, label: "Note" },
+/** Which kinds the button unfolds (`NewNoteMenu`). */
+export type NewNoteMenu =
+  /** Every kind: no quick-add bar is on screen. */
+  | "everyKind"
+  /** Only the kinds the full editor opens with; the quick-add bar starts the rest. */
+  | "editorKinds";
+
+type FabKind = NoteKind | "audio-recording";
+
+interface KindEntry {
+  readonly kind: FabKind;
+  readonly icon: LucideIcon;
+  readonly label: (t: Messages) => string;
+  /** Written in place by the quick-add bar, so left out beside it. */
+  readonly inPlace: boolean;
+  /** The setting that hides it; text is always offered. */
+  readonly offeredAs: NoteKind | null;
+}
+
+/** Every kind the button can unfold, top to bottom. */
+const KINDS: readonly KindEntry[] = [
+  { kind: "audio-recording", icon: Mic, label: (t) => t.kindAudio, inPlace: false, offeredAs: "audio" },
+  { kind: "tracker", icon: Target, label: (t) => t.kindTrackerShort, inPlace: false, offeredAs: "tracker" },
+  { kind: "drawing", icon: Brush, label: (t) => t.kindDrawing, inPlace: false, offeredAs: "drawing" },
+  { kind: "markdown", icon: FileText, label: (t) => t.kindMarkdown, inPlace: true, offeredAs: "markdown" },
+  { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist, inPlace: true, offeredAs: "checklist" },
+  { kind: "text", icon: PenLine, label: (t) => t.shareTargetNote, inPlace: true, offeredAs: null },
 ];
 
-export function HomeFabs() {
+/** The kinds [menu] unfolds under these settings, top to bottom. */
+export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">, menu: NewNoteMenu): readonly FabKind[] {
+  return KINDS.filter((k) => (menu === "everyKind" || !k.inPlace) && (k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs))).map((k) => k.kind);
+}
+
+export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
+  const t = useT();
+  // The hidden kinds, not the menu: the selector is cached against the settings alone.
+  const hidden = useSettings((s) => s.hiddenNoteKinds);
+  const offered = fabKinds({ hiddenNoteKinds: hidden }, menu);
+  const kinds = KINDS.filter((k) => offered.includes(k.kind));
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -83,12 +120,17 @@ export function HomeFabs() {
     event.preventDefault();
   };
 
+  if (kinds.length === 0) {
+    return null;
+  }
+  const tip = open ? t.close : menu === "everyKind" ? t.newNote : t.otherKinds;
+
   return (
     <div ref={root} onKeyDown={onArrow} className="pointer-events-none flex flex-col items-end gap-2">
       <AnimatePresence>
         {open
-          ? KINDS.map((entry, i) => {
-              const fromButton = KINDS.length - 1 - i;
+          ? kinds.map((entry, i) => {
+              const fromButton = kinds.length - 1 - i;
               return (
                 <motion.button
                   key={entry.kind}
@@ -100,7 +142,7 @@ export function HomeFabs() {
                   exit={{ opacity: 0, y: reduced ? 0 : 12, transition: { duration: DURATION.fast / 1000, ease: EASE.standard, delay: reduced ? 0 : i * STAGGER_S * 0.5 } }}
                 >
                   <entry.icon aria-hidden className="size-[18px] text-on-surface-variant" />
-                  {entry.label}
+                  {entry.label(t)}
                 </motion.button>
               );
             })
@@ -110,7 +152,7 @@ export function HomeFabs() {
         <TooltipTrigger asChild>
           <motion.button
             type="button"
-            aria-label={open ? "Close" : "New note"}
+            aria-label={tip}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
             whileHover={reduced ? undefined : { scale: 1.06 }}
@@ -122,7 +164,7 @@ export function HomeFabs() {
             </motion.span>
           </motion.button>
         </TooltipTrigger>
-        <TooltipContent side="left">{open ? "Close" : "New note"}</TooltipContent>
+        <TooltipContent side="left">{tip}</TooltipContent>
       </Tooltip>
     </div>
   );

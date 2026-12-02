@@ -1,3 +1,4 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import type { Label, Note } from "@/lib/models/note";
 import type { Destination } from "@/lib/store";
 
@@ -10,7 +11,6 @@ export interface SelectionOffer {
   readonly archive: "archive" | "unarchive" | null;
   readonly restore: boolean;
   readonly trash: boolean;
-  readonly deleteForever: boolean;
 }
 
 export function selectionOffer(destination: Destination): SelectionOffer {
@@ -19,7 +19,6 @@ export function selectionOffer(destination: Destination): SelectionOffer {
     archive: inTrash ? null : destination === "archive" ? "unarchive" : "archive",
     restore: inTrash,
     trash: !inTrash,
-    deleteForever: inTrash,
   };
 }
 
@@ -44,13 +43,12 @@ export function trashPlan(notes: readonly Note[], canTrash: (id: string) => bool
 }
 
 /** The snack after a bulk trash, or null when nothing needs saying. */
-export function trashMessage(moved: number, skipped: number): { text: string; kind: "danger" | "warning" } | null {
+export function trashMessage(moved: number, skipped: number, t: Messages = L10n.current): { text: string; kind: "danger" | "warning" } | null {
   if (moved > 0) {
-    const noun = moved === 1 ? "note" : "notes";
-    return { text: `${moved} ${noun} moved to Trash${skipped > 0 ? "; shared notes were skipped" : ""}`, kind: "danger" };
+    return { text: skipped > 0 ? t.movedToTrashSkipped(moved) : t.movedToTrash(moved), kind: "danger" };
   }
   if (skipped > 0) {
-    return { text: "Only note owners can move notes to Trash", kind: "warning" };
+    return { text: t.trashOwnersOnly, kind: "warning" };
   }
   return null;
 }
@@ -69,6 +67,6 @@ export function labelsDroppedByMove(note: Note, workspaceId: string, labelById: 
   return note.labelIds.filter((id) => labelById(id)?.workspaceId !== workspaceId).length;
 }
 
-export function selectionLabel(count: number): string {
-  return count === 0 ? "Select notes" : `${count} selected`;
+export function selectionLabel(count: number, t: Messages = L10n.current): string {
+  return count === 0 ? t.selectNotes : t.selectedCount(count);
 }

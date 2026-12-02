@@ -2,8 +2,11 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Menu, MessagesSquare, Settings } from "lucide-react";
+import { AppLogo } from "@/components/common/app-logo";
 import { IconButton } from "@/components/common/icon-button";
+import { RollingText } from "@/components/common/roll-switcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { useActiveCollection, useNotesSelector, useSavedViews, useUi, useViewSelection } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
@@ -56,6 +59,7 @@ export function TopBar({ onMenu }: { onMenu(): void }) {
 }
 
 function useViewTitle(): string {
+  const t = useT();
   const selection = useViewSelection();
   const collection = useActiveCollection();
   const views = useSavedViews();
@@ -64,30 +68,25 @@ function useViewTitle(): string {
     collection: collection?.name ?? null,
     label,
     smartView: views.find((v) => v.id === selection.savedViewId)?.name ?? null,
-  });
+  }, t);
 }
 
+/** The brand mark beside the view's name on the wide bar. */
+const LOGO_PX = 28;
+
 function WideBar({ onMenu }: { onMenu(): void }) {
+  const t = useT();
   const title = useViewTitle();
   const chat = useChatAvailable();
   const reduced = useReducedMotion();
   return (
     <>
-      <IconButton label="Main menu" icon={<Menu />} onClick={onMenu} />
-      <div className="ml-2 grid min-w-0 flex-1">
-        <AnimatePresence initial={false}>
-          <motion.h1
-            key={title}
-            className="truncate text-base font-semibold tracking-[-0.01em] text-on-surface [grid-area:1/1]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={transitionFor(TRANSITION.base, reduced)}
-          >
-            {title}
-          </motion.h1>
-        </AnimatePresence>
-      </div>
+      <IconButton label={t.mainMenu} icon={<Menu />} onClick={onMenu} />
+      <AppLogo size={LOGO_PX} className="ml-2 shrink-0" />
+      {/* The view's name rolls as you move between views: the old one up and out, the new one up from below. */}
+      <h1 className="ml-3 min-w-0 flex-1 text-base font-semibold tracking-[-0.01em] text-on-surface">
+        <RollingText label={title} />
+      </h1>
       <div className="ml-4 flex min-w-0 flex-[2]">
         <div className="w-full max-w-[560px]">
           <SearchField variant="wide" />
@@ -97,14 +96,14 @@ function WideBar({ onMenu }: { onMenu(): void }) {
         <AnimatePresence initial={false}>
           {chat ? (
             <motion.span key="chat" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={transitionFor(TRANSITION.fast, reduced)}>
-              <IconButton label="Chat with your notes" icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
+              <IconButton label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
             </motion.span>
           ) : null}
         </AnimatePresence>
         <ShareViewButton />
         <SortMenu />
         <ThemeToggle />
-        <IconButton label="Settings" icon={<Settings />} onClick={() => navigate({ name: "settings", page: null })} />
+        <IconButton label={t.settings} icon={<Settings />} onClick={() => navigate({ name: "settings", page: null })} />
         <span className="ml-1">
           <UserMenu variant="wide" />
         </span>
@@ -115,19 +114,20 @@ function WideBar({ onMenu }: { onMenu(): void }) {
 
 /** Phone: the whole bar is one search pill holding the drawer button, the field, chat and the avatar. */
 function CompactBar({ onMenu }: { onMenu(): void }) {
+  const t = useT();
   const chat = useChatAvailable();
   const reduced = useReducedMotion();
   return (
     <div className="flex min-w-0 flex-1 items-center">
       <SearchField
         variant="compact"
-        leading={<IconButton size="sm" label="Main menu" icon={<Menu />} onClick={onMenu} />}
+        leading={<IconButton size="sm" label={t.mainMenu} icon={<Menu />} onClick={onMenu} />}
         idleControls={
           <span className="flex items-center gap-0.5 pr-0.5">
             <AnimatePresence initial={false}>
               {chat ? (
                 <motion.span key="chat" className="inline-flex" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={transitionFor(TRANSITION.fast, reduced)}>
-                  <IconButton size="sm" label="Chat with your notes" icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
+                  <IconButton size="sm" label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
                 </motion.span>
               ) : null}
             </AnimatePresence>

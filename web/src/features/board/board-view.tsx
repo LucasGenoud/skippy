@@ -31,6 +31,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { RollingCount } from "@/components/common/rolling-count";
 import { moveCardFocus } from "@/features/notes/card-focus";
 import { NoteCard } from "@/features/notes/note-card";
+import { useT, type Messages } from "@/lib/i18n";
 import { boardOf, boardExitsFor, listIdentityEqual, semanticSearchAvailable, useActiveCollection, useActiveSort, useNav, useNotesController, useSelectedIds, useSettings, useUiController } from "@/lib/store";
 import type { BoardExit } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
@@ -126,6 +127,7 @@ export function BoardView() {
 type Dialogs = { kind: "stages" } | { kind: "stage"; stageId: string | null } | null;
 
 function BoardBody({ collectionId }: { collectionId: string | null }) {
+  const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -149,7 +151,7 @@ function BoardBody({ collectionId }: { collectionId: string | null }) {
   if (columns.every((c) => c.stage === null) && exits.length === 0) {
     return (
       <div className="h-full">
-        <EmptyState icon={SquareKanban} message="Add columns to build a board for this workspace" actionLabel="Add a column" onAction={() => open({ kind: "stages" })} />
+        <EmptyState icon={SquareKanban} message={t.addColumnsToBuild} actionLabel={t.addAColumn} onAction={() => open({ kind: "stages" })} />
         {dialogs}
       </div>
     );
@@ -519,6 +521,7 @@ function WideBoard({
   renderColumn: (column: ColumnIds, extra: ColumnExtra) => ReactNode;
   onEditStages: () => void;
 }) {
+  const t = useT();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string): void =>
     setCollapsed((prev) => {
@@ -569,7 +572,7 @@ function WideBoard({
         style={{ width: COLUMN_WIDTH }}
       >
         <Plus className="size-4" />
-        Add column
+        {t.addColumn}
       </button>
     </motion.div>
   );
@@ -622,9 +625,9 @@ function SortableStageColumn({ stageId, disabled, children }: { stageId: string;
   );
 }
 
-const EXIT_COPY: Record<BoardExitKind, { title: string; icon: typeof Archive }> = {
-  archive: { title: "Archive", icon: Archive },
-  trash: { title: "Trash", icon: Trash2 },
+const EXIT_COPY: Record<BoardExitKind, { title: (t: Messages) => string; icon: typeof Archive }> = {
+  archive: { title: (t) => t.archive, icon: Archive },
+  trash: { title: (t) => t.trash, icon: Trash2 },
 };
 
 /**
@@ -632,11 +635,13 @@ const EXIT_COPY: Record<BoardExitKind, { title: string; icon: typeof Archive }> 
  * stage, so restoring it puts it back in the same column.
  */
 function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; draggedIds: readonly string[] | null; variant: "large" | "compact" }) {
+  const t = useT();
   const notes = useNotesController();
   const { setNodeRef, isOver } = useDroppable({ id: exitId(exit), data: { type: "exit" } });
   const allowed = draggedIds !== null && canDropOnExit(draggedIds.map((id) => notes.noteById(id)), exit, (id) => notes.canTrash(id));
   const active = isOver && allowed;
-  const { title, icon: Icon } = EXIT_COPY[exit];
+  const { icon: Icon } = EXIT_COPY[exit];
+  const title = EXIT_COPY[exit].title(t);
   // Trash lights up red: the drop is destructive.
   const tone = exit === "trash" ? "border-error bg-error-container text-on-error-container" : "border-primary bg-primary-container text-on-primary-container";
 
@@ -661,7 +666,7 @@ function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; dragge
     >
       <Icon className="mb-2 size-8" strokeWidth={1.5} />
       <span className="text-sm font-semibold text-on-surface">{title}</span>
-      <span className="text-xs">Drop notes here</span>
+      <span className="text-xs">{t.dropNotesHere}</span>
     </div>
   );
 }
@@ -733,6 +738,7 @@ function StageStrip({
   exits: readonly BoardExitKind[];
   onEditStages: () => void;
 }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const chips = useRef<Map<number, HTMLElement>>(new Map());
 
@@ -743,7 +749,7 @@ function StageStrip({
   }, [current, reduced]);
 
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none]" role="tablist" aria-label="Board columns">
+    <div className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none]" role="tablist" aria-label={t.layoutBoard}>
       {columns.map((column, index) => (
         <StageChip
           key={column.key}
@@ -769,7 +775,7 @@ function StageStrip({
         className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-hairline px-3 text-sm font-medium text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Plus className="size-4" />
-        Add column
+        {t.addColumn}
       </button>
     </div>
   );

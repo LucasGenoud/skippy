@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
+import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
 import { useActiveLayout, useBoard, useNotesController, useNotesSelector, useSelectedIds, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
 import { EASE, DURATION } from "@/lib/theme/motion";
@@ -61,6 +62,7 @@ function BoardSelection({ variant }: { variant: "wide" | "compact" }) {
 }
 
 function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible: readonly string[]; board: boolean }) {
+  const t = useT();
   const ui = useUiController();
   const notes = useNotesController();
   const dialogs = useShellDialogs();
@@ -99,7 +101,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
       notes.moveToTrash(note.id);
     }
     done();
-    const message = trashMessage(plan.trash.length, plan.skipped);
+    const message = trashMessage(plan.trash.length, plan.skipped, t);
     if (!message) {
       return;
     }
@@ -130,26 +132,6 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
     }
   };
 
-  const deleteForever = (): void => {
-    const deletable = selected.filter((n) => notes.canTrash(n.id));
-    const count = deletable.length;
-    if (count === 0) {
-      showAppSnack("Only note owners can delete notes forever", { kind: "warning" });
-      return;
-    }
-    dialogs.open({
-      type: "confirm",
-      title: count === 1 ? "Delete this note forever?" : `Delete ${count} notes forever?`,
-      description: "They are removed with their attachments. This cannot be undone.",
-      confirmLabel: "Delete forever",
-      tone: "destructive",
-      onConfirm: () => {
-        deletable.forEach((n) => notes.deleteForever(n.id));
-        done();
-      },
-    });
-  };
-
   const openThenClear = (open: () => void): void => {
     open();
     done();
@@ -158,7 +140,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   const labelButton = inTrash ? null : (
     <NoteLabelPicker noteIds={ids}>
       {/* A plain button: the picker's trigger needs a DOM element, which a tooltip root is not. */}
-      <Button variant="ghost" size="icon" aria-label="Add label to selected notes" title="Add label" disabled={none}>
+      <Button variant="ghost" size="icon" aria-label={t.labelSelected} title={t.addLabel} disabled={none}>
         <Tag />
       </Button>
     </NoteLabelPicker>
@@ -168,9 +150,9 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   const overflow: { key: string; icon: ReactNode; label: string; run(): void }[] = [];
 
   if (board) {
-    const item = { key: "stage", icon: <Columns3 />, label: "Move to column", run: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds: ids })) };
+    const item = { key: "stage", icon: <Columns3 />, label: t.moveToColumn, run: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds: ids })) };
     if (variant === "wide") {
-      actions.push({ key: item.key, node: <IconButton label="Move selected notes to a column" icon={item.icon} disabled={none} onClick={item.run} /> });
+      actions.push({ key: item.key, node: <IconButton label={t.moveSelectedToColumn} icon={item.icon} disabled={none} onClick={item.run} /> });
     } else {
       overflow.push(item);
     }
@@ -179,13 +161,13 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
     actions.push({ key: "label", node: labelButton });
   }
   if (!inTrash) {
-    const color = { key: "color", icon: <Palette />, label: "Change color", run: () => dialogs.open({ type: "bulkColor", noteIds: ids }) };
-    const pin = { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? "Pin notes" : "Unpin notes", run: setPinned };
-    const collection = { key: "collection", icon: <FolderInput />, label: "Move to collection", run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })) };
-    const workspace = { key: "workspace", icon: <ArrowRightLeft />, label: "Move to workspace", run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })) };
+    const color = { key: "color", icon: <Palette />, label: t.changeColor, run: () => dialogs.open({ type: "bulkColor", noteIds: ids }) };
+    const pin = { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? t.pinNotes : t.unpinNotes, run: setPinned };
+    const collection = { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })) };
+    const workspace = { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })) };
     if (variant === "wide") {
-      actions.push({ key: "color", node: <IconButton label="Change selected note colors" icon={color.icon} disabled={none} onClick={color.run} /> });
-      actions.push({ key: "pin", node: <IconButton label={pins ? "Pin selected notes" : "Unpin selected notes"} icon={pin.icon} disabled={none} onClick={pin.run} /> });
+      actions.push({ key: "color", node: <IconButton label={t.colorSelected} icon={color.icon} disabled={none} onClick={color.run} /> });
+      actions.push({ key: "pin", node: <IconButton label={pins ? t.pinSelected : t.unpinSelected} icon={pin.icon} disabled={none} onClick={pin.run} /> });
       overflow.push(collection, workspace);
     } else {
       overflow.push(pin, color, collection, workspace);
@@ -197,7 +179,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
       key: "archive",
       node: (
         <IconButton
-          label={archiving ? "Archive selected notes" : "Unarchive selected notes"}
+          label={archiving ? t.archiveSelected : t.unarchiveSelected}
           icon={archiving ? <Archive /> : <ArchiveRestore />}
           disabled={none}
           onClick={() => setArchived(archiving)}
@@ -206,13 +188,10 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
     });
   }
   if (offer.restore) {
-    actions.push({ key: "restore", node: <IconButton label="Restore selected notes" icon={<Undo2 />} disabled={none} onClick={restore} /> });
-  }
-  if (offer.deleteForever) {
-    actions.push({ key: "forever", node: <IconButton label="Delete selected notes forever" icon={<Trash2 className="text-error" />} disabled={none} onClick={deleteForever} /> });
+    actions.push({ key: "restore", node: <IconButton label={t.restoreSelected} icon={<Undo2 />} disabled={none} onClick={restore} /> });
   }
   if (offer.trash) {
-    actions.push({ key: "trash", node: <IconButton label="Move selected notes to Trash" icon={<Trash2 className="text-error" />} disabled={none} onClick={trash} /> });
+    actions.push({ key: "trash", node: <IconButton label={t.trashSelected} icon={<Trash2 className="text-error" />} disabled={none} onClick={trash} /> });
   }
   if (overflow.length > 0) {
     actions.push({
@@ -224,14 +203,14 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
               <DropdownMenuTrigger asChild disabled={none}>
                 <button
                   type="button"
-                  aria-label="More actions for selected notes"
+                  aria-label={t.moreSelectionActions}
                   className="inline-flex size-9 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 data-[state=open]:bg-hover"
                 >
                   <EllipsisVertical className="size-5" />
                 </button>
               </DropdownMenuTrigger>
             </TooltipTrigger>
-            <TooltipContent>More actions</TooltipContent>
+            <TooltipContent>{t.moreSelectionActions}</TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
             {overflow.map((item) => (
@@ -251,7 +230,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
       key: "all",
       node: (
         <IconButton
-          label={everything ? "Deselect all" : "Select all"}
+          label={everything ? t.deselectAll : t.selectAll}
           icon={everything ? <SquareDashed /> : <CheckCheck />}
           onClick={() => ui.toggleSelectAll(visible)}
         />
@@ -263,7 +242,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   return (
     <div className="flex h-full min-w-0 flex-1 items-center gap-1">
       <DropIn index={0} count={all.length + 1}>
-        <IconButton label="Cancel selection" icon={<X />} onClick={done} />
+        <IconButton label={t.cancelSelection} icon={<X />} onClick={done} />
       </DropIn>
       <motion.span
         className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-on-surface"
@@ -272,11 +251,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
         transition={{ duration: DURATION.base / 1000, ease: EASE.standard }}
         aria-live="polite"
       >
-        {selectedIds.length === 0 ? "Select notes" : (
-          <>
-            <RollingCount count={selectedIds.length} /> selected
-          </>
-        )}
+        {selectedIds.length === 0 ? t.selectNotes : <CountLabel count={selectedIds.length} text={t.selectedCount(selectedIds.length)} />}
       </motion.span>
       {all.map((action, i) => (
         <DropIn key={action.key} index={i + 1} count={all.length + 1}>
@@ -284,6 +259,21 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
         </DropIn>
       ))}
     </div>
+  );
+}
+
+/** [text] with its number rolling as it changes ("3 selected", "3 sélectionnées"). */
+function CountLabel({ count, text }: { count: number; text: string }) {
+  const at = text.indexOf(String(count));
+  if (at < 0) {
+    return <>{text}</>;
+  }
+  return (
+    <>
+      {text.slice(0, at)}
+      <RollingCount count={count} />
+      {text.slice(at + String(count).length)}
+    </>
   );
 }
 

@@ -73,6 +73,18 @@ describe("BoardView", () => {
     expect(tabs[1]).toContain("Doing");
   });
 
+  it("tells an empty Unassigned apart from an empty stage column", async () => {
+    seedStage("s1", "Doing", 1000);
+    await renderWith(<BoardView />);
+    const unassigned = screen.getByRole("region", { name: "Unassigned" });
+    const doing = screen.getByRole("region", { name: "Doing" });
+    expect(within(unassigned).getByText("Notes you have not placed yet appear here")).toBeTruthy();
+    expect(within(doing).getByText("Drop notes here")).toBeTruthy();
+    // Each carries its icon above the line.
+    expect(unassigned.querySelector("[data-empty-column] svg")).not.toBeNull();
+    expect(doing.querySelector("[data-empty-column] svg")).not.toBeNull();
+  });
+
   it("composes a note straight into a column", async () => {
     seedStage("s1", "Doing", 1000);
     await renderWith(<BoardView />);

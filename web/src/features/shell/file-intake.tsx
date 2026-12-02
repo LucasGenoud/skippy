@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleAlert, FileUp } from "lucide-react";
 import { showAppSnack } from "@/components/common/snack";
+import { L10n, useT } from "@/lib/i18n";
+import { MAX_UPLOAD_BYTES } from "@/lib/util/mime";
 import type { DroppedFile } from "@/lib/models";
 import { useRoute } from "@/lib/router";
 import { composeLabelIdsOf, useNotesController, useUiController } from "@/lib/store";
@@ -15,6 +17,9 @@ import { isEditableTarget } from "./shortcuts";
 // text has focus, become one new note in the open view (`FileDropArea`,
 // `_createNoteFromDrop`). An open editor or dialog owns its own drops and
 // pastes, so the shell stands aside while one is up.
+
+/** The upload cap in megabytes, for the message. */
+const MAX_UPLOAD_MB = MAX_UPLOAD_BYTES / (1024 * 1024);
 
 /** Whether a modal surface (dialog, sheet) is open over the shell. */
 function modalOpen(): boolean {
@@ -40,12 +45,12 @@ export function useFileIntake(): boolean {
     const create = async (handles: File[], source: FileSource): Promise<void> => {
       const files: DroppedFile[] = toDroppedFiles(handles, source);
       if (files.length === 0) {
-        showAppSnack("Files over 25 MB can't be attached", { kind: "warning", icon: CircleAlert });
+        showAppSnack(L10n.current.filesLimited(MAX_UPLOAD_MB), { kind: "warning", icon: CircleAlert });
         return;
       }
       const id = await notes.createNoteWithFiles(files, composeLabelIdsOf(ui.state));
       if (id === null) {
-        showAppSnack(source === "drop" ? "Couldn't upload the dropped files" : "Couldn't upload the pasted files", { kind: "danger", icon: CircleAlert });
+        showAppSnack(source === "drop" ? L10n.current.dropUploadFailed : L10n.current.pasteUploadFailed, { kind: "danger", icon: CircleAlert });
       }
     };
 
@@ -120,6 +125,7 @@ export function useFileIntake(): boolean {
 
 /** The veil and hint while files are dragged over the window. */
 export function FileDropOverlay({ visible }: { visible: boolean }) {
+  const t = useT();
   const reduced = useReducedMotion();
   return (
     <AnimatePresence>
@@ -141,7 +147,7 @@ export function FileDropOverlay({ visible }: { visible: boolean }) {
             transition={transitionFor(TRANSITION.base, reduced)}
           >
             <FileUp className="size-5 text-primary" />
-            <span className="text-base font-medium text-on-surface">Drop files to create a note</span>
+            <span className="text-base font-medium text-on-surface">{t.dropFilesHint}</span>
           </motion.div>
         </motion.div>
       ) : null}

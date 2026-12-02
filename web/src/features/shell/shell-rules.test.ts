@@ -4,14 +4,19 @@ import { DragDepth, clipboardHandles, dragHasFiles, toDroppedFiles } from "./bro
 import { chipState, chipText, filterGroups, querySegments, quotedToken } from "./search-rules";
 import { allSelected, commonValue, labelsDroppedByMove, pinsSelection, selectionLabel, selectionOffer, trashMessage, trashPlan } from "./selection-rules";
 import { isEditableTarget, modifierName, shortcutFor, type ShortcutKey } from "./shortcuts";
-import { emptyCopy, viewTitle } from "./view-rules";
+import { DEFAULT_SETTINGS } from "@/lib/store/settings-store";
+import { fabKinds } from "./home-fabs";
+import { nextWash } from "./sidebar";
+import { emptyCopy, showsQuickAdd, viewTitle } from "./view-rules";
 
 const key = (k: string, mods: Partial<ShortcutKey> = {}): ShortcutKey => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
 
 describe("shortcutFor", () => {
   it("maps the printable keys while idle", () => {
-    expect(shortcutFor(key("c"), "idle")).toEqual({ type: "newNote", kind: "text" });
-    expect(shortcutFor(key("n"), "idle")).toEqual({ type: "newNote", kind: "text" });
+    expect(shortcutFor(key("c"), "idle")).toEqual({ type: "newNote", kind: null });
+    expect(shortcutFor(key("n"), "idle")).toEqual({ type: "newNote", kind: null });
+    expect(shortcutFor(key("d"), "idle")).toEqual({ type: "newNote", kind: "drawing" });
+    expect(shortcutFor(key("t"), "idle")).toEqual({ type: "newNote", kind: "tracker" });
     expect(shortcutFor(key("l"), "idle")).toEqual({ type: "newNote", kind: "checklist" });
     expect(shortcutFor(key("m"), "idle")).toEqual({ type: "newNote", kind: "markdown" });
     expect(shortcutFor(key("/"), "idle")).toEqual({ type: "focusSearch" });
@@ -33,8 +38,8 @@ describe("shortcutFor", () => {
   it("keeps chords and Escape live while typing", () => {
     expect(shortcutFor(key("k", { ctrlKey: true }), "typing")).toEqual({ type: "focusSearch" });
     expect(shortcutFor(key("k", { metaKey: true }), "typing")).toEqual({ type: "focusSearch" });
-    expect(shortcutFor(key("g", { ctrlKey: true }), "typing")).toEqual({ type: "toggleLayout" });
-    expect(shortcutFor(key("G", { metaKey: true }), "idle")).toEqual({ type: "toggleLayout" });
+    expect(shortcutFor(key("g", { ctrlKey: true }), "typing")).toEqual({ type: "collectionSettings" });
+    expect(shortcutFor(key("G", { metaKey: true }), "idle")).toEqual({ type: "collectionSettings" });
     expect(shortcutFor(key("Escape"), "typing")).toEqual({ type: "escape" });
   });
 
@@ -78,9 +83,9 @@ describe("selection rules", () => {
   const b = makeNote({ id: "b", pinned: false });
 
   it("offers per destination", () => {
-    expect(selectionOffer("notes")).toEqual({ archive: "archive", restore: false, trash: true, deleteForever: false });
+    expect(selectionOffer("notes")).toEqual({ archive: "archive", restore: false, trash: true });
     expect(selectionOffer("archive").archive).toBe("unarchive");
-    expect(selectionOffer("trash")).toEqual({ archive: null, restore: true, trash: false, deleteForever: true });
+    expect(selectionOffer("trash")).toEqual({ archive: null, restore: true, trash: false });
   });
 
   it("pins while any is unpinned", () => {
@@ -211,5 +216,52 @@ describe("browser files", () => {
     expect(depth.leave()).toBe(true);
     expect(depth.leave()).toBe(false);
     expect(depth.leave()).toBe(false);
+  });
+});
+
+describe("fabKinds", () => {
+  it("unfolds every kind alone, only the editor kinds beside the quick-add bar", () => {
+    expect(fabKinds(DEFAULT_SETTINGS, "everyKind")).toEqual(["audio-recording", "tracker", "drawing", "markdown", "checklist", "text"]);
+    expect(fabKinds(DEFAULT_SETTINGS, "editorKinds")).toEqual(["audio-recording", "tracker", "drawing"]);
+  });
+
+  it("leaves out the kinds the user hid, never text", () => {
+    const settings = { ...DEFAULT_SETTINGS, hiddenNoteKinds: ["audio", "drawing", "markdown"] as const };
+    expect(fabKinds(settings, "everyKind")).toEqual(["tracker", "checklist", "text"]);
+    expect(fabKinds({ ...settings, hiddenNoteKinds: ["audio", "drawing", "tracker"] }, "editorKinds")).toEqual([]);
+  });
+});
+
+describe("showsQuickAdd", () => {
+  it("composes into a wide notes or label grid, never while searching", () => {
+    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 1200)).toBe(true);
+    expect(showsQuickAdd({ view: "label", labelId: "l" }, "list", false, 1200)).toBe(true);
+    expect(showsQuickAdd({ view: "notes" }, "masonry", true, 1200)).toBe(false);
+    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 700)).toBe(false);
+    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "masonry", false, 1200)).toBe(false);
+    expect(showsQuickAdd({ view: "archive" }, "masonry", false, 1200)).toBe(false);
+  });
+
+  it("keeps a board bare and lets a wide journal compose, even from a smart view", () => {
+    expect(showsQuickAdd({ view: "board" }, "board", false, 1200)).toBe(false);
+    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "calendar", false, 1200)).toBe(true);
+    expect(showsQuickAdd({ view: "notes" }, "calendar", false, 700)).toBe(false);
+  });
+});
+
+describe("nextWash", () => {
+  it("lands on a first selection, then slides between rows", () => {
+    const first = nextWash(null, { top: 10, height: 34 });
+    expect(first).toEqual({ top: 10, height: 34, shown: true, slides: false });
+    expect(nextWash(first, { top: 10, height: 34 })).toBe(first);
+    expect(nextWash(first, { top: 48, height: 34 })).toEqual({ top: 48, height: 34, shown: true, slides: true });
+  });
+
+  it("fades where it stands when the section loses its selection, and lands fresh after", () => {
+    const shown = nextWash(null, { top: 10, height: 34 });
+    const hidden = nextWash(shown, null);
+    expect(hidden).toEqual({ top: 10, height: 34, shown: false, slides: false });
+    expect(nextWash(hidden, null)).toBe(hidden);
+    expect(nextWash(hidden, { top: 80, height: 34 })).toEqual({ top: 80, height: 34, shown: true, slides: false });
   });
 });
