@@ -7,7 +7,6 @@ import { IconButton } from "@/components/common/icon-button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import type { MarkdownAction } from "../lib/markdown-format";
-import { useEditorWords } from "../lib/words";
 
 // The formatting tray of a markdown note (`markdown_toolbar.dart`, 861ac61): a
 // quiet rounded tray that hugs its buttons and scrolls sideways when they
@@ -48,11 +47,10 @@ const GROUPS: readonly (readonly ToolbarAction[])[] = [
 
 export function MarkdownToolbar({ onAction }: { onAction(action: MarkdownAction): void }) {
   const t = useT();
-  const words = useEditorWords();
   return (
     <TooltipProvider>
       <div className="flex px-3 pt-1 pb-2">
-        <div role="toolbar" aria-label={words.formatting} className="flex max-w-full items-center overflow-x-auto rounded-lg bg-toolbar-tray p-1 [scrollbar-width:none]">
+        <div role="toolbar" aria-label={t.formatting} className="flex max-w-full items-center overflow-x-auto rounded-lg bg-toolbar-tray p-1 [scrollbar-width:none]">
           {GROUPS.map((group, i) => (
             <Fragment key={i}>
               {i > 0 ? <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-hairline" /> : null}

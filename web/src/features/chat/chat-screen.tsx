@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageSquarePlus, MessagesSquare, Settings } from "lucide-react";
+import { ArrowLeft, MessageSquarePlus, MessagesSquare, PencilLine, PencilOff, Settings } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconButton } from "@/components/common/icon-button";
-import { Reveal } from "@/components/common/reveal";
+import { CrossFade, Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 import { isWorkspaceOwnedBy } from "@/lib/models/workspace";
 import { closeTo, navigate } from "@/lib/router";
-import { useAiIn, useAuth, useSession, useSettings, useUi, useWorkspaces } from "@/lib/store/hooks";
+import { useActiveCollection, useAiIn, useAuth, useSession, useSettings, useSettingsController, useUi, useWorkspaces } from "@/lib/store/hooks";
 import { useStoreSelector } from "@/lib/store/use-store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { chatAvailability, unavailableMessage, type ChatAvailability } from "./chat-availability";
@@ -28,7 +29,9 @@ const RISE_PX = 12;
 const selectTurns = (s: ConversationState) => s.turns;
 
 export function ChatScreen() {
+  const t = useT();
   const session = useSession();
+  const settings = useSettingsController();
   const [conversation] = useState(() =>
     conversationFor(
       session,
@@ -36,13 +39,17 @@ export function ChatScreen() {
         new ChatConversation({
           api: session.api,
           reload: () => session.notes.load(),
-          onUndoFailed: () => showAppSnack("Could not undo change", { kind: "danger" }),
+          onUndoFailed: () => showAppSnack(t.chatUndoFailed, { kind: "danger" }),
         }),
     ),
   );
   const turns = useStoreSelector(conversation.store, selectTurns);
   // The chat answers over the workspace being looked at, and files writes there.
   const scopeId = useUi((s) => s.activeWorkspaceId);
+  // New notes it writes go in the collection that is open.
+  const collectionId = useActiveCollection()?.id ?? null;
+  // A personal switch: a read-only turn answers a change request instead of making it.
+  const readOnly = useSettings((s) => s.chatReadOnly);
   const workspaces = useWorkspaces();
   const userId = useAuth((s) => s.user?.id ?? null);
 
@@ -69,7 +76,7 @@ export function ChatScreen() {
     if (blocked) {
       return;
     }
-    if (conversation.send(input, scopeId)) {
+    if (conversation.send(input, { workspaceId: scopeId, collectionId, readOnly })) {
       setInput("");
     }
   };
@@ -82,9 +89,15 @@ export function ChatScreen() {
   return (
     <div className="flex h-dvh flex-col bg-canvas">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-hairline bg-surface px-2 sm:px-3">
-        <IconButton label="Back" data-page-back icon={<ArrowLeft />} onClick={() => closeTo({ name: "home" })} />
-        <h1 className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-on-surface">Chat with your notes</h1>
-        <IconButton label="New conversation" icon={<MessageSquarePlus />} disabled={turns.length === 0} onClick={startOver} />
+        <IconButton label={t.back} data-page-back icon={<ArrowLeft />} onClick={() => closeTo({ name: "home" })} />
+        <h1 className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-on-surface">{t.chatTitle}</h1>
+        <IconButton
+          label={t.readOnly}
+          active={readOnly}
+          icon={<CrossFade stateKey={readOnly}>{readOnly ? <PencilOff /> : <PencilLine />}</CrossFade>}
+          onClick={() => settings.setChatReadOnly(!readOnly)}
+        />
+        <IconButton label={t.chatNew} icon={<MessageSquarePlus />} disabled={turns.length === 0} onClick={startOver} />
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
@@ -105,12 +118,12 @@ export function ChatScreen() {
                   <Unavailable availability={availability} role={role} workspaceId={scopeId} />
                 ) : (
                   <p className="mt-4 max-w-sm text-sm text-on-surface-variant">
-                    Ask about your notes, answers cite the notes they came from. You can also ask to create, edit, or organize them.
+                    {t.chatIntro}
                   </p>
                 )}
               </motion.div>
             ) : (
-              <motion.div key="log" role="log" aria-live="polite" aria-label="Conversation" exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}>
+              <motion.div key="log" role="log" aria-live="polite" aria-label={t.chatConversation} exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}>
                 {turns.map((turn) => (
                   <ChatBubble key={turn.id} turn={turn} onUndo={(id) => void conversation.undo(id)} />
                 ))}
@@ -135,6 +148,7 @@ export function ChatScreen() {
           onStop={() => conversation.stop()}
           busy={busy}
           disabled={blocked}
+          readOnly={readOnly}
           inputRef={inputRef}
         />
       </div>
@@ -143,14 +157,15 @@ export function ChatScreen() {
 }
 
 function Unavailable({ availability, role, workspaceId }: { availability: ChatAvailability; role: "owner" | "member"; workspaceId: string | null }) {
+  const t = useT();
   const message = unavailableMessage(availability, role);
   const fix =
     role !== "owner"
       ? null
       : availability === "noProvider"
-        ? { label: "Set up AI", go: () => navigate({ name: "settings", page: "ai" }) }
+        ? { label: t.chatSetUpAi, go: () => navigate({ name: "settings", page: "ai" }) }
         : availability === "switchedOff" && workspaceId
-          ? { label: "Workspace settings", go: () => navigate({ name: "workspaceSettings", workspaceId }) }
+          ? { label: t.workspaceSettings, go: () => navigate({ name: "workspaceSettings", workspaceId }) }
           : null;
   return (
     <>

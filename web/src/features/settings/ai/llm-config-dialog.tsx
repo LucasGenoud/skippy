@@ -5,19 +5,19 @@ import { Lock, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProbeResult } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { useApi, useSettings, useSettingsController } from "@/lib/store";
 import { Field, FormDialog } from "../kit/form-dialog";
 import { ProbeRow, runSettingsProbe } from "../kit/probe-row";
 
-const SECRET_PLACEHOLDER = "•••••• (set by the server)";
 export const LLM_KEYS = ["llm_base_url", "llm_api_key", "llm_model"] as const;
-
-const lock = <Lock aria-label="Set by the server" className="size-3.5 text-on-surface-variant" />;
 
 /** Endpoint, key and model, with a connection probe of the values as typed. */
 export function LlmConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   const api = useApi();
   const settings = useSettingsController();
+  const lock = <Lock aria-label={t.setByServer} className="size-3.5 text-on-surface-variant" />;
   const managed = useSettings((s) => s.managed);
   const initial = useSettings((s) => ({ url: s.llmBaseUrl, key: s.llmApiKey, model: s.llmModel }), (a, b) => a.url === b.url && a.key === b.key && a.model === b.model);
   const [url, setUrl] = useState(initial.url);
@@ -46,41 +46,41 @@ export function LlmConfigDialog({ open, onOpenChange }: { open: boolean; onOpenC
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="AI provider"
+      title={t.llmProvider}
       onSubmit={save}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save}>{t.save}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <Field
-          label="Server URL"
+          label={t.llmServerUrl}
           htmlFor="llm-url"
           trailing={urlLocked ? lock : null}
-          helper={urlLocked ? "Set by the server" : "OpenAI-compatible endpoint, including /v1 (Ollama, OpenAI, LM Studio, …)"}
+          helper={urlLocked ? t.setByServer : t.llmServerUrlHint}
         >
           <Input id="llm-url" autoFocus value={url} disabled={urlLocked} placeholder="http://localhost:11434/v1" onChange={(e) => setUrl(e.target.value)} />
         </Field>
-        <Field label="API key" htmlFor="llm-key" trailing={keyLocked ? lock : null} helper={keyLocked ? "Set by the server" : "Leave empty for Ollama"}>
+        <Field label={t.llmApiKey} htmlFor="llm-key" trailing={keyLocked ? lock : null} helper={keyLocked ? t.setByServer : t.llmApiKeyHint}>
           <Input
             id="llm-key"
             type={keyLocked ? "text" : "password"}
             autoComplete="off"
             value={key}
             disabled={keyLocked}
-            placeholder={keyLocked ? SECRET_PLACEHOLDER : undefined}
+            placeholder={keyLocked ? t.llmApiKeyManaged : undefined}
             onChange={(e) => setKey(e.target.value)}
           />
         </Field>
-        <Field label="Model" htmlFor="llm-model" trailing={modelLocked ? lock : null} helper={modelLocked ? "Set by the server" : undefined}>
+        <Field label={t.embedModel} htmlFor="llm-model" trailing={modelLocked ? lock : null} helper={modelLocked ? t.setByServer : undefined}>
           <Input id="llm-model" value={model} disabled={modelLocked} placeholder="gpt-5-mini, llama3.1, …" onChange={(e) => setModel(e.target.value)} />
         </Field>
-        <ProbeRow testing={testing} result={result} onTest={() => void test()} icon={Zap} label="Test connection" successText="Connected" />
+        <ProbeRow testing={testing} result={result} onTest={() => void test()} icon={Zap} label={t.testConnection} successText={t.connected} />
       </div>
     </FormDialog>
   );

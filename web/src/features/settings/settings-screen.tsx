@@ -1,12 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, User } from "lucide-react";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { CrossFade } from "@/components/common/reveal";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { useT } from "@/lib/i18n";
 import { closeTo, navigate, SETTINGS_PAGES, type SettingsPageId } from "@/lib/router";
-import { useAuth } from "@/lib/store";
+import { useAuth, useAvatarUrl } from "@/lib/store";
 import { pageVariants, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { cn } from "@/lib/utils";
 import { AboutPage } from "./about/about-page";
@@ -50,6 +52,7 @@ export function settingsLayout(page: SettingsPageId | undefined, wide: boolean):
  *   +-------------+         +------------+------------------+
  */
 export function SettingsScreen({ page }: { page?: SettingsPageId }) {
+  const t = useT();
   const wide = useMediaQuery(SPLIT_QUERY);
   const layout = settingsLayout(page, wide);
   const phonePage = !wide && layout.page !== null;
@@ -67,18 +70,18 @@ export function SettingsScreen({ page }: { page?: SettingsPageId }) {
     closeTo({ name: "home" });
   }
 
-  const title = phonePage && layout.page ? pageTitle(layout.page) : "Settings";
+  const title = phonePage && layout.page ? pageTitle(layout.page) : t.settings;
   return (
     <div className="flex h-dvh flex-col bg-surface text-on-surface">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-2">
-        <IconButton label="Back" data-page-back icon={<ArrowLeft />} onClick={leave} />
+        <IconButton label={t.back} data-page-back icon={<ArrowLeft />} onClick={leave} />
         <h1 className="min-w-0 truncate text-base font-semibold">
           <CrossFade stateKey={title}>{title}</CrossFade>
         </h1>
       </header>
       {wide ? (
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="Settings pages" className="w-[300px] shrink-0 overflow-y-auto border-r border-hairline px-3 py-2">
+          <nav aria-label={t.settings} className="w-[300px] shrink-0 overflow-y-auto border-r border-hairline px-3 py-2">
             <WideIndex selected={layout.page} onOpen={open} />
           </nav>
           {layout.page ? (
@@ -100,10 +103,11 @@ export function SettingsScreen({ page }: { page?: SettingsPageId }) {
  * leave and finds the index where it was.
  */
 function PhoneStack({ page, onOpen }: { page: SettingsPageId | null; onOpen: (page: SettingsPageId) => void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   return (
     <div className="relative min-h-0 flex-1">
-      <nav aria-label="Settings pages" inert={page !== null || undefined} className="absolute inset-0 overflow-y-auto px-4 py-2">
+      <nav aria-label={t.settings} inert={page !== null || undefined} className="absolute inset-0 overflow-y-auto px-4 py-2">
         <div className="mx-auto max-w-[640px]">
           <NarrowIndex onOpen={onOpen} />
         </div>
@@ -154,11 +158,15 @@ function PageView({ page, titled }: { page: SettingsPageId; titled: boolean }) {
 
 /** The phone index: who is signed in first, then every other page with its summary. */
 function NarrowIndex({ onOpen }: { onOpen: (page: SettingsPageId) => void }) {
+  const t = useT();
   const name = useAuth((s) => s.user?.name.trim() ?? "");
+  const userId = useAuth((s) => s.user?.id ?? null);
+  const version = useAuth((s) => s.user?.avatar ?? null);
+  const src = useAvatarUrl(userId, version);
   return (
     <ul className="flex flex-col gap-0.5">
       <li className="border-b border-hairline pb-2">
-        <IndexButton page="account" onOpen={onOpen} avatar={name ? Array.from(name)[0]?.toUpperCase() : undefined} title={name || "Account"} />
+        <IndexButton page="account" onOpen={onOpen} avatar={<UserAvatar name={name} src={src} size={36} fallback={name ? undefined : <User className="size-5" />} />} title={name || t.settingsAccount} />
       </li>
       {SETTINGS_PAGES.filter((p) => p.id !== "account").map((p) => (
         <li key={p.id} className="first-of-type:pt-2">
@@ -169,7 +177,7 @@ function NarrowIndex({ onOpen }: { onOpen: (page: SettingsPageId) => void }) {
   );
 }
 
-function IndexButton({ page, onOpen, title, avatar }: { page: SettingsPageId; onOpen: (page: SettingsPageId) => void; title: string; avatar?: string }) {
+function IndexButton({ page, onOpen, title, avatar }: { page: SettingsPageId; onOpen: (page: SettingsPageId) => void; title: string; avatar?: React.ReactNode }) {
   const summary = usePageSummary(page);
   const Icon = PAGE_ICONS[page];
   return (
@@ -178,9 +186,9 @@ function IndexButton({ page, onOpen, title, avatar }: { page: SettingsPageId; on
       onClick={() => onOpen(page)}
       className="flex min-h-14 w-full items-center gap-4 rounded-md px-3 py-2.5 text-left transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
-      {avatar !== undefined || page === "account" ? (
-        <span aria-hidden className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-container text-sm font-semibold text-on-primary-container">
-          {avatar ?? <Icon className="size-5" />}
+      {avatar !== undefined ? (
+        <span aria-hidden className="inline-flex shrink-0">
+          {avatar}
         </span>
       ) : (
         <Icon aria-hidden className="size-5 shrink-0 text-on-surface-variant" />
@@ -196,6 +204,7 @@ function IndexButton({ page, onOpen, title, avatar }: { page: SettingsPageId; on
 
 /** The wide index: names only, since the page itself is open beside it. */
 function WideIndex({ selected, onOpen }: { selected: SettingsPageId | null; onOpen: (page: SettingsPageId) => void }) {
+  useT(); // the page names follow the language
   return (
     <ul className="flex flex-col gap-0.5">
       {SETTINGS_PAGES.map((p) => {

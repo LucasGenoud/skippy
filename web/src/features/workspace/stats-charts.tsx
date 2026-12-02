@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { RollingCount } from "@/components/common/rolling-count";
+import { calendarNames, useT } from "@/lib/i18n";
 import type { MonthlyActivity } from "@/lib/util/workspace-stats";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,6 @@ export const SERIES_COLORS = ["var(--primary)", "var(--tertiary)", "var(--second
 
 export const seriesColor = (index: number): string => SERIES_COLORS[index % SERIES_COLORS.length] ?? "var(--primary)";
 
-const MONTH_INITIALS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
 /** The shortest a bar with anything in it is drawn, so one note never reads as an empty month. */
 const BAR_FLOOR = 0.06;
@@ -89,9 +89,11 @@ export function Breakdown({ slices, countLabel }: { slices: readonly Slice[]; co
 
 /** Notes created each month: a bar per month, its count above, its initial below. */
 export function MonthChart({ months, busiest }: { months: readonly MonthlyActivity[]; busiest: number }) {
+  const t = useT();
+  const monthInitials = calendarNames(t).monthsShort.map((m) => m.charAt(0).toUpperCase());
   const reduced = useReducedMotion();
   return (
-    <div role="img" aria-label="Notes created each month" className="flex h-28 items-stretch gap-1">
+    <div role="img" aria-label={t.statsPerMonth} className="flex h-28 items-stretch gap-1">
       {months.map((m) => {
         const fraction = monthBarFraction(m.created, busiest);
         return (
@@ -106,7 +108,7 @@ export function MonthChart({ months, busiest }: { months: readonly MonthlyActivi
                 transition={transitionFor(TRANSITION.base, reduced)}
               />
             </div>
-            <span className="text-2xs text-on-surface-variant">{MONTH_INITIALS[m.month.getMonth()]}</span>
+            <span className="text-2xs text-on-surface-variant">{monthInitials[m.month.getMonth()]}</span>
           </div>
         );
       })}

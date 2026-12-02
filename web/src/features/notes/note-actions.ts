@@ -41,7 +41,7 @@ export async function copyNoteText(note: Note): Promise<void> {
   try {
     await navigator.clipboard.writeText(noteToPlainText(note).trimEnd());
   } catch {
-    showAppSnack("Couldn't copy the note", { icon: CircleAlert, kind: "danger" });
+    showAppSnack(L10n.current.copyNoteFailed, { icon: CircleAlert, kind: "danger" });
   }
 }
 
@@ -93,7 +93,7 @@ export async function uploadFiles(store: NotesStore, noteId: string, files: read
     try {
       await store.uploadFile(noteId, file, file.type || "application/octet-stream", file.name || "file");
     } catch {
-      showAppSnack(`Couldn't upload ${file.name || "the file"}`, { icon: CircleAlert, kind: "danger" });
+      showAppSnack(file.name ? L10n.current.uploadNamedFailed(file.name) : L10n.current.uploadFileFailed, { icon: CircleAlert, kind: "danger" });
     }
   }
 }

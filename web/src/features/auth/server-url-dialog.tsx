@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorMessage } from "@/lib/api/errors";
 import { HttpApi } from "@/lib/api/http-api";
+import { useT } from "@/lib/i18n";
 import { LoginField } from "./login-field";
 import { ButtonSpinner } from "./auth-frame";
 import { checkServerUrl } from "./server-url";
@@ -58,6 +59,7 @@ export function ServerUrlDialog({
 }
 
 function ServerUrlForm({ initial, probe, onCancel, onSave }: { initial?: string; probe: ServerProbe; onCancel(): void; onSave(url: string): void }) {
+  const t = useT();
   const editing = initial !== undefined;
   const [value, setValue] = useState(initial ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +89,7 @@ function ServerUrlForm({ initial, probe, onCancel, onSave }: { initial?: string;
       await probe(parsed.url);
       onSave(parsed.url);
     } catch (e) {
-      setCheck({ state: "unreachable", url: parsed.url, reason: errorMessage(e, "It did not answer.") });
+      setCheck({ state: "unreachable", url: parsed.url, reason: errorMessage(e, t.serverNoAnswer) });
     }
   };
 
@@ -95,12 +97,12 @@ function ServerUrlForm({ initial, probe, onCancel, onSave }: { initial?: string;
   return (
     <form onSubmit={submit} className="grid gap-4" noValidate>
       <DialogHeader>
-        <DialogTitle>{editing ? "Edit server" : "Add server"}</DialogTitle>
-        <DialogDescription>The address of a Skippy server, as you would open it in a browser.</DialogDescription>
+        <DialogTitle>{editing ? t.serverEdit : t.serverAdd}</DialogTitle>
+        <DialogDescription>{t.serverUrlHint}</DialogDescription>
       </DialogHeader>
       <div>
         <LoginField
-          label="Server URL"
+          label={t.llmServerUrl}
           icon={Server}
           type="url"
           inputMode="url"
@@ -119,18 +121,18 @@ function ServerUrlForm({ initial, probe, onCancel, onSave }: { initial?: string;
         <Reveal>
           {unreachable ? (
             <p role="status" className="pt-3 text-[13px] leading-5 text-on-surface-variant">
-              <span className="font-medium text-on-surface">Couldn&apos;t reach that server.</span> {unreachable.reason}
+              <span className="font-medium text-on-surface">{t.serverUrlUnreachable}</span> {unreachable.reason}
             </p>
           ) : null}
         </Reveal>
       </div>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </Button>
         <Button type="submit" disabled={check.state === "checking" || value.trim() === ""}>
           {check.state === "checking" ? <ButtonSpinner /> : null}
-          {check.state === "checking" ? "Checking" : unreachable ? (editing ? "Save anyway" : "Add anyway") : editing ? "Save" : "Add"}
+          {check.state === "checking" ? t.serverChecking : unreachable ? (editing ? t.serverSaveAnyway : t.serverAddAnyway) : editing ? t.save : t.add}
         </Button>
       </DialogFooter>
     </form>

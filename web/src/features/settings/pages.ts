@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell, Info, Link2, Package, Palette, Sparkles, User, type LucideIcon } from "lucide-react";
+import { L10n, useT, type Messages } from "@/lib/i18n";
 import { SETTINGS_PAGES, type SettingsPageId } from "@/lib/router";
 import { GRID_DENSITIES, llmConfigured, notifyConfigured, useAuth, useSettings, type SettingsState } from "@/lib/store";
 import { CLIENT_VERSION } from "./kit/version";
@@ -19,34 +20,34 @@ export const PAGE_ICONS: Record<SettingsPageId, LucideIcon> = {
   about: Info,
 };
 
-export const pageTitle = (page: SettingsPageId): string => SETTINGS_PAGES.find((p) => p.id === page)?.title ?? "Settings";
-
-const THEME_NAMES = { system: "Automatic", light: "Light", dark: "Dark" } as const;
+export const pageTitle = (page: SettingsPageId): string => SETTINGS_PAGES.find((p) => p.id === page)?.title ?? L10n.current.settings;
 
 /** The summary for every page but Account, from the settings state. */
-export function settingsSummary(page: Exclude<SettingsPageId, "account">, s: SettingsState): string {
+export function settingsSummary(page: Exclude<SettingsPageId, "account">, s: SettingsState, t: Messages = L10n.current): string {
   switch (page) {
     case "appearance": {
+      const theme = { system: t.settingsThemeAutomatic, light: t.settingsThemeLight, dark: t.settingsThemeDark }[s.themeMode];
       const density = GRID_DENSITIES.find((d) => d.id === s.gridDensity)?.label ?? "";
-      return `${THEME_NAMES[s.themeMode]} theme · ${density} grid`;
+      return t.settingsAppearanceSummary(theme, density);
     }
     case "reminders":
       // The web has no device notifications or places; push is all there is.
-      return notifyConfigured(s) && s.reminderNotificationsEnabled ? "Push" : "Not delivered anywhere yet";
+      return notifyConfigured(s) && s.reminderNotificationsEnabled ? t.settingsPush : t.settingsRemindersNowhere;
     case "ai":
-      return llmConfigured(s) ? `Provider: ${s.llmModel}` : "No AI provider yet";
+      return llmConfigured(s) ? t.settingsAiProvider(s.llmModel) : t.settingsAiNoProvider;
     case "sharing":
-      return "Public links and assistant tokens";
+      return t.settingsSharingSummary;
     case "data":
-      return "Backup, restore, Google Keep, export";
+      return t.settingsDataSummary;
     case "about":
-      return `Version ${CLIENT_VERSION}`;
+      return t.settingsVersion(CLIENT_VERSION);
   }
 }
 
 /** One line on where [page] stands, shown under its name in the index. */
 export function usePageSummary(page: SettingsPageId): string {
+  const t = useT();
   const email = useAuth((s) => s.user?.email ?? null);
-  const summary = useSettings((s) => (page === "account" ? "" : settingsSummary(page, s)));
-  return page === "account" ? (email ?? "Your name, email, and password") : summary;
+  const settings = useSettings((s) => s);
+  return page === "account" ? (email ?? t.settingsAccountSummary) : settingsSummary(page, settings, t);
 }

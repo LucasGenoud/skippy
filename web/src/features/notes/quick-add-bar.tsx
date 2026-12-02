@@ -619,8 +619,8 @@ function DraftLabelPicker({
       <PopoverContent className="w-64 p-1">
         <input
           value={query}
-          placeholder="Find or create a label"
-          aria-label="Find or create a label"
+          placeholder={t.findOrCreateLabel}
+          aria-label={t.findOrCreateLabel}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && trimmed && !exact) {
@@ -674,7 +674,7 @@ function DraftLabelPicker({
               <span className="truncate">{t.createQuoted(trimmed)}</span>
             </button>
           ) : null}
-          {labels.length === 0 && !trimmed ? <p className="px-2 py-1.5 text-xs text-on-surface-variant">Type a name to create a label</p> : null}
+          {labels.length === 0 && !trimmed ? <p className="px-2 py-1.5 text-xs text-on-surface-variant">{t.typeToCreateLabel}</p> : null}
         </div>
       </PopoverContent>
     </Popover>

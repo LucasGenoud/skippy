@@ -1,6 +1,7 @@
 "use client";
 
 import { Bot, MessagesSquare, Sparkles, Tag, WandSparkles } from "lucide-react";
+import { L10n, useT } from "@/lib/i18n";
 import type { AiSwitches, Workspace } from "@/lib/models";
 import { navigate } from "@/lib/router";
 import { useNotesController, useSettings } from "@/lib/store";
@@ -13,10 +14,11 @@ const MANAGED_KEYS: Record<Feature, string> = { labeling: "llm_labeling", chat: 
 
 /** The line under "AI in this workspace": whose provider, and whether there is one. */
 export function aiStatus(providerReady: boolean, isOwner: boolean, ownerName: string): string {
+  const t = L10n.current;
   if (providerReady) {
-    return isOwner ? "Runs on your AI provider, for everyone here" : `Runs on ${ownerName}'s AI provider`;
+    return isOwner ? t.aiRunsOnYours : t.aiRunsOnOwners(ownerName);
   }
-  return isOwner ? "Needs your AI provider" : `${ownerName} hasn't set up an AI provider`;
+  return isOwner ? t.aiNeedsYours : t.aiOwnerNoProvider(ownerName);
 }
 
 /**
@@ -30,28 +32,29 @@ export function aiStatus(providerReady: boolean, isOwner: boolean, ownerName: st
  *   Assistant access (MCP)          [on]   tokens, not the provider
  */
 export function WorkspaceAiSection({ workspace, isOwner }: { workspace: Workspace; isOwner: boolean }) {
+  const t = useT();
   const notes = useNotesController();
   const managed = useSettings((s) => s.managed);
   const searchCapable = useSettings((s) => s.semanticSearchCapable);
   const { switches, providerReady } = workspace.ai;
-  const ownerName = workspace.owner?.name || "The owner";
+  const ownerName = workspace.owner?.name || t.theOwner;
 
   const set = (next: AiSwitches) => notes.updateWorkspaceAi(workspace.id, next);
 
   const features: readonly { key: Feature; icon: typeof Tag; title: string; subtitle: string }[] = [
-    { key: "labeling", icon: Tag, title: "Automatic labeling", subtitle: "Apply this workspace's labels to new and edited notes" },
-    { key: "chat", icon: MessagesSquare, title: "Notes chat", subtitle: searchCapable ? "Ask questions about these notes" : "Needs semantic search on this server" },
-    { key: "writing", icon: WandSparkles, title: "AI note editing", subtitle: "Cleanup and rewrite actions in each note's menu" },
+    { key: "labeling", icon: Tag, title: t.aiAutoLabeling, subtitle: t.aiAutoLabelingHint },
+    { key: "chat", icon: MessagesSquare, title: t.aiNotesChat, subtitle: searchCapable ? t.aiNotesChatHint : t.aiNeedsSemantic },
+    { key: "writing", icon: WandSparkles, title: t.aiNoteEditing, subtitle: t.aiNoteEditingHint },
   ];
 
   return (
     <>
       {isOwner ? (
-        <SwitchRow icon={Sparkles} title="AI in this workspace" subtitle={aiStatus(providerReady, true, ownerName)} checked={switches.enabled} onCheckedChange={(v) => set({ ...switches, enabled: v })} />
+        <SwitchRow icon={Sparkles} title={t.aiInThisWorkspace} subtitle={aiStatus(providerReady, true, ownerName)} checked={switches.enabled} onCheckedChange={(v) => set({ ...switches, enabled: v })} />
       ) : (
-        <StateRow icon={Sparkles} title="AI in this workspace" subtitle={aiStatus(providerReady, false, ownerName)} on={switches.enabled} />
+        <StateRow icon={Sparkles} title={t.aiInThisWorkspace} subtitle={aiStatus(providerReady, false, ownerName)} on={switches.enabled} />
       )}
-      {isOwner && !providerReady ? <SettingsRow title="Set up your AI provider" inset="nested" onClick={() => navigate({ name: "settings", page: "ai" })} /> : null}
+      {isOwner && !providerReady ? <SettingsRow title={t.aiSetUpProvider} inset="nested" onClick={() => navigate({ name: "settings", page: "ai" })} /> : null}
       {features.map((f) => {
         const pinned = MANAGED_KEYS[f.key] in managed;
         const subtitle = (
@@ -79,15 +82,15 @@ export function WorkspaceAiSection({ workspace, isOwner }: { workspace: Workspac
       {isOwner ? (
         <SwitchRow
           icon={Bot}
-          title="Assistant access (MCP)"
-          subtitle="Members' access tokens can read and add to these notes"
+          title={t.assistantAccess}
+          subtitle={t.aiAssistantHint}
           checked={switches.assistantAccess}
           onCheckedChange={(v) => set({ ...switches, assistantAccess: v })}
         />
       ) : (
-        <StateRow icon={Bot} title="Assistant access (MCP)" subtitle="Members' access tokens can read and add to these notes" on={switches.assistantAccess} />
+        <StateRow icon={Bot} title={t.assistantAccess} subtitle={t.aiAssistantHint} on={switches.assistantAccess} />
       )}
-      <Hint>{isOwner ? "These apply to everyone in this workspace." : `Only ${ownerName} can change these.`}</Hint>
+      <Hint>{isOwner ? t.aiAppliesToEveryone : t.aiOnlyOwnerChanges(ownerName)}</Hint>
     </>
   );
 }

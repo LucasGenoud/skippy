@@ -130,13 +130,14 @@ function PreBlock({ source, language }: { source: string; language: string }) {
 function TaskBox({ checked }: { checked: boolean }) {
   const { variant, onToggleTask } = useContext(Context);
   const line = useContext(TaskLine);
+  const t = useT();
   const interactive = variant === "editor" && onToggleTask !== undefined && line !== null;
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
-      aria-label={checked ? "Mark task not done" : "Mark task done"}
+      aria-label={checked ? t.markNotDone : t.markDone}
       disabled={!interactive}
       tabIndex={interactive ? 0 : -1}
       onClick={(event) => {

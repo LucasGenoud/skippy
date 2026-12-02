@@ -11,7 +11,6 @@ import { useT } from "@/lib/i18n";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { PinIcon } from "@/features/notes/pin-icon";
 import { useAfterFrames } from "../lib/deferred";
-import { useEditorWords } from "../lib/words";
 
 // The editor's top bar (`_buildAppBar` in editor_screen.dart). Find-in-note
 // swaps every action for its own field; a trashed note offers restore and
@@ -81,13 +80,12 @@ function FindField(props: TopBarProps) {
 
 export function TopBar(props: TopBarProps) {
   const t = useT();
-  const words = useEditorWords();
   const reduced = useReducedMotion();
   const built = useAfterFrames(1);
   return (
     <TooltipProvider>
       <header className={cn("flex h-14 shrink-0 items-center gap-1 px-2", !props.wide && "border-b border-hairline")}>
-        <IconButton label={props.wide ? t.close : words.back} icon={props.wide ? <X /> : <ArrowLeft />} onClick={props.onClose} />
+        <IconButton label={props.wide ? t.close : t.back} icon={props.wide ? <X /> : <ArrowLeft />} onClick={props.onClose} />
         <div className="grid min-w-0 flex-1 grid-cols-1">
           <CrossFade stateKey={props.finding} className="col-start-1 row-start-1 min-w-0 justify-self-stretch">
             {props.finding ? <FindField {...props} /> : <span />}

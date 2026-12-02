@@ -64,6 +64,7 @@ import {
 import { isNoteEmpty, type NoteKind, type NoteRewriteTask } from "@/lib/models/note";
 import { closeTo, navigate } from "@/lib/router";
 import { useIsRewriting, useNote, useNoteAvailability, useNotesController, useStagesForNote, useWorkspace, useWorkspaces } from "@/lib/store";
+import { useT, type Messages } from "@/lib/i18n";
 import { LabelIcon } from "@/lib/theme/label-style";
 
 import { copyNoteText, duplicateNote, rewriteWithAi, trashNote } from "./note-actions";
@@ -75,10 +76,10 @@ import { copyNoteText, duplicateNote, rewriteWithAi, trashNote } from "./note-ac
 
 const ShareDialog = lazy(() => import("@/features/editor/share-dialog").then((m) => ({ default: m.ShareDialog })));
 
-const KIND_TARGETS: readonly { kind: NoteKind; label: string; icon: typeof Text }[] = [
-  { kind: "text", label: "Text", icon: Text },
-  { kind: "checklist", label: "Checklist", icon: ListChecks },
-  { kind: "markdown", label: "Markdown", icon: Braces },
+const KIND_TARGETS: readonly { kind: NoteKind; label: (t: Messages) => string; icon: typeof Text }[] = [
+  { kind: "text", label: (t) => t.settingsKindText, icon: Text },
+  { kind: "checklist", label: (t) => t.kindChecklist, icon: ListChecks },
+  { kind: "markdown", label: (t) => t.kindMarkdown, icon: Braces },
 ];
 
 const GRID_SPANS = [1, 2, 3] as const;
@@ -182,6 +183,7 @@ export function NoteContextMenu({
 }
 
 function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert, onRewrite, onFind, onArchive, onShare, variant }: NoteActionsMenuProps & { variant: "dropdown" | "context" }) {
+  const t = useT();
   const notes = useNotesController();
   const note = useNote(noteId);
   const can = useNoteAvailability(noteId);
@@ -215,7 +217,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
 
   const share = (): void => {
     if (isNoteEmpty(note)) {
-      showAppSnack("Add some content before sharing");
+      showAppSnack(t.addContentBeforeSharing);
       return;
     }
     setDialog("share");
@@ -223,7 +225,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
 
   const restore = (collectionId?: string): void => {
     notes.restoreFromTrash(note.id, collectionId);
-    showAppSnack("Note restored", { icon: RotateCcw, undo: () => notes.moveToTrash(note.id) });
+    showAppSnack(t.noteRestored, { icon: RotateCcw, undo: () => notes.moveToTrash(note.id) });
   };
 
   const moveToWorkspace = (targetId: string): void => {
@@ -233,7 +235,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
     const dropped = note.labelIds.filter((id) => notes.labelById(id)?.workspaceId !== targetId).length;
     notes.moveNoteToWorkspace(note.id, targetId);
     if (dropped > 0) {
-      showAppSnack(`${dropped} ${dropped === 1 ? "label was" : "labels were"} removed when moving the note`, { kind: "warning" });
+      showAppSnack(t.labelsDroppedOnMove(dropped), { kind: "warning" });
     }
   };
 
@@ -245,11 +247,11 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
 
   const collections = workspace?.collections ?? [];
   const collectionLive = collections.some((c) => c.id === note.collectionId);
-  const convertTargets = KIND_TARGETS.filter((t) => t.kind !== note.kind);
+  const convertTargets = KIND_TARGETS.filter((target) => target.kind !== note.kind);
 
   const trigger = children ?? (
     <IconButton
-      label={editor ? "Note actions" : "More note options"}
+      label={editor ? t.noteActions : t.moreNoteOptions}
       size="sm"
       icon={<EllipsisVertical />}
       onClick={(event) => event.stopPropagation()}
@@ -273,13 +275,13 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
               {collectionLive || collections.length === 0 ? (
                 <M.Item onSelect={() => restore()}>
                   <RotateCcw />
-                  <MenuLabel label="Restore" hint="Back to its collection" />
+                  <MenuLabel label={t.restore} hint={t.restoreHint} />
                 </M.Item>
               ) : (
                 <M.Sub>
                   <M.SubTrigger>
                     <RotateCcw />
-                    <MenuLabel label="Restore to…" hint="Its collection is gone" />
+                    <MenuLabel label={t.restoreTo} hint={t.restoreToHint} />
                   </M.SubTrigger>
                   <M.SubContent>
                     {collections.map((c) => (
@@ -294,13 +296,13 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
               {can.canCopy ? (
                 <M.Item onSelect={() => void copyNoteText(note)}>
                   <Copy />
-                  <MenuLabel label="Copy to clipboard" hint="As plain text" />
+                  <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
                 </M.Item>
               ) : null}
               {can.canShowHistory ? (
                 <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
                   <History />
-                  <MenuLabel label="Version history" hint="Restore an earlier copy" />
+                  <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
                 </M.Item>
               ) : null}
               {can.isOwner ? (
@@ -308,7 +310,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                   <M.Separator />
                   <M.Item variant="destructive" onSelect={() => queue(() => setDialog("deleteForever"))}>
                     <X />
-                    <MenuLabel label="Delete forever" hint="Cannot be undone" tone="destructive" />
+                    <MenuLabel label={t.deleteForever} hint={t.cannotBeUndone} tone="destructive" />
                   </M.Item>
                 </>
               ) : null}
@@ -321,7 +323,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                     <M.Sub>
                       <M.SubTrigger disabled={rewriting}>
                         <WandSparkles />
-                        <MenuLabel label={editor ? "Rewrite with AI" : "AI edit"} hint={rewriting ? "Working…" : undefined} />
+                        <MenuLabel label={editor ? t.rewriteWithAi : t.aiEdit} hint={rewriting ? t.working : undefined} />
                       </M.SubTrigger>
                       <M.SubContent>
                         {rewriteTasks.map((task) => (
@@ -337,13 +339,13 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                     <M.Sub>
                       <M.SubTrigger>
                         <Repeat />
-                        <MenuLabel label="Turn into" />
+                        <MenuLabel label={t.turnInto} />
                       </M.SubTrigger>
                       <M.SubContent>
                         {convertTargets.map(({ kind, label, icon: Icon }) => (
                           <M.Item key={kind} onSelect={() => convert(kind)}>
                             <Icon />
-                            {label}
+                            {label(t)}
                           </M.Item>
                         ))}
                       </M.SubContent>
@@ -353,13 +355,13 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                     <M.Sub>
                       <M.SubTrigger>
                         <Columns3 />
-                        <MenuLabel label="Card width" hint={note.gridSpan === 1 ? "Standard" : `${note.gridSpan} columns`} />
+                        <MenuLabel label={t.cardWidth} hint={note.gridSpan === 1 ? t.cardWidthStandard : t.columnsCount(note.gridSpan)} />
                       </M.SubTrigger>
                       <M.SubContent>
                         <M.RadioGroup value={String(note.gridSpan)} onValueChange={(value) => notes.setGridSpan(note.id, Number(value))}>
                           {GRID_SPANS.map((span) => (
                             <M.RadioItem key={span} value={String(span)}>
-                              {span === 1 ? "Standard" : `${span} columns`}
+                              {span === 1 ? t.cardWidthStandard : t.columnsCount(span)}
                             </M.RadioItem>
                           ))}
                         </M.RadioGroup>
@@ -373,36 +375,36 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
               {editor && onFind ? (
                 <M.Item onSelect={() => queue(onFind)}>
                   <Search />
-                  <MenuLabel label="Find in note" hint="Highlight matches" />
+                  <MenuLabel label={t.findInNote} hint={t.findInNoteHint} />
                 </M.Item>
               ) : null}
               {editor ? (
                 <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
                   <Copy />
-                  <MenuLabel label="Copy to clipboard" hint="As plain text" />
+                  <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
                 </M.Item>
               ) : null}
               {editor && onArchive ? (
                 <M.Item onSelect={onArchive}>
                   {note.archived ? <ArchiveRestore /> : <Archive />}
-                  <MenuLabel label={note.archived ? "Unarchive" : "Archive"} hint={note.archived ? "Back to your notes" : "Out of the way, kept"} />
+                  <MenuLabel label={note.archived ? t.unarchive : t.archive} hint={note.archived ? t.unarchiveHint : t.archiveHint} />
                 </M.Item>
               ) : null}
               {can.canEdit ? (
                 <M.Item onSelect={() => queue(onShare ?? share)}>
                   <UserPlus />
-                  <MenuLabel label={editor ? "Collaborators" : "Share"} hint={hint("Share with people")} />
+                  <MenuLabel label={editor ? t.collaborators : t.share} hint={hint(t.shareHint)} />
                 </M.Item>
               ) : null}
               {editor ? null : (
                 <>
                   <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
                     <Copy />
-                    <MenuLabel label="Copy to clipboard" />
+                    <MenuLabel label={t.copyToClipboard} />
                   </M.Item>
                   <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
                     <CopyPlus />
-                    <MenuLabel label="Duplicate" />
+                    <MenuLabel label={t.duplicate} />
                   </M.Item>
                 </>
               )}
@@ -411,7 +413,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                 <M.Sub>
                   <M.SubTrigger>
                     <Kanban />
-                    <MenuLabel label="Move to column" hint={hint("Another column on this board")} />
+                    <MenuLabel label={t.moveToColumn} hint={hint(t.moveStageHint)} />
                   </M.SubTrigger>
                   <M.SubContent>
                     <M.RadioGroup value={note.stageId ?? ""} onValueChange={(value) => notes.setNoteStage(note.id, value === "" ? null : value)}>
@@ -420,7 +422,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                           <span className="truncate">{stage.name}</span>
                         </M.RadioItem>
                       ))}
-                      <M.RadioItem value="">Unassigned</M.RadioItem>
+                      <M.RadioItem value="">{t.unassigned}</M.RadioItem>
                     </M.RadioGroup>
                   </M.SubContent>
                 </M.Sub>
@@ -430,7 +432,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                 <M.Sub>
                   <M.SubTrigger>
                     <Folder />
-                    <MenuLabel label="Move to collection" hint={hint("Within this workspace")} />
+                    <MenuLabel label={t.moveToCollection} hint={hint(t.moveCollectionHint)} />
                   </M.SubTrigger>
                   <M.SubContent>
                     <M.RadioGroup
@@ -455,7 +457,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                 <M.Sub>
                   <M.SubTrigger>
                     <FolderInput />
-                    <MenuLabel label="Move to workspace" hint={hint("To another workspace")} />
+                    <MenuLabel label={t.moveToWorkspace} hint={hint(t.moveWorkspaceHint)} />
                   </M.SubTrigger>
                   <M.SubContent>
                     <M.RadioGroup value={note.workspaceId} onValueChange={moveToWorkspace}>
@@ -472,13 +474,13 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
               {editor && can.canShowHistory ? (
                 <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
                   <History />
-                  <MenuLabel label="Version history" hint="Restore an earlier copy" />
+                  <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
                 </M.Item>
               ) : null}
               {editor ? (
                 <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
                   <CopyPlus />
-                  <MenuLabel label="Duplicate" hint="Make a copy" />
+                  <MenuLabel label={t.duplicate} hint={t.duplicateHint} />
                 </M.Item>
               ) : null}
 
@@ -486,8 +488,8 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
               <M.Item variant={can.canTrash ? "destructive" : "default"} disabled={!can.canTrash} onSelect={trash}>
                 <Trash2 />
                 <MenuLabel
-                  label={can.canTrash ? (editor ? "Delete" : "Move to Trash") : "Only the owner can delete"}
-                  hint={can.canTrash ? hint("Move to trash") : undefined}
+                  label={can.canTrash ? (editor ? t.delete : t.moveToTrashCap) : t.onlyOwnerCanDelete}
+                  hint={can.canTrash ? hint(t.moveToTrash) : undefined}
                   tone={can.canTrash ? "destructive" : "default"}
                 />
               </M.Item>
@@ -518,11 +520,11 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
       <AlertDialog open={dialog === "deleteForever"} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent onClick={(event) => event.stopPropagation()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete forever?</AlertDialogTitle>
-            <AlertDialogDescription>This note and its files will be permanently deleted.</AlertDialogDescription>
+            <AlertDialogTitle>{t.deleteForeverTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.deleteForeverBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 notes.deleteForever(note.id);
@@ -531,7 +533,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                 }
               }}
             >
-              Delete forever
+              {t.deleteForever}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

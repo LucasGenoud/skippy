@@ -1,14 +1,15 @@
 "use client";
 
 import { ImageUp, Keyboard, Mic, ScanSearch, Server, Monitor } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/store";
 import { SettingsRow, SettingsSection } from "../kit/rows";
 import { CLIENT_VERSION } from "../kit/version";
 import { openShortcutHelp } from "@/features/shell/shortcut-help";
 
-const NOT_SET_UP = "Not set up on this server";
-
 export function AboutPage() {
+  const t = useT();
+  const NOT_SET_UP = t.settingsNotSetUpHere;
   const serverVersion = useSettings((s) => s.serverVersion);
   const search = useSettings((s) => s.semanticSearchCapable);
   const audio = useSettings((s) => s.audioTranscriptionCapable);
@@ -17,20 +18,20 @@ export function AboutPage() {
   return (
     <>
       <SettingsSection>
-        <SettingsRow icon={Monitor} title="Client version" subtitle={CLIENT_VERSION} />
-        <SettingsRow icon={Server} title="Server version" subtitle={serverVersion ?? "Unavailable"} />
+        <SettingsRow icon={Monitor} title={t.settingsClientVersion} subtitle={CLIENT_VERSION} />
+        <SettingsRow icon={Server} title={t.settingsServerVersion} subtitle={serverVersion ?? t.settingsUnavailable} />
       </SettingsSection>
-      <SettingsSection title="This server">
-        <SettingsRow icon={ScanSearch} title="Semantic search" subtitle={search ? "Finds notes by meaning" : NOT_SET_UP} />
+      <SettingsSection title={t.settingsThisServer}>
+        <SettingsRow icon={ScanSearch} title={t.settingsSemanticSearch} subtitle={search ? t.settingsFindsByMeaning : NOT_SET_UP} />
         <SettingsRow
           icon={Mic}
-          title="Voice transcription"
-          subtitle={audio ? "Whisper transcribes audio notes" : "Not set up: audio notes record and play without a transcript"}
+          title={t.settingsVoiceTranscription}
+          subtitle={audio ? t.settingsWhisperTranscribes : t.settingsNoTranscription}
         />
-        <SettingsRow icon={ImageUp} title="Text in images" subtitle={ocr ? "Words in pictures are read so search can find them" : NOT_SET_UP} />
+        <SettingsRow icon={ImageUp} title={t.settingsTextInImages} subtitle={ocr ? t.settingsTextInImagesHint : NOT_SET_UP} />
       </SettingsSection>
       <SettingsSection>
-        <SettingsRow icon={Keyboard} title="Keyboard shortcuts" subtitle="Also opens with ? on the notes screen" onClick={openShortcutHelp} />
+        <SettingsRow icon={Keyboard} title={t.settingsKeyboardShortcuts} subtitle={t.settingsKeyboardShortcutsHint} onClick={openShortcutHelp} />
       </SettingsSection>
     </>
   );

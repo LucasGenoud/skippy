@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api/client";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import { getPublicApi } from "@/lib/api/public-api";
+import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { useAuthController } from "@/lib/store/hooks";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
@@ -27,6 +28,7 @@ const HTTP_FORBIDDEN = 403;
 type Phase = { readonly name: "form" } | { readonly name: "done"; readonly email: string } | { readonly name: "expired" };
 
 export function ResetPasswordScreen({ token, api }: { token: string; /** For tests; the page's own origin otherwise. */ api?: Api }) {
+  const t = useT();
   const auth = useAuthController();
   const [phase, setPhase] = useState<Phase>({ name: "form" });
   const reduced = useReducedMotion();
@@ -57,25 +59,25 @@ export function ResetPasswordScreen({ token, api }: { token: string; /** For tes
         ) : phase.name === "done" ? (
           <Outcome
             icon={<CircleCheck aria-hidden className="size-10 text-primary" strokeWidth={1.5} />}
-            title="Password updated"
+            title={t.resetUpdated}
             // Naming the address says which account this was, on a page reached without signing in.
-            body={`Sign in as ${phase.email} with your new password. Any devices that were already signed in will need it too.`}
+            body={t.resetUpdatedHint(phase.email)}
             action={
               <Button size="lg" className="w-full" autoFocus onClick={() => toSignIn(phase.email)}>
                 <LogIn />
-                Sign in
+                {t.signIn}
               </Button>
             }
           />
         ) : (
           <Outcome
             icon={<Link2Off aria-hidden className="size-10 text-on-surface-variant" strokeWidth={1.5} />}
-            title="This link has expired"
-            body="Reset links work once and expire after an hour. Ask for a new one from the sign-in page."
+            title={t.resetExpired}
+            body={t.resetExpiredHint}
             action={
               <Button size="lg" variant="outline" className="w-full" autoFocus onClick={() => toSignIn(null)}>
                 <LogIn />
-                Back to sign in
+                {t.resetBackToSignIn}
               </Button>
             }
           />
@@ -99,6 +101,7 @@ function ResetForm({
   onExpired(): void;
   onBack(): void;
 }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Partial<Record<ResetField, string>>>({});
@@ -146,14 +149,14 @@ function ResetForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Choose a new password">
-      <h2 className="text-center text-base font-semibold text-on-surface">Choose a new password</h2>
+    <form onSubmit={submit} noValidate aria-label={t.resetChooseNew}>
+      <h2 className="text-center text-base font-semibold text-on-surface">{t.resetChooseNew}</h2>
       {/* A hidden username lets password managers file the new password under the account. */}
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div className="mt-5 flex flex-col gap-4">
         <LoginField
           ref={passwordRef}
-          label="New password"
+          label={t.accountNewPassword}
           icon={LockKeyhole}
           type={visibility.shown ? "text" : "password"}
           autoComplete="new-password"
@@ -170,7 +173,7 @@ function ResetForm({
         />
         <LoginField
           ref={confirmRef}
-          label="Confirm password"
+          label={t.confirmPassword}
           icon={LockKeyhole}
           type={visibility.shown ? "text" : "password"}
           autoComplete="new-password"
@@ -185,10 +188,10 @@ function ResetForm({
       <AnimatedFormError message={error} />
       <Button type="submit" size="lg" className="mt-6 w-full" disabled={busy}>
         {busy ? <ButtonSpinner /> : <KeyRound />}
-        Set new password
+        {t.resetSetNew}
       </Button>
       <Button type="button" variant="ghost" className="mt-1 w-full" disabled={busy} onClick={onBack}>
-        Back to sign in
+        {t.resetBackToSignIn}
       </Button>
     </form>
   );

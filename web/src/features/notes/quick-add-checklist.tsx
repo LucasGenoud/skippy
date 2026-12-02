@@ -110,7 +110,7 @@ export function QuickAddChecklist({
                 type="button"
                 role="checkbox"
                 aria-checked={item.done}
-                aria-label={item.done ? "Mark not done" : "Mark done"}
+                aria-label={item.done ? t.markNotDone : t.markDone}
                 onClick={() => update(item.id, { done: !item.done })}
                 className={cn(
                   "inline-flex size-[18px] shrink-0 items-center justify-center rounded-check border transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
@@ -154,7 +154,7 @@ export function QuickAddChecklist({
         <input
           ref={newRow}
           placeholder={t.listItem}
-          aria-label="New list item"
+          aria-label={t.newListItem}
           className="min-w-0 flex-1 bg-transparent text-sm text-on-surface outline-none placeholder:text-on-surface-variant"
           onChange={(event) => {
             const text = event.target.value;

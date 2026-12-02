@@ -3,13 +3,13 @@
 import { ArrowLeft, ChartColumn, Copy, Folder, Layers, Pencil, Plus } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { useT } from "@/lib/i18n";
 import type { NoteCollection } from "@/lib/models";
 import { closeTo, navigate } from "@/lib/router";
 import { isWorkspaceOwnedBy } from "@/lib/models";
 import { useNotesController, useNotesSelector } from "@/lib/store";
 import { LabelIcon, labelColor } from "@/lib/theme/label-style";
 import { computeWorkspaceStats } from "@/lib/util/workspace-stats";
-import { plural } from "@/features/settings/kit/files";
 import { SettingsRow, SettingsSection } from "@/features/settings/kit/rows";
 import { useDialog } from "@/features/settings/kit/use-dialog";
 import { layoutLabel } from "./collection-labels";
@@ -23,10 +23,11 @@ import { useLeavingWorkspace } from "./use-leaving-workspace";
 
 /** A full page with a back button, shared by the workspace's settings and stats. */
 export function WorkspacePage({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="flex h-dvh flex-col bg-surface text-on-surface">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-2">
-        <IconButton label="Back" data-page-back icon={<ArrowLeft />} onClick={() => closeTo({ name: "home" })} />
+        <IconButton label={t.back} data-page-back icon={<ArrowLeft />} onClick={() => closeTo({ name: "home" })} />
         <div className="flex min-w-0 flex-col">
           <h1 className="truncate text-base leading-5 font-semibold">{title}</h1>
           {subtitle ? <span className="truncate text-xs text-on-surface-variant">{subtitle}</span> : null}
@@ -50,6 +51,7 @@ function CollectionIcon({ collection }: { collection: NoteCollection }) {
  * who is in it, what AI it allows, and how to delete or leave it.
  */
 export function WorkspaceSettingsScreen({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
   const notes = useNotesController();
   const workspace = useLeavingWorkspace(workspaceId);
   const rename = useDialog();
@@ -59,8 +61,8 @@ export function WorkspaceSettingsScreen({ workspaceId }: { workspaceId: string }
   if (!workspace) {
     // Deleted or left on another device while this page was open.
     return (
-      <WorkspacePage title="Workspace">
-        <EmptyState icon={Layers} message="This workspace is gone." />
+      <WorkspacePage title={t.workspace}>
+        <EmptyState icon={Layers} message={t.workspaceGone} />
       </WorkspacePage>
     );
   }
@@ -69,31 +71,31 @@ export function WorkspaceSettingsScreen({ workspaceId }: { workspaceId: string }
 
   return (
     <WorkspacePage title={workspace.name}>
-      <SettingsSection title="General">
+      <SettingsSection title={t.general}>
         <SettingsRow
           icon={Layers}
           title={workspace.name}
-          subtitle={isOwner ? "Owned by you" : `Owned by ${workspace.owner?.name || "someone else"}`}
-          trailing={isOwner ? <IconButton size="sm" label="Rename workspace" icon={<Pencil />} onClick={() => rename.show(true)} /> : null}
+          subtitle={isOwner ? t.ownedByYou : t.ownedBy(workspace.owner?.name || t.someoneElse)}
+          trailing={isOwner ? <IconButton size="sm" label={t.renameWorkspace} icon={<Pencil />} onClick={() => rename.show(true)} /> : null}
         />
       </SettingsSection>
-      <SettingsSection title="Collections">
+      <SettingsSection title={t.collections}>
         {workspace.collections.map((c) => (
-          <SettingsRow key={c.id} leading={<CollectionIcon collection={c} />} title={c.name} subtitle={layoutLabel(c.layout)} onClick={() => collection.show({ id: c.id })} />
+          <SettingsRow key={c.id} leading={<CollectionIcon collection={c} />} title={c.name} subtitle={layoutLabel(c.layout, t)} onClick={() => collection.show({ id: c.id })} />
         ))}
-        <SettingsRow icon={Plus} title="New collection" trailing={null} onClick={() => collection.show({})} />
-        <SettingsRow icon={Copy} title="Duplicate workspace" subtitle="Copy structure, or structure and notes" trailing={null} onClick={() => duplicate.show(true)} />
+        <SettingsRow icon={Plus} title={t.newCollection} trailing={null} onClick={() => collection.show({})} />
+        <SettingsRow icon={Copy} title={t.duplicateWorkspace} subtitle={t.duplicateWorkspaceHint} trailing={null} onClick={() => duplicate.show(true)} />
       </SettingsSection>
-      <SettingsSection title="Statistics">
+      <SettingsSection title={t.statistics}>
         <StatisticsRow workspaceId={workspace.id} />
       </SettingsSection>
-      <SettingsSection title="People">
+      <SettingsSection title={t.people}>
         <PeopleSection workspace={workspace} isOwner={isOwner} />
       </SettingsSection>
-      <SettingsSection title="AI">
+      <SettingsSection title={t.ai}>
         <WorkspaceAiSection workspace={workspace} isOwner={isOwner} />
       </SettingsSection>
-      <SettingsSection title="Danger zone">
+      <SettingsSection title={t.settingsDangerZone}>
         <DangerZone workspace={workspace} isOwner={isOwner} />
       </SettingsSection>
       <RenameWorkspaceDialog workspaceId={workspace.id} open={rename.open} onOpenChange={rename.onOpenChange} />
@@ -105,6 +107,7 @@ export function WorkspaceSettingsScreen({ workspaceId }: { workspaceId: string }
 
 /** Counted the way the stats page counts, so the two never disagree. */
 function StatisticsRow({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
   const notes = useNotesController();
   const summary = useNotesSelector(
     () => {
@@ -114,10 +117,10 @@ function StatisticsRow({ workspaceId }: { workspaceId: string }) {
         stages: notes.stagesInWorkspace(workspaceId),
         now: new Date(),
       });
-      return `${plural(stats.activeNotes, "note")} · ${plural(stats.labelCount, "label")}`;
+      return `${t.notesCount(stats.activeNotes)} · ${t.labelsCount(stats.labelCount)}`;
     },
     Object.is,
-    [workspaceId],
+    [workspaceId, t],
   );
-  return <SettingsRow icon={ChartColumn} title="Statistics" subtitle={summary} onClick={() => navigate({ name: "workspaceStats", workspaceId })} />;
+  return <SettingsRow icon={ChartColumn} title={t.statistics} subtitle={summary} onClick={() => navigate({ name: "workspaceStats", workspaceId })} />;
 }

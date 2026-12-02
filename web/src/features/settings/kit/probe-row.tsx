@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { CrossFade } from "@/components/common/reveal";
 import type { ProbeResult } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { L10n, useT } from "@/lib/i18n";
 
 /** Run a settings probe, folding transport errors into the server's shape. */
 export async function runSettingsProbe(probe: () => Promise<ProbeResult>): Promise<ProbeResult> {
@@ -14,7 +15,7 @@ export async function runSettingsProbe(probe: () => Promise<ProbeResult>): Promi
     if (error instanceof ApiError) {
       return { ok: false, error: error.serverMessage };
     }
-    return { ok: false, error: "could not reach the server" };
+    return { ok: false, error: L10n.current.probeUnreachable };
   }
 }
 
@@ -38,6 +39,7 @@ export function ProbeRow({
   label: string;
   successText: string;
 }) {
+  const t = useT();
   const key = result === null ? "none" : result.ok ? "ok" : `error:${result.error ?? ""}`;
   return (
     <div className="flex items-center gap-3">
@@ -50,7 +52,7 @@ export function ProbeRow({
           {result === null ? null : (
             <span className={result.ok ? "flex items-start gap-1.5 text-xs text-on-surface-variant" : "flex items-start gap-1.5 text-xs text-error"}>
               {result.ok ? <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" /> : <CircleAlert aria-hidden className="size-4 shrink-0" />}
-              <span className="line-clamp-3">{result.ok ? successText : (result.error ?? "failed")}</span>
+              <span className="line-clamp-3">{result.ok ? successText : (result.error ?? t.probeFailed)}</span>
             </span>
           )}
         </CrossFade>

@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/i18n";
 import { AudioRecorder, audioRecordingSupported, type RecordedClip } from "./audio-recorder";
-import { useEditorWords } from "./lib/words";
 
 // The recording surface (`recording_sheet.dart`): a mic that swells with your
 // voice, a scrolling waveform and a timer. Stop hands back the clip; Cancel,
@@ -47,7 +46,6 @@ export function RecordingSheet({
 
 function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: RecordedClip): void }) {
   const t = useT();
-  const words = useEditorWords();
   const reduced = useReducedMotion();
   const [levels, setLevels] = useState<number[]>(() => Array.from({ length: BAR_COUNT }, () => 0));
   const [level, setLevel] = useState(0);
@@ -134,7 +132,7 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
         />
         <DialogTitle>{ready ? t.recording : t.waitingMicrophone}</DialogTitle>
       </div>
-      <DialogDescription className="sr-only">{words.recordHint}</DialogDescription>
+      <DialogDescription className="sr-only">{t.recordHint}</DialogDescription>
       <div className="relative flex h-44 w-full items-center justify-center">
         {reduced
           ? null

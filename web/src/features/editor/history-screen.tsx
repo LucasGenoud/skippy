@@ -27,7 +27,6 @@ import { useT } from "@/lib/i18n";
 import type { ChecklistItem, NoteKind, NoteVersion } from "@/lib/models/note";
 import { formatClock, formatDate, useNote, useNotesController, useSession, useSettings } from "@/lib/store";
 import { TRANSITION, pageVariants, transitionFor } from "@/lib/theme/motion";
-import { useEditorWords } from "./lib/words";
 
 // A note's version timeline (`history_screen.dart`): the current state on top,
 // then every earlier version newest first, each restorable. The server saves
@@ -128,7 +127,6 @@ function VersionCard({
 
 export default function HistoryScreen({ noteId, onClose }: { noteId: string; onClose(): void }) {
   const t = useT();
-  const words = useEditorWords();
   const notes = useNotesController();
   const { userId } = useSession();
   const note = useNote(noteId);
@@ -267,7 +265,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
       className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
     >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
-        <IconButton label={words.back} icon={<ArrowLeft />} onClick={close} />
+        <IconButton label={t.back} icon={<ArrowLeft />} onClick={close} />
         <h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">

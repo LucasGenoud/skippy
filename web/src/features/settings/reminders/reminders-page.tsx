@@ -1,6 +1,7 @@
 "use client";
 
 import { BellRing, Send } from "lucide-react";
+import { useT } from "@/lib/i18n";
 import { NOTIFY_CHANNELS } from "@/lib/models";
 import { configuredNotifyChannels, notifyConfigured, useSettings, useSettingsController } from "@/lib/store";
 import { SettingsRow, SettingsSection, SwitchRow } from "../kit/rows";
@@ -15,20 +16,21 @@ const joinLabels = (a: readonly string[], b: readonly string[]): boolean => a.le
  * has no saved places (both phone-only), so push channels are the whole page.
  */
 export function RemindersPage() {
+  const t = useT();
   const settings = useSettingsController();
   const channels = useSettings(configuredNotifyChannels, joinLabels);
   const configured = useSettings(notifyConfigured);
   const enabled = useSettings((s) => s.reminderNotificationsEnabled);
   const dialog = useDialog();
-  const summary = channels.length === 0 ? `Not configured, get reminders via ${orList(NOTIFY_CHANNELS.map((c) => c.label))}` : channels.join(" + ");
+  const summary = channels.length === 0 ? t.notifyNotConfigured(orList(NOTIFY_CHANNELS.map((c) => c.label), t)) : channels.join(" + ");
 
   return (
-    <SettingsSection title="Push notifications">
-      <SettingsRow icon={Send} title="Notification channels" subtitle={summary} onClick={() => dialog.show(true)} />
+    <SettingsSection title={t.settingsPushNotifications}>
+      <SettingsRow icon={Send} title={t.notifyChannels} subtitle={summary} onClick={() => dialog.show(true)} />
       <SwitchRow
         icon={BellRing}
-        title="Reminder notifications"
-        subtitle={configured ? "Send a push when a note's reminder comes due" : "Configure a channel first"}
+        title={t.settingsReminderNotifications}
+        subtitle={configured ? t.settingsReminderNotificationsHint : t.settingsConfigureChannelFirst}
         checked={configured && enabled}
         onCheckedChange={configured ? (v) => settings.setReminderNotificationsEnabled(v) : undefined}
       />

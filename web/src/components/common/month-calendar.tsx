@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Transitio
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
+import { calendarNames, useT, type Messages } from "@/lib/i18n"
 import { DURATION, EASE, transitionFor } from "@/lib/theme/motion"
 
 import { IconButton } from "./icon-button"
@@ -26,8 +27,6 @@ const MAX_DOTS = 3
 const SWIPE_DISTANCE = 48
 const SWIPE_VELOCITY = 400
 
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"]
 
 /** The page turn: both months slide together, SLOW on the emphasized curve (`PageView.animateToPage`). */
 const PAGE_TURN: Transition = { duration: DURATION.slow / 1000, ease: [...EASE.emphasized] }
@@ -57,12 +56,18 @@ interface Strings {
   weekdayInitials: readonly string[]
 }
 
-const ENGLISH: Strings = {
-  today: "Today",
-  previousMonth: "Previous month",
-  nextMonth: "Next month",
-  monthNames: MONTH_NAMES,
-  weekdayInitials: WEEKDAY_INITIALS,
+/** The shown language's words, which `strings` may override. */
+function defaultStrings(t: Messages): Strings {
+  const names = calendarNames(t)
+  // calendarNames lists weekdays Monday first; Date.getDay() starts on Sunday.
+  const mondayFirst = names.weekdaysShort.map((day) => day.charAt(0).toUpperCase())
+  return {
+    today: t.today,
+    previousMonth: t.previousMonth,
+    nextMonth: t.nextMonth,
+    monthNames: names.months,
+    weekdayInitials: [...mondayFirst.slice(-1), ...mondayFirst.slice(0, -1)],
+  }
 }
 
 /**
@@ -108,7 +113,8 @@ export function MonthCalendar({
   strings?: Partial<Strings>
   className?: string
 }) {
-  const text = { ...ENGLISH, ...strings }
+  const t = useT()
+  const text = { ...defaultStrings(t), ...strings }
   const reduced = useReducedMotion()
   const [shown, setShown] = useState(() => monthOf(drivenMonth ?? selectedDay ?? now))
   const [direction, setDirection] = useState<1 | -1>(1)

@@ -13,7 +13,6 @@ import { ReminderPicker, type ReminderValue } from "@/components/common/reminder
 import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { DURATION, EASE, flourish } from "@/lib/theme/motion";
 import { useT } from "@/lib/i18n";
-import { useEditorWords } from "../lib/words";
 import { GrowingTextarea, syncGrow } from "../parts/growing-textarea";
 import { INDENT_STEP } from "./checklist-view";
 
@@ -54,12 +53,12 @@ export function Suggestions({
   active: number;
   onPick(text: string): void;
 }) {
-  const words = useEditorWords();
+  const t = useT();
   const q = query.trim().toLowerCase();
   return (
     <ul
       role="listbox"
-      aria-label={words.suggestions}
+      aria-label={t.suggestions}
       className="absolute top-full left-14 z-30 max-h-72 w-[min(300px,calc(100%-3.5rem))] overflow-y-auto rounded-lg border border-outline-variant bg-popover py-1 shadow-popover animate-in fade-in-0 zoom-in-95 duration-150"
     >
       {suggestions.map((text, i) => {
@@ -245,7 +244,6 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
     carried,
   } = props;
   const t = useT();
-  const words = useEditorWords();
   const field = useRef<HTMLTextAreaElement>(null);
   const canRemind = !readOnly && !item.done;
 
@@ -286,7 +284,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
         >
           <span
             {...handleProps}
-            aria-label={words.dragToReorder}
+            aria-label={t.dragToReorder}
             className={cn(
               "flex h-11 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-on-surface-variant/70 active:cursor-grabbing",
               item.done || readOnly ? "pointer-events-none opacity-0" : CONTROL_FADE,
@@ -372,7 +370,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
 
 /** The "+" that gives way to a checkbox in one slot once the composer has text. */
 export function ComposerLeading({ composing, onTick }: { composing: boolean; onTick(): void }) {
-  const words = useEditorWords();
+  const t = useT();
   return (
     <span className="relative flex h-11 w-9 shrink-0 items-center justify-center" data-testid="composer-leading">
       <Plus
@@ -388,7 +386,7 @@ export function ComposerLeading({ composing, onTick }: { composing: boolean; onT
           composing ? "scale-100 opacity-100 delay-75" : "pointer-events-none scale-60 opacity-0",
         )}
       >
-        <PopCheckbox checked={false} label={words.checkOff} disabled={!composing} onToggle={onTick} />
+        <PopCheckbox checked={false} label={t.checkOff} disabled={!composing} onToggle={onTick} />
       </span>
     </span>
   );

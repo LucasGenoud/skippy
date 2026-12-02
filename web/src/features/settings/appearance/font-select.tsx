@@ -2,6 +2,7 @@
 
 import { Type } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useT } from "@/lib/i18n";
 import { APP_FONTS, useSettings, useSettingsController, type AppFont } from "@/lib/store";
 import { fontStack, appFont } from "@/lib/theme/fonts";
 
@@ -18,13 +19,14 @@ function preloadFaces(): void {
 
 /** The typeface the whole app is set in; each option is drawn in its own face. */
 export function FontSelect() {
+  const t = useT();
   const font = useSettings((s) => s.font);
   const settings = useSettingsController();
   return (
     <div className="flex items-center gap-4 px-3 py-2.5">
       <Type aria-hidden className="size-5 shrink-0 text-on-surface-variant" />
       <label htmlFor="settings-font" className="flex-1 text-sm text-on-surface">
-        Font
+        {t.settingsFont}
       </label>
       <Select value={font} onValueChange={(v) => settings.setFont(v as AppFont)} onOpenChange={(open) => open && preloadFaces()}>
         <SelectTrigger id="settings-font" className="w-48">

@@ -9,7 +9,6 @@ import { showAppSnack } from "@/components/common/snack";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { DRAWING_MIN_HEIGHT, DRAWING_WIDTH, Drawing, MAX_DRAWING_CHARS, simplifyStroke, type Point, type Stroke } from "@/lib/state/drawing";
-import { useEditorWords } from "../lib/words";
 import { rgbHex, strokeColor, strokePath } from "./drawing-path";
 
 // A drawing note's sheet (`drawing_canvas.dart`): a pen in three sizes, the
@@ -41,7 +40,6 @@ function sheetHeightFor(drawing: Drawing, current: number): number {
 
 export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChange: ((drawing: Drawing) => void) | null }) {
   const t = useT();
-  const words = useEditorWords();
   const [tool, setTool] = useState<Tool>("pen");
   const [width, setWidth] = useState<number>(PEN_WIDTHS[1]);
   const [color, setColor] = useState<number | null>(null);
@@ -185,7 +183,7 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
       )}
       <div
         role="img"
-        aria-label={words.drawingSheet}
+        aria-label={t.kindDrawing}
         className={cn(
           "relative w-full touch-none overflow-hidden rounded-md border border-hairline text-on-surface select-none",
           !readOnly && (tool === "pen" ? "cursor-crosshair" : "cursor-cell"),

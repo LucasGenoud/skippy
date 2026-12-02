@@ -15,7 +15,6 @@ import { calendarNames, useCurrentLocale, useT } from "@/lib/i18n";
 import { TRACKER_STYLES, Tracker, type TrackerStyle } from "@/lib/state/tracker";
 import { firstWeekday, useSettings } from "@/lib/store";
 import { DURATION, EASE } from "@/lib/theme/motion";
-import { useEditorWords } from "../lib/words";
 
 // A counter or habit note (`tracker_editor.dart`). The style switch on top
 // reads the same day-by-day log two ways: a tally with a big add button, or a
@@ -29,8 +28,8 @@ const MS = 1000;
 const MONTH_SLIDE = "25%";
 
 export function TrackerEditor({ tracker, today, onChange }: { tracker: Tracker; today: Date; onChange: ((tracker: Tracker) => void) | null }) {
-  const words = useEditorWords();
-  const label: Record<TrackerStyle, string> = { count: words.count, habit: words.habit };
+  const t = useT();
+  const label: Record<TrackerStyle, string> = { count: t.trackerCount, habit: t.trackerHabit };
   return (
     <div className="flex flex-col gap-4">
       <ToggleGroup

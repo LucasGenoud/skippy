@@ -6637,6 +6637,342 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Find somewhere to stay'**
   String get starterItemStay;
+
+  /// No description provided for @dragToReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder'**
+  String get dragToReorder;
+
+  /// No description provided for @suggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get suggestions;
+
+  /// No description provided for @checkOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Check off'**
+  String get checkOff;
+
+  /// No description provided for @formatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Formatting'**
+  String get formatting;
+
+  /// No description provided for @trackerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get trackerCount;
+
+  /// No description provided for @trackerHabit.
+  ///
+  /// In en, this message translates to:
+  /// **'Habit'**
+  String get trackerHabit;
+
+  /// No description provided for @back.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get back;
+
+  /// No description provided for @recordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Speak, then press Stop to save the recording as a note.'**
+  String get recordHint;
+
+  /// No description provided for @noteRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Note restored'**
+  String get noteRestored;
+
+  /// No description provided for @restoreTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore to…'**
+  String get restoreTo;
+
+  /// No description provided for @restoreHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to its collection'**
+  String get restoreHint;
+
+  /// No description provided for @restoreToHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Its collection is gone'**
+  String get restoreToHint;
+
+  /// No description provided for @copyAsPlainText.
+  ///
+  /// In en, this message translates to:
+  /// **'As plain text'**
+  String get copyAsPlainText;
+
+  /// No description provided for @cannotBeUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be undone'**
+  String get cannotBeUndone;
+
+  /// No description provided for @deleteForeverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete forever?'**
+  String get deleteForeverTitle;
+
+  /// No description provided for @deleteForeverBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This note and its files will be permanently deleted.'**
+  String get deleteForeverBody;
+
+  /// No description provided for @findInNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight matches'**
+  String get findInNoteHint;
+
+  /// No description provided for @shareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Share with people'**
+  String get shareHint;
+
+  /// No description provided for @working.
+  ///
+  /// In en, this message translates to:
+  /// **'Working…'**
+  String get working;
+
+  /// No description provided for @cardWidthStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get cardWidthStandard;
+
+  /// No description provided for @markNotDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark not done'**
+  String get markNotDone;
+
+  /// No description provided for @newListItem.
+  ///
+  /// In en, this message translates to:
+  /// **'New list item'**
+  String get newListItem;
+
+  /// No description provided for @findOrCreateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Find or create a label'**
+  String get findOrCreateLabel;
+
+  /// No description provided for @typeToCreateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a name to create a label'**
+  String get typeToCreateLabel;
+
+  /// No description provided for @copyCodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the code'**
+  String get copyCodeFailed;
+
+  /// No description provided for @copyNoteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy the note'**
+  String get copyNoteFailed;
+
+  /// No description provided for @llmChatMay.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat may'**
+  String get llmChatMay;
+
+  /// No description provided for @keepImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t import from Google Keep'**
+  String get keepImportFailed;
+
+  /// No description provided for @serverUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach this server'**
+  String get serverUnreachable;
+
+  /// No description provided for @savedServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved servers'**
+  String get savedServers;
+
+  /// No description provided for @serverUseThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {url}'**
+  String serverUseThis(String url);
+
+  /// No description provided for @serverNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'It did not answer.'**
+  String get serverNoAnswer;
+
+  /// No description provided for @serverUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of a Skippy server, as you would open it in a browser.'**
+  String get serverUrlHint;
+
+  /// No description provided for @serverUrlUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach that server.'**
+  String get serverUrlUnreachable;
+
+  /// No description provided for @serverChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking'**
+  String get serverChecking;
+
+  /// No description provided for @serverSaveAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Save anyway'**
+  String get serverSaveAnyway;
+
+  /// No description provided for @serverAddAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Add anyway'**
+  String get serverAddAnyway;
+
+  /// No description provided for @serverUrlScheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with http:// or https://, like https://notes.example.com'**
+  String get serverUrlScheme;
+
+  /// No description provided for @serverUrlEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server\'s address'**
+  String get serverUrlEmpty;
+
+  /// No description provided for @serverUrlInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'That doesn\'t look like a web address'**
+  String get serverUrlInvalid;
+
+  /// No description provided for @serverUrlNoQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out anything after ? or #'**
+  String get serverUrlNoQuery;
+
+  /// No description provided for @resetExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has expired'**
+  String get resetExpired;
+
+  /// No description provided for @resetExpiredHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset links work once and expire after an hour. Ask for a new one from the sign-in page.'**
+  String get resetExpiredHint;
+
+  /// No description provided for @chatSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Sources'**
+  String get chatSources;
+
+  /// No description provided for @chatStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get chatStopped;
+
+  /// No description provided for @chatThinking.
+  ///
+  /// In en, this message translates to:
+  /// **'Thinking'**
+  String get chatThinking;
+
+  /// No description provided for @chatMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get chatMessage;
+
+  /// No description provided for @chatConversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get chatConversation;
+
+  /// No description provided for @chatNoSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat needs semantic search, which this server doesn\'t have set up.'**
+  String get chatNoSearch;
+
+  /// No description provided for @chatOffOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'AI chat is turned off in this workspace.'**
+  String get chatOffOwner;
+
+  /// No description provided for @chatOffMember.
+  ///
+  /// In en, this message translates to:
+  /// **'The owner of this workspace has turned AI chat off.'**
+  String get chatOffMember;
+
+  /// No description provided for @chatNoProviderOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect an AI provider to chat with your notes.'**
+  String get chatNoProviderOwner;
+
+  /// No description provided for @chatNoProviderMember.
+  ///
+  /// In en, this message translates to:
+  /// **'This workspace\'s owner hasn\'t connected an AI provider yet.'**
+  String get chatNoProviderMember;
+
+  /// No description provided for @chatSetUpAi.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up AI'**
+  String get chatSetUpAi;
+
+  /// No description provided for @itemDonePrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Done:'**
+  String get itemDonePrefix;
+
+  /// No description provided for @itemToDoPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'To do:'**
+  String get itemToDoPrefix;
 }
 
 class _AppLocalizationsDelegate

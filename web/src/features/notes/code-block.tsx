@@ -35,7 +35,7 @@ export const CodeBlock = memo(function CodeBlock({ source, language, variant }: 
       await navigator.clipboard.writeText(source);
       showAppSnack(t.codeCopied, { icon: Copy });
     } catch {
-      showAppSnack("Couldn't copy the code", { kind: "danger" });
+      showAppSnack(t.copyCodeFailed, { kind: "danger" });
     }
   };
 

@@ -8,7 +8,9 @@ import { FakeApi } from "@/tests/fake-api";
 import { chatAvailability, unavailableMessage } from "./chat-availability";
 import { chipTitle } from "./chat-bubble";
 import { ChatComposer, composerKey } from "./chat-composer";
-import { ChatConversation } from "./chat-conversation";
+import { ChatConversation, type ChatScope } from "./chat-conversation";
+
+const NO_SCOPE: ChatScope = { workspaceId: null, collectionId: null, readOnly: false };
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -65,8 +67,9 @@ describe("ChatConversation", () => {
   it("streams an answer and sends completed turns back as history", async () => {
     const api = new FakeApi();
     const { conversation } = conversationWith(api);
-    expect(conversation.send("  hi  ", "w1")).toBe(true);
+    expect(conversation.send("  hi  ", { workspaceId: "w1", collectionId: null, readOnly: false })).toBe(true);
     expect(api.lastChatWorkspaceId).toBe("w1");
+    expect(api.lastChatReadOnly).toBe(false);
     expect(conversation.busy).toBe(true);
     await settle();
     expect(conversation.state.turns.map((t) => [t.role, t.text, t.status])).toEqual([
@@ -74,11 +77,19 @@ describe("ChatConversation", () => {
       ["assistant", "Hello there.", "done"],
     ]);
 
-    conversation.send("again", null);
+    conversation.send("again", NO_SCOPE);
     expect(api.lastChatHistory).toEqual([
       { role: "user", content: "hi" },
       { role: "assistant", content: "Hello there." },
     ]);
+  });
+
+  it("sends the open collection and the read-only switch with the turn", () => {
+    const api = new FakeApi();
+    const { conversation } = conversationWith(api);
+    conversation.send("what is due?", { workspaceId: "w1", collectionId: "c2", readOnly: true });
+    expect(api.lastChatCollectionId).toBe("c2");
+    expect(api.lastChatReadOnly).toBe(true);
   });
 
   it("ignores empty messages and sends nothing while a reply streams", () => {
@@ -86,21 +97,21 @@ describe("ChatConversation", () => {
     const manual = manualStream();
     vi.spyOn(api, "chat").mockReturnValue(manual.stream);
     const { conversation } = conversationWith(api);
-    expect(conversation.send("   ", null)).toBe(false);
-    expect(conversation.send("one", null)).toBe(true);
-    expect(conversation.send("two", null)).toBe(false);
+    expect(conversation.send("   ", NO_SCOPE)).toBe(false);
+    expect(conversation.send("one", NO_SCOPE)).toBe(true);
+    expect(conversation.send("two", NO_SCOPE)).toBe(false);
   });
 
   it("keeps a failed half-answer on screen but out of the history", async () => {
     const api = new FakeApi();
     api.chatScript = [{ type: "delta", text: "Partial" }, { type: "error", message: "model timeout" }];
     const { conversation } = conversationWith(api);
-    conversation.send("q", null);
+    conversation.send("q", NO_SCOPE);
     await settle();
     expect(conversation.state.turns[1]).toMatchObject({ text: "Partial", status: "error", error: "model timeout" });
 
     api.chatScript = [{ type: "done" }];
-    conversation.send("q2", null);
+    conversation.send("q2", NO_SCOPE);
     expect(api.lastChatHistory).toEqual([{ role: "user", content: "q" }]);
   });
 
@@ -109,7 +120,7 @@ describe("ChatConversation", () => {
     const manual = manualStream();
     vi.spyOn(api, "chat").mockReturnValue(manual.stream);
     const { conversation } = conversationWith(api);
-    conversation.send("q", null);
+    conversation.send("q", NO_SCOPE);
     manual.push({ type: "delta", text: "So far" });
     await settle();
     conversation.stop();
@@ -127,7 +138,7 @@ describe("ChatConversation", () => {
       { type: "done" },
     ];
     const { conversation, reload } = conversationWith(api);
-    conversation.send("add milk", null);
+    conversation.send("add milk", NO_SCOPE);
     await settle();
     expect(reload).toHaveBeenCalledTimes(1);
     const turn = conversation.state.turns[1]!;
@@ -142,7 +153,7 @@ describe("ChatConversation", () => {
     const api = new FakeApi();
     api.chatScript = [{ type: "created", action: "create", note: { id: "gone", title: "" }, undo: { trashed: true } }, { type: "done" }];
     const { conversation, onUndoFailed } = conversationWith(api);
-    conversation.send("make a note", null);
+    conversation.send("make a note", NO_SCOPE);
     await settle();
     await conversation.undo(conversation.state.turns[1]!.id);
     expect(onUndoFailed).toHaveBeenCalled();
@@ -154,7 +165,7 @@ describe("ChatConversation", () => {
     const manual = manualStream();
     vi.spyOn(api, "chat").mockReturnValue(manual.stream);
     const { conversation } = conversationWith(api);
-    conversation.send("q", null);
+    conversation.send("q", NO_SCOPE);
     conversation.clear();
     expect(manual.cancelled()).toBe(true);
     expect(conversation.state.turns).toEqual([]);
@@ -173,7 +184,7 @@ describe("composer keys", () => {
   it("wires the keys to the field and swaps send for stop while busy", () => {
     const onSend = vi.fn();
     const onStop = vi.fn();
-    const props = { value: "hello", onChange: () => undefined, onSend, onStop, disabled: false, inputRef: createRef<HTMLTextAreaElement>() };
+    const props = { value: "hello", onChange: () => undefined, onSend, onStop, disabled: false, readOnly: false, inputRef: createRef<HTMLTextAreaElement>() };
     const view = render(<ChatComposer {...props} busy={false} />);
     const field = screen.getByLabelText("Message");
     fireEvent.keyDown(field, { key: "Enter", shiftKey: true });
@@ -186,6 +197,14 @@ describe("composer keys", () => {
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     fireEvent.keyDown(field, { key: "Escape" });
     expect(onStop).toHaveBeenCalledTimes(2);
+  });
+
+  it("says in the hint when turns are read-only", () => {
+    const props = { value: "", onChange: () => undefined, onSend: () => undefined, onStop: () => undefined, busy: false, disabled: false, inputRef: createRef<HTMLTextAreaElement>() };
+    const view = render(<ChatComposer {...props} readOnly={false} />);
+    expect(screen.getByLabelText("Message").getAttribute("placeholder")).toBe("Ask about your notes…");
+    view.rerender(<ChatComposer {...props} readOnly />);
+    expect(screen.getByLabelText("Message").getAttribute("placeholder")).toBe("Ask about your notes (read-only)…");
   });
 });
 

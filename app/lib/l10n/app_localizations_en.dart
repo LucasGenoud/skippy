@@ -4100,4 +4100,183 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get starterItemStay => 'Find somewhere to stay';
+
+  @override
+  String get dragToReorder => 'Drag to reorder';
+
+  @override
+  String get suggestions => 'Suggestions';
+
+  @override
+  String get checkOff => 'Check off';
+
+  @override
+  String get formatting => 'Formatting';
+
+  @override
+  String get trackerCount => 'Count';
+
+  @override
+  String get trackerHabit => 'Habit';
+
+  @override
+  String get back => 'Back';
+
+  @override
+  String get recordHint =>
+      'Speak, then press Stop to save the recording as a note.';
+
+  @override
+  String get noteRestored => 'Note restored';
+
+  @override
+  String get restoreTo => 'Restore to…';
+
+  @override
+  String get restoreHint => 'Back to its collection';
+
+  @override
+  String get restoreToHint => 'Its collection is gone';
+
+  @override
+  String get copyAsPlainText => 'As plain text';
+
+  @override
+  String get cannotBeUndone => 'Cannot be undone';
+
+  @override
+  String get deleteForeverTitle => 'Delete forever?';
+
+  @override
+  String get deleteForeverBody =>
+      'This note and its files will be permanently deleted.';
+
+  @override
+  String get findInNoteHint => 'Highlight matches';
+
+  @override
+  String get shareHint => 'Share with people';
+
+  @override
+  String get working => 'Working…';
+
+  @override
+  String get cardWidthStandard => 'Standard';
+
+  @override
+  String get markNotDone => 'Mark not done';
+
+  @override
+  String get newListItem => 'New list item';
+
+  @override
+  String get findOrCreateLabel => 'Find or create a label';
+
+  @override
+  String get typeToCreateLabel => 'Type a name to create a label';
+
+  @override
+  String get copyCodeFailed => 'Couldn\'t copy the code';
+
+  @override
+  String get copyNoteFailed => 'Couldn\'t copy the note';
+
+  @override
+  String get llmChatMay => 'Chat may';
+
+  @override
+  String get keepImportFailed => 'Couldn\'t import from Google Keep';
+
+  @override
+  String get serverUnreachable => 'Can\'t reach this server';
+
+  @override
+  String get savedServers => 'Saved servers';
+
+  @override
+  String serverUseThis(String url) {
+    return 'Use $url';
+  }
+
+  @override
+  String get serverNoAnswer => 'It did not answer.';
+
+  @override
+  String get serverUrlHint =>
+      'The address of a Skippy server, as you would open it in a browser.';
+
+  @override
+  String get serverUrlUnreachable => 'Couldn\'t reach that server.';
+
+  @override
+  String get serverChecking => 'Checking';
+
+  @override
+  String get serverSaveAnyway => 'Save anyway';
+
+  @override
+  String get serverAddAnyway => 'Add anyway';
+
+  @override
+  String get serverUrlScheme =>
+      'Start with http:// or https://, like https://notes.example.com';
+
+  @override
+  String get serverUrlEmpty => 'Enter the server\'s address';
+
+  @override
+  String get serverUrlInvalid => 'That doesn\'t look like a web address';
+
+  @override
+  String get serverUrlNoQuery => 'Leave out anything after ? or #';
+
+  @override
+  String get resetExpired => 'This link has expired';
+
+  @override
+  String get resetExpiredHint =>
+      'Reset links work once and expire after an hour. Ask for a new one from the sign-in page.';
+
+  @override
+  String get chatSources => 'Sources';
+
+  @override
+  String get chatStopped => 'Stopped';
+
+  @override
+  String get chatThinking => 'Thinking';
+
+  @override
+  String get chatMessage => 'Message';
+
+  @override
+  String get chatConversation => 'Conversation';
+
+  @override
+  String get chatNoSearch =>
+      'Chat needs semantic search, which this server doesn\'t have set up.';
+
+  @override
+  String get chatOffOwner => 'AI chat is turned off in this workspace.';
+
+  @override
+  String get chatOffMember =>
+      'The owner of this workspace has turned AI chat off.';
+
+  @override
+  String get chatNoProviderOwner =>
+      'Connect an AI provider to chat with your notes.';
+
+  @override
+  String get chatNoProviderMember =>
+      'This workspace\'s owner hasn\'t connected an AI provider yet.';
+
+  @override
+  String get chatSetUpAi => 'Set up AI';
+
+  @override
+  String get itemDonePrefix => 'Done:';
+
+  @override
+  String get itemToDoPrefix => 'To do:';
 }

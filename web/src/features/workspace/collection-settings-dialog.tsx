@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Folder, Trash2 } from "lucide-react";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import {
@@ -16,11 +17,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { L10n, useT } from "@/lib/i18n";
 import type { CollectionLayout, NoteCollection } from "@/lib/models";
+import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { cn } from "@/lib/utils";
 import { useNotesController, useWorkspace } from "@/lib/store";
 import { newId } from "@/lib/util/id";
 import { Field, FormDialog, FormSectionLabel } from "@/features/settings/kit/form-dialog";
-import { Segmented } from "@/features/settings/kit/segmented";
 import { useOpenKey } from "@/features/settings/kit/use-open-key";
 import { COLLECTION_POSITION_STEP, LAYOUT_OPTIONS, SORT_OPTIONS } from "./collection-labels";
 
@@ -36,7 +39,53 @@ export interface CollectionSettingsDialogProps {
 
 /** "3 notes will move to workspace trash…": what deleting a collection does. */
 export function deleteCollectionMessage(count: number): string {
-  return `${count} ${count === 1 ? "note will" : "notes will"} move to workspace trash. You can restore them to another collection for 7 days.`;
+  return L10n.current.deleteCollectionBody(count);
+}
+
+/** The chosen layout's glyph lifts this much (`AnimatedScale` in `_LayoutTile`). */
+const SELECTED_GLYPH_SCALE = 1.1;
+
+/**
+ * The layouts side by side, each a tile with its glyph over its name, so four
+ * fit a phone's width without truncating. The fill settles onto the chosen
+ * tile and its glyph lifts a touch, rather than the choice snapping across.
+ */
+function LayoutPicker({ value, onChange }: { value: CollectionLayout; onChange: (layout: CollectionLayout) => void }) {
+  const t = useT();
+  const reduced = useReducedMotion();
+  return (
+    <div role="radiogroup" aria-label={t.layout} className="grid grid-cols-4 gap-2">
+      {LAYOUT_OPTIONS.map(({ value: layout, label, icon: Icon }) => {
+        const selected = layout === value;
+        return (
+          <button
+            key={layout}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(layout)}
+            className={cn(
+              "flex min-w-0 flex-col items-center gap-1 rounded-md border py-3 transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              selected
+                ? "border-primary-container bg-primary-container text-on-primary-container"
+                : "border-outline-variant text-on-surface-variant hover:bg-hover active:bg-pressed",
+            )}
+          >
+            <motion.span
+              aria-hidden
+              className="inline-flex"
+              initial={false}
+              animate={{ scale: selected ? SELECTED_GLYPH_SCALE : 1 }}
+              transition={transitionFor(TRANSITION.pop, reduced)}
+            >
+              <Icon className="size-[22px]" />
+            </motion.span>
+            <span className={cn("max-w-full truncate px-1 text-xs", selected ? "font-semibold" : "font-medium")}>{label(t)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -49,15 +98,13 @@ export function CollectionSettingsDialog(props: CollectionSettingsDialogProps) {
 }
 
 function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: CollectionSettingsDialogProps) {
+  const t = useT();
   const notes = useNotesController();
   const workspace = useWorkspace(workspaceId);
   const original = collectionId === undefined ? null : (workspace?.collections.find((c) => c.id === collectionId) ?? null);
   const ids = useId();
   const [name, setName] = useState(original?.name ?? "");
-  const [layout, setLayout] = useState<string>(original?.layout ?? "masonry");
-  const [sort, setSort] = useState<string>(original?.sort ?? "custom");
-  const [color, setColor] = useState<string | null>(original?.color ?? null);
-  const [icon, setIcon] = useState<string | null>(original?.icon ?? null);
+  const [fields, setFields] = useState<CollectionFieldValues>(() => fieldsOf(original));
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const editing = collectionId !== undefined;
@@ -65,19 +112,10 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
   function save() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setNameError("Enter a collection name");
+      setNameError(t.enterCollectionName);
       return;
     }
-    const collection: NoteCollection = {
-      id: original?.id ?? collectionId ?? newId(),
-      workspaceId,
-      name: trimmed,
-      layout,
-      sort,
-      icon,
-      color,
-      position: original?.position ?? (workspace?.collections.length ?? 0) * COLLECTION_POSITION_STEP,
-    };
+    const collection = collectionFrom({ original, id: collectionId, workspaceId, count: workspace?.collections.length ?? 0, name: trimmed, fields });
     notes.saveCollection(collection);
     if (notes.activeWorkspaceId === workspaceId) {
       notes.selectCollection(collection.id);
@@ -85,33 +123,23 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
     onOpenChange(false);
   }
 
-  function remove() {
-    if (collectionId === undefined) {
-      return;
-    }
-    notes.deleteCollection(collectionId);
-    onOpenChange(false);
-  }
-
-  const noteCount = () => notes.notesInWorkspace(workspaceId).filter((n) => n.collectionId === collectionId && !n.trashed).length;
-
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={editing ? "Collection settings" : "New collection"}
+      title={editing ? t.collectionSettings : t.newCollection}
       onSubmit={save}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
-          <Button onClick={save}>Save</Button>
+          <Button onClick={save}>{t.save}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-5">
-        <Field label="Name" htmlFor={`${ids}-name`} error={nameError}>
+        <Field label={t.paletteName} htmlFor={`${ids}-name`} error={nameError}>
           <Input
             id={`${ids}-name`}
             autoFocus={!editing}
@@ -124,57 +152,143 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
             }}
           />
         </Field>
-        <div className="flex flex-col gap-2">
-          <FormSectionLabel>Layout</FormSectionLabel>
-          <Segmented<CollectionLayout>
-            label="Layout"
-            className="w-full"
-            value={(LAYOUT_OPTIONS.some((o) => o.value === layout) ? layout : "masonry") as CollectionLayout}
-            onChange={setLayout}
-            options={LAYOUT_OPTIONS.map((o) => ({ value: o.value, label: o.label, icon: <o.icon aria-hidden /> }))}
-          />
-          <p className="text-xs text-on-surface-variant">Layout and sorting are shared with everyone in the workspace.</p>
-        </div>
-        <Field label="Default sorting" htmlFor={`${ids}-sort`}>
-          <Select value={sort} onValueChange={setSort}>
-            <SelectTrigger id={`${ids}-sort`} className="w-full">
+        <CollectionFields fields={fields} onChange={setFields} />
+        {editing ? (
+          <div className="border-t border-hairline pt-4">
+            <Button variant="ghost" className="text-error hover:text-error" onClick={() => setConfirmOpen(true)}>
+              <Trash2 aria-hidden />
+              {t.deleteCollection}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      <DeleteCollectionConfirm
+        workspaceId={workspaceId}
+        collection={original}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onDeleted={() => onOpenChange(false)}
+      />
+    </FormDialog>
+  );
+}
+
+/** A collection's shared settings besides its name. */
+export interface CollectionFieldValues {
+  readonly layout: string;
+  readonly sort: string;
+  readonly color: string | null;
+  readonly icon: string | null;
+}
+
+export function fieldsOf(collection: NoteCollection | null): CollectionFieldValues {
+  return { layout: collection?.layout ?? "masonry", sort: collection?.sort ?? "custom", color: collection?.color ?? null, icon: collection?.icon ?? null };
+}
+
+/** The collection [fields] describe: [original] edited, or a new one placed last. */
+export function collectionFrom(input: {
+  original: NoteCollection | null;
+  id?: string;
+  workspaceId: string;
+  count: number;
+  name: string;
+  fields: CollectionFieldValues;
+}): NoteCollection {
+  const { original, fields } = input;
+  return {
+    id: original?.id ?? input.id ?? newId(),
+    workspaceId: input.workspaceId,
+    name: input.name,
+    layout: fields.layout,
+    sort: fields.sort,
+    icon: fields.icon,
+    color: fields.color,
+    position: original?.position ?? input.count * COLLECTION_POSITION_STEP,
+  };
+}
+
+/** Layout, default sort, colour and icon: what both the dialog and the wide manager's pane edit. */
+export function CollectionFields({ fields, onChange }: { fields: CollectionFieldValues; onChange(fields: CollectionFieldValues): void }) {
+  const t = useT();
+  const ids = useId();
+  const layout = (LAYOUT_OPTIONS.some((o) => o.value === fields.layout) ? fields.layout : "masonry") as CollectionLayout;
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <FormSectionLabel>{t.layout}</FormSectionLabel>
+        <p className="text-xs text-on-surface-variant">{t.sharedWithWorkspace}</p>
+        <LayoutPicker value={layout} onChange={(v) => onChange({ ...fields, layout: v })} />
+        <div className="flex items-center gap-3 pt-2">
+          <label htmlFor={`${ids}-sort`} className="flex-1 text-sm text-on-surface">
+            {t.sortNotesBy}
+          </label>
+          <Select value={fields.sort} onValueChange={(v) => onChange({ ...fields, sort: v })}>
+            <SelectTrigger id={`${ids}-sort`} className="w-[200px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {SORT_OPTIONS.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
-                  {o.label}
+                  {o.label(t)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </Field>
-        <div className="border-t border-hairline pt-5">
-          <GlyphPicker color={color} onColorChange={setColor} icon={icon} onIconChange={setIcon} defaultIcon={Folder} />
         </div>
-        {editing ? (
-          <div className="border-t border-hairline pt-4">
-            <Button variant="ghost" className="text-error hover:text-error" onClick={() => setConfirmOpen(true)}>
-              <Trash2 aria-hidden />
-              Delete collection
-            </Button>
-          </div>
-        ) : null}
       </div>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete {original?.name ?? "collection"}?</AlertDialogTitle>
-            <AlertDialogDescription>{confirmOpen ? deleteCollectionMessage(noteCount()) : ""}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={remove}>
-              Delete collection
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </FormDialog>
+      <div className="border-t border-hairline pt-5">
+        <GlyphPicker
+          color={fields.color}
+          onColorChange={(color) => onChange({ ...fields, color })}
+          icon={fields.icon}
+          onIconChange={(icon) => onChange({ ...fields, icon })}
+          defaultIcon={Folder}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Asks before deleting [collection]; its notes go to the workspace trash. */
+export function DeleteCollectionConfirm({
+  workspaceId,
+  collection,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  workspaceId: string;
+  collection: NoteCollection | null;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onDeleted(): void;
+}) {
+  const t = useT();
+  const notes = useNotesController();
+  const noteCount = () => notes.notesInWorkspace(workspaceId).filter((n) => n.collectionId === collection?.id && !n.trashed).length;
+
+  function remove() {
+    if (!collection) {
+      return;
+    }
+    notes.deleteCollection(collection.id);
+    onDeleted();
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t.deleteThingTitleBare(collection?.name ?? t.collection)}</AlertDialogTitle>
+          <AlertDialogDescription>{open ? deleteCollectionMessage(noteCount()) : ""}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={remove}>
+            {t.deleteCollection}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -28,6 +28,12 @@ beforeAll(() => {
     configurable: true,
     value: (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }),
   });
+  // The checkbox measures itself.
+  globalThis.ResizeObserver ??= class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof ResizeObserver;
 });
 
 beforeEach(() => {
@@ -107,6 +113,35 @@ describe("LoginScreen", () => {
     expect(screen.getByRole("alert").textContent).toContain("Wrong email or password");
     expect(field("Email").getAttribute("aria-invalid")).toBe("true");
     expect(field("Password").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("can start a new account with the demo workspace", async () => {
+    await renderLogin();
+    expect(screen.queryByText("Fill with demo items")).toBeNull();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Create account" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Fill with demo items/ }));
+    fireEvent.change(field("Full name"), { target: { value: "Ada" } });
+    fireEvent.change(field("Email"), { target: { value: "ada@example.test" } });
+    fireEvent.change(field("Password"), { target: { value: "secret1" } });
+    fireEvent.change(field("Confirm password"), { target: { value: "secret1" } });
+    await act(async () => {
+      fireEvent.submit(field("Password").form!);
+    });
+    expect(api.log).toContain("register");
+    expect(auth.state.starterContent).toBe("demo");
+  });
+
+  it("offers single sign-on beside the password form, or alone", async () => {
+    api.capabilities = { ...api.capabilities, ssoName: "Authentik" };
+    await renderLogin();
+    expect(screen.getByRole("button", { name: "Continue with Authentik" })).toBeTruthy();
+    expect(screen.getByLabelText("Email")).toBeTruthy();
+    cleanup();
+
+    api.capabilities = { ...api.capabilities, ssoName: "Authentik", passwordLogin: false };
+    await renderLogin();
+    expect(screen.getByRole("button", { name: "Continue with Authentik" })).toBeTruthy();
+    expect(screen.queryByLabelText("Email")).toBeNull();
   });
 
   it("prefills the address a reset was for and focuses the password", async () => {

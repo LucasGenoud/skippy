@@ -1,5 +1,7 @@
 // Reminder wording shared by the chip and the picker.
 
+import { L10n } from "@/lib/i18n"
+
 export type ReminderRepeat = "daily" | "weekly" | "monthly" | "yearly"
 
 /** What the picker hands back; null removes the reminder. */
@@ -8,11 +10,20 @@ export interface ReminderValue {
   repeat?: ReminderRepeat
 }
 
+/** Each repeat's name in the shown language (getters, so they follow it). */
 export const REPEAT_LABELS: Readonly<Record<ReminderRepeat, string>> = {
-  daily: "Every day",
-  weekly: "Every week",
-  monthly: "Every month",
-  yearly: "Every year",
+  get daily() {
+    return L10n.current.repeatName("daily")
+  },
+  get weekly() {
+    return L10n.current.repeatName("weekly")
+  },
+  get monthly() {
+    return L10n.current.repeatName("monthly")
+  },
+  get yearly() {
+    return L10n.current.repeatName("yearly")
+  },
 }
 
 export interface ReminderPreset {

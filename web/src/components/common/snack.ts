@@ -10,6 +10,8 @@ import { createElement } from "react"
 import type { LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 
+import { L10n } from "@/lib/i18n"
+
 /** Drives the tint of the leading icon chip. */
 export type SnackKind = "normal" | "success" | "warning" | "danger"
 
@@ -35,7 +37,7 @@ const CHIP: Record<SnackKind, string> = {
 /** Shows `message` as the one toast on screen. Returns its id. */
 export function showAppSnack(message: string, options: SnackOptions = {}): string | number {
   const { undo, icon, kind = "normal" } = options
-  const action = options.action ?? (undo ? { label: "Undo", onClick: undo } : undefined)
+  const action = options.action ?? (undo ? { label: L10n.current.undo, onClick: undo } : undefined)
 
   toast.dismiss()
   return toast(message, {

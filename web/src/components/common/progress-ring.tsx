@@ -1,5 +1,7 @@
 import { cn } from "cn"
 
+import { useT } from "@/lib/i18n"
+
 const RING_SIZE = 13
 const STROKE = 1.6
 
@@ -8,6 +10,7 @@ const STROKE = 1.6
  * checked, and "3/5" beside it. The accent tone marks a finished list.
  */
 export function ProgressRing({ done, total, className }: { done: number; total: number; className?: string }) {
+  const t = useT()
   if (total <= 0) {
     return null
   }
@@ -18,7 +21,7 @@ export function ProgressRing({ done, total, className }: { done: number; total: 
   return (
     <span
       role="img"
-      aria-label={`${done} of ${total} tasks done`}
+      aria-label={t.tasksDone(done, total)}
       className={cn(
         "inline-flex items-center gap-1 text-2xs tabular-nums",
         complete ? "text-primary" : "text-on-surface-variant",

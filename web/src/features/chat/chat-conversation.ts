@@ -1,11 +1,19 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Api, ChatStream } from "@/lib/api/client";
+import { L10n } from "@/lib/i18n";
 import type { ChatMessage, ChatSource } from "@/lib/models/misc";
 import type { JsonObject } from "@/lib/util/json";
 
 // One notes-chat conversation (`_ChatScreenState` in `screens/chat_screen.dart`),
 // kept outside the screen so it survives opening a cited note and coming back.
 // It lives in memory only, one per signed-in session, and is gone on sign-out.
+
+/** Where a turn answers and files what it writes, and whether it may write at all. */
+export interface ChatScope {
+  readonly workspaceId: string | null;
+  readonly collectionId: string | null;
+  readonly readOnly: boolean;
+}
 
 export type TurnStatus = "streaming" | "done" | "error" | "stopped";
 
@@ -43,7 +51,6 @@ export interface ConversationDeps {
 /** Deltas are painted at most this often, so a fast stream re-renders the markdown a few times a second rather than per token. */
 const FLUSH_MS = 40;
 
-const CONNECTION_LOST = "connection lost";
 
 export class ChatConversation {
   readonly store: StoreApi<ConversationState>;
@@ -66,10 +73,10 @@ export class ChatConversation {
   }
 
   /**
-   * Send [message] over [workspaceId]. False when there is nothing to send or
+   * Send [message] over [scope]. False when there is nothing to send or
    * a reply is still streaming.
    */
-  send(message: string, workspaceId: string | null): boolean {
+  send(message: string, scope: ChatScope): boolean {
     const text = message.trim();
     if (text === "" || this.busy) {
       return false;
@@ -83,7 +90,7 @@ export class ChatConversation {
     const reply = this.turn("assistant", "", "streaming");
     this.store.setState({ turns: [...this.state.turns, user, reply] });
 
-    const stream = this.deps.api.chat(text, history, { workspaceId });
+    const stream = this.deps.api.chat(text, history, scope);
     this.stream = stream;
     void this.consume(stream, reply.id);
     return true;
@@ -165,11 +172,11 @@ export class ChatConversation {
       }
       // A stream that ends without its terminal frame must not leave the turn spinning.
       if (current()) {
-        this.finish(id, "error", CONNECTION_LOST);
+        this.finish(id, "error", L10n.current.connectionLost);
       }
     } catch {
       if (current()) {
-        this.finish(id, "error", CONNECTION_LOST);
+        this.finish(id, "error", L10n.current.connectionLost);
       }
     }
   }

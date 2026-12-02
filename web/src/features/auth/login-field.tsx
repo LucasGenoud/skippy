@@ -6,6 +6,7 @@ import { Reveal } from "@/components/common/reveal";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n";
 
 // One input of the sign-in and reset forms (`widgets/login_field.dart`): a
 // label, a leading icon, an inline error that grows in, and an optional
@@ -59,11 +60,12 @@ export const LoginField = forwardRef<HTMLInputElement, LoginFieldProps>(function
 
 /** The show/hide toggle a password field carries. */
 export function RevealPasswordButton({ shown, onToggle }: { shown: boolean; onToggle(): void }) {
+  const t = useT();
   return (
     <IconButton
       type="button"
       size="sm"
-      label={shown ? "Hide password" : "Show password"}
+      label={shown ? t.hidePassword : t.showPassword}
       icon={shown ? <EyeOff /> : <Eye />}
       onClick={onToggle}
     />

@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { LayoutGrid, Scan } from "lucide-react";
 import { GRID_DENSITIES, GRID_WIDTHS, useSettings, useSettingsController, type GridDensity, type GridWidth } from "@/lib/store";
+import { useT } from "@/lib/i18n";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { SettingsRow } from "../kit/rows";
 import { Segmented } from "../kit/segmented";
@@ -25,6 +26,7 @@ export function gridPreviewShape(density: GridDensity, width: GridWidth): { colu
 
 /** Card density, how wide the centred grid grows, and a live miniature of both. */
 export function GridLayoutSection() {
+  const t = useT();
   const settings = useSettingsController();
   const density = useSettings((s) => s.gridDensity);
   const width = useSettings((s) => s.gridWidth);
@@ -32,19 +34,19 @@ export function GridLayoutSection() {
 
   return (
     <>
-      <SettingsRow icon={LayoutGrid} title="Grid density" subtitle={blurb} />
+      <SettingsRow icon={LayoutGrid} title={t.gridDensity} subtitle={blurb} />
       <div className="px-3 pb-2 pl-12">
         <Segmented
-          label="Grid density"
+          label={t.gridDensity}
           value={density}
           onChange={(v) => settings.setGridDensity(v)}
           options={GRID_DENSITIES.map((d) => ({ value: d.id, label: d.label }))}
         />
       </div>
-      <SettingsRow icon={Scan} title="Content width" subtitle="How wide the grid grows on large screens" />
+      <SettingsRow icon={Scan} title={t.gridContentWidth} subtitle={t.gridContentWidthHint} />
       <div className="px-3 pb-2 pl-12">
         <Segmented
-          label="Content width"
+          label={t.gridContentWidth}
           value={width}
           onChange={(v) => settings.setGridWidth(v)}
           options={GRID_WIDTHS.map((w) => ({ value: w.id, label: w.label }))}

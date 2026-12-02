@@ -4165,4 +4165,184 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get starterItemStay => 'Trouver un logement';
+
+  @override
+  String get dragToReorder => 'Glisser pour réordonner';
+
+  @override
+  String get suggestions => 'Suggestions';
+
+  @override
+  String get checkOff => 'Cocher';
+
+  @override
+  String get formatting => 'Mise en forme';
+
+  @override
+  String get trackerCount => 'Compteur';
+
+  @override
+  String get trackerHabit => 'Habitude';
+
+  @override
+  String get back => 'Retour';
+
+  @override
+  String get recordHint =>
+      'Parlez, puis appuyez sur Arrêter pour enregistrer la note.';
+
+  @override
+  String get noteRestored => 'Note restaurée';
+
+  @override
+  String get restoreTo => 'Restaurer dans…';
+
+  @override
+  String get restoreHint => 'Retour dans sa collection';
+
+  @override
+  String get restoreToHint => 'Sa collection n\'existe plus';
+
+  @override
+  String get copyAsPlainText => 'En texte brut';
+
+  @override
+  String get cannotBeUndone => 'Irréversible';
+
+  @override
+  String get deleteForeverTitle => 'Supprimer définitivement ?';
+
+  @override
+  String get deleteForeverBody =>
+      'Cette note et ses fichiers seront supprimés définitivement.';
+
+  @override
+  String get findInNoteHint => 'Surligner les correspondances';
+
+  @override
+  String get shareHint => 'Partager avec d\'autres personnes';
+
+  @override
+  String get working => 'En cours…';
+
+  @override
+  String get cardWidthStandard => 'Standard';
+
+  @override
+  String get markNotDone => 'Marquer comme non fait';
+
+  @override
+  String get newListItem => 'Nouvel élément';
+
+  @override
+  String get findOrCreateLabel => 'Chercher ou créer une étiquette';
+
+  @override
+  String get typeToCreateLabel => 'Saisissez un nom pour créer une étiquette';
+
+  @override
+  String get copyCodeFailed => 'Impossible de copier le code';
+
+  @override
+  String get copyNoteFailed => 'Impossible de copier la note';
+
+  @override
+  String get llmChatMay => 'Le chat peut';
+
+  @override
+  String get keepImportFailed => 'Impossible d\'importer depuis Google Keep';
+
+  @override
+  String get serverUnreachable => 'Impossible de joindre ce serveur';
+
+  @override
+  String get savedServers => 'Serveurs enregistrés';
+
+  @override
+  String serverUseThis(String url) {
+    return 'Utiliser $url';
+  }
+
+  @override
+  String get serverNoAnswer => 'Il n\'a pas répondu.';
+
+  @override
+  String get serverUrlHint =>
+      'L\'adresse d\'un serveur Skippy, telle que vous l\'ouvririez dans un navigateur.';
+
+  @override
+  String get serverUrlUnreachable => 'Impossible de joindre ce serveur.';
+
+  @override
+  String get serverChecking => 'Vérification';
+
+  @override
+  String get serverSaveAnyway => 'Enregistrer quand même';
+
+  @override
+  String get serverAddAnyway => 'Ajouter quand même';
+
+  @override
+  String get serverUrlScheme =>
+      'Commencez par http:// ou https://, par exemple https://notes.example.com';
+
+  @override
+  String get serverUrlEmpty => 'Saisissez l\'adresse du serveur';
+
+  @override
+  String get serverUrlInvalid => 'Cela ne ressemble pas à une adresse web';
+
+  @override
+  String get serverUrlNoQuery => 'Retirez tout ce qui suit ? ou #';
+
+  @override
+  String get resetExpired => 'Ce lien a expiré';
+
+  @override
+  String get resetExpiredHint =>
+      'Les liens de réinitialisation ne servent qu\'une fois et expirent au bout d\'une heure. Demandez-en un nouveau depuis la page de connexion.';
+
+  @override
+  String get chatSources => 'Sources';
+
+  @override
+  String get chatStopped => 'Arrêté';
+
+  @override
+  String get chatThinking => 'Réflexion';
+
+  @override
+  String get chatMessage => 'Message';
+
+  @override
+  String get chatConversation => 'Conversation';
+
+  @override
+  String get chatNoSearch =>
+      'Le chat a besoin de la recherche sémantique, qui n\'est pas configurée sur ce serveur.';
+
+  @override
+  String get chatOffOwner =>
+      'Le chat IA est désactivé dans cet espace de travail.';
+
+  @override
+  String get chatOffMember =>
+      'Le propriétaire de cet espace de travail a désactivé le chat IA.';
+
+  @override
+  String get chatNoProviderOwner =>
+      'Connectez un fournisseur d\'IA pour discuter avec vos notes.';
+
+  @override
+  String get chatNoProviderMember =>
+      'Le propriétaire de cet espace de travail n\'a pas encore connecté de fournisseur d\'IA.';
+
+  @override
+  String get chatSetUpAi => 'Configurer l\'IA';
+
+  @override
+  String get itemDonePrefix => 'Fait :';
+
+  @override
+  String get itemToDoPrefix => 'À faire :';
 }

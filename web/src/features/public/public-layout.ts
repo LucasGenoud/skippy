@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import type { ChecklistItem, Note, Stage } from "@/lib/models/note";
 import { isImageAttachment } from "@/lib/models/note";
 
@@ -74,7 +75,7 @@ export function boardColumns(notes: readonly Note[], stages: readonly Stage[]): 
   const unassigned = notes.filter((n) => n.stageId === null);
   const columns: PublicBoardColumn[] = [];
   if (unassigned.length > 0) {
-    columns.push({ key: "unassigned", title: "Unassigned", notes: unassigned });
+    columns.push({ key: "unassigned", title: L10n.current.unassigned, notes: unassigned });
   }
   for (const stage of [...stages].sort((a, b) => a.position - b.position)) {
     columns.push({

@@ -7,6 +7,7 @@ import { AppLogo } from "@/components/common/app-logo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { getPublicApi } from "@/lib/api/public-api";
 import type { Label, Note } from "@/lib/models/note";
 import type { PublicShare } from "@/lib/models/misc";
@@ -27,6 +28,7 @@ export function PublicShareScreen({ token, api }: { token: string; /** For tests
   const [attempt, setAttempt] = useState(0);
   const [load, setLoad] = useState<{ key: string; result: Load } | null>(null);
   const reduced = useReducedMotion();
+  const t = useT();
   const key = `${token}#${attempt}`;
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export function PublicShareScreen({ token, api }: { token: string; /** For tests
           className="min-h-dvh"
         >
           {result.state === "loading" ? (
-            <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
+            <div className="flex min-h-dvh items-center justify-center" role="status" aria-label={t.loading}>
               <LoaderCircle aria-hidden className="size-6 animate-spin text-on-surface-variant" />
             </div>
           ) : result.state === "unavailable" ? (
@@ -83,15 +85,16 @@ export function PublicShareScreen({ token, api }: { token: string; /** For tests
 }
 
 function Unavailable({ onRetry }: { onRetry(): void }) {
+  const t = useT();
   return (
     <div className="flex min-h-dvh items-center justify-center p-6">
       <div className="flex max-w-[420px] flex-col items-center text-center">
         <Link2Off aria-hidden className="size-12 text-on-surface-variant" strokeWidth={1.5} />
-        <h1 className="mt-4 text-base font-semibold text-on-surface">This link is not available</h1>
-        <p className="mt-2 text-sm text-on-surface-variant">It may have been revoked or expired. Ask whoever shared it for a new one.</p>
+        <h1 className="mt-4 text-base font-semibold text-on-surface">{t.shareUnavailable}</h1>
+        <p className="mt-2 text-sm text-on-surface-variant">{t.shareUnavailableHint}</p>
         <Button variant="ghost" className="mt-5" onClick={onRetry}>
           <RefreshCw />
-          Try again
+          {t.tryAgain}
         </Button>
       </div>
     </div>
@@ -99,6 +102,7 @@ function Unavailable({ onRetry }: { onRetry(): void }) {
 }
 
 function ShareBody({ share, api }: { share: PublicShare; api: Api }) {
+  const t = useT();
   const labels = useMemo(() => new Map<string, Label>(share.labels.map((l) => [l.id, l])), [share.labels]);
   const first = share.notes[0];
   return (
@@ -106,13 +110,14 @@ function ShareBody({ share, api }: { share: PublicShare; api: Api }) {
       <Header share={share} />
       {first === undefined ? (
         <p className="p-12 text-center text-base text-on-surface-variant">
-          {share.target === "note" ? "This note is empty" : "Nothing has been added here yet"}
+          {share.target === "note" ? t.shareNoteEmpty : t.shareEmpty}
         </p>
       ) : share.target === "board" ? (
         <Board share={share} api={api} labels={labels} />
       ) : share.target === "note" ? (
         <div className="mx-auto max-w-[720px] px-5 pt-3">
-          {/* The whole note rather than a card's preview: nothing clipped, nowhere to tap through to. */}
+          {/* The whole note rather than a card's preview: nothing clipped, nowhere to tap
+              through to. It fills the column like the header, however short it is. */}
           <PublicNoteCard note={first} api={api} labels={labels} extent="full" />
         </div>
       ) : (
@@ -123,6 +128,7 @@ function ShareBody({ share, api }: { share: PublicShare; api: Api }) {
 }
 
 function Header({ share }: { share: PublicShare }) {
+  const t = useT();
   return (
     <header className="mx-auto max-w-[1100px] px-5 pt-5 pb-3">
       <div className="flex items-center gap-2.5">
@@ -131,11 +137,11 @@ function Header({ share }: { share: PublicShare }) {
         {/* Says plainly what this page is, so nobody hunts for an edit control. */}
         <Badge variant="outline" className="ml-auto">
           <Eye aria-hidden />
-          Read only
+          {t.tokenScopeRead}
         </Badge>
       </div>
       <h1 className="mt-4 text-2xl font-semibold tracking-tight break-words text-on-surface">{share.title}</h1>
-      <p className="mt-1 text-xs text-on-surface-variant">{share.sharedBy === "" ? "Shared with you" : `Shared by ${share.sharedBy}`}</p>
+      <p className="mt-1 text-xs text-on-surface-variant">{share.sharedBy === "" ? t.sharedWithYou : t.sharedBy(share.sharedBy)}</p>
       <div className="mt-3 h-px bg-hairline" />
     </header>
   );

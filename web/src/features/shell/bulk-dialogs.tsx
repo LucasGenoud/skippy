@@ -12,7 +12,7 @@ import { useNotesController, useNotesSelector, useSettings, useWorkspace, useWor
 import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
-import { collectionLayoutName } from "./collections-dialog";
+import { layoutLabel } from "@/features/workspace/collection-labels";
 import { GlyphBadge } from "./form-bits";
 import { useBrightness } from "./responsive";
 import { commonValue, labelsDroppedByMove } from "./selection-rules";
@@ -73,7 +73,7 @@ function CollectionChoices({ collections, selectedId, onPick }: { collections: r
           onPick={() => onPick(c.id)}
           leading={<GlyphBadge icon={c.icon} color={c.color} fallback={c.icon === null ? Folder : labelIconFor(c.icon)} />}
           title={c.name}
-          subtitle={collectionLayoutName(c.layout, t)}
+          subtitle={layoutLabel(c.layout, t)}
         />
       ))}
     </div>

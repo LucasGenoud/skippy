@@ -2182,4 +2182,116 @@ export interface Messages {
   readonly starterItemTrain: string;
   /** Find somewhere to stay */
   readonly starterItemStay: string;
+  /** Drag to reorder */
+  readonly dragToReorder: string;
+  /** Suggestions */
+  readonly suggestions: string;
+  /** Check off */
+  readonly checkOff: string;
+  /** Formatting */
+  readonly formatting: string;
+  /** Count */
+  readonly trackerCount: string;
+  /** Habit */
+  readonly trackerHabit: string;
+  /** Back */
+  readonly back: string;
+  /** Speak, then press Stop to save the recording as a note. */
+  readonly recordHint: string;
+  /** Note restored */
+  readonly noteRestored: string;
+  /** Restore to… */
+  readonly restoreTo: string;
+  /** Back to its collection */
+  readonly restoreHint: string;
+  /** Its collection is gone */
+  readonly restoreToHint: string;
+  /** As plain text */
+  readonly copyAsPlainText: string;
+  /** Cannot be undone */
+  readonly cannotBeUndone: string;
+  /** Delete forever? */
+  readonly deleteForeverTitle: string;
+  /** This note and its files will be permanently deleted. */
+  readonly deleteForeverBody: string;
+  /** Highlight matches */
+  readonly findInNoteHint: string;
+  /** Share with people */
+  readonly shareHint: string;
+  /** Working… */
+  readonly working: string;
+  /** Standard */
+  readonly cardWidthStandard: string;
+  /** Mark not done */
+  readonly markNotDone: string;
+  /** New list item */
+  readonly newListItem: string;
+  /** Find or create a label */
+  readonly findOrCreateLabel: string;
+  /** Type a name to create a label */
+  readonly typeToCreateLabel: string;
+  /** Couldn't copy the code */
+  readonly copyCodeFailed: string;
+  /** Couldn't copy the note */
+  readonly copyNoteFailed: string;
+  /** Chat may */
+  readonly llmChatMay: string;
+  /** Couldn't import from Google Keep */
+  readonly keepImportFailed: string;
+  /** Can't reach this server */
+  readonly serverUnreachable: string;
+  /** Saved servers */
+  readonly savedServers: string;
+  /** Use {url} */
+  readonly serverUseThis: (url: string) => string;
+  /** It did not answer. */
+  readonly serverNoAnswer: string;
+  /** The address of a Skippy server, as you would open it in a browser. */
+  readonly serverUrlHint: string;
+  /** Couldn't reach that server. */
+  readonly serverUrlUnreachable: string;
+  /** Checking */
+  readonly serverChecking: string;
+  /** Save anyway */
+  readonly serverSaveAnyway: string;
+  /** Add anyway */
+  readonly serverAddAnyway: string;
+  /** Start with http:// or https://, like https://notes.example.com */
+  readonly serverUrlScheme: string;
+  /** Enter the server's address */
+  readonly serverUrlEmpty: string;
+  /** That doesn't look like a web address */
+  readonly serverUrlInvalid: string;
+  /** Leave out anything after ? or # */
+  readonly serverUrlNoQuery: string;
+  /** This link has expired */
+  readonly resetExpired: string;
+  /** Reset links work once and expire after an hour. Ask for a new one from the sign-in page. */
+  readonly resetExpiredHint: string;
+  /** Sources */
+  readonly chatSources: string;
+  /** Stopped */
+  readonly chatStopped: string;
+  /** Thinking */
+  readonly chatThinking: string;
+  /** Message */
+  readonly chatMessage: string;
+  /** Conversation */
+  readonly chatConversation: string;
+  /** Chat needs semantic search, which this server doesn't have set up. */
+  readonly chatNoSearch: string;
+  /** AI chat is turned off in this workspace. */
+  readonly chatOffOwner: string;
+  /** The owner of this workspace has turned AI chat off. */
+  readonly chatOffMember: string;
+  /** Connect an AI provider to chat with your notes. */
+  readonly chatNoProviderOwner: string;
+  /** This workspace's owner hasn't connected an AI provider yet. */
+  readonly chatNoProviderMember: string;
+  /** Set up AI */
+  readonly chatSetUpAi: string;
+  /** Done: */
+  readonly itemDonePrefix: string;
+  /** To do: */
+  readonly itemToDoPrefix: string;
 }

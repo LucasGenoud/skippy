@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { makeWorkspace } from "@/lib/models";
+import { CollectionPane } from "./collection-pane";
 import { CollectionSettingsDialog, deleteCollectionMessage } from "./collection-settings-dialog";
 import { deletionMessage } from "./danger-zone";
 import { copyName } from "./duplicate-workspace-dialog";
@@ -110,4 +111,40 @@ describe("CollectionSettingsDialog", () => {
     expect(created?.layout).toBe("board");
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("offers the calendar layout and marks the one picked", async () => {
+    render(withSession(<CollectionSettingsDialog workspaceId="w-default" open onOpenChange={() => undefined} />));
+    const layouts = within(screen.getByRole("radiogroup", { name: "Layout" }));
+    expect(layouts.getAllByRole("radio").map((r) => r.textContent)).toEqual(["Masonry", "List", "Board", "Calendar"]);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Diary" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Calendar/ }));
+    expect(screen.getByRole("radio", { name: /Calendar/ }).getAttribute("aria-checked")).toBe("true");
+    await act(async () => fireEvent.click(screen.getByText("Save")));
+    expect(session.notes.workspaceById("w-default")?.collections.find((c) => c.name === "Diary")?.layout).toBe("calendar");
+  });
 });
+
+describe("CollectionPane", () => {
+  it("creates a drafted collection and hands its id back", () => {
+    const onCreated = vi.fn();
+    render(withSession(<CollectionPane workspaceId="w-default" collection={null} onCreated={onCreated} onDeleted={() => undefined} onDone={() => undefined} />));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByText("Enter a collection name")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ideas" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    const created = session.notes.workspaceById("w-default")?.collections.find((c) => c.name === "Ideas");
+    expect(onCreated).toHaveBeenCalledWith(created?.id);
+  });
+
+  it("saves an existing collection as it is edited, keeping the last edit on close", () => {
+    const general = session.notes.workspaceById("w-default")!.collections[0]!;
+    const view = render(withSession(<CollectionPane workspaceId="w-default" collection={general} onCreated={() => undefined} onDeleted={() => undefined} onDone={() => undefined} />));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Everything" } });
+    fireEvent.click(screen.getByRole("radio", { name: /List/ }));
+    // Nothing yet: the save waits for the typing to pause.
+    expect(session.notes.workspaceById("w-default")!.collections[0]!.name).toBe(general.name);
+    view.unmount();
+    expect(session.notes.workspaceById("w-default")!.collections[0]).toMatchObject({ name: "Everything", layout: "list" });
+  });
+});
+

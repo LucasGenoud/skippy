@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { ChevronRight, Lock, type LucideIcon } from "lucide-react";
 import { SectionLabel } from "@/components/common/section-label";
 import { Switch } from "@/components/ui/switch";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 // The rows every settings sheet is printed with: a section (small caps over a
@@ -28,10 +29,11 @@ export function Hint({ children, className }: { children: ReactNode; className?:
 
 /** "Managed by the server", under a setting the deployment pins. */
 export function ManagedNote() {
+  const t = useT();
   return (
     <span className="mt-0.5 flex items-center gap-1 text-xs text-on-surface-variant">
       <Lock aria-hidden className="size-3" />
-      Managed by the server
+      {t.managedByServer}
     </span>
   );
 }
@@ -131,13 +133,14 @@ export function SwitchRow({
 
 /** A read-only on/off for someone who cannot change the switch. */
 export function StateRow({ icon, title, subtitle, on, inset }: { icon?: LucideIcon; title: ReactNode; subtitle?: ReactNode; on: boolean; inset?: SettingsRowProps["inset"] }) {
+  const t = useT();
   return (
     <SettingsRow
       icon={icon}
       title={title}
       subtitle={subtitle}
       inset={inset}
-      trailing={<span className="text-sm font-medium text-on-surface-variant">{on ? "On" : "Off"}</span>}
+      trailing={<span className="text-sm font-medium text-on-surface-variant">{on ? t.on : t.off}</span>}
     />
   );
 }
