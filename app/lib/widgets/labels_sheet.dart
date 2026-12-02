@@ -661,9 +661,9 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
           // With one collection there is nothing to limit a label to.
           if (_scopeTarget case final target?
               when store.collections.length > 1 || _collectionId != null) ...[
-            const SizedBox(height: kSpaceMd),
+            const SizedBox(height: 20),
             SwitchListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: kModalRowPadding,
               shape: kRoundedShape,
               title: Text(context.l10n.onlyIn(_collectionName(store, target))),
               subtitle: Text(context.l10n.onlyInHint),

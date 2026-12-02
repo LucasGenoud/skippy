@@ -427,6 +427,7 @@ A bug fix starts with the test. Write it, run it, watch it fail for the reason y
 - Preserve optimistic UI behavior: network calls should not move onto the direct interaction path without a deliberate product decision.
 - Keep `NotesStore`, large screens, and large handlers as coordinators. Extract pure transformations, focused widgets, repository helpers, or background helpers before adding another unrelated responsibility.
 - Prefer existing shared UI helpers such as `Motion`, `showAppSnack`, palette/label utilities, and settings section components.
+- Before writing or changing Flutter UI, read `.claude/skills/flutter-ui/SKILL.md`: tokens, alignment rules, and the visual check a UI change needs.
 - Return backend failures through `ApiError`; do not expose internal error chains, provider credentials, or managed secrets.
 - Treat WebSocket events as invalidation signals unless the protocol is explicitly redesigned on both sides.
 - Keep caches user-scoped. Clear or switch them correctly at logout/account/server changes.
