@@ -44,6 +44,9 @@ fn web_service(web_dir: &str, index: PathBuf) -> Router {
 /// backlog pass keeps the container busy, not how much memory it costs.
 const OCR_BACKLOG_PER_START: u32 = 500;
 
+/// Where the optional Next.js web client is mounted.
+const NEXT_WEB_PATH: &str = "/web";
+
 /// Load the persistent HMAC key used to sign file-access URLs, creating and
 /// storing one on first run. Persisting it means signed URLs stay valid across
 /// restarts (a per-process key would invalidate every outstanding URL on
@@ -364,6 +367,16 @@ async fn main() -> anyhow::Result<()> {
         // `/` misses ServeDir and hits the fallback, so the injected copy is served.
         app = app.fallback_service(web_service(&web_dir, index));
         println!("serving web app from {web_dir}");
+    }
+
+    // The Next.js client, opt-in beside the Flutter one: built with
+    // NEXT_BASE_PATH=/web and pointed at by WEB_NEXT, it answers under /web.
+    if let Ok(next_dir) = std::env::var("WEB_NEXT")
+        && Path::new(&next_dir).join("index.html").exists()
+    {
+        let index = serve_index_path(&next_dir);
+        app = app.nest_service(NEXT_WEB_PATH, web_service(&next_dir, index));
+        println!("serving web client from {next_dir} at {NEXT_WEB_PATH}");
     }
 
     let addr = std::env::var("ADDR").unwrap_or_else(|_| "0.0.0.0:8787".to_string());

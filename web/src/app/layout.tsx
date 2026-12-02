@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { BASE_PATH } from "@/lib/util/base-path";
+import { FONT_FACE_CSS } from "./font-faces";
 
 export const metadata: Metadata = {
   title: "Skippy",
@@ -26,8 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCHEME_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: FONT_FACE_CSS }} />
         {PRELOADED_FONTS.map((name) => (
-          <link key={name} rel="preload" href={`/fonts/Inter/${name}.ttf`} as="font" type="font/ttf" crossOrigin="anonymous" />
+          <link key={name} rel="preload" href={`${BASE_PATH}/fonts/Inter/${name}.ttf`} as="font" type="font/ttf" crossOrigin="anonymous" />
         ))}
       </head>
       <body>{children}</body>

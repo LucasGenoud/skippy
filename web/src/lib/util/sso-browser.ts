@@ -5,6 +5,7 @@
 // fallback answers with `index.html`.
 
 /** The app path the server sends a web sign-in back to. */
+import { BASE_PATH } from "./base-path";
 export const SSO_RETURN_PATH = "/sso";
 
 /** Bytes of randomness in a PKCE verifier (43 base64url characters). */
@@ -12,7 +13,7 @@ const VERIFIER_BYTES = 32;
 
 /** Where the server should send the result. */
 export function ssoReturnTo(): string {
-  return `${window.location.origin}${SSO_RETURN_PATH}`;
+  return `${window.location.origin}${BASE_PATH}${SSO_RETURN_PATH}`;
 }
 
 /** Leave for the provider. The page is reloaded at [ssoReturnTo] afterwards. */
@@ -26,7 +27,7 @@ export function leaveForSso(start: string): void {
  * spent code. Call before anything reads the route.
  */
 export function takeSsoReturn(): URL | null {
-  if (typeof window === "undefined" || window.location.pathname !== SSO_RETURN_PATH) {
+  if (typeof window === "undefined" || window.location.pathname !== `${BASE_PATH}${SSO_RETURN_PATH}`) {
     return null;
   }
   const here = new URL(window.location.href);

@@ -8,3 +8,6 @@ app/ios
 app/android
 .git
 *.md
+web/node_modules
+web/.next
+web/out

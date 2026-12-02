@@ -27,7 +27,15 @@ COPY app/ ./
 RUN flutter build web --wasm --release \
     --dart-define=SKIPPY_CLIENT_VERSION=${CLIENT_VERSION}${VERSION_SUFFIX}
 
-# --- 2. Rust server ----------------------------------------------------------
+# --- 2. Next.js web client, served at /web beside the Flutter app ----------
+FROM node:22-slim AS web-next
+WORKDIR /src
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN NEXT_BASE_PATH=/web npm run build
+
+# --- 3. Rust server ----------------------------------------------------------
 FROM rust:trixie AS server
 WORKDIR /src
 ARG SERVER_VERSION=0.0.0
@@ -36,7 +44,7 @@ ENV SERVER_VERSION=${SERVER_VERSION}${VERSION_SUFFIX}
 COPY backend/ ./
 RUN cargo build --release
 
-# --- 3. Runtime ----------------------------------------------------------------
+# --- 4. Runtime ----------------------------------------------------------------
 FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates gosu passwd \
@@ -48,9 +56,11 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=server /src/target/release/sticky-notes-server /app/
 COPY --from=web /src/build/web /app/web
+COPY --from=web-next /src/out /app/web-next
 COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 ENV WEB=/app/web \
+    WEB_NEXT=/app/web-next \
     DB=/data/sticky_notes.db \
     UPLOADS=/data/uploads
 

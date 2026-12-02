@@ -5,6 +5,7 @@ import { Drawing, type Point, type Stroke } from "./drawing";
 import { noteLinkToken } from "./note-links";
 import { POSITION_GAP } from "./sparse-position";
 import { Tracker, type TrackerStyle } from "./tracker";
+import { BASE_PATH } from "@/lib/util/base-path";
 
 // A workspace with examples of what Skippy does, ported from
 // `state/demo_workspace.dart`. The words are English on purpose, as in the app.
@@ -15,7 +16,7 @@ export const DEMO_WORKSPACE_NAME = "Demo";
 export const DEMO_PHOTOS = ["sunset", "tiles", "tram", "nata"] as const;
 
 const PHOTO_MIME = "image/jpeg";
-const PHOTO_DIR = "demo";
+const PHOTO_DIR = `${BASE_PATH}/demo`;
 
 /** The demo's pictures; one that cannot be fetched is left out. */
 export async function loadDemoPhotos(fetcher: typeof fetch = fetch): Promise<BackupAttachment[]> {

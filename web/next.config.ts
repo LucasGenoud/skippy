@@ -6,13 +6,16 @@ import pkg from "./package.json" with { type: "json" };
 // local backend instead, so the dev server needs no CORS.
 const isDev = process.env.NODE_ENV === "development";
 const devBackend = process.env.SKIPPY_BACKEND ?? "http://localhost:8790";
+// Where the export is served: "" at the root, "/web" beside the Flutter app.
+const basePath = process.env.NEXT_BASE_PATH ?? "";
 
 const nextConfig: NextConfig = {
   output: isDev ? undefined : "export",
   trailingSlash: false,
   reactCompiler: true,
   images: { unoptimized: true },
-  env: { NEXT_PUBLIC_SKIPPY_CLIENT_VERSION: pkg.version },
+  basePath,
+  env: { NEXT_PUBLIC_SKIPPY_CLIENT_VERSION: pkg.version, NEXT_PUBLIC_BASE_PATH: basePath },
   ...(isDev
     ? {
         async rewrites() {

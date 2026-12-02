@@ -51,7 +51,7 @@ describe("demo workspace", () => {
   it("fetches its photos from public/demo, leaving out one that fails", async () => {
     const fetcher = vi.fn(async (url: string) => (url.endsWith("tram.jpg") ? new Response(null, { status: 404 }) : jpeg()));
     const photos = await loadDemoPhotos(fetcher as unknown as typeof fetch);
-    expect(fetcher).toHaveBeenCalledWith("demo/sunset.jpg");
+    expect(fetcher).toHaveBeenCalledWith("/demo/sunset.jpg");
     expect(photos.map((p) => p.filename)).toEqual(["sunset.jpg", "tiles.jpg", "nata.jpg"]);
   });
 
