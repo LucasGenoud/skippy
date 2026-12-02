@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { describeConnectionFailure } from "@/lib/util/network-error";
 
 // Failure types every API call can raise. Ported from `ApiException` in
@@ -43,30 +44,31 @@ export class ApiError extends Error {
   /** What the status means in the app's own words, number included. */
   get statusSummary(): string {
     const code = this.statusCode;
+    const l10n = L10n.current;
     switch (code) {
       case 400:
-        return "The server rejected the request (400).";
+        return l10n.http400;
       case 401:
-        return "Not signed in, or the session has expired (401).";
+        return l10n.http401;
       case 403:
-        return "You don't have access to that (403).";
+        return l10n.http403;
       case 404:
       case 405:
-        return `That address didn't answer like a Skippy server (${code}). Check the server URL.`;
+        return l10n.httpNotSkippy(code);
       case 408:
-        return "The server gave up waiting for the request (408).";
+        return l10n.http408;
       case 409:
-        return "That conflicts with something already saved (409).";
+        return l10n.http409;
       case 413:
-        return "That is larger than this server accepts (413).";
+        return l10n.http413;
       case 429:
-        return "Too many requests — wait a moment and try again (429).";
+        return l10n.http429;
       case 502:
       case 503:
       case 504:
-        return `The server is unavailable right now (${code}). It may be restarting, or behind a proxy that cannot reach it.`;
+        return l10n.httpUnavailable(code);
       default:
-        return code >= 500 ? `The server ran into an error (${code}).` : `The server refused the request (${code}).`;
+        return code >= 500 ? l10n.httpServerError(code) : l10n.httpRefused(code);
     }
   }
 }

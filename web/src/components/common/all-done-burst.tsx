@@ -110,7 +110,7 @@ export function AllDoneBurst({ onDone }: { onDone?: () => void }) {
           ))}
       <motion.span
         role="status"
-        className="relative inline-flex items-center gap-1.5 rounded-md bg-primary-container px-3.5 py-2 text-sm font-semibold text-on-primary-container shadow-raised"
+        className="relative inline-flex items-center gap-inline rounded-md bg-primary-container px-4 py-2 text-sm font-semibold text-on-primary-container shadow-raised"
         initial={{ opacity: 0, scale: 0.7 }}
         animate={{ opacity: [0, 1, 1, 0], scale: [0.7, 1, 0.97, 0.94] }}
         transition={{ duration: seconds, times: [0, 0.1, 0.72, 1], ease: [[...EASE.back], "linear", [...EASE.standard]] }}

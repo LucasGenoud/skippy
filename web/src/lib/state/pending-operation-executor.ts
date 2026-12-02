@@ -42,12 +42,19 @@ export class PendingOperationExecutor {
       case "labelCreate":
         return this.api.createLabel(id, str(d.name), {
           workspaceId: str(d.workspaceId),
+          collectionId: optStr(d.collectionId),
           color: optStr(d.color),
           icon: optStr(d.icon),
           position: optNum(d.position),
         });
       case "labelUpdate":
-        return this.api.updateLabel(id, str(d.name), { color: optStr(d.color), icon: optStr(d.icon), position: optNum(d.position) });
+        return this.api.updateLabel(id, str(d.name), {
+          color: optStr(d.color),
+          icon: optStr(d.icon),
+          position: optNum(d.position),
+          // Only a scope change records one; anything else keeps the scope.
+          scope: "collectionId" in d ? { collectionId: optStr(d.collectionId) } : undefined,
+        });
       case "labelDelete":
         return this.api.deleteLabel(id);
       case "stageCreate":

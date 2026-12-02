@@ -40,7 +40,9 @@ import {
   type WorkspaceAi,
   type WorkspaceCopyContent,
 } from "@/lib/models/workspace";
+import { L10n } from "@/lib/i18n";
 import { BulkImporter } from "@/lib/state/bulk-import";
+import { demoWorkspace, loadDemoPhotos } from "@/lib/state/demo-workspace";
 import { normalizeDepths, setDoneCascading } from "@/lib/state/checklist-tree";
 import { backlinksTo, linkCandidates, noteLinkTitle } from "@/lib/state/note-links";
 import { convertNoteKind, copyTitle } from "@/lib/state/note-conversion";
@@ -50,6 +52,7 @@ import {
   destinationsEqual,
   EMPTY_CACHE_DOC,
   navigationDocToJson,
+  encodeNotesCacheDoc,
   notesCacheDocToJson,
   parseNavigationDoc,
   parseNotesCacheDoc,
@@ -59,19 +62,21 @@ import { pendingOp, type PendingOp } from "@/lib/state/pending-operation";
 import { PendingOperationExecutor } from "@/lib/state/pending-operation-executor";
 import { POSITION_GAP, positionAt, positionBetween } from "@/lib/state/sparse-position";
 import {
-  STARTER_CHECKLIST_TITLE,
-  STARTER_GUIDE_BODY,
-  STARTER_GUIDE_TITLE,
-  STARTER_WELCOME_TITLE,
   starterChecklistItems,
+  starterChecklistTitle,
+  starterGuideBody,
+  starterGuideTitle,
   starterWelcomeBody,
+  starterWelcomeTitle,
   type AccountOrigin,
+  type StarterContent,
 } from "@/lib/state/starter-notes";
 import type { SyncIssue } from "@/lib/state/sync-issue";
 import { syncFailureDecision } from "@/lib/state/sync-retry-policy";
 import { reconcileWorkspaceDeparture } from "@/lib/state/workspace-reconciliation";
 import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup";
 import { deepEqual } from "@/lib/util/deep-equal";
+import { rankSuggestions } from "@/lib/state/checklist-suggestions";
 import { newId } from "@/lib/util/id";
 import type { JsonObject } from "@/lib/util/json";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
@@ -145,6 +150,8 @@ export interface NotesStoreOptions {
   /** Whether an unscoped legacy cache may be claimed (a restored session only). */
   readonly migrateLegacyCache?: boolean;
   readonly accountOrigin?: AccountOrigin;
+  /** Whether a just-created account also gets the demo workspace. */
+  readonly starterContent?: StarterContent;
   /** Called when the rest of the account may have moved (settings re-pull). */
   readonly onRemoteChange?: () => void;
   /** How long an outage lasts before the UI says so. Tests shorten it. */
@@ -214,6 +221,7 @@ export class NotesStore {
   private readonly cacheNamespace: string;
   private readonly migrateLegacyCache: boolean;
   private readonly accountOrigin: AccountOrigin;
+  private readonly starterContent: StarterContent;
   private readonly onRemoteChange: (() => void) | undefined;
   private readonly offlineGraceMs: number;
 
@@ -271,6 +279,7 @@ export class NotesStore {
     this.cacheNamespace = options.cacheNamespace ?? "";
     this.migrateLegacyCache = options.migrateLegacyCache ?? false;
     this.accountOrigin = options.accountOrigin ?? "existing";
+    this.starterContent = options.starterContent ?? "welcome";
     this.onRemoteChange = options.onRemoteChange;
     this.offlineGraceMs = options.offlineGraceMs ?? DEFAULT_OFFLINE_GRACE_MS;
     this.executor = new PendingOperationExecutor(this.api, (id) => this.noteById(id), this.serverUpdatedAt);
@@ -695,30 +704,16 @@ export class NotesStore {
   }
 
   /**
-   * Typing suggestions for checklist rows from items checked off in THIS note;
-   * prefix matches first, texts already on the list excluded.
+   * Typing suggestions for checklist rows from items checked off in THIS note:
+   * prefix, then substring, then near matches a letter or two off; texts
+   * already on the list excluded.
    */
   suggestionsFor(noteId: string | null, query: string, exclude: Iterable<string> = []): string[] {
     const history = noteId === null ? undefined : this.data.checklistHistory[noteId];
     if (!history || history.length === 0) {
       return [];
     }
-    const q = query.trim().toLowerCase();
-    const excluded = new Set([...exclude].map((e) => e.trim().toLowerCase()));
-    const prefix: string[] = [];
-    const contains: string[] = [];
-    for (const text of history) {
-      const lower = text.toLowerCase();
-      if (excluded.has(lower)) {
-        continue;
-      }
-      if (q === "" || lower.startsWith(q)) {
-        prefix.push(text);
-      } else if (lower.includes(q)) {
-        contains.push(text);
-      }
-    }
-    return [...prefix, ...contains];
+    return rankSuggestions(history, query, exclude);
   }
 
   // ---------------------------------------------------------------------------
@@ -917,9 +912,26 @@ export class NotesStore {
     const guide = this.createDraft({ kind: "markdown" });
     const checklist = this.createDraft({ kind: "checklist" });
     const welcome = this.createDraft({ kind: "markdown" });
-    this.updateNoteContent(guide.id, { title: STARTER_GUIDE_TITLE, content: STARTER_GUIDE_BODY });
-    this.updateNoteContent(checklist.id, { title: STARTER_CHECKLIST_TITLE, items: starterChecklistItems(newId) });
-    this.updateNoteContent(welcome.id, { title: STARTER_WELCOME_TITLE, content: starterWelcomeBody(checklist.id, guide.id) });
+    this.updateNoteContent(guide.id, { title: starterGuideTitle(), content: starterGuideBody() });
+    this.updateNoteContent(checklist.id, { title: starterChecklistTitle(), items: starterChecklistItems(newId) });
+    this.updateNoteContent(welcome.id, { title: starterWelcomeTitle(), content: starterWelcomeBody(checklist.id, guide.id) });
+    if (this.starterContent === "demo") {
+      void this.addDemoWorkspace();
+    }
+  }
+
+  /** Creates the demo workspace and opens it; a failure only leaves it out. */
+  private async addDemoWorkspace(): Promise<void> {
+    try {
+      const photos = await loadDemoPhotos();
+      const demo = demoWorkspace(new Date(), photos);
+      const id = await this.bulkWrite(L10n.current.connectForDemo, () => new BulkImporter(this.api, this.currentUserId).addWorkspace(demo));
+      if (!this.disposed) {
+        this.setActiveWorkspace(id);
+      }
+    } catch {
+      return;
+    }
   }
 
   /** A user-triggered re-pull: drains pending writes first, never flips loading. */
@@ -1137,7 +1149,7 @@ export class NotesStore {
   }
 
   /** Everything worth keeping across launches; empty drafts are left out. */
-  private toCacheDoc(): JsonObject {
+  private toCacheDoc(): string {
     const notes = this.notesList().filter((n) => !(this.isDraftInternal(n.id) && this.canAutoDiscard(n.id)));
     const queue = [...this.queue];
     // An edit still in its debounce has not been enqueued yet; fold it in.
@@ -1147,7 +1159,7 @@ export class NotesStore {
         queue.push(this.contentPatchOp(id, note));
       }
     }
-    return notesCacheDocToJson({
+    return encodeNotesCacheDoc({
       notes,
       labels: this.data.labels,
       stages: this.data.stages,
@@ -1181,7 +1193,7 @@ export class NotesStore {
       return;
     }
     try {
-      await this.cache.write(this.cacheKey, this.toCacheDoc());
+      await this.cache.writeEncoded(this.cacheKey, this.toCacheDoc());
       if (this.cacheFailure !== null) {
         this.cacheFailure = null;
         this.publish();
@@ -2322,9 +2334,9 @@ export class NotesStore {
   async restoreBackup(bundle: BackupBundle, options: { workspaceIds?: ReadonlySet<string>; onProgress?: BackupProgress } = {}): Promise<BackupRestoreResult> {
     const selected = bundle.workspaces.filter((w) => options.workspaceIds?.has(w.id) ?? true);
     if (selected.length === 0) {
-      throw new BackupRestoreError("Choose at least one workspace to restore", 0);
+      throw new BackupRestoreError(L10n.current.chooseWorkspaceToRestore, 0);
     }
-    return this.bulkWrite("Connect to the server before restoring a backup", () => {
+    return this.bulkWrite(L10n.current.connectBeforeRestore, () => {
       const owned = this.ownedWorkspaces;
       const ownedIds = new Set(owned.map((w) => w.id));
       const defaultId = this.defaultWorkspace?.id;
@@ -2347,7 +2359,7 @@ export class NotesStore {
     archive: KeepArchive,
     options: { workspaceId: string; collectionId: string; trash?: KeepTrash; onProgress?: BackupProgress },
   ): Promise<KeepImportResult> {
-    return this.bulkWrite("Connect to the server before importing", () =>
+    return this.bulkWrite(L10n.current.connectBeforeImport, () =>
       new BulkImporter(this.api, this.currentUserId).importKeep(archive, {
         workspaceId: options.workspaceId,
         collectionId: options.collectionId,

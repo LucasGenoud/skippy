@@ -5,7 +5,7 @@ import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { ContextMenu as ContextMenuPrimitive } from "radix-ui"
 
-import { floatingMotion, floatingSurface, menuItem } from "@/components/ui/surface-styles"
+import { floatingMotion, floatingSurface, menuIndicator, menuItem, menuItemInset } from "@/components/ui/surface-styles"
 
 function ContextMenu({
   ...props
@@ -68,13 +68,13 @@ function ContextMenuSubTrigger({
       data-inset={inset}
       className={cn(
         menuItem,
-        "data-[inset]:pl-9 data-[state=open]:bg-hover",
+        "data-[inset]:pl-11 data-[state=open]:bg-hover",
         className
       )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-4 text-on-surface-variant" />
+      <ChevronRightIcon className="ml-auto size-5 text-on-surface-variant" />
     </ContextMenuPrimitive.SubTrigger>
   )
 }
@@ -87,7 +87,7 @@ function ContextMenuSubContent({
     <ContextMenuPrimitive.SubContent
       data-slot="context-menu-sub-content"
       className={cn(
-        "z-50 min-w-[12rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden p-1",
+        "z-50 min-w-40 origin-(--radix-context-menu-content-transform-origin) overflow-hidden p-1",
         floatingSurface,
         floatingMotion,
         className
@@ -106,7 +106,7 @@ function ContextMenuContent({
       <ContextMenuPrimitive.Content
         data-slot="context-menu-content"
         className={cn(
-          "z-50 max-h-(--radix-context-menu-content-available-height) min-w-[12rem] origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto p-1",
+          "z-50 max-h-(--radix-context-menu-content-available-height) min-w-40 origin-(--radix-context-menu-content-transform-origin) overflow-x-hidden overflow-y-auto p-1",
           floatingSurface,
           floatingMotion,
           className
@@ -133,7 +133,7 @@ function ContextMenuItem({
       data-variant={variant}
       className={cn(
         menuItem,
-        "data-[inset]:pl-9 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-[variant=destructive]:*:[svg]:text-error!",
+        "data-[inset]:pl-11 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-[variant=destructive]:*:[svg]:text-error!",
         className
       )}
       {...props}
@@ -152,15 +152,15 @@ function ContextMenuCheckboxItem({
       data-slot="context-menu-checkbox-item"
       className={cn(
         menuItem,
-        "pl-9",
+        menuItemInset,
         className
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
+      <span className={menuIndicator}>
         <ContextMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4 text-primary!" />
+          <CheckIcon className="size-[18px] text-primary!" />
         </ContextMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -178,12 +178,12 @@ function ContextMenuRadioItem({
       data-slot="context-menu-radio-item"
       className={cn(
         menuItem,
-        "pl-9",
+        menuItemInset,
         className
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
+      <span className={menuIndicator}>
         <ContextMenuPrimitive.ItemIndicator>
           <span className="block size-1.5 rounded-full bg-primary" />
         </ContextMenuPrimitive.ItemIndicator>
@@ -205,7 +205,7 @@ function ContextMenuLabel({
       data-slot="context-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 pt-2 pb-1 text-xs font-medium text-on-surface-variant data-[inset]:pl-9",
+        "px-3 pt-2 pb-1 text-xs font-medium text-on-surface-variant data-[inset]:pl-11",
         className
       )}
       {...props}

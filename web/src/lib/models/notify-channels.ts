@@ -3,6 +3,8 @@
 // settings-document key shared verbatim with the backend connector. Ported
 // from `models/notify_channels.dart`.
 
+import { L10n, type Messages } from "@/lib/i18n";
+
 export interface NotifyChoice {
   /** Stored verbatim and read by the connector. */
   readonly value: string;
@@ -52,71 +54,82 @@ export function channelConfiguredIn(channel: NotifyChannelSpec, values: Readonly
   return channel.fields.every((field) => fieldSatisfiedBy(field, values));
 }
 
+type Words = string | ((l10n: Messages) => string);
+
+/** Gives [spec] a getter for every worded field, so it reads in the shown language. */
+function localized<T extends object>(spec: { readonly [K in keyof T]: NonNullable<T[K]> extends string ? Words : T[K] }): T {
+  const out = {} as Record<string, unknown>;
+  for (const [key, value] of Object.entries(spec)) {
+    if (typeof value === "function") {
+      Object.defineProperty(out, key, { enumerable: true, get: () => (value as (l10n: Messages) => string)(L10n.current) });
+    } else {
+      out[key] = value;
+    }
+  }
+  return out as T;
+}
+
+/** Labels, blurbs and helpers read in the shown language (getters over `L10n.current`). */
 export const NOTIFY_CHANNELS: readonly NotifyChannelSpec[] = [
-  {
+  localized<NotifyChannelSpec>({
     key: "ntfy",
     label: "ntfy",
-    blurb: "Subscribe to the same topic in the ntfy app (ntfy.sh or self-hosted).",
+    blurb: (l) => l.ntfyBlurb,
     fields: [
-      { key: "ntfy_url", label: "Topic URL", hint: "https://ntfy.sh/your-secret-topic" },
-      {
+      localized<NotifyField>({ key: "ntfy_url", label: (l) => l.ntfyTopicUrl, hint: "https://ntfy.sh/your-secret-topic" }),
+      localized<NotifyField>({
         key: "ntfy_token",
-        label: "Access token",
-        helper: "Only needed for protected topics",
+        label: (l) => l.ntfyAccessToken,
+        helper: (l) => l.ntfyAccessTokenHint,
         obscure: true,
         mandatory: false,
-      },
+      }),
     ],
-  },
-  {
+  }),
+  localized<NotifyChannelSpec>({
     key: "telegram",
     label: "Telegram",
-    blurb: "Create a bot with @BotFather and send it /start so it can message you.",
+    blurb: (l) => l.telegramBlurb,
     fields: [
-      { key: "telegram_bot_token", label: "Bot token", hint: "123456:ABC-DEF…", obscure: true },
-      {
-        key: "telegram_chat_id",
-        label: "Chat ID",
-        helper: "Your numeric id (ask @userinfobot) or a @channelname",
-      },
+      localized<NotifyField>({ key: "telegram_bot_token", label: (l) => l.telegramBotToken, hint: "123456:ABC-DEF…", obscure: true }),
+      localized<NotifyField>({ key: "telegram_chat_id", label: (l) => l.telegramChatId, helper: (l) => l.telegramChatIdHint }),
     ],
-  },
-  {
+  }),
+  localized<NotifyChannelSpec>({
     key: "email",
-    label: "Email",
-    blurb:
-      "Send reminders through an SMTP account. Your server may already provide one, in which case only the address below is yours to fill in.",
+    label: (l) => l.accountEmail,
+    blurb: (l) => l.emailBlurb,
     fields: [
-      { key: "smtp_host", label: "SMTP server", hint: "smtp.example.com" },
-      {
+      localized<NotifyField>({ key: "smtp_host", label: (l) => l.smtpServer, hint: "smtp.example.com" }),
+      localized<NotifyField>({
         key: "smtp_security",
-        label: "Security",
+        label: (l) => l.smtpSecurity,
         mandatory: false,
         options: [
           { value: "tls", label: "TLS (port 465)" },
           { value: "starttls", label: "STARTTLS (port 587)" },
-          { value: "none", label: "None (port 25)" },
+          localized<NotifyChoice>({ value: "none", label: (l) => l.smtpNone }),
         ],
-      },
-      {
+      }),
+      localized<NotifyField>({
         key: "smtp_port",
-        label: "Port",
-        helper: "Leave empty to use the standard port for the security above",
+        label: (l) => l.smtpPort,
+        helper: (l) => l.smtpPortHint,
         mandatory: false,
         numeric: true,
-      },
-      { key: "smtp_username", label: "Username", helper: "Usually the full email address", mandatory: false },
-      { key: "smtp_password", label: "Password", obscure: true, mandatory: false },
-      {
+      }),
+      localized<NotifyField>({ key: "smtp_username", label: (l) => l.smtpUsername, helper: (l) => l.smtpUsernameHint, mandatory: false }),
+      localized<NotifyField>({ key: "smtp_password", label: (l) => l.accountPassword, obscure: true, mandatory: false }),
+      localized<NotifyField>({
         key: "smtp_from",
-        label: "From address",
+        label: (l) => l.smtpFrom,
         hint: "skippy@example.com",
-        helper: "Defaults to the username",
+        helper: (l) => l.smtpFromHint,
         filledBy: "smtp_username",
-      },
-      { key: "smtp_to", label: "Send to", hint: "you@example.com", helper: "Where your reminders arrive" },
+      }),
+      localized<NotifyField>({ key: "smtp_to", label: (l) => l.smtpTo, hint: "you@example.com", helper: (l) => l.smtpToHint }),
     ],
-  },
+  }),
 ];
 
 /** Every settings key any channel uses, in declaration order. */

@@ -8,6 +8,11 @@ import type { JsonObject } from "@/lib/util/json";
 export interface KeyValueStore {
   read(key: string): Promise<JsonObject | null>;
   write(key: string, doc: JsonObject): Promise<void>;
+  /**
+   * [write] for a document already encoded as JSON text, so a caller that
+   * encodes incrementally (`encodeNotesCacheDoc`) need not rebuild it as objects.
+   */
+  writeEncoded(key: string, json: string): Promise<void>;
   clear(key: string): Promise<void>;
 }
 
@@ -46,8 +51,11 @@ export class IdbKeyValueStore implements KeyValueStore {
     }
   }
 
-  async write(key: string, doc: JsonObject): Promise<void> {
-    const json = JSON.stringify(doc);
+  write(key: string, doc: JsonObject): Promise<void> {
+    return this.writeEncoded(key, JSON.stringify(doc));
+  }
+
+  async writeEncoded(key: string, json: string): Promise<void> {
     if (this.lastWrites.get(key) === json) {
       return;
     }
@@ -73,6 +81,10 @@ export class MemoryKeyValueStore implements KeyValueStore {
 
   async write(key: string, doc: JsonObject): Promise<void> {
     this.docs.set(key, JSON.stringify(doc));
+  }
+
+  async writeEncoded(key: string, json: string): Promise<void> {
+    this.docs.set(key, json);
   }
 
   async clear(key: string): Promise<void> {

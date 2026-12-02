@@ -40,7 +40,7 @@ export function SyncPill({ state, count = 0, className }: { state: SyncState; co
       <TweenWidth>
         <CrossFade stateKey={state} className="items-center">
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap" aria-hidden>
-            {Icon ? <Icon className="size-3.5" strokeWidth={2.25} /> : <LoaderCircle className="size-3 animate-spin" />}
+            {Icon ? <Icon className="size-3.5" strokeWidth={2.25} /> : <LoaderCircle className="size-3 animate-spin-pulse" />}
             {label}
             {showCount ? <RollingCount count={count} className="text-on-surface-variant/80" /> : null}
           </span>

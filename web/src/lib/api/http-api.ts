@@ -26,6 +26,7 @@ import {
   type ChatMessage,
   type CreatedApiToken,
   type Label,
+  type LabelScope,
   type LinkPreview,
   type ManagedSetting,
   type Note,
@@ -46,7 +47,7 @@ import {
 } from "@/lib/models";
 import { asArray, asObject, num, str, type JsonObject } from "@/lib/util/json";
 import { TimeoutError } from "@/lib/util/network-error";
-import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, Unsubscribe, UploadBody } from "./client";
+import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, SsoResult, Unsubscribe, UploadBody } from "./client";
 import { AbortedError, ApiError, NetworkError } from "./errors";
 import { connectChangeEvents, defaultWebSocketFactory, openChatStream, type WebSocketFactory } from "./sockets";
 
@@ -60,6 +61,10 @@ const AI_REQUEST_TIMEOUT_MS = 90_000;
 /** Ceiling on the reachability probe. */
 const PROBE_TIMEOUT_MS = 3_000;
 const HTTP_UNAUTHORIZED = 401;
+/** A profile-picture fetch reads this as "no picture". */
+const HTTP_NOT_FOUND = 404;
+/** Longest wait for one attachment's bytes, as a backup reads every file. */
+const ATTACHMENT_TIMEOUT_MS = 60_000;
 const DEFAULT_SEARCH_LIMIT = 20;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -75,6 +80,9 @@ type Deadline = "standard" | "ai" | "probe" | "none";
 
 interface RequestOptions {
   readonly body?: unknown;
+  /** Raw bytes sent as-is with [contentType]. */
+  readonly raw?: Blob;
+  readonly contentType?: string;
   readonly auth?: Auth;
   readonly deadline?: Deadline;
   readonly signal?: AbortSignal;
@@ -139,6 +147,9 @@ export class HttpApi implements Api {
     let body: BodyInit | undefined;
     if (options.form) {
       body = options.form;
+    } else if (options.raw) {
+      headers["content-type"] = options.contentType ?? "application/octet-stream";
+      body = options.raw;
     } else if (options.body !== undefined) {
       headers["content-type"] = "application/json";
       body = JSON.stringify(options.body);
@@ -256,6 +267,15 @@ export class HttpApi implements Api {
     return data?.email == null ? "" : String(data.email);
   }
 
+  ssoStartUrl(options: { returnTo: string; codeChallenge: string }): string {
+    return this.url("/auth/sso/start", { return_to: options.returnTo, code_challenge: options.codeChallenge });
+  }
+
+  async ssoExchange(code: string, codeVerifier: string): Promise<SsoResult> {
+    const data = asObject(await this.post("/auth/sso/exchange", { code, code_verifier: codeVerifier }, { auth: "anonymous" })) ?? {};
+    return { token: str(data.token), user: parseAuthUser(data.user), created: data.created === true };
+  }
+
   async me(): Promise<AuthUser> {
     return parseAuthUser(await this.get("/auth/me"));
   }
@@ -279,6 +299,41 @@ export class HttpApi implements Api {
       body.new_password = update.newPassword;
     }
     return parseAuthUser(await this.patch("/auth/me", body));
+  }
+
+  async setAvatar(png: UploadBody): Promise<AuthUser> {
+    const raw = png instanceof Blob ? png : new Blob([png as BlobPart], { type: "image/png" });
+    await this.request("PUT", "/auth/me/avatar", { raw, contentType: "image/png" });
+    return this.me();
+  }
+
+  async removeAvatar(): Promise<AuthUser> {
+    await this.del("/auth/me/avatar");
+    return this.me();
+  }
+
+  async fetchAvatar(userId: string, version: number): Promise<Blob | null> {
+    const headers: Record<string, string> = {};
+    const sentToken = this.token;
+    if (sentToken !== null) {
+      headers.authorization = `Bearer ${sentToken}`;
+    }
+    let response: Response;
+    try {
+      response = await this.fetchImpl(this.url(`/users/${encodeURIComponent(userId)}/avatar`, { v: String(version) }), { headers });
+    } catch (error) {
+      throw new NetworkError(error, this.baseUrl);
+    }
+    if (response.status === HTTP_NOT_FOUND) {
+      return null;
+    }
+    if (response.status === HTTP_UNAUTHORIZED && sentToken !== null && sentToken === this.token) {
+      this.onUnauthorized?.();
+    }
+    if (response.status < 200 || response.status >= 300) {
+      throw new ApiError(response.status, await response.text());
+    }
+    return response.blob();
   }
 
   // -- workspaces -------------------------------------------------------------
@@ -468,8 +523,12 @@ export class HttpApi implements Api {
     return asArray(await this.get("/tokens")).map(parseApiToken);
   }
 
-  async createApiToken(name: string, scope: TokenScope): Promise<CreatedApiToken> {
-    return parseCreatedApiToken(await this.post("/tokens", { name, scope }));
+  async createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken> {
+    const body: JsonObject = { name, scope };
+    if (options?.workspaceId) {
+      body.workspace_id = options.workspaceId;
+    }
+    return parseCreatedApiToken(await this.post("/tokens", body));
   }
 
   async deleteApiToken(id: string): Promise<void> {
@@ -490,12 +549,15 @@ export class HttpApi implements Api {
   async createLabel(
     id: string,
     name: string,
-    options: { workspaceId: string; color?: string | null; icon?: string | null; position?: number | null },
+    options: { workspaceId: string; collectionId?: string | null; color?: string | null; icon?: string | null; position?: number | null },
   ): Promise<void> {
     // Empty strings clear a field server-side; an omitted position appends.
     const body: JsonObject = { id };
     if (options.workspaceId) {
       body.workspace_id = options.workspaceId;
+    }
+    if (options.collectionId) {
+      body.collection_id = options.collectionId;
     }
     Object.assign(body, { name, color: options.color ?? "", icon: options.icon ?? "" });
     if (options.position != null) {
@@ -504,10 +566,18 @@ export class HttpApi implements Api {
     await this.post("/labels", body);
   }
 
-  async updateLabel(id: string, name: string, options?: { color?: string | null; icon?: string | null; position?: number | null }): Promise<void> {
+  async updateLabel(
+    id: string,
+    name: string,
+    options?: { color?: string | null; icon?: string | null; position?: number | null; scope?: LabelScope },
+  ): Promise<void> {
     const body: JsonObject = { name, color: options?.color ?? "", icon: options?.icon ?? "" };
     if (options?.position != null) {
       body.position = options.position;
+    }
+    // Absent keeps the label's scope; null offers it workspace-wide.
+    if (options?.scope !== undefined) {
+      body.collection_id = options.scope.collectionId;
     }
     await this.patch(`/labels/${id}`, body);
   }
@@ -586,6 +656,30 @@ export class HttpApi implements Api {
     return this.fileUrl(attachment.id);
   }
 
+  async attachmentBytes(attachment: Attachment): Promise<Uint8Array> {
+    // The signed URL is the capability; no session header is needed.
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, ATTACHMENT_TIMEOUT_MS);
+    try {
+      const response = await this.fetchImpl(this.attachmentUrl(attachment), { signal: controller.signal });
+      if (response.status < 200 || response.status >= 300) {
+        throw new ApiError(response.status, await response.text());
+      }
+      return new Uint8Array(await response.arrayBuffer());
+    } catch (error) {
+      if (error instanceof ApiError) {
+        throw error;
+      }
+      throw new NetworkError(timedOut ? new TimeoutError() : error, this.baseUrl);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // -- settings ---------------------------------------------------------------
 
   async fetchSettings(): Promise<JsonObject> {
@@ -613,6 +707,10 @@ export class HttpApi implements Api {
       imageOcr: map.image_ocr === true,
       // Absent on servers older than the reset feature.
       passwordReset: map.password_reset === true,
+      // Null when the server offers no single sign-on, or predates it.
+      ssoName: asObject(map.sso)?.name == null ? null : String(asObject(map.sso)?.name),
+      // Absent on servers older than the switch, which always allowed it.
+      passwordLogin: map.password_login !== false,
       serverVersion: map.server_version == null ? null : String(map.server_version),
     };
   }
@@ -692,7 +790,11 @@ export class HttpApi implements Api {
     return { ok: map.ok === true, error: typeof map.error === "string" ? map.error : null };
   }
 
-  chat(message: string, history: readonly ChatMessage[], options?: { workspaceId?: string | null }): ChatStream {
+  chat(
+    message: string,
+    history: readonly ChatMessage[],
+    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
+  ): ChatStream {
     let url = "";
     try {
       url = this.webSocketUrl("/chat");
@@ -716,6 +818,12 @@ export class HttpApi implements Api {
         };
         if (options?.workspaceId) {
           frame.workspace_id = options.workspaceId;
+        }
+        if (options?.collectionId) {
+          frame.collection_id = options.collectionId;
+        }
+        if (options?.readOnly) {
+          frame.read_only = true;
         }
         return frame;
       },

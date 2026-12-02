@@ -29,7 +29,7 @@ export function ReminderChip({
   const when = label ?? formatWhen(at, { now })
   const text = repeat ? `${when} · ${REPEAT_LABELS[repeat]}` : when
   const classes = cn(
-    "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md bg-on-surface/8 px-2 text-2xs font-medium text-on-surface-variant",
+    "inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-on-surface/8 px-2 py-chip text-2xs font-medium text-on-surface-variant",
     onClick &&
       "transition-colors duration-150 ease-standard outline-none hover:bg-on-surface/12 active:bg-on-surface/16 focus-visible:ring-[3px] focus-visible:ring-ring/50",
     className,

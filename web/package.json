@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "l10n": "node scripts/sync-l10n.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

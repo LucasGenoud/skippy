@@ -2,7 +2,7 @@ import * as React from "react"
 import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
-import { floatingMotion, floatingSurface, menuDescription, menuItem } from "@/components/ui/surface-styles"
+import { floatingMotion, floatingSurface, menuDescription, menuIndicator, menuItem, menuItemInset } from "@/components/ui/surface-styles"
 
 function DropdownMenu({
   ...props
@@ -40,7 +40,7 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto p-1",
+          "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-40 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto p-1",
           floatingSurface,
           floatingMotion,
           className
@@ -75,7 +75,7 @@ function DropdownMenuItem({
       data-variant={variant}
       className={cn(
         menuItem,
-        "data-[inset]:pl-9 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-[variant=destructive]:*:[svg]:text-error!",
+        "data-[inset]:pl-11 data-[variant=destructive]:text-error data-[variant=destructive]:focus:bg-error/10 data-[variant=destructive]:*:[svg]:text-error!",
         className
       )}
       {...props}
@@ -94,15 +94,15 @@ function DropdownMenuCheckboxItem({
       data-slot="dropdown-menu-checkbox-item"
       className={cn(
         menuItem,
-        "pl-9",
+        menuItemInset,
         className
       )}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
+      <span className={menuIndicator}>
         <DropdownMenuPrimitive.ItemIndicator className="animate-in zoom-in-50 duration-150 ease-back">
-          <CheckIcon className="size-4 text-primary!" />
+          <CheckIcon className="size-[18px] text-primary!" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -131,12 +131,12 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       className={cn(
         menuItem,
-        "pl-9",
+        menuItemInset,
         className
       )}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2.5 flex size-4 items-center justify-center">
+      <span className={menuIndicator}>
         <DropdownMenuPrimitive.ItemIndicator className="animate-in zoom-in-50 duration-150 ease-back">
           <span className="block size-1.5 rounded-full bg-primary" />
         </DropdownMenuPrimitive.ItemIndicator>
@@ -158,7 +158,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 pt-2 pb-1 text-xs font-medium text-on-surface-variant data-[inset]:pl-9",
+        "px-3 pt-2 pb-1 text-xs font-medium text-on-surface-variant data-[inset]:pl-11",
         className
       )}
       {...props}
@@ -230,13 +230,13 @@ function DropdownMenuSubTrigger({
       data-inset={inset}
       className={cn(
         menuItem,
-        "data-[inset]:pl-9 data-[state=open]:bg-hover",
+        "data-[inset]:pl-11 data-[state=open]:bg-hover",
         className
       )}
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ml-auto size-4 text-on-surface-variant" />
+      <ChevronRightIcon className="ml-auto size-5 text-on-surface-variant" />
     </DropdownMenuPrimitive.SubTrigger>
   )
 }
@@ -249,7 +249,7 @@ function DropdownMenuSubContent({
     <DropdownMenuPrimitive.SubContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        "z-50 min-w-[12rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden p-1",
+        "z-50 min-w-40 origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden p-1",
           floatingSurface,
           floatingMotion,
         className

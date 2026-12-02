@@ -135,6 +135,8 @@ export interface ThemeColors {
   inverseOnSurface: string;
   excluded: string;
   codeFill: string;
+  /** The tray behind the editor's formatting buttons: a veil fainter than codeFill. */
+  toolbarTray: string;
   patternInk: string;
   hover: string;
   pressed: string;
@@ -226,6 +228,7 @@ export function themeColors(accentHex: string, brightness: Brightness): ThemeCol
     inverseOnSurface: rgbToHex(role("inverseOnSurface")),
     excluded: rgbToHex(alphaBlend(role("error"), washAlpha, surface)),
     codeFill: rgbaHex(onSurface, light ? 0.06 : 0.09),
+    toolbarTray: rgbaHex(onSurface, light ? 0.04 : 0.06),
     patternInk: rgbaHex(onSurface, light ? 0.09 : 0.12),
     hover: rgbaHex(onSurface, light ? 0.045 : 0.06),
     pressed: rgbaHex(onSurface, light ? 0.08 : 0.1),

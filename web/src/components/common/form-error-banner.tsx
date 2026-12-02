@@ -10,7 +10,7 @@ const FALLBACK = "Something went wrong. Try again in a moment."
 export function FormErrorBanner({ message }: { message: string }) {
   const text = message.trim() || FALLBACK
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-md bg-error-container px-3 py-2.5 text-[13px] leading-5 text-on-error-container">
+    <div role="alert" className="flex items-start gap-2 rounded-md bg-error-container px-3 py-2 text-[13px] leading-5 text-on-error-container">
       <CircleAlert className="mt-px size-[18px] shrink-0" />
       <span className="min-w-0 flex-1">{text}</span>
     </div>

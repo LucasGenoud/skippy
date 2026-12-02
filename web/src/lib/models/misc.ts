@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { asArray, asObject, num, optStr, parseDate, str } from "@/lib/util/json";
 import { parseLabel, parseNote, parseStage, type Label, type Note, type Stage } from "./note";
 
@@ -65,7 +66,7 @@ export function parseChatEvent(json: unknown): ChatEvent | null {
     case "done":
       return { type: "done" };
     case "error":
-      return { type: "error", message: str(map.message, "unknown error") };
+      return { type: "error", message: str(map.message, L10n.current.unknownError) };
     default:
       return null;
   }
@@ -160,13 +161,30 @@ export interface ReindexStatus {
 
 // -- public share links -----------------------------------------------------
 
-export const SHARE_TARGETS = [
-  { id: "note", noun: "Note" },
-  { id: "notes", noun: "Notes" },
-  { id: "board", noun: "Board" },
-  { id: "label", noun: "Label" },
-] as const;
-export type ShareTarget = (typeof SHARE_TARGETS)[number]["id"];
+const SHARE_TARGET_IDS = ["note", "notes", "board", "label"] as const;
+export type ShareTarget = (typeof SHARE_TARGET_IDS)[number];
+
+function shareNoun(target: ShareTarget): string {
+  const l10n = L10n.current;
+  switch (target) {
+    case "note":
+      return l10n.shareTargetNote;
+    case "notes":
+      return l10n.shareTargetNotes;
+    case "board":
+      return l10n.shareTargetBoard;
+    case "label":
+      return l10n.shareTargetLabel;
+  }
+}
+
+/** `noun` is in the shown language. */
+export const SHARE_TARGETS: readonly { readonly id: ShareTarget; readonly noun: string }[] = SHARE_TARGET_IDS.map((id) => ({
+  id,
+  get noun() {
+    return shareNoun(id);
+  },
+}));
 
 export function shareTargetFromWire(value: unknown): ShareTarget | null {
   return SHARE_TARGETS.find((t) => t.id === value)?.id ?? null;
@@ -174,7 +192,7 @@ export function shareTargetFromWire(value: unknown): ShareTarget | null {
 
 /** How a target reads in the manage list ("Board", "Note"). */
 export function shareTargetNoun(target: ShareTarget): string {
-  return SHARE_TARGETS.find((t) => t.id === target)?.noun ?? "Note";
+  return shareNoun(target);
 }
 
 /** A public link as its owner sees it. */
@@ -239,11 +257,23 @@ export function parsePublicShare(json: unknown): PublicShare {
 
 // -- personal access tokens -------------------------------------------------
 
-export const TOKEN_SCOPES = [
-  { id: "read", label: "Read only" },
-  { id: "write", label: "Read and add" },
-] as const;
-export type TokenScope = (typeof TOKEN_SCOPES)[number]["id"];
+export type TokenScope = "read" | "write";
+
+/** `label` is in the shown language. */
+export const TOKEN_SCOPES: readonly { readonly id: TokenScope; readonly label: string }[] = [
+  {
+    id: "read",
+    get label() {
+      return L10n.current.tokenScopeRead;
+    },
+  },
+  {
+    id: "write",
+    get label() {
+      return L10n.current.tokenScopeWrite;
+    },
+  },
+];
 
 export interface ApiToken {
   readonly id: string;
@@ -251,6 +281,8 @@ export interface ApiToken {
   readonly scope: TokenScope;
   readonly createdAt: Date;
   readonly lastUsedAt: Date | null;
+  /** The one workspace the token reaches; null (or absent) for every workspace. */
+  readonly workspaceId?: string | null;
 }
 
 export function parseApiToken(json: unknown): ApiToken {
@@ -261,6 +293,7 @@ export function parseApiToken(json: unknown): ApiToken {
     scope: map.scope === "write" ? "write" : "read",
     createdAt: parseDate(map.created_at) ?? new Date(),
     lastUsedAt: parseDate(map.last_used_at),
+    workspaceId: optStr(map.workspace_id),
   };
 }
 
@@ -307,6 +340,10 @@ export interface Capabilities {
   readonly audioTranscription: boolean;
   readonly imageOcr: boolean;
   readonly passwordReset: boolean;
+  /** The single sign-on provider's name for the button; null when there is none. */
+  readonly ssoName: string | null;
+  /** Whether the password form is offered; false when only SSO signs in. */
+  readonly passwordLogin: boolean;
   readonly serverVersion: string | null;
 }
 

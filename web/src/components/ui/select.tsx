@@ -97,7 +97,7 @@ function SelectLabel({
   return (
     <SelectPrimitive.Label
       data-slot="select-label"
-      className={cn("px-2.5 pt-2 pb-1 text-xs font-medium text-on-surface-variant", className)}
+      className={cn("px-3 pt-2 pb-1 text-xs font-medium text-on-surface-variant", className)}
       {...props}
     />
   )
@@ -120,10 +120,10 @@ function SelectItem({
     >
       <span
         data-slot="select-item-indicator"
-        className="absolute right-2.5 flex size-4 items-center justify-center"
+        className="absolute right-3 flex size-5 items-center justify-center"
       >
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon className="size-4 text-primary!" />
+          <CheckIcon className="size-[18px] text-primary!" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

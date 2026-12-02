@@ -86,7 +86,7 @@ describe("parsing", () => {
 
   it("reports operators it cannot satisfy", () => {
     expect(unknownFilters(parseSearchQuery("is:pinned"))).toEqual([]);
-    expect(unknownFilters(parseSearchQuery("is:favourite has:sketch kind:drawing")).map((f) => f.value)).toEqual(["favourite", "sketch", "drawing"]);
+    expect(unknownFilters(parseSearchQuery("is:favourite has:sketch kind:sculpture")).map((f) => f.value)).toEqual(["favourite", "sketch", "sculpture"]);
     expect(unknownFilters(parseSearchQuery("label:nope"))).toEqual([]);
     expect(unknownFilters(parseSearchQuery("hasnot:sketch")).map(filterToString)).toEqual(["hasnot:sketch"]);
   });
@@ -227,5 +227,15 @@ describe("view integration", () => {
 
   it("the archive view is unaffected by an is: filter it already implies", () => {
     expect(select([archived("a"), note("b")], "is:archived", "archive")).toEqual(["a"]);
+  });
+});
+
+describe("data kinds", () => {
+  it("never match a drawing's or tracker's encoded content as words", () => {
+    const drawing = makeNote({ id: "d", kind: "drawing", content: '{"strokes":[{"color":"red"}]}' });
+    const tracker = makeNote({ id: "t", kind: "tracker", title: "Water", content: '{"goal":8}' });
+    expect(matches("strokes", drawing)).toBe(false);
+    expect(matches("goal", tracker)).toBe(false);
+    expect(matches("water", tracker)).toBe(true);
   });
 });

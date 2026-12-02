@@ -29,6 +29,8 @@ import {
   type ReminderRepeat,
   type Stage,
 } from "@/lib/models/note";
+import { L10n } from "@/lib/i18n";
+import { MAX_ITEM_DEPTH, NOTE_KINDS } from "@/lib/models/note";
 import { asObject } from "./json";
 import { MAX_UPLOAD_BYTES } from "./mime";
 
@@ -58,6 +60,11 @@ export interface BackupLabel {
   readonly color: string | null;
   readonly icon: string | null;
   readonly position: number;
+  /**
+   * The collection the label is limited to, or null for every collection.
+   * Absent in backups written before labels could be limited.
+   */
+  readonly collectionId?: string | null;
 }
 
 export interface BackupStage {
@@ -72,9 +79,16 @@ export interface BackupChecklistItem {
   readonly id: string;
   readonly text: string;
   readonly done: boolean;
+  /** Nesting level; absent (0) in backups written before subtasks existed. */
+  readonly depth?: number;
 }
 
 export interface BackupAttachment {
+  /**
+   * The attachment's id when backed up, so a restore can point pictures
+   * placed in the text at the re-uploaded file. Empty in older backups.
+   */
+  readonly id?: string;
   readonly filename: string;
   readonly mime: string;
   readonly bytes: Uint8Array;
@@ -197,7 +211,7 @@ export async function createBackupArchive(input: {
         const bytes = await input.readAttachment(attachment);
         const path = `files/${workspaceIndex}/${noteIndex}/${attachmentIndex}-${safeName(attachment.filename)}`;
         zip.file(path, bytes);
-        attachmentDocs.push({ path, filename: attachment.filename, mime: attachment.mime, size: bytes.length });
+        attachmentDocs.push({ id: attachment.id, path, filename: attachment.filename, mime: attachment.mime, size: bytes.length });
         completed++;
         input.onProgress?.(completed, total);
       }
@@ -207,7 +221,7 @@ export async function createBackupArchive(input: {
         kind: note.kind,
         title: note.title,
         content: note.content,
-        items: note.items.map((i) => ({ id: i.id, text: i.text, done: i.done })),
+        items: note.items.map((i) => (i.depth > 0 ? { id: i.id, text: i.text, done: i.done, depth: i.depth } : { id: i.id, text: i.text, done: i.done })),
         color: note.color,
         pattern: note.pattern,
         pinned: note.pinned,
@@ -235,7 +249,14 @@ export async function createBackupArchive(input: {
       ai: aiSwitchesToJson(workspace.ai.switches),
       collections: workspace.collections.map(collectionToJson),
       smart_views: workspace.savedViews.map(savedViewToJson),
-      labels: labels.map((l) => ({ id: l.id, name: l.name, color: l.color, icon: l.icon, position: l.position })),
+      labels: labels.map((l) => ({
+        id: l.id,
+        name: l.name,
+        color: l.color,
+        icon: l.icon,
+        position: l.position,
+        collection_id: l.collectionId ?? null,
+      })),
       stages: stages.map((s) => ({ id: s.id, collection_id: s.collectionId, name: s.name, color: s.color, position: s.position })),
       notes: noteDocs,
     });
@@ -311,13 +332,13 @@ const optionalDate = (value: unknown): Date | null => (value === null || value =
 
 export async function parseBackupArchive(bytes: Uint8Array): Promise<BackupBundle> {
   if (bytes.length === 0 || bytes.length > MAX_BACKUP_ARCHIVE_BYTES) {
-    fail("Backup must be a non-empty zip under 512 MB");
+    fail(L10n.current.backupTooLarge);
   }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes);
   } catch {
-    return fail("This file is not a readable Skippy backup");
+    return fail(L10n.current.backupUnreadable);
   }
   const entries: Entries = new Map();
   let expandedBytes = 0;
@@ -346,14 +367,14 @@ export async function parseBackupArchive(bytes: Uint8Array): Promise<BackupBundl
     return fail("Backup manifest is invalid");
   }
   if (manifest.format !== BACKUP_FORMAT) {
-    fail("Unsupported Skippy backup version");
+    fail(L10n.current.backupUnsupported);
   }
   const version = manifest.version;
   if (version === 1) {
     return parseLegacyBackup(manifest, entries);
   }
   if (version !== 2 && version !== BACKUP_VERSION) {
-    fail("Unsupported Skippy backup version");
+    fail(L10n.current.backupUnsupported);
   }
 
   const rawWorkspaces = list(manifest.workspaces, "workspaces");
@@ -440,10 +461,10 @@ function parseLegacyBackup(manifest: Record<string, unknown>, entries: Entries):
   if ([...entries.keys()].some((path) => !usedFiles.has(path))) {
     fail("Backup contains unreferenced files");
   }
-  return { workspaces: [{ ...parsed, id: "legacy-default", name: "My notes", isDefault: true, stages: [] }] };
+  return { workspaces: [{ ...parsed, id: "legacy-default", name: L10n.current.myNotes, isDefault: true, stages: [] }] };
 }
 
-const VALID_KINDS = new Set(["text", "markdown", "checklist", "audio"]);
+const VALID_KINDS = new Set<string>(NOTE_KINDS);
 
 /** Whether label positions may be absent (version 1 had none). */
 type ManifestEra = "legacy" | "current";
@@ -469,6 +490,7 @@ function parseWorkspaceContents(m: Record<string, unknown>, entries: Entries, us
       color: optionalString(label.color, 32),
       icon: optionalString(label.icon, 64),
       position: number(label.position, era === "legacy" ? 0 : null),
+      collectionId: optionalString(label.collection_id, 200),
     });
   }
 
@@ -522,6 +544,7 @@ function parseWorkspaceContents(m: Record<string, unknown>, entries: Entries, us
         fail("Backup attachment size does not match");
       }
       attachments.push({
+        id: optionalString(attachment.id, 200) ?? "",
         filename: requiredString(attachment, "filename", 255),
         mime: requiredString(attachment, "mime", 200),
         bytes: content,
@@ -544,7 +567,13 @@ function parseWorkspaceContents(m: Record<string, unknown>, entries: Entries, us
       content: text(note.content, 10_000_000),
       items: rawItems.map((rawItem) => {
         const item = map(rawItem, "checklist item");
-        return { id: text(item.id, 200), text: text(item.text, 100_000), done: item.done === true };
+        return {
+          id: text(item.id, 200),
+          text: text(item.text, 100_000),
+          done: item.done === true,
+          // Absent for a top-level row, and in backups written before subtasks.
+          depth: Math.min(Math.max(Math.trunc(number(item.depth, 0)), 0), MAX_ITEM_DEPTH),
+        };
       }),
       color: text(note.color, 64, "default"),
       pattern: notePatternFromWire(optionalString(note.pattern, 32)),
@@ -598,7 +627,7 @@ function readSavedViews(raw: unknown): SavedView[] {
   });
 }
 
-const VALID_LAYOUTS = new Set(["masonry", "list", "board"]);
+const VALID_LAYOUTS = new Set(["masonry", "list", "board", "calendar"]);
 const VALID_SORTS = new Set(["custom", "edited", "newest", "oldest"]);
 
 function readCollections(raw: unknown, workspaceId: string, legacyLayout: string): NoteCollection[] {

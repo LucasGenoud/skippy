@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import type { ChecklistItem, Note, ReminderRepeat } from "@/lib/models/note";
 import { noteDisplayTitle } from "./display-title";
 
@@ -186,12 +187,29 @@ export function agendaFor(scheduled: readonly ReminderOccurrence[], now: Date): 
 /** When "morning" is for day-moving snoozes. */
 const MORNING_HOUR = 9;
 
-export const REMINDER_SNOOZES = [
-  { id: "hour", label: "In 1 hour" },
-  { id: "tomorrow", label: "Tomorrow morning" },
-  { id: "nextWeek", label: "Next week" },
-] as const;
-export type ReminderSnooze = (typeof REMINDER_SNOOZES)[number]["id"];
+export type ReminderSnooze = "hour" | "tomorrow" | "nextWeek";
+
+function snoozeLabel(snooze: ReminderSnooze): string {
+  const l10n = L10n.current;
+  switch (snooze) {
+    case "hour":
+      return l10n.inOneHour;
+    case "tomorrow":
+      return l10n.presetTomorrowMorning;
+    case "nextWeek":
+      return l10n.presetNextWeek;
+  }
+}
+
+/** `label` is in the shown language. */
+export const REMINDER_SNOOZES: readonly { readonly id: ReminderSnooze; readonly label: string }[] = (
+  ["hour", "tomorrow", "nextWeek"] as const
+).map((id) => ({
+  id,
+  get label() {
+    return snoozeLabel(id);
+  },
+}));
 
 /** When a snooze lands, measured from now so a late reminder never lands in the past. */
 export function snoozeAfter(snooze: ReminderSnooze, now: Date): Date {

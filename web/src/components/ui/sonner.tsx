@@ -21,7 +21,7 @@ const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
         unstyled: true,
         classNames: {
           toast:
-            "group/toast flex w-[var(--width)] max-w-[calc(100vw-32px)] items-center gap-2.5 rounded-md border border-outline-variant bg-surface py-1.5 pr-1.5 pl-3 text-[13.5px] leading-5 text-on-surface shadow-raised",
+            "group/toast flex w-[var(--width)] max-w-[calc(100vw-32px)] items-center gap-2 rounded-lg border border-outline-variant bg-surface py-1.5 pr-2 pl-3 text-[13.5px] leading-5 text-on-surface shadow-raised",
           icon: "flex size-[26px] shrink-0 items-center justify-center rounded-md [&_svg]:size-[15px]",
           content: "min-w-0 flex-1 py-1.5",
           title: "font-normal",

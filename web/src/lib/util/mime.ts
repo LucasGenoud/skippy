@@ -84,3 +84,11 @@ export function formatBytes(bytes: number): string {
 export function withinUploadLimit<T extends { readonly size: number }>(files: readonly T[]): T[] {
   return files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
 }
+
+/**
+ * SVG is a drawing, not pixels: it renders through a different path and
+ * cannot go on the clipboard as an image (`note_image.dart`).
+ */
+export function isSvgAttachment(attachment: { readonly mime: string }): boolean {
+  return attachment.mime.toLowerCase().includes("svg");
+}

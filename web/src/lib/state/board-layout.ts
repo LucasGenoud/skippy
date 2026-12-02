@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import type { Label, Note, Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
 import { ALL_SCOPE, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
@@ -16,7 +17,7 @@ export interface BoardColumn {
 
 export const isUnassignedColumn = (c: BoardColumn): boolean => c.stage === null;
 export const hiddenCount = (c: BoardColumn): number => c.totalCount - c.notes.length;
-export const columnTitle = (c: BoardColumn): string => c.stage?.name ?? "Unassigned";
+export const columnTitle = (c: BoardColumn): string => c.stage?.name ?? L10n.current.unassigned;
 
 export interface Board {
   readonly columns: readonly BoardColumn[];

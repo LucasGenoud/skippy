@@ -56,7 +56,8 @@ describe("Note wire format", () => {
   it("falls back like Dart for missing and unknown fields", () => {
     const note = parseNote({ id: "n" });
     expect(note).toMatchObject({ kind: "text", color: "default", pattern: "none", gridSpan: 1, stageId: null, reminderAt: null, transcriptStatus: "none" });
-    expect(noteKindFromWire("drawing")).toBe("text");
+    expect(noteKindFromWire("sculpture")).toBe("text");
+    expect(noteKindFromWire("drawing")).toBe("drawing");
     expect(notePatternFromWire("hexagons")).toBe("none");
   });
 

@@ -1,21 +1,40 @@
 import type { Label, Note } from "@/lib/models/note";
 import type { Workspace } from "@/lib/models/workspace";
+import { L10n } from "@/lib/i18n";
+import { plainInlineImages } from "@/lib/state/inline-images";
 import { plainNoteLinks } from "@/lib/state/note-links";
+import { Tracker } from "@/lib/state/tracker";
 
 // Bulk note export to JSON, Markdown or plain text, and the one-note plain
 // text the clipboard gets. Ported from `util/note_export.dart`.
 
-export const EXPORT_FORMATS = [
+export type ExportFormat = "json" | "markdown" | "text";
+
+interface ExportFormatSpec {
+  readonly id: ExportFormat;
+  /** In the shown language (plain text has no name of its own). */
+  readonly label: string;
+  readonly extension: string;
+  readonly mime: string;
+}
+
+export const EXPORT_FORMATS: readonly [ExportFormatSpec, ...ExportFormatSpec[]] = [
   { id: "json", label: "JSON", extension: "json", mime: "application/json" },
   { id: "markdown", label: "Markdown", extension: "md", mime: "text/markdown" },
-  { id: "text", label: "Plain text", extension: "txt", mime: "text/plain" },
-] as const;
-export type ExportFormat = (typeof EXPORT_FORMATS)[number]["id"];
+  {
+    id: "text",
+    get label() {
+      return L10n.current.plainText;
+    },
+    extension: "txt",
+    mime: "text/plain",
+  },
+];
 
 const two = (v: number): string => String(v).padStart(2, "0");
 const isoDay = (d: Date): string => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 
-export function exportFormatSpec(format: ExportFormat): (typeof EXPORT_FORMATS)[number] {
+export function exportFormatSpec(format: ExportFormat): ExportFormatSpec {
   return EXPORT_FORMATS.find((f) => f.id === format) ?? EXPORT_FORMATS[0];
 }
 
@@ -102,8 +121,12 @@ function toMarkdown(notes: readonly Note[], names: ReadonlyMap<string, string>, 
         buf += `${" ".repeat(i.depth * 2)}- [${i.done ? "x" : " "}] ${i.text}\n`;
       }
       buf += "\n";
+    } else if (n.kind === "drawing") {
+      buf += "_(drawing)_\n\n";
+    } else if (n.kind === "tracker") {
+      buf += `_${Tracker.parse(n.content).summary(new Date())}_\n\n`;
     } else if (n.content.trim()) {
-      buf += `${plainNoteLinks(n.content).trimEnd()}\n\n`;
+      buf += `${plainInlineImages(plainNoteLinks(n.content)).trimEnd()}\n\n`;
     }
     const labels = labelNames(n, names);
     if (labels.length > 0) {
@@ -125,8 +148,12 @@ export function noteToPlainText(note: Note, labels: readonly string[] = []): str
       buf += `${" ".repeat(i.depth * 2)}[${i.done ? "x" : " "}] ${i.text}\n`;
     }
     buf += "\n";
+  } else if (note.kind === "drawing") {
+    buf += "(drawing)\n\n";
+  } else if (note.kind === "tracker") {
+    buf += `${Tracker.parse(note.content).summary(new Date())}\n\n`;
   } else if (note.content.trim()) {
-    buf += `${plainNoteLinks(note.content).trimEnd()}\n\n`;
+    buf += `${plainInlineImages(plainNoteLinks(note.content)).trimEnd()}\n\n`;
   }
   if (labels.length > 0) {
     buf += `Labels: ${labels.join(", ")}\n\n`;

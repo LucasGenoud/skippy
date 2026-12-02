@@ -58,6 +58,12 @@ export function notesCacheDocToJson(doc: NotesCacheDoc): JsonObject {
   return {
     // Attachment metadata only, never bytes.
     notes: doc.notes.map(noteToJson),
+    ...withoutNotes(doc),
+  };
+}
+
+function withoutNotes(doc: NotesCacheDoc): JsonObject {
+  return {
     labels: doc.labels.map(labelToJson),
     stages: doc.stages.map(stageToJson),
     workspaces: doc.workspaces.map(workspaceToJson),
@@ -66,6 +72,28 @@ export function notesCacheDocToJson(doc: NotesCacheDoc): JsonObject {
     sync_issues: doc.syncIssues.map(syncIssueToJson),
     server_updated_at: { ...doc.serverUpdatedAt },
   };
+}
+
+/** A note's JSON, kept for as long as the note instance lives. */
+const encodedNotes = new WeakMap<Note, string>();
+
+/**
+ * [notesCacheDocToJson] as JSON text, re-encoding only notes it has not
+ * encoded before. Notes are immutable, so an edit is a new instance: saving
+ * after a keystroke encodes the one note typed in, not the whole notebook.
+ */
+export function encodeNotesCacheDoc(doc: NotesCacheDoc): string {
+  const notes = doc.notes.map((note) => {
+    let json = encodedNotes.get(note);
+    if (json === undefined) {
+      json = JSON.stringify(noteToJson(note));
+      encodedNotes.set(note, json);
+    }
+    return json;
+  });
+  // Everything else is small, so it is encoded as is. Never empty, so it
+  // always opens with the brace this replaces by a comma.
+  return `{"notes":[${notes.join(",")}],${JSON.stringify(withoutNotes(doc)).slice(1)}`;
 }
 
 /**

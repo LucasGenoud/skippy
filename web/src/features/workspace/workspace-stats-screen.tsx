@@ -17,7 +17,14 @@ import { Breakdown, FactRow, MonthChart, seriesColor, StatCard } from "./stats-c
 import { WorkspacePage } from "./workspace-settings-screen";
 import { useLeavingWorkspace } from "./use-leaving-workspace";
 
-const KIND_LABELS: Record<NoteKind, string> = { text: "Text", checklist: "Checklists", markdown: "Markdown", audio: "Audio" };
+const KIND_LABELS: Record<NoteKind, string> = {
+  text: "Text",
+  checklist: "Checklists",
+  markdown: "Markdown",
+  audio: "Audio",
+  drawing: "Drawings",
+  tracker: "Trackers",
+};
 
 /** Each section enters a beat after the one above it. */
 const STAGGER_S = 0.04;

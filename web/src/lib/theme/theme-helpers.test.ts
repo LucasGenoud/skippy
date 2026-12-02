@@ -2,6 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { applyTheme, DEFAULT_ACCENT } from "./accent";
 import { appFont, loadFont } from "./fonts";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import { GLYPH_CATEGORIES, GLYPHS, glyphMatches, glyphName } from "./glyphs";
 import { labelIconFor, labelStyle, DEFAULT_LABEL_ICON, LABEL_ICONS } from "./label-style";
 import { cssEase, EASE, transitionFor, TRANSITION } from "./motion";
 import { DEFAULT_PALETTE, displayFill, noteBackground, noteColor, paletteEntryFromJson } from "./palette";
@@ -50,9 +54,31 @@ describe("label style", () => {
   });
 
   it("maps every curated key and defaults the rest", () => {
-    expect(Object.keys(LABEL_ICONS)).toHaveLength(31);
+    expect(Object.keys(LABEL_ICONS)).toHaveLength(GLYPHS.length);
     expect(labelIconFor("nope")).toBe(DEFAULT_LABEL_ICON);
     expect(labelIconFor(null)).toBe(DEFAULT_LABEL_ICON);
+  });
+});
+
+describe("glyphs", () => {
+  // The keys are stored with labels, so the two clients must agree on them
+  // exactly, in Flutter's order (the inline picker shows the first ones).
+  it("carries Flutter's kGlyphs keys and categories, in order", () => {
+    const dart = readFileSync(path.resolve(import.meta.dirname, "../../../../app/lib/util/label_style.dart"), "utf8");
+    const list = dart.slice(dart.indexOf("const List<Glyph> kGlyphs"), dart.indexOf("final Map<String, IconData> kLabelIcons"));
+    const entries = [...list.matchAll(/Glyph\(\s*'([^']+)',\s*Icons\.\w+,\s*Icons\.\w+,\s*GlyphCategory\.(\w+)/g)];
+    expect(entries.length).toBeGreaterThan(0);
+    expect(GLYPHS.map((g) => [g.key, g.category])).toEqual(entries.map((m) => [m[1], m[2]]));
+    const enumBody = dart.slice(dart.indexOf("enum GlyphCategory {"), dart.indexOf("final String label;"));
+    const categories = [...enumBody.matchAll(/^\s+(\w+)\('/gm)].map((m) => m[1]);
+    expect(GLYPH_CATEGORIES.map((c) => c.id)).toEqual(categories);
+  });
+
+  it("finds a glyph by the start of every word", () => {
+    const rate = GLYPHS.find((g) => g.key === "heart_rate");
+    expect(rate && glyphName(rate.key)).toBe("Heart rate");
+    expect(rate && glyphMatches(rate, "hea ra")).toBe(true);
+    expect(rate && glyphMatches(rate, "eart")).toBe(false);
   });
 });
 

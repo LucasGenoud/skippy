@@ -23,8 +23,8 @@ export function LabelChip({
   return (
     <span
       className={cn(
-        "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md border pr-2.5 text-2xs font-medium",
-        icon || color ? "pl-1.5" : "pl-2.5",
+        "inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border py-chip pr-2 text-2xs font-medium",
+        icon || color ? "pl-inline" : "pl-2",
         className,
       )}
       style={labelStyle(color)}

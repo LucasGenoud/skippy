@@ -1,12 +1,13 @@
 import * as React from "react"
 import { cn } from "cn"
-import { CheckIcon } from "lucide-react"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 
 // A checked box is the accent at full strength (primaryContainer) with the
-// tick in onPrimaryContainer. The corner is 3px rather than 6: on a box this
-// small a 6px corner reads as a circle. The tick pops in with a small
-// overshoot rather than appearing.
+// tick in onPrimaryContainer, the same fill a filled button wears. The corner
+// is 4px (kCheckBorderRadius): on an 18px box anything rounder reads as a
+// pill. The fill fades in over FAST and the tick draws itself along its
+// stroke, as Flutter's Checkbox does, rather than appearing. The checklist's
+// springy pop and confetti (`PopCheckbox`) belong to the checklist row.
 function Checkbox({
   className,
   ...props
@@ -22,9 +23,11 @@ function Checkbox({
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current data-[state=checked]:animate-in data-[state=checked]:zoom-in-50 data-[state=checked]:duration-150 data-[state=checked]:ease-back"
+        className="grid place-content-center text-current"
       >
-        <CheckIcon className="size-3.5" strokeWidth={3} />
+        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 12l5 5L20 6" pathLength={1} className="animate-check-draw" />
+        </svg>
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   )
