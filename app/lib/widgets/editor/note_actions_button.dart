@@ -6,6 +6,7 @@ import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../menu_label.dart';
 import '../move_note_sheet.dart';
+import '../note_actions.dart' show askRewriteInstruction;
 import '../../l10n/l10n.dart';
 
 /// Everything you do *to* a note, as opposed to what you put *into* it.
@@ -29,6 +30,9 @@ import '../../l10n/l10n.dart';
 /// The three kinds of move are tabs of one picker ([MoveNoteSheet]) rather
 /// than three rows, and families of siblings (rewrites, conversions) are chip
 /// rows, which is what keeps it short on a phone.
+/// The sheet's answer for "write my own instruction".
+const _freeTextRewrite = 'rewrite-free';
+
 class NoteActionsButton extends StatelessWidget {
   final bool isOwner;
   final NoteKind kind;
@@ -116,10 +120,7 @@ class NoteActionsButton extends StatelessWidget {
         ];
 
   bool get _offersRewrite =>
-      onRewrite != null &&
-      rewriteTasks.isNotEmpty &&
-      kind != NoteKind.audio &&
-      !kind.holdsData;
+      onRewrite != null && kind != NoteKind.audio && !kind.holdsData;
 
   bool get _offersMove => onMove != null && moveTargets.isNotEmpty;
 
@@ -299,6 +300,13 @@ class NoteActionsButton extends StatelessWidget {
                   offersGridSpan: offersGridSpan,
                 ),
               );
+              if (action == _freeTextRewrite && context.mounted) {
+                final task = await askRewriteInstruction(context);
+                if (task != null) {
+                  onRewrite?.call(task);
+                }
+                return;
+              }
               if (action != null) _dispatch(action);
             },
     );
@@ -407,6 +415,14 @@ class _NoteActionsSheet extends StatelessWidget {
                             : () =>
                                   Navigator.pop(context, 'rewrite:${task.id}'),
                       ),
+                    ActionChip(
+                      key: const ValueKey('note-action-rewrite-custom'),
+                      avatar: const Icon(Icons.edit_note_outlined, size: 18),
+                      label: Text(context.l10n.rewriteCustom),
+                      onPressed: rewriting
+                          ? null
+                          : () => Navigator.pop(context, _freeTextRewrite),
+                    ),
                   ],
                 ),
               if (offersGridSpan)

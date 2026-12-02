@@ -2540,6 +2540,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get rewriteWithAi => 'Réécrire avec l\'IA';
 
   @override
+  String get rewriteCustom => 'Personnalisé…';
+
+  @override
+  String get rewriteCustomDone => 'Modification personnalisée';
+
+  @override
+  String get rewriteInstruction => 'Que doit faire l\'IA ?';
+
+  @override
+  String get rewriteInstructionHint =>
+      'Par exemple : rendre le ton plus chaleureux, ou traduire en anglais';
+
+  @override
+  String get rewriteAction => 'Réécrire';
+
+  @override
   String get cardWidth => 'Largeur de la carte';
 
   @override

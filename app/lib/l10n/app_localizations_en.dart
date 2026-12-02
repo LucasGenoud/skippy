@@ -2501,6 +2501,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rewriteWithAi => 'Rewrite with AI';
 
   @override
+  String get rewriteCustom => 'Custom…';
+
+  @override
+  String get rewriteCustomDone => 'Custom edit';
+
+  @override
+  String get rewriteInstruction => 'What should the AI do?';
+
+  @override
+  String get rewriteInstructionHint =>
+      'For example: make it friendlier, or translate it into English';
+
+  @override
+  String get rewriteAction => 'Rewrite';
+
+  @override
   String get cardWidth => 'Card width';
 
   @override

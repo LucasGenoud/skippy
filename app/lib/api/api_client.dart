@@ -804,7 +804,10 @@ class ApiClient extends _ApiTransport implements Api {
 
   @override
   Future<Note> rewriteNote(String id, NoteRewriteTask task) async {
-    final data = await _postToAi('/notes/$id/rewrite', {'task_id': task.id});
+    final data = await _postToAi(
+      '/notes/$id/rewrite',
+      task.isFreeText ? {'instruction': task.prompt} : {'task_id': task.id},
+    );
     return Note.fromJson(data as Map<String, dynamic>);
   }
 

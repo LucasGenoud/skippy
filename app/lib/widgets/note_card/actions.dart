@@ -46,6 +46,18 @@ class _NoteActions extends StatelessWidget {
     if (context.mounted) action();
   }
 
+  /// Asks for an instruction once the menu has closed, then rewrites with it.
+  Future<void> _rewriteFreeText(BuildContext context, NotesStore store) async {
+    await Motion.waitForMenuDismissal(context);
+    if (!context.mounted) {
+      return;
+    }
+    final task = await askRewriteInstruction(context);
+    if (task != null) {
+      await rewriteWithAi(store, note.id, task);
+    }
+  }
+
   Widget _button({
     required IconData icon,
     required String tooltip,
@@ -146,6 +158,13 @@ class _NoteActions extends StatelessWidget {
                             : () => rewriteWithAi(store, note.id, task),
                         child: Text(task.label),
                       ),
+                    MenuItemButton(
+                      leadingIcon: const Icon(Icons.edit_note_outlined),
+                      onPressed: rewriting
+                          ? null
+                          : () => _rewriteFreeText(context, store),
+                      child: Text(context.l10n.rewriteCustom),
+                    ),
                   ],
                   child: Text(context.l10n.aiEdit),
                 ),

@@ -140,6 +140,31 @@ void main() {
     expect(rewritten, kDefaultNoteRewriteTasks[1]);
   });
 
+  testWidgets('a custom rewrite asks for the instruction to send', (
+    tester,
+  ) async {
+    NoteRewriteTask? rewritten;
+    await tester.pumpWidget(menu(onRewrite: (task) => rewritten = task));
+
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Custom…'));
+    await tester.tap(find.text('Custom…'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('rewrite-instruction')),
+      '  Make it rhyme ',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rewrite-instruction-submit')));
+    await tester.pumpAndSettle();
+    // The dialog waits out its dismissal before answering.
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(rewritten?.isFreeText, isTrue);
+    expect(rewritten?.prompt, 'Make it rhyme');
+  });
+
   testWidgets('audio notes are convertible away from but never into', (
     tester,
   ) async {

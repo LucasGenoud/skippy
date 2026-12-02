@@ -4208,6 +4208,36 @@ abstract class AppLocalizations {
   /// **'Rewrite with AI'**
   String get rewriteWithAi;
 
+  /// No description provided for @rewriteCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get rewriteCustom;
+
+  /// No description provided for @rewriteCustomDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom edit'**
+  String get rewriteCustomDone;
+
+  /// No description provided for @rewriteInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'What should the AI do?'**
+  String get rewriteInstruction;
+
+  /// No description provided for @rewriteInstructionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For example: make it friendlier, or translate it into English'**
+  String get rewriteInstructionHint;
+
+  /// No description provided for @rewriteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewrite'**
+  String get rewriteAction;
+
   /// No description provided for @cardWidth.
   ///
   /// In en, this message translates to:

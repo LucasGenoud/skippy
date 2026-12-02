@@ -98,6 +98,17 @@ class NoteRewriteTask {
     required this.prompt,
   });
 
+  /// An instruction written for one rewrite rather than saved in settings.
+  /// Its empty id is one [fromJson] never yields, so it meets no saved task.
+  const NoteRewriteTask.freeText(String instruction)
+    : id = _freeTextId,
+      name = instruction,
+      prompt = instruction;
+
+  static const _freeTextId = '';
+
+  bool get isFreeText => id == _freeTextId;
+
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'prompt': prompt};
 
   static NoteRewriteTask? fromJson(Map<String, dynamic> json) {
@@ -123,6 +134,9 @@ class NoteRewriteTask {
 /// the app's language, one the user renamed as they wrote it.
 extension RewriteTaskLabel on NoteRewriteTask {
   String get label {
+    if (isFreeText) {
+      return L10n.current.rewriteCustomDone;
+    }
     for (final stock in kDefaultNoteRewriteTasks) {
       if (stock.id == id && stock.name == name) {
         return L10n.current.rewriteTaskName(id);

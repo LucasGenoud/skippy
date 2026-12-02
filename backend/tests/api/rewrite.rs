@@ -209,3 +209,52 @@ async fn a_provider_that_does_not_answer_is_a_bad_gateway_not_a_crash() {
     assert!(body["error"].as_str().unwrap().contains("did not answer"));
     assert!(!body.to_string().contains("10.0.0.9"));
 }
+
+async fn rewrite_with(app: &Router, token: &str, id: &str, body: Value) -> (StatusCode, Value) {
+    send(
+        app,
+        "POST",
+        &format!("/api/notes/{id}/rewrite"),
+        Some(token),
+        Some(body),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_free_text_instruction_reaches_the_model() {
+    let (llm, calls) = FakeLlm::new(r#"{"title": "Courses", "content": "acheter du lait"}"#);
+    let (app, token) = rewrite_app(llm).await;
+    let id = groceries(&app, &token).await;
+
+    let (status, body) = rewrite_with(
+        &app,
+        &token,
+        &id,
+        json!({"instruction": "Translate it into French"}),
+    )
+    .await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["content"], "acheter du lait");
+    let calls = calls.lock().unwrap();
+    let system = &calls[0][0].content;
+    assert!(system.contains("Translate it into French"), "{system}");
+    // The instruction may ask for another language, so it is not forbidden.
+    assert!(!system.contains("Never translate"), "{system}");
+}
+
+#[tokio::test]
+async fn a_blank_or_oversized_instruction_is_refused() {
+    let (llm, calls) = FakeLlm::new(r#"{"title": "Groceries", "content": "Buy milk."}"#);
+    let (app, token) = rewrite_app(llm).await;
+    let id = groceries(&app, &token).await;
+
+    let (blank, _) = rewrite_with(&app, &token, &id, json!({"instruction": "  "})).await;
+    let (huge, _) =
+        rewrite_with(&app, &token, &id, json!({"instruction": "a".repeat(4_001)})).await;
+
+    assert_eq!(blank, StatusCode::BAD_REQUEST);
+    assert_eq!(huge, StatusCode::BAD_REQUEST);
+    assert!(calls.lock().unwrap().is_empty());
+}
