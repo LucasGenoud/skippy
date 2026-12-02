@@ -2,12 +2,15 @@
 
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 
 import { NotesSkeleton } from "@/components/common/notes-skeleton";
 import { SectionLabel } from "@/components/common/section-label";
+import { ViewSwap } from "@/components/common/view-swap";
 import { Button } from "@/components/ui/button";
 import { useShellScrollRoot } from "@/features/shell";
+import { useT } from "@/lib/i18n";
+import type { Note } from "@/lib/models/note";
 import {
   GRID_DENSITIES,
   GRID_WIDTHS,
@@ -27,10 +30,11 @@ import {
   useViewSelection,
   useVisibleNoteIds,
 } from "@/lib/store";
-import { TRANSITION, viewSwapVariants } from "@/lib/theme/motion";
+import { TRANSITION } from "@/lib/theme/motion";
 
 import { moveCardFocus } from "./card-focus";
 import { rangeSelection } from "./card-rules";
+import { JournalView } from "./journal/journal-view";
 import { gridMetrics } from "./masonry-layout";
 import { Masonry } from "./masonry";
 import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./note-card";
@@ -45,13 +49,17 @@ const CollectionSettingsDialog = lazy(() =>
 const WIDE_BREAKPOINT = 840;
 const GRID_SPACING = 8;
 
+/** Two id lists hold the same notes in the same order. */
+const sameNotes = (a: readonly Note[], b: readonly Note[]): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
+
 /**
  * The notes of the current destination (`home_screen.dart` `_notesGrid`):
  * quick add, the pinned and other sections as an animated masonry or a list,
- * skeletons while loading. The shell scrolls it and draws its headers, empty
- * states and the offline banner.
+ * or a calendar collection's journal; skeletons while loading. The shell
+ * scrolls it and draws its headers, empty states and the offline banner.
  */
 export function NotesView() {
+  const t = useT();
   const notes = useNotesController();
   const ui = useUiController();
   const { pinned, others } = useVisibleNoteIds();
@@ -92,8 +100,11 @@ export function NotesView() {
 
   const searching = query.trim() !== "";
   const view = selection.view;
-  const viewKey = `${view}-${selection.labelId ?? ""}-${selection.savedViewId ?? ""}-${workspaceId ?? ""}-${collection?.id ?? ""}`;
-  const swap = viewSwapVariants(useReducedMotion());
+  // A new collection or workspace is another set of notes and swaps in; a
+  // label or smart view inside it keeps one grid, so its cards glide.
+  const collectionView = view === "notes" || view === "label" || view === "smart";
+  const viewKey = `${collectionView ? "collection" : view}-${workspaceId ?? ""}-${collection?.id ?? ""}`;
+  const journal = collectionView && layout === "calendar";
 
   // A new workspace or collection is another grid: it opens at its top. (The
   // shell handles a destination picked in the sidebar.)
@@ -169,9 +180,20 @@ export function NotesView() {
       onLongPress={onLongPress}
       raisedId={raisedId}
       scrollRoot={shellScroll}
-      dragLabel={selectionMode && selectedIds.length > 1 ? `Move ${selectedIds.length} cards` : undefined}
+      dragLabel={selectionMode && selectedIds.length > 1 ? t.moveCards(selectedIds.length) : undefined}
       key={section}
     />
+  );
+
+  const composer = collection ? (
+    <QuickAddBar labelIds={composeLabelIds} />
+  ) : (
+    <div className="flex justify-center">
+      <Button onClick={() => setCollectionDialog(true)}>
+        <Plus />
+        {t.createCollection}
+      </Button>
+    </div>
   );
 
   let body: React.ReactNode;
@@ -181,14 +203,20 @@ export function NotesView() {
         <NotesSkeleton columns={metrics.columns} />
       </motion.div>
     );
+  } else if (journal) {
+    body = (
+      <div key="journal">
+        <JournalNotes ids={visibleIds} query={query} composer={!compact && width > 0 ? composer : null} width={width - metrics.pad * 2} />
+      </div>
+    );
   } else {
     body = (
-      <motion.div key={viewKey} variants={swap} initial="enter" animate="shown" exit="leave">
+      <div key="grid">
         {/* The pinned section grows in and out, so the grid below glides rather than jumps. */}
         <AnimatePresence initial={false}>
           {pinned.length > 0 ? (
             <PresenceRow key="pinned">
-              <SectionLabel className="block px-2 pt-3 pb-2">Pinned</SectionLabel>
+              <SectionLabel className="block px-2 pt-3 pb-2">{t.pinned}</SectionLabel>
               {grid(pinned, "pinned")}
             </PresenceRow>
           ) : null}
@@ -196,12 +224,12 @@ export function NotesView() {
         <AnimatePresence initial={false}>
           {pinned.length > 0 && others.length > 0 ? (
             <PresenceRow key="others-label">
-              <SectionLabel className="block px-2 pt-5 pb-2">Others</SectionLabel>
+              <SectionLabel className="block px-2 pt-5 pb-2">{t.others}</SectionLabel>
             </PresenceRow>
           ) : null}
         </AnimatePresence>
         {grid(others, "others")}
-      </motion.div>
+      </div>
     );
   }
 
@@ -218,26 +246,17 @@ export function NotesView() {
           }
         }}
       >
-        <div className="mx-auto pt-6" style={{ paddingLeft: metrics.pad, paddingRight: metrics.pad, maxWidth: metrics.maxWidth + metrics.pad * 2 }}>
-          {showQuickAdd ? (
-            <div className="mx-auto w-full max-w-[600px] pt-4 pb-6">
-              {collection ? (
-                <QuickAddBar labelIds={composeLabelIds} />
-              ) : (
-                <div className="flex justify-center">
-                  <Button onClick={() => setCollectionDialog(true)}>
-                    <Plus />
-                    Create a collection
-                  </Button>
-                </div>
-              )}
-            </div>
-          ) : null}
-          <div className="relative">
+        <div
+          className="mx-auto pt-6"
+          style={{ paddingLeft: metrics.pad, paddingRight: metrics.pad, maxWidth: journal ? undefined : metrics.maxWidth + metrics.pad * 2 }}
+        >
+          {showQuickAdd && !journal ? <div className="mx-auto w-full max-w-[600px] pt-4 pb-6">{composer}</div> : null}
+          {/* The swap clips; its padding gives the selection badges that hang past a card's corner room. */}
+          <ViewSwap viewKey={viewKey} className="-m-2 p-2">
             <AnimatePresence initial={false} mode="popLayout">
               {body}
             </AnimatePresence>
-          </div>
+          </ViewSwap>
         </div>
       </div>
       {collectionDialog && workspaceId ? (
@@ -250,3 +269,13 @@ export function NotesView() {
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
+
+/** The journal over the view's notes, in the order the view keeps them. */
+function JournalNotes({ ids, query, composer, width }: { ids: readonly string[]; query: string; composer: React.ReactNode | null; width: number }) {
+  const notes = useNotesSelector(
+    (s) => ids.map((id) => (id in s.editingCards ? s.editingCards[id] : s.notes[id])).filter((n): n is Note => n !== undefined && n !== null),
+    sameNotes,
+    [ids],
+  );
+  return <JournalView notes={notes} query={query} composer={composer} width={width} />;
+}

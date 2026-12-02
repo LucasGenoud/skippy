@@ -1,14 +1,20 @@
 "use client";
 
-import { createContext, useContext, useMemo, type ComponentProps, type ReactNode } from "react";
-import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
+import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import renderMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { ImageOff } from "lucide-react";
 import { cn } from "cn";
 
+import { useT } from "@/lib/i18n";
+import type { Attachment } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
+import { attachmentIdFromSrc, INLINE_IMAGE_SCHEME } from "@/lib/state/inline-images";
 import { markdownNoteLinks, NOTE_LINK_SCHEME, noteIdFromHref } from "@/lib/state/note-links";
 import { useOptionalSession } from "@/lib/store";
 import { safeLinkHref } from "@/lib/util/linkify";
+
+import { knownAspect } from "./note-image";
 
 import { CodeBlock } from "./code-block";
 import type { NoteMarkdownProps } from "./note-markdown";
@@ -22,17 +28,20 @@ interface RenderContext {
   /** False signed out (the public share page): note links show as plain titles. */
   readonly canOpenNotes: boolean;
   readonly onToggleTask?: (lineIndex: number, done: boolean) => void;
+  readonly attachments: readonly Attachment[];
+  readonly fileUrl: ((attachment: Attachment) => string) | null;
 }
 
-const Context = createContext<RenderContext>({ variant: "card", canOpenNotes: false });
+const NO_ATTACHMENTS: readonly Attachment[] = [];
+const Context = createContext<RenderContext>({ variant: "card", canOpenNotes: false, attachments: NO_ATTACHMENTS, fileUrl: null });
 /** The 0-based source line of the task list item being rendered. */
 const TaskLine = createContext<number | null>(null);
 
 const REMARK_PLUGINS = [remarkGfm];
 
-/** Note links keep their own scheme; everything else goes through the safe default. */
+/** Note links and the note's own pictures keep their scheme; everything else goes through the safe default. */
 function urlTransform(url: string): string {
-  return url.startsWith(`${NOTE_LINK_SCHEME}:`) ? url : defaultUrlTransform(url);
+  return url.startsWith(`${NOTE_LINK_SCHEME}:`) || url.startsWith(`${INLINE_IMAGE_SCHEME}:`) ? url : defaultUrlTransform(url);
 }
 
 interface HastNode {
@@ -101,8 +110,7 @@ const COMPONENTS: Components = {
   ),
   th: ({ node: _node, ...props }) => <th className="border border-outline-variant px-2 py-1 text-left font-semibold" {...props} />,
   td: ({ node: _node, ...props }) => <td className="border border-outline-variant px-2 py-1 align-top" {...props} />,
-  img: ({ node: _node, src, alt }) =>
-    typeof src === "string" && safeLinkHref(src) ? <img src={src} alt={alt ?? ""} loading="lazy" className="my-1 max-w-full rounded-md" /> : null,
+  img: ({ node: _node, src, alt }) => (typeof src === "string" ? <MarkdownImage src={src} alt={alt ?? ""} /> : null),
   del: ({ node: _node, ...props }) => <del className="text-on-surface-variant" {...props} />,
 };
 
@@ -151,6 +159,62 @@ function TaskBox({ checked }: { checked: boolean }) {
   );
 }
 
+/** Room held for a picture until it loads, so text below it moves once. */
+const INLINE_PLACEHOLDER_HEIGHT = 120;
+/** A tall screenshot does not take over the note. */
+const INLINE_MAX_HEIGHT = 480;
+
+/**
+ * A picture in the text (`inline_note_image.dart`): the note's own attachment
+ * by id, at its own shape, as wide as the text under a height cap; or a plain
+ * web image as before.
+ */
+function MarkdownImage({ src, alt }: { src: string; alt: string }) {
+  const { attachments, fileUrl } = useContext(Context);
+  const t = useT();
+  const id = attachmentIdFromSrc(src);
+  if (id === null) {
+    return safeLinkHref(src) ? <img src={src} alt={alt} loading="lazy" className="my-1 max-w-full rounded-md" /> : null;
+  }
+  const attachment = attachments.find((a) => a.id === id);
+  if (!attachment || !fileUrl) {
+    return <ImageOff role="img" aria-label={t.imageWord} className="my-1 inline-block size-6 text-on-surface-variant" />;
+  }
+  return <InlineNoteImage attachment={attachment} url={fileUrl(attachment)} alt={alt} />;
+}
+
+function InlineNoteImage({ attachment, url, alt }: { attachment: Attachment; url: string; alt: string }) {
+  const t = useT();
+  const [aspect, setAspect] = useState(() => knownAspect(attachment.id));
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <ImageOff role="img" aria-label={t.imageWord} className="my-1 inline-block size-6 text-on-surface-variant" />;
+  }
+  // The box takes the picture's shape as soon as it is known; until then a placeholder holds its place.
+  const box = aspect ? { aspectRatio: aspect, width: `min(100%, ${Math.round(INLINE_MAX_HEIGHT * aspect)}px)` } : { height: INLINE_PLACEHOLDER_HEIGHT, width: "100%" };
+  return (
+    <span className="my-1 block overflow-hidden rounded-md bg-on-surface/6 transition-[height,width] duration-240 ease-standard" style={box}>
+      <img
+        src={url}
+        alt={alt || attachment.filename}
+        loading="lazy"
+        decoding="async"
+        draggable={false}
+        onLoad={(event) => {
+          const image = event.currentTarget;
+          if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+            setAspect(image.naturalWidth / image.naturalHeight);
+          }
+          setLoaded(true);
+        }}
+        onError={() => setFailed(true)}
+        className={cn("block size-full object-contain object-left transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
+      />
+    </span>
+  );
+}
+
 function MarkdownLink({ href, children }: { href: string; children: ReactNode }) {
   const { variant, canOpenNotes } = useContext(Context);
   const noteId = noteIdFromHref(href);
@@ -183,19 +247,46 @@ function MarkdownLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
-export default function MarkdownRenderer({ source, variant, onToggleTask }: NoteMarkdownProps) {
+// A card renders the same markdown every time it is built (scrolling back,
+// switching views, a refetch), and parsing is most of what it costs. The
+// element tree a source parses into is kept, keyed by its text; the
+// components it names read everything else from context, so a kept tree is
+// right wherever it is rendered.
+const PARSED_CAP = 200;
+const parsed = new Map<string, ReactElement>();
+
+function parse(text: string): ReactElement {
+  const known = parsed.get(text);
+  if (known) {
+    parsed.delete(text);
+    parsed.set(text, known);
+    return known;
+  }
+  const tree = renderMarkdown({ remarkPlugins: REMARK_PLUGINS, components: COMPONENTS, urlTransform, children: text });
+  parsed.set(text, tree);
+  if (parsed.size > PARSED_CAP) {
+    const oldest = parsed.keys().next().value;
+    if (oldest !== undefined) {
+      parsed.delete(oldest);
+    }
+  }
+  return tree;
+}
+
+export default function MarkdownRenderer({ source, variant, onToggleTask, attachments = NO_ATTACHMENTS }: NoteMarkdownProps) {
   const session = useOptionalSession();
   // Links show the linked note's live title; line count is unchanged, so task lines still match.
   const text = useMemo(() => markdownNoteLinks(source, session ? (id) => session.notes.linkTitleFor(id) : undefined), [source, session]);
   const canOpenNotes = session !== null;
-  const context = useMemo<RenderContext>(() => ({ variant, onToggleTask, canOpenNotes }), [variant, onToggleTask, canOpenNotes]);
+  const fileUrl = useMemo(() => (session ? (attachment: Attachment) => session.notes.fileUrl(attachment) : null), [session]);
+  const context = useMemo<RenderContext>(
+    () => ({ variant, onToggleTask, canOpenNotes, attachments, fileUrl }),
+    [variant, onToggleTask, canOpenNotes, attachments, fileUrl],
+  );
+  const tree = useMemo(() => parse(text), [text]);
   return (
     <Context.Provider value={context}>
-      <div className={cn("break-words", STYLES[variant].root)}>
-        <Markdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
-          {text}
-        </Markdown>
-      </div>
+      <div className={cn("break-words", STYLES[variant].root)}>{tree}</div>
     </Context.Provider>
   );
 }

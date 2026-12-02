@@ -3,6 +3,7 @@
 import { Archive, ArchiveArrowUp, CircleAlert, CopyPlus, Trash2, WandSparkles } from "lucide-react";
 
 import { showAppSnack } from "@/components/common/snack";
+import { L10n } from "@/lib/i18n";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import type { DroppedFile } from "@/lib/models/misc";
 import type { Note, NoteRewriteTask } from "@/lib/models/note";
@@ -23,7 +24,7 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 export function toggleArchive(store: NotesStore, note: Note): void {
   const wasArchived = note.archived;
   store.setArchived(note.id, !wasArchived);
-  showAppSnack(wasArchived ? "Note unarchived" : "Note archived", {
+  showAppSnack(wasArchived ? L10n.current.noteUnarchived : L10n.current.noteArchived, {
     icon: wasArchived ? ArchiveArrowUp : Archive,
     undo: () => store.setArchived(note.id, wasArchived),
   });
@@ -32,7 +33,7 @@ export function toggleArchive(store: NotesStore, note: Note): void {
 /** Moves the note to Trash, offering an undo. */
 export function trashNote(store: NotesStore, id: string): void {
   store.moveToTrash(id);
-  showAppSnack("Note moved to Trash", { icon: Trash2, kind: "danger", undo: () => store.restoreFromTrash(id) });
+  showAppSnack(L10n.current.noteMovedToTrash, { icon: Trash2, kind: "danger", undo: () => store.restoreFromTrash(id) });
 }
 
 /** Puts [note] on the clipboard as plain text, labels left out like the Dart client. */
@@ -52,9 +53,9 @@ export function duplicateNote(store: NotesStore, id: string): Note | null {
   }
   // The copy lands at the front, which is not necessarily where you are
   // looking; opening it outright would get in the way of duplicating a few.
-  showAppSnack(`Duplicated as “${copy.title}”`, {
+  showAppSnack(L10n.current.duplicatedAs(copy.title), {
     icon: CopyPlus,
-    action: { label: "Open", onClick: () => navigate({ name: "note", noteId: copy.id }) },
+    action: { label: L10n.current.open, onClick: () => navigate({ name: "note", noteId: copy.id }) },
   });
   return copy;
 }
@@ -65,10 +66,10 @@ export async function rewriteWithAi(store: NotesStore, id: string, task: NoteRew
     await store.rewriteNote(id, task);
   } catch (error) {
     const reason = error instanceof ApiError ? error.serverMessage : errorMessage(error);
-    showAppSnack(`Couldn't rewrite the note. ${rewriteFailureSentence(reason)}`, { icon: CircleAlert, kind: "danger" });
+    showAppSnack(L10n.current.rewriteFailed(rewriteFailureSentence(reason)), { icon: CircleAlert, kind: "danger" });
     return false;
   }
-  showAppSnack(`${task.name} complete`, { icon: WandSparkles });
+  showAppSnack(L10n.current.taskComplete(task.name), { icon: WandSparkles });
   return true;
 }
 
@@ -76,7 +77,7 @@ export async function rewriteWithAi(store: NotesStore, id: string, task: NoteRew
 export function filesWithinLimit<T extends { readonly size: number }>(files: readonly T[]): T[] {
   const accepted = files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
   if (accepted.length !== files.length) {
-    showAppSnack(`Files are limited to ${MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE} MB`, { icon: CircleAlert, kind: "warning" });
+    showAppSnack(L10n.current.filesLimited(MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE), { icon: CircleAlert, kind: "warning" });
   }
   return accepted;
 }

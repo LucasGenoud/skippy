@@ -57,7 +57,7 @@ it("toggles in selection mode, and Enter / Space follow the same rules", () => {
   fireEvent.keyDown(card, { key: " " });
   expect(session.ui.state.selectedIds).toEqual(["n2"]);
   // In selection mode a click toggles rather than opens.
-  fireEvent.click(screen.getByRole("button", { name: "Deselect Plain" }));
+  fireEvent.click(screen.getByRole("button", { name: "Deselect note Plain" }));
   expect(session.ui.state.selectedIds).toEqual([]);
   fireEvent.keyDown(screen.getByRole("button", { name: "Open Plain" }), { key: "Enter" });
   expect(navigate).toHaveBeenCalledWith({ name: "note", noteId: "n2" });

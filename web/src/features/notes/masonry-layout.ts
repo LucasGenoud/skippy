@@ -193,3 +193,89 @@ export function idsInBand(order: readonly string[], layout: MasonryLayout, heigh
   }
   return out;
 }
+
+/** A vertical band in grid coordinates. */
+export interface Band {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** How many off-screen cards in the margin join per frame (`_marginBatchSize`). */
+export const MARGIN_BATCH = 3;
+
+export interface MountInput {
+  readonly order: readonly string[];
+  readonly layout: MasonryLayout;
+  readonly heights: ReadonlyMap<string, number>;
+  /** Cards mounted now. */
+  readonly mounted: ReadonlySet<string>;
+  /** What the screen shows. */
+  readonly viewport: Band;
+  /** Where cards are built ahead of the screen. */
+  readonly near: Band;
+  /** Where a built card stays built; wider than [near], so a card scrolled
+   * back and forth past the margin's edge is not torn down and rebuilt. */
+  readonly keep: Band;
+  /** Off-screen cards this frame may add. */
+  readonly budget?: number;
+}
+
+/**
+ * The cards to mount this frame (`_cardsToBuild`): every card on screen at
+ * once, cards already built while they stay within [MountInput.keep], and at
+ * most [MARGIN_BATCH] new ones from the margin, nearest the screen first.
+ * Spreading the margin over frames keeps any one frame of a scroll from
+ * paying for a row of cards; by the time they scroll in they are built.
+ *
+ *   keep    ┌───────────┐  built cards stay
+ *   near    │ ┌───────┐ │  3 new cards a frame
+ *   screen  │ │███████│ │  always built
+ *           │ └───────┘ │
+ *           └───────────┘
+ *
+ * `pending` is true while the margin still has unbuilt cards.
+ */
+export function cardsToMount(input: MountInput): { ids: Set<string>; pending: boolean } {
+  const { order, layout, heights, mounted, viewport, near, keep } = input;
+  const batch = input.budget ?? MARGIN_BATCH;
+  let budget = batch;
+  const ids = new Set<string>();
+  const waiting: { id: string; distance: number }[] = [];
+  for (const id of order) {
+    const slot = layout.slots.get(id);
+    if (!slot) {
+      continue;
+    }
+    const top = slot.y;
+    const bottom = slot.y + heightOf(heights, id);
+    if (top <= viewport.bottom && bottom >= viewport.top) {
+      ids.add(id);
+    } else if (mounted.has(id) && top <= keep.bottom && bottom >= keep.top) {
+      ids.add(id);
+    } else if (top <= near.bottom && bottom >= near.top) {
+      waiting.push({ id, distance: top > viewport.bottom ? top - viewport.bottom : viewport.top - bottom });
+    }
+  }
+  waiting.sort((a, b) => a.distance - b.distance);
+  for (const { id } of waiting) {
+    if (budget <= 0) {
+      break;
+    }
+    ids.add(id);
+    budget--;
+  }
+  return { ids, pending: waiting.length > batch };
+}
+
+/** Whether two sets hold the same ids. */
+export function sameSet(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) {
+    return false;
+  }
+  for (const id of a) {
+    if (!b.has(id)) {
+      return false;
+    }
+  }
+  return true;
+}

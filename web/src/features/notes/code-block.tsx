@@ -6,6 +6,7 @@ import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";
+import { useT } from "@/lib/i18n";
 
 import { highlightCode, type CodeTokenKind } from "./code-highlight";
 
@@ -24,6 +25,7 @@ const TOKEN_CLASS: Record<CodeTokenKind, string | undefined> = {
  * scrolls sideways and offers copy; on a card it clips at its edge.
  */
 export const CodeBlock = memo(function CodeBlock({ source, language, variant }: { source: string; language: string; variant: "card" | "editor" }) {
+  const t = useT();
   const tokens = useMemo(() => highlightCode(source, language), [source, language]);
   const interactive = variant === "editor";
   const showHeader = language !== "" || interactive;
@@ -31,7 +33,7 @@ export const CodeBlock = memo(function CodeBlock({ source, language, variant }: 
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(source);
-      showAppSnack("Code copied", { icon: Copy });
+      showAppSnack(t.codeCopied, { icon: Copy });
     } catch {
       showAppSnack("Couldn't copy the code", { kind: "danger" });
     }
@@ -42,7 +44,7 @@ export const CodeBlock = memo(function CodeBlock({ source, language, variant }: 
       {showHeader ? (
         <div className={cn("flex items-center pl-3", interactive ? "pr-1" : "pt-2 pr-3 pb-0.5")}>
           <span className="flex-1 text-[10.5px] font-bold tracking-wider text-on-surface-variant uppercase">{language}</span>
-          {interactive ? <IconButton label="Copy code" size="sm" icon={<Copy className="size-4" />} onClick={copy} /> : null}
+          {interactive ? <IconButton label={t.copyCode} size="sm" icon={<Copy className="size-4" />} onClick={copy} /> : null}
         </div>
       ) : null}
       <pre

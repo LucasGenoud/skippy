@@ -3,6 +3,8 @@
 import { lazy, memo, Suspense } from "react";
 import { cn } from "cn";
 
+import type { Attachment } from "@/lib/models/note";
+
 export interface NoteMarkdownProps {
   source: string;
   /**
@@ -13,6 +15,11 @@ export interface NoteMarkdownProps {
   variant: "card" | "editor";
   /** A `- [ ]` task was toggled; [lineIndex] is its 0-based line in [source]. */
   onToggleTask?(lineIndex: number, done: boolean): void;
+  /**
+   * The note's attachments, for the pictures its text places
+   * (`![alt](attachment:id)`); without them those show as missing.
+   */
+  attachments?: readonly Attachment[];
 }
 
 // The parser and its plugins load on first use, so a grid without markdown

@@ -77,6 +77,11 @@ function rememberAspect(id: string, aspect: number): void {
   }
 }
 
+/** The picture's width over height, once any view of it has loaded; null before. */
+export function knownAspect(attachmentId: string): number | null {
+  return known.get(attachmentId)?.aspect ?? aspects().get(attachmentId) ?? null;
+}
+
 function sourceFor(attachment: Attachment, url: string): Known {
   const entry = known.get(attachment.id);
   if (entry) {
@@ -91,12 +96,22 @@ export const NoteImage = memo(function NoteImage({
   attachment,
   url,
   maxHeight,
+  fill = false,
+  alignment = "top",
+  onAspect,
   className,
 }: {
   attachment: Attachment;
   /** The current signed URL. */
   url: string;
-  maxHeight: number;
+  /** For a box sized by the picture's own shape. */
+  maxHeight?: number;
+  /** Fills a box its parent sizes (a mosaic tile) instead of sizing one. */
+  fill?: boolean;
+  /** Where a cropped picture keeps its subject: a lone tall one its top. */
+  alignment?: "top" | "center";
+  /** The picture's shape, once it loads. */
+  onAspect?(aspect: number): void;
   className?: string;
 }) {
   const entry = sourceFor(attachment, url);
@@ -107,24 +122,26 @@ export const NoteImage = memo(function NoteImage({
 
   if (failed) {
     return (
-      <div className={cn("flex h-20 items-center justify-center bg-surface-container-highest text-on-surface-variant", className)}>
+      <div className={cn("flex items-center justify-center bg-surface-container-highest text-on-surface-variant", fill ? "size-full" : "h-20", className)}>
         <ImageOff aria-hidden className="size-5" />
       </div>
     );
   }
 
+  const box = fill ? undefined : aspect ? { aspectRatio: aspect, maxHeight } : { height: Math.min(ESTIMATED_HEIGHT, maxHeight ?? ESTIMATED_HEIGHT) };
   return (
-    <div
-      className={cn("w-full overflow-hidden bg-on-surface/6", className)}
-      style={aspect ? { aspectRatio: aspect, maxHeight } : { height: Math.min(ESTIMATED_HEIGHT, maxHeight) }}
-    >
+    <div className={cn("overflow-hidden bg-on-surface/6", fill ? "size-full" : "w-full", className)} style={box}>
       <img
         src={src}
         alt={attachment.filename}
         loading="lazy"
         decoding="async"
         draggable={false}
-        className={cn("size-full object-cover object-top transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
+        className={cn(
+          "size-full object-cover transition-opacity duration-240 ease-standard",
+          alignment === "top" ? "object-top" : "object-center",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
         onLoad={(event) => {
           const image = event.currentTarget;
           if (image.naturalWidth > 0 && image.naturalHeight > 0) {
@@ -132,6 +149,7 @@ export const NoteImage = memo(function NoteImage({
             entry.aspect = ratio;
             rememberAspect(attachment.id, ratio);
             setAspect(ratio);
+            onAspect?.(ratio);
           }
           setLoaded(true);
         }}

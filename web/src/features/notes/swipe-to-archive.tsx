@@ -27,26 +27,34 @@ interface Track {
   height: number;
 }
 
-/**
- * A horizontal swipe across a card that archives it, either way
- * (`swipe_to_archive.dart`). Touch only. Disabled, it ignores the pointer but
- * keeps the same elements, so toggling it never remounts the card.
- * An archived note swipes back out of the archive.
- */
-export function SwipeToArchive({
-  enabled,
-  archived,
-  onArchive,
-  onActive,
-  children,
-}: {
+interface SwipeProps {
+  /**
+   * Whether the gesture exists at all (a touch screen, outside the board).
+   * Without it the card is passed through bare: the swipe's layers and
+   * motion values cost every card something to build, and a mouse never
+   * swipes.
+   */
+  available: boolean;
+  /** Whether a swipe starts now; switching it keeps the same elements. */
   enabled: boolean;
   archived: boolean;
   onArchive: () => void;
   /** True while the card is off its slot, so a grid can paint it above its neighbours. */
   onActive?: (active: boolean) => void;
   children: ReactNode;
-}) {
+}
+
+/**
+ * A horizontal swipe across a card that archives it, either way
+ * (`swipe_to_archive.dart`). Touch only. Disabled, it ignores the pointer but
+ * keeps the same elements, so toggling it never remounts the card.
+ * An archived note swipes back out of the archive.
+ */
+export function SwipeToArchive({ available, ...props }: SwipeProps) {
+  return available ? <SwipeLayer {...props} /> : <>{props.children}</>;
+}
+
+function SwipeLayer({ enabled, archived, onArchive, onActive, children }: Omit<SwipeProps, "available">) {
   const reduced = useReducedMotion();
   const x = useMotionValue(0);
   const track = useRef<Track | null>(null);
@@ -59,6 +67,8 @@ export function SwipeToArchive({
   const warmth = useTransform(progress, (p) => p * p * p);
   const iconScale = useTransform(progress, (p) => 0.7 + 0.3 * p);
   const [toTrailing, setToTrailing] = useState(true);
+  // The panel behind the card is built on the first swipe, not with every card.
+  const [swiped, setSwiped] = useState(false);
 
   const glide = (to: number, duration: number, ease: readonly number[]) =>
     animate(x, to, { duration: reduced ? 0 : duration / 1000, ease: [...ease] as [number, number, number, number] });
@@ -119,6 +129,7 @@ export function SwipeToArchive({
       t.claimed = true;
       event.currentTarget.setPointerCapture(event.pointerId);
       setSize({ width: t.width, height: t.height });
+      setSwiped(true);
       onActive?.(true);
     }
     const dt = Math.max(1, event.timeStamp - t.lastT);
@@ -164,14 +175,16 @@ export function SwipeToArchive({
         }
       }}
     >
-      <motion.div aria-hidden className="absolute inset-0 overflow-hidden rounded-md bg-secondary-container" style={{ opacity: leaving ? opacity : panelOpacity }}>
-        <motion.div className="absolute inset-0 bg-primary-container" style={{ opacity: warmth }} />
-        <div className={cn("absolute flex items-center justify-center", toTrailing ? "left-0" : "right-0")} style={{ top, width: CHIP + 12, height: CHIP }}>
-          <motion.span className="relative inline-flex text-on-primary-container" style={{ scale: iconScale }}>
-            <Icon className="size-[22px]" />
-          </motion.span>
-        </div>
-      </motion.div>
+      {swiped ? (
+        <motion.div aria-hidden className="absolute inset-0 overflow-hidden rounded-md bg-secondary-container" style={{ opacity: leaving ? opacity : panelOpacity }}>
+          <motion.div className="absolute inset-0 bg-primary-container" style={{ opacity: warmth }} />
+          <div className={cn("absolute flex items-center justify-center", toTrailing ? "left-0" : "right-0")} style={{ top, width: CHIP + 12, height: CHIP }}>
+            <motion.span className="relative inline-flex text-on-primary-container" style={{ scale: iconScale }}>
+              <Icon className="size-[22px]" />
+            </motion.span>
+          </div>
+        </motion.div>
+      ) : null}
       <motion.div style={{ x, opacity }}>{children}</motion.div>
     </div>
   );

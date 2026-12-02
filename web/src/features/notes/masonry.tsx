@@ -20,13 +20,15 @@ import { cn } from "cn";
 import { DURATION, EASE, TRANSITION } from "@/lib/theme/motion";
 
 import {
+  cardsToMount,
   ESTIMATED_CARD_HEIGHT,
-  idsInBand,
   mergeDuringDrag,
   orderAtPoint,
   packMasonry,
   sameMembers,
   sameOrder,
+  sameSet,
+  type Band,
   type MasonryLayout,
   type MasonrySlot,
 } from "./masonry-layout";
@@ -35,7 +37,8 @@ import {
 // Positions are computed in JS (masonry-layout.ts) and applied as transforms,
 // gliding on a spring that keeps its speed when retargeted mid-flight. Cards
 // measure themselves through one shared ResizeObserver; only cards near the
-// viewport are mounted. Dragging a card (instantly with a mouse, after a hold
+// viewport are mounted, the ones on screen at once and the margin around it a
+// few a frame (see `cardsToMount`). Dragging a card (instantly with a mouse, after a hold
 // on touch) flows the others around the pointer.
 
 /** How long the pointer stays on one target before the grid reflows around it. */
@@ -45,8 +48,12 @@ const LONG_PRESS_MS = 450;
 const LONG_PRESS_SLOP = 8;
 /** A drag's release swallows the click that follows it. */
 const CLICK_GUARD_MS = 350;
-/** Mounted margin around the viewport, as a share of its height. */
-const VIEWPORT_MARGIN = 0.5;
+/** Cards are built this far around the screen, as a share of its height. */
+const VIEWPORT_MARGIN = 1;
+/** Built cards stay built this far around it, so a scroll back is free. */
+const KEEP_MARGIN = 1.5;
+/** Before the grid knows where the screen is: the first cards that could be on it. */
+const FIRST_SCREEN_CARDS = 20;
 /** Mouse drags start after this much movement, so a click still opens. */
 const MOUSE_DRAG_DISTANCE = 4;
 /** Touch drags start after this hold (`LongPressDraggable` delay). */
@@ -141,7 +148,11 @@ export function Masonry({
   const [measured, setMeasured] = useState<ReadonlyMap<string, number>>(() => new Map());
   // Mirrors for event handlers and frame callbacks, synced after each render.
   const heightsRef = useRef<ReadonlyMap<string, number>>(measured);
-  const [band, setBand] = useState<{ top: number; bottom: number } | null>(null);
+  const [bounds, setBounds] = useState<{ viewport: Band; near: Band; keep: Band } | null>(null);
+  const [mounted, setMounted] = useState<ReadonlySet<string>>(() => new Set());
+  // Advances once a frame while the margin still has cards to build.
+  const [frame, setFrame] = useState(0);
+  const spentFrame = useRef(-1);
   const [settledGeometry, setSettledGeometry] = useState<string | null>(null);
   const [measureSnap, setMeasureSnap] = useState(false);
   const visibleRef = useRef<ReadonlySet<string>>(new Set());
@@ -153,6 +164,7 @@ export function Masonry({
   const [dragging, setDragging] = useState<{ id: string; ids: ReadonlySet<string>; startOrder: readonly string[] } | null>(null);
   const [departing, setDeparting] = useState<ReadonlyMap<string, Departing>>(new Map());
   const [arriving, setArriving] = useState<ReadonlySet<string>>(new Set());
+  const arrivingRef = useRef<ReadonlySet<string>>(arriving);
   const [mountOrder] = useState<ReadonlyMap<string, number>>(() => new Map(ids.map((id, i) => [id, i])));
   const previousIds = useRef<readonly string[]>(ids);
   const layoutRef = useRef<MasonryLayout | null>(null);
@@ -272,10 +284,14 @@ export function Masonry({
   useLayoutEffect(() => {
     draggingRef.current = dragging;
   }, [dragging]);
+  useLayoutEffect(() => {
+    arrivingRef.current = arriving;
+  }, [arriving]);
 
-  // Which cards sit near the viewport: measured now, on any scroll (captured
-  // at the document, so a nested scroller counts) and on resize.
-  useEffect(() => {
+  // Where the screen is, in grid coordinates: measured on mount (before the
+  // first paint, one read for the whole grid), then on any scroll (captured
+  // at the document, so a nested scroller counts) and resize, once a frame.
+  useLayoutEffect(() => {
     const measure = (): void => {
       const element = containerRef.current;
       if (!element) {
@@ -286,44 +302,69 @@ export function Masonry({
       const clip = scrollRoot?.current?.getBoundingClientRect();
       const clipTop = Math.max(0, clip?.top ?? 0);
       const clipBottom = Math.min(window.innerHeight, clip?.bottom ?? window.innerHeight);
-      const margin = (clipBottom - clipTop) * VIEWPORT_MARGIN;
-      const top = clipTop - rect.top - margin;
-      const bottom = clipBottom - rect.top + margin;
-      setBand((current) => (current && Math.abs(current.top - top) < 1 && Math.abs(current.bottom - bottom) < 1 ? current : { top, bottom }));
+      const height = clipBottom - clipTop;
+      const top = clipTop - rect.top;
+      const bottom = clipBottom - rect.top;
+      setBounds((current) =>
+        current && Math.abs(current.viewport.top - top) < 1 && Math.abs(current.viewport.bottom - bottom) < 1
+          ? current
+          : {
+              viewport: { top, bottom },
+              near: { top: top - height * VIEWPORT_MARGIN, bottom: bottom + height * VIEWPORT_MARGIN },
+              keep: { top: top - height * KEEP_MARGIN, bottom: bottom + height * KEEP_MARGIN },
+            },
+      );
     };
-    let frame: number | null = null;
+    let frameId: number | null = null;
     const onScroll = (): void => {
-      if (frame !== null) {
+      if (frameId !== null) {
         return;
       }
-      frame = requestAnimationFrame(() => {
-        frame = null;
+      frameId = requestAnimationFrame(() => {
+        frameId = null;
         measure();
       });
     };
-    onScroll();
+    measure();
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", onScroll);
-      if (frame !== null) {
-        cancelAnimationFrame(frame);
+      if (frameId !== null) {
+        cancelAnimationFrame(frameId);
       }
     };
   }, [scrollRoot, layout.totalHeight]);
 
-  const visible = useMemo(() => {
-    if (!band) {
-      // Before the grid knows where it is: the first screenful.
-      return new Set(order.slice(0, 20));
+  // The cards to build: everything on screen now, the margin three a frame.
+  // Runs before paint, so a card scrolled into view is never a frame late.
+  useLayoutEffect(() => {
+    if (!bounds) {
+      return;
     }
-    const set = idsInBand(order, layout, heights, band.top, band.bottom);
+    const budget = spentFrame.current === frame ? 0 : undefined;
+    spentFrame.current = frame;
+    const next = cardsToMount({ order, layout, heights, mounted, ...bounds, budget });
     for (const id of dragging?.ids ?? []) {
-      set.add(id);
+      next.ids.add(id);
     }
-    return set;
-  }, [band, order, layout, heights, dragging]);
+    if (!sameSet(next.ids, mounted)) {
+      setMounted(next.ids);
+    }
+    if (!next.pending) {
+      return;
+    }
+    const id = requestAnimationFrame(() => setFrame((f) => f + 1));
+    return () => cancelAnimationFrame(id);
+  }, [bounds, order, layout, heights, mounted, frame, dragging]);
+
+  const visible = useMemo(() => {
+    if (!bounds) {
+      return new Set(order.slice(0, FIRST_SCREEN_CARDS));
+    }
+    return mounted;
+  }, [bounds, order, mounted]);
   useLayoutEffect(() => {
     visibleRef.current = visible;
   }, [visible]);
@@ -353,9 +394,13 @@ export function Masonry({
         return;
       }
 
-      // A first measurement corrects a guess rather than moving a card.
-      const firstMeasure = [...changed.keys()].some((id) => !current.has(id));
-      const snapOpening = firstMeasure && openingRef.current && !draggingRef.current;
+      // A first measurement corrects a guess rather than moving a card: while
+      // the grid opens, and for cards built ahead of the scroll, which nobody
+      // has seen. Gliding those would start a spring on every card below
+      // them, every frame of a scroll. A card arriving in a grid already
+      // shown is a move: its neighbours glide out of its way.
+      const firstOnly = [...changed.keys()].every((id) => !current.has(id) && !arrivingRef.current.has(id));
+      const snapOpening = (firstOnly || ([...changed.keys()].some((id) => !current.has(id)) && openingRef.current)) && !draggingRef.current;
       const next = new Map(current);
       for (const [id, height] of changed) {
         next.set(id, height);
@@ -700,6 +745,10 @@ const Tile = memo(function Tile({
       if (placeRef.current) {
         placeRef.current.style.transform = `translateX(${slot.x}px) translateY(${slot.y}px)`;
       }
+      return;
+    }
+    // A card just built is already in place: no animation to start.
+    if (x.get() === slot.x && y.get() === slot.y && !x.isAnimating() && !y.isAnimating()) {
       return;
     }
     animate(x, slot.x, transition);

@@ -7,6 +7,7 @@ import { cn } from "cn";
 
 import { LabelChip, LabelMarker, LabelOverflowMarker } from "@/components/common/label-chip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useT } from "@/lib/i18n";
 import { generalCollectionId } from "@/lib/models/workspace";
 import type { Note } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
@@ -17,7 +18,7 @@ import { noteColor } from "@/lib/theme/palette";
 import type { NotePatternId } from "@/lib/theme/patterns";
 
 import { CardActions } from "./card-actions";
-import { cardClickIntent, linkPreviewUrls, noteLinkText, type CardClick } from "./card-rules";
+import { cardClickIntent, type CardClick } from "./card-rules";
 import { CARD_FOCUS_ATTR, focusAfterLeaving } from "./card-focus";
 import { toggleArchive, trashNote } from "./note-actions";
 import { NoteContextMenu } from "./note-actions-menu";
@@ -25,7 +26,7 @@ import { cardTags, tagEqual, tagOf, tagsEqual, type CardTag } from "./card-tags"
 import { Spinner } from "./link-summary-indicator";
 import { LINK_PREVIEW_HEIGHT } from "./link-preview-card";
 import { FadingPattern, useFollowHeight } from "./motion-kit";
-import { NoteCardContent } from "./note-card-content";
+import { cardPreviewUrls, NoteCardContent } from "./note-card-content";
 import { PinIcon } from "./pin-icon";
 import { observeSize, useTouchPrimary } from "./platform";
 import { SwipeToArchive } from "./swipe-to-archive";
@@ -88,6 +89,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
   const env = useContext(CardEnvironmentContext);
   const notes = useNotesController();
   const ui = useUiController();
+  const t = useT();
   const touch = useTouchPrimary();
   const palette = useSettings((s) => s.palette);
   const model = useNav<CardModel>(
@@ -130,10 +132,10 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
   const desktopActions = actionsSlot && !selectionMode;
   // Keep the row while a menu or picker it opened is up: those live in a portal.
   const actionsVisible = hovered || overlayOpen;
-  const previewInset = linkPreviewUrls(noteLinkText(note)).length * (LINK_PREVIEW_HEIGHT + 1);
+  const previewInset = cardPreviewUrls(note).length * (LINK_PREVIEW_HEIGHT + 1);
   const fillLight = noteColor(note.color, "light", palette);
   const fillDark = noteColor(note.color, "dark", palette);
-  const title = note.title.trim() || "untitled note";
+  const title = note.title.trim() || t.untitledNoteLower;
 
   const select = (intent: Exclude<CardClick, "open">): void => {
     if (env) {
@@ -211,7 +213,8 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
 
   return (
     <SwipeToArchive
-      enabled={touch && variant !== "board" && !note.trashed && !selectionMode}
+      available={touch && variant !== "board"}
+      enabled={!note.trashed && !selectionMode}
       archived={note.archived}
       onArchive={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
       onActive={(active) => env?.onSwipeActive?.(note.id, active)}
@@ -233,7 +236,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
             {...{ [CARD_FOCUS_ATTR]: note.id }}
             role="button"
             tabIndex={0}
-            aria-label={`${selectionMode ? (selected ? "Deselect" : "Select") : "Open"} ${title}`}
+            aria-label={`${selectionMode ? (selected ? t.deselectNote : t.selectNote) : t.open} ${title}`}
             aria-pressed={selectionMode ? selected : undefined}
             {...dragHandleProps}
             onClick={(event) => {
@@ -270,19 +273,19 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
             {collection ? <CollectionMarker tag={collection} /> : null}
 
             {!note.trashed ? (
-              <motion.div
-                className="absolute top-1 right-1"
-                initial={false}
-                animate={{ opacity: !rewriting && (hovered || note.pinned) ? 1 : 0 }}
-                transition={TRANSITION.fast}
-                style={{ pointerEvents: !rewriting && (hovered || note.pinned) ? "auto" : "none" }}
+              // A CSS fade: one fewer animated element for every card the grid builds.
+              <div
+                className={cn(
+                  "absolute top-1 right-1 transition-opacity duration-150 ease-standard",
+                  !rewriting && (hovered || note.pinned) ? "opacity-100" : "pointer-events-none opacity-0",
+                )}
               >
                 {everHovered || note.pinned ? (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <button
                         type="button"
-                        aria-label={note.pinned ? "Unpin note" : "Pin note"}
+                        aria-label={note.pinned ? t.unpinNote : t.pinNote}
                         aria-keyshortcuts="P"
                         className="inline-flex size-8 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         onClick={(event) => {
@@ -294,10 +297,10 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
                         <PinIcon pinned={note.pinned} />
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent>{note.pinned ? "Unpin note" : "Pin note"}</TooltipContent>
+                    <TooltipContent>{note.pinned ? t.unpinNote : t.pinNote}</TooltipContent>
                   </Tooltip>
                 ) : null}
-              </motion.div>
+              </div>
             ) : null}
 
             <AnimatePresence initial={false}>
@@ -305,7 +308,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
                 <motion.span
                   key="rewriting"
                   role="status"
-                  aria-label="AI editing note"
+                  aria-label={t.aiEditingNote}
                   className="absolute top-[11px] right-[11px]"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -366,6 +369,7 @@ function CollectionMarker({ tag }: { tag: CardTag }) {
  * corner, half over the canvas. Hidden until the pointer is over the card.
  */
 function SelectionBadge({ selected, visible, built, onToggle }: { selected: boolean; visible: boolean; built: boolean; onToggle: () => void }) {
+  const t = useT();
   if (!built) {
     return null;
   }
@@ -374,8 +378,8 @@ function SelectionBadge({ selected, visible, built, onToggle }: { selected: bool
       type="button"
       role="checkbox"
       aria-checked={selected}
-      aria-label={selected ? "Deselect note" : "Select note"}
-      title={selected ? "Deselect note" : "Select note"}
+      aria-label={selected ? t.deselectNote : t.selectNote}
+      title={selected ? t.deselectNote : t.selectNote}
       initial={false}
       animate={{ opacity: visible ? 1 : 0 }}
       transition={TRANSITION.fast}
@@ -434,9 +438,11 @@ function FooterLabels({ labels, visible, bottom }: { labels: readonly CardTag[];
     if (!element) {
       return;
     }
-    const style = getComputedStyle(element);
-    setFont(`500 11px ${style.fontFamily}`);
-    return observeSize(element, ({ width: w }) => setWidth(w));
+    // Read in the observer's callback, after layout, never while the card mounts.
+    return observeSize(element, ({ width: w }) => {
+      setFont(`500 11px ${getComputedStyle(element).fontFamily}`);
+      setWidth(w);
+    });
   }, []);
 
   const full = labels.reduce((sum, tag, i) => sum + textWidth(tag.name, font) + CHIP_CHROME + (tag.icon ? CHIP_ICON : 0) + (i > 0 ? MARKER_GAP : 0), 1);
@@ -446,19 +452,19 @@ function FooterLabels({ labels, visible, bottom }: { labels: readonly CardTag[];
   const shown = compact ? Math.max(0, Math.min(labels.length, slots - (overflow ? 1 : 0))) : labels.length;
 
   return (
-    <motion.div
+    <div
       ref={ref}
       aria-hidden={!visible}
-      className="pointer-events-none absolute right-4 left-4 flex items-center gap-1.5 overflow-hidden"
+      className={cn(
+        "pointer-events-none absolute right-4 left-4 flex items-center gap-1.5 overflow-hidden transition-opacity duration-150 ease-standard",
+        visible ? "opacity-100" : "opacity-0",
+      )}
       style={{ bottom, height: FOOTER_HEIGHT }}
-      initial={false}
-      animate={{ opacity: visible ? 1 : 0 }}
-      transition={TRANSITION.fast}
     >
       {compact
         ? labels.slice(0, shown).map((tag) => <LabelMarker key={tag.id} name={tag.name} color={tag.color} icon={tag.icon} />)
         : labels.map((tag) => <LabelChip key={tag.id} name={tag.name} color={tag.color} icon={tag.icon} className="shrink-0" />)}
       {overflow ? <LabelOverflowMarker count={labels.length - shown} /> : null}
-    </motion.div>
+    </div>
   );
 }

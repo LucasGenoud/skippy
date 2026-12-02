@@ -42,10 +42,13 @@ export function useFollowHeight(box: RefObject<HTMLElement | null>, content: Ref
       return;
     }
 
+    // Nothing is read here: a layout read while a card mounts forces the
+    // browser to lay out mid-frame, once per card. The observer's first
+    // callback, which runs after layout, takes the starting measurements.
     // What the box adds around the content (borders, padding), measured at rest.
-    const chrome = el.offsetHeight - inner.offsetHeight;
-    const shown = motionValue(el.offsetHeight);
-    let target = el.offsetHeight;
+    let chrome: number | null = null;
+    const shown = motionValue(0);
+    let target = 0;
     let following = false;
     let controls: { stop(): void } | null = null;
 
@@ -61,6 +64,12 @@ export function useFollowHeight(box: RefObject<HTMLElement | null>, content: Ref
     });
 
     const observer = new ResizeObserver(() => {
+      if (chrome === null) {
+        chrome = el.offsetHeight - inner.offsetHeight;
+        target = el.offsetHeight;
+        shown.jump(target);
+        return;
+      }
       const next = inner.offsetHeight + chrome;
       if (Math.abs(next - target) < HEIGHT_EPSILON) {
         return;

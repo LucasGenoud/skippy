@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { findUrls } from "@/lib/util/linkify";
 import { isNoteOwnedBy, type ChecklistItem, type Note } from "@/lib/models/note";
 
@@ -68,10 +69,10 @@ export function sharedByLabel(note: Note, currentUserId: string | null): string 
 /** The people icon's tooltip. */
 export function sharedTooltip(note: Note, sharedBy: string | null): string {
   if (sharedBy !== null && note.owner) {
-    return `Shared by ${note.owner.name}`;
+    return L10n.current.sharedBy(note.owner.name);
   }
   const names = [...(note.owner ? [note.owner.name] : []), ...note.collaborators.map((c) => c.name)];
-  return `Shared with ${names.join(", ")}`;
+  return L10n.current.sharedWithNames(names.join(", "));
 }
 
 const MARKDOWN_TITLE = /(^#{1,6}\s|[*_`~]|\[[^\]]+\]\([^)]+\))/m;

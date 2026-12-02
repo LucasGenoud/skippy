@@ -13,6 +13,7 @@ import {
   ImagePlus,
   Palette,
   Paperclip,
+  Pencil,
   Plus,
   Tag,
   Trash2,
@@ -34,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useT, type Messages } from "@/lib/i18n";
 import { makeNote, type ChecklistItem, type NoteKind, type NotePattern as NotePatternId, type ReminderRepeat } from "@/lib/models/note";
 import { convertNoteKind } from "@/lib/state/note-conversion";
 import { useLabels, useNotesController, useSettings } from "@/lib/store";
@@ -51,10 +53,20 @@ import { Spinner } from "./link-summary-indicator";
 
 const ShareDialog = lazy(() => import("@/features/editor/share-dialog").then((m) => ({ default: m.ShareDialog })));
 
-const CONVERT: readonly { kind: NoteKind; label: string; icon: typeof FileText }[] = [
-  { kind: "text", label: "Convert to text note", icon: FileText },
-  { kind: "checklist", label: "Convert to checklist", icon: CheckSquare },
-  { kind: "markdown", label: "Convert to markdown note", icon: Braces },
+/**
+ * The kinds the bar writes in place (`_kBarKinds`). Audio, trackers and
+ * drawings need the full editor; the corner button beside the bar offers them.
+ */
+const BAR_KINDS: readonly { kind: NoteKind; icon: typeof FileText; label: (t: Messages) => string }[] = [
+  { kind: "text", icon: Pencil, label: (t) => t.newNote },
+  { kind: "checklist", icon: CheckSquare, label: (t) => t.newChecklist },
+  { kind: "markdown", icon: Text, label: (t) => t.newMarkdownNote },
+];
+
+const CONVERT: readonly { kind: NoteKind; label: (t: Messages) => string; icon: typeof FileText }[] = [
+  { kind: "text", label: (t) => t.convertToText, icon: FileText },
+  { kind: "checklist", label: (t) => t.convertToChecklist, icon: CheckSquare },
+  { kind: "markdown", label: (t) => t.convertToMarkdown, icon: Braces },
 ];
 
 interface Draft {
@@ -102,7 +114,13 @@ export function draftHasContent(draft: Pick<Draft, "kind" | "title" | "content" 
  * behind and the properties ride along on the create request.
  */
 export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
+  const defaultKind = useSettings((s) => s.defaultNoteKind);
+  const hiddenKinds = useSettings((s) => s.hiddenNoteKinds);
+  // The bar starts as the default kind when that kind is written in place;
+  // a drawing or tracker needs the whole editor, from the corner button.
+  const barKind: NoteKind = BAR_KINDS.some((k) => k.kind === defaultKind) ? defaultKind : "text";
   const palette = useSettings((s) => s.palette);
   const use24h = useSettings((s) => s.use24hTime);
   const brightness = useBrightness();
@@ -239,7 +257,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
     try {
       const id = await notes.createNoteWithFiles(picked.map(droppedFile), labelIds);
       if (id === null) {
-        showAppSnack("Couldn't upload the image", { icon: CircleAlert, kind: "danger" });
+        showAppSnack(t.uploadImageFailed, { icon: CircleAlert, kind: "danger" });
       }
     } finally {
       setUploading(false);
@@ -249,7 +267,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
   const share = (): void => {
     const current = draftRef.current;
     if (!current || !draftHasContent(current)) {
-      showAppSnack("Add some content before sharing");
+      showAppSnack(t.addContentBeforeSharing);
       return;
     }
     const id = commit(current);
@@ -306,8 +324,8 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                     <input
                       ref={titleRef}
                       value={draft.title}
-                      placeholder="Title"
-                      aria-label="Title"
+                      placeholder={t.title}
+                      aria-label={t.title}
                       onChange={(event) => patch({ title: event.target.value })}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || (event.key === "Tab" && !event.shiftKey && draft.kind !== "checklist")) {
@@ -319,7 +337,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                       }}
                       className="min-w-0 flex-1 bg-transparent py-2 text-base font-semibold outline-none placeholder:text-on-surface-variant"
                     />
-                    <IconButton label={draft.pinned ? "Unpin" : "Pin"} size="sm" icon={<PinIcon pinned={draft.pinned} />} onClick={() => patch({ pinned: !draft.pinned })} />
+                    <IconButton label={draft.pinned ? t.unpin : t.pin} size="sm" icon={<PinIcon pinned={draft.pinned} />} onClick={() => patch({ pinned: !draft.pinned })} />
                   </div>
                   {/* Turning the draft into a checklist (or back) cross-fades the body in place. */}
                   <StateCrossFade stateKey={draft.kind === "checklist"}>
@@ -329,7 +347,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                       <AutoGrowArea
                         ref={bodyRef}
                         value={draft.content}
-                        placeholder={draft.kind === "markdown" ? "Markdown…" : "Take a note…"}
+                        placeholder={draft.kind === "markdown" ? t.markdownEllipsis : t.takeANote}
                         monospace={draft.kind === "markdown"}
                         onChange={(content) => patch({ content })}
                       />
@@ -352,7 +370,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                 <div className="flex items-center gap-0.5 px-2 py-1">
                   <Popover onOpenChange={tracked}>
                     <PopoverTrigger asChild>
-                      <IconButton label="Note color" size="sm" icon={<Palette />} />
+                      <IconButton label={t.noteColor} size="sm" icon={<Palette />} />
                     </PopoverTrigger>
                     <PopoverContent className="w-[332px]">
                       <BackgroundPicker
@@ -366,28 +384,28 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                     </PopoverContent>
                   </Popover>
                   <DraftLabelPicker selected={draft.labelIds} onChange={(ids) => patch({ labelIds: ids })} onOpenChange={tracked}>
-                    <IconButton label="Labels" size="sm" icon={<Tag />} />
+                    <IconButton label={t.labels} size="sm" icon={<Tag />} />
                   </DraftLabelPicker>
                   <ReminderButton value={draft.reminder} use24h={use24h} onChange={(reminder) => patch({ reminder })} onOpenChange={tracked} />
-                  <IconButton label="Add image" size="sm" icon={<ImagePlus />} onClick={() => void pick("image/*")} />
-                  <IconButton label="Attach file" size="sm" icon={<Paperclip />} onClick={() => void pick()} />
-                  <IconButton label="Collaborators" size="sm" icon={<UserPlus />} onClick={share} />
-                  <IconButton label="Archive" size="sm" icon={<Archive />} onClick={archive} />
+                  <IconButton label={t.addImage} size="sm" icon={<ImagePlus />} onClick={() => void pick("image/*")} />
+                  <IconButton label={t.attachFile} size="sm" icon={<Paperclip />} onClick={() => void pick()} />
+                  <IconButton label={t.collaborators} size="sm" icon={<UserPlus />} onClick={share} />
+                  <IconButton label={t.archive} size="sm" icon={<Archive />} onClick={archive} />
                   <DropdownMenu modal={false} onOpenChange={tracked}>
                     <DropdownMenuTrigger asChild>
-                      <IconButton label="More" size="sm" icon={<EllipsisVertical />} />
+                      <IconButton label={t.more} size="sm" icon={<EllipsisVertical />} />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-60">
                       {CONVERT.filter((c) => c.kind !== draft.kind).map(({ kind, label, icon: Icon }) => (
                         <DropdownMenuItem key={kind} onSelect={() => convert(kind)}>
                           <Icon />
-                          <MenuLabel label={label} />
+                          <MenuLabel label={label(t)} />
                         </DropdownMenuItem>
                       ))}
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onSelect={() => setDraft(null)}>
                         <Trash2 />
-                        <MenuLabel label="Discard note" tone="destructive" />
+                        <MenuLabel label={t.discardNote} tone="destructive" />
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -398,12 +416,14 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                 </div>
               </motion.div>
             ) : (
-              <motion.div key="bar" className="relative flex cursor-text items-center gap-2 py-1 pr-1 pl-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={TRANSITION.base} onClick={() => expand("text")}>
+              <motion.div key="bar" className="relative flex cursor-text items-center gap-2 py-1 pr-1 pl-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={TRANSITION.base} onClick={() => expand(barKind)}>
                 <AppLogo size={22} />
-                <span className="flex-1 text-base text-on-surface-variant">Take a note…</span>
+                <span className="flex-1 text-base text-on-surface-variant">{t.takeANote}</span>
                 <span className="flex items-center" onClick={(event) => event.stopPropagation()}>
-                  <IconButton label="New checklist" icon={<CheckSquare />} onClick={() => expand("checklist")} />
-                  <IconButton label="New markdown note" icon={<Text />} onClick={() => expand("markdown")} />
+                  {/* The kinds written in place the bar does not start as; the corner button holds the rest. */}
+                  {BAR_KINDS.filter((k) => k.kind !== barKind && !hiddenKinds.includes(k.kind)).map(({ kind, icon: Icon, label }) => (
+                    <IconButton key={kind} label={label(t)} icon={<Icon />} onClick={() => expand(kind)} />
+                  ))}
                   <AnimatePresence initial={false} mode="popLayout">
                     {uploading ? (
                       <motion.span key="spin" className="inline-flex size-9 items-center justify-center" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={TRANSITION.fast}>
@@ -411,7 +431,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                       </motion.span>
                     ) : (
                       <motion.span key="image" className="inline-flex" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={TRANSITION.fast}>
-                        <IconButton label="New note with image" icon={<ImagePlus />} onClick={() => void quickImageNote()} />
+                        <IconButton label={t.newNoteWithImage} icon={<ImagePlus />} onClick={() => void quickImageNote()} />
                       </motion.span>
                     )}
                   </AnimatePresence>
@@ -457,6 +477,7 @@ function AutoGrowArea({
 
 /** Images and files picked while composing, removable until the note is saved. */
 function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (file: File) => void }) {
+  const t = useT();
   const [urls] = useState(() => new Map<File, string>());
   useEffect(() => () => urls.forEach((url) => URL.revokeObjectURL(url)), [urls]);
   if (files.length === 0) {
@@ -480,7 +501,7 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
                 <img src={urlFor(file)} alt={file.name} className="size-[72px] rounded-md object-cover" />
                 <button
                   type="button"
-                  aria-label={`Remove ${file.name}`}
+                  aria-label={t.removeThing(file.name)}
                   onClick={() => onRemove(file)}
                   className="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-md bg-black/55 text-white outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
@@ -491,7 +512,7 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
               <span className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-outline-variant pr-1 pl-2 text-xs">
                 <FileText aria-hidden className="size-4 shrink-0 text-on-surface-variant" />
                 <span className="truncate">{file.name}</span>
-                <button type="button" aria-label={`Remove ${file.name}`} onClick={() => onRemove(file)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <button type="button" aria-label={t.removeThing(file.name)} onClick={() => onRemove(file)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
                   <X aria-hidden className="size-3.5" />
                 </button>
               </span>
@@ -505,6 +526,7 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
 
 /** The reminder and labels the note will be born with, each removable. */
 function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: Draft; use24h: boolean; onClearReminder: () => void; onRemoveLabel: (id: string) => void }) {
+  const t = useT();
   const labels = useLabels();
   const chosen = labels.filter((l) => draft.labelIds.includes(l.id)).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   if (!draft.reminder && chosen.length === 0) {
@@ -517,7 +539,7 @@ function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: D
           <CalendarDays aria-hidden className="size-4 text-on-surface-variant" />
           {formatWhen(draft.reminder.at, { use24h })}
           {draft.reminder.repeat ? ` · ${REPEAT_LABELS[draft.reminder.repeat]}` : ""}
-          <button type="button" aria-label="Remove reminder" onClick={onClearReminder} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-label={t.removeReminder} onClick={onClearReminder} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
@@ -526,7 +548,7 @@ function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: D
         <span key={label.id} className="inline-flex h-7 items-center gap-1.5 rounded-md border pr-1 pl-2 text-xs" style={labelStyle(label.color)}>
           <LabelIcon iconKey={label.icon} aria-hidden className="size-3.5 text-(--label-tint)" />
           {label.name}
-          <button type="button" aria-label={`Remove ${label.name}`} onClick={() => onRemoveLabel(label.id)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button type="button" aria-label={t.removeThing(label.name)} onClick={() => onRemoveLabel(label.id)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
@@ -546,6 +568,7 @@ function ReminderButton({
   onChange: (value: Draft["reminder"]) => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const set = (next: boolean): void => {
     setOpen(next);
@@ -554,7 +577,7 @@ function ReminderButton({
   return (
     <Popover open={open} onOpenChange={set}>
       <PopoverTrigger asChild>
-        <IconButton label="Remind me" size="sm" icon={<BellPlus />} />
+        <IconButton label={t.remindMe} size="sm" icon={<BellPlus />} />
       </PopoverTrigger>
       <PopoverContent className="w-[360px]">
         <ReminderPicker
@@ -582,6 +605,7 @@ function DraftLabelPicker({
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
 }) {
+  const t = useT();
   const notes = useNotesController();
   const labels = useLabels();
   const [query, setQuery] = useState("");
@@ -647,7 +671,7 @@ function DraftLabelPicker({
               className="flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-sm outline-none hover:bg-hover active:bg-pressed focus-visible:bg-hover"
             >
               <Plus aria-hidden className="size-4" />
-              <span className="truncate">Create “{trimmed}”</span>
+              <span className="truncate">{t.createQuoted(trimmed)}</span>
             </button>
           ) : null}
           {labels.length === 0 && !trimmed ? <p className="px-2 py-1.5 text-xs text-on-surface-variant">Type a name to create a label</p> : null}

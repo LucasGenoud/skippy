@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
+import { useT } from "@/lib/i18n";
 import type { ChecklistItem } from "@/lib/models/note";
 import { shiftDepth } from "@/lib/state/checklist-tree";
 import { TRANSITION } from "@/lib/theme/motion";
@@ -29,6 +30,7 @@ export function QuickAddChecklist({
   /** Focus the last row (or the new-row field) as it appears. */
   autoFocus: boolean;
 }) {
+  const t = useT();
   const inputs = useRef(new Map<string, HTMLInputElement>());
   const newRow = useRef<HTMLInputElement | null>(null);
   const focusNext = useRef<string | null>(null);
@@ -130,14 +132,14 @@ export function QuickAddChecklist({
                   }
                 }}
                 value={item.text}
-                aria-label="List item"
+                aria-label={t.listItem}
                 onChange={(event) => update(item.id, { text: event.target.value })}
                 onKeyDown={(event) => onRowKey(item, event)}
                 className={cn("min-w-0 flex-1 bg-transparent text-sm outline-none", item.done && "text-on-surface-variant line-through")}
               />
               <button
                 type="button"
-                aria-label="Remove item"
+                aria-label={t.removeItem}
                 onClick={() => remove(item.id)}
                 className="inline-flex size-6 items-center justify-center rounded-md text-on-surface-variant opacity-0 transition-opacity duration-150 ease-standard outline-none group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-hover active:bg-pressed focus-visible:opacity-100"
               >
@@ -151,7 +153,7 @@ export function QuickAddChecklist({
         <Plus aria-hidden className="size-[18px] shrink-0" />
         <input
           ref={newRow}
-          placeholder="List item"
+          placeholder={t.listItem}
           aria-label="New list item"
           className="min-w-0 flex-1 bg-transparent text-sm text-on-surface outline-none placeholder:text-on-surface-variant"
           onChange={(event) => {

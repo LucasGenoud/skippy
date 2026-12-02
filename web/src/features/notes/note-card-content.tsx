@@ -10,32 +10,45 @@ import { LabelChip } from "@/components/common/label-chip";
 import { ProgressRing } from "@/components/common/progress-ring";
 import { ReminderChip } from "@/components/common/reminder-chip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { audioClip, isAudioAttachment, isImageAttachment, isNoteEmpty, isNoteShared, type ChecklistItem, type Note } from "@/lib/models/note";
+import { useMinWidth } from "@/features/shell/responsive";
+import { useT } from "@/lib/i18n";
+import { isAudioAttachment, isImageAttachment, isNoteEmpty, isNoteShared, type ChecklistItem, type Note } from "@/lib/models/note";
+import { bookmarkOf } from "@/lib/state/bookmark";
+import { Drawing } from "@/lib/state/drawing";
+import { mosaicImages } from "@/lib/state/inline-images";
+import { Tracker } from "@/lib/state/tracker";
 import { useNotesController } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
 import { highlightSegments } from "@/lib/util/highlight";
 
-import { AudioPlayer } from "./audio-player";
 import { checklistPreview, linkPreviewUrls, noteLinkText, sharedByLabel, sharedTooltip, titleHasMarkdown } from "./card-rules";
+import { CardMosaic } from "./card-mosaic";
 import type { CardTag } from "./card-tags";
-import { LinkPreviewCard } from "./link-preview-card";
+import { DrawingPreview } from "./drawing-preview";
+import { BookmarkCard, LinkPreviewCard } from "./link-preview-card";
 import { LinkSummaryIndicator } from "./link-summary-indicator";
 import { LinkedText } from "./linked-text";
-import { NoteImage } from "./note-image";
 import { NoteMarkdown } from "./note-markdown";
+import { TrackerCard } from "./tracker-card";
 import { TranscribingIndicator, TranscriptFailed } from "./transcribing-indicator";
 
-// What a card shows of its note: title, body preview, checklist rows, images,
-// files and the chips under them (`note_card/content.dart`).
+// What a card shows of its note: title, body preview, checklist rows, a
+// drawing or tracker, pictures, files and the chips under them
+// (`note_card/content.dart`). A note that is only a link shows as the page
+// it saves.
 
 const MAX_MARKDOWN_PREVIEW_HEIGHT = 440;
-const MAX_IMAGE_HEIGHT = 280;
-const VISIBLE_FILES = 2;
-const VISIBLE_BODY_LABELS = 3;
 /** The hover row's reserved slot under the content. */
 export const ACTIONS_SLOT_HEIGHT = 48;
 /** A tick shows on the box for this long before the row files itself away. */
 const CHECK_SETTLE_MS = 160;
+/**
+ * Narrow windows are read at a glance: the card keeps the most useful
+ * metadata (reminder, then one file and two labels) and counts the rest.
+ */
+const WIDE_METADATA_FROM = 840;
+const FILES_SHOWN = { compact: 1, wide: 2 } as const;
+const LABELS_SHOWN = { compact: 2, wide: 3 } as const;
 
 export interface CardContentProps {
   note: Note;
@@ -45,89 +58,123 @@ export interface CardContentProps {
   labels: readonly CardTag[];
 }
 
+/** The link strips under a card. A bookmark leads with its link instead, so it has none. */
+export function cardPreviewUrls(note: Note): string[] {
+  return bookmarkOf(note) !== null ? [] : linkPreviewUrls(noteLinkText(note));
+}
+
 export const NoteCardContent = memo(function NoteCardContent({ note, query, reserveActions, labels }: CardContentProps) {
+  const t = useT();
   const notes = useNotesController();
+  const wide = useMinWidth(WIDE_METADATA_FROM);
   const showLabelsInBody = !reserveActions;
   const checklist = note.kind === "checklist" ? checklistPreview(note.items) : null;
-  const images = note.attachments.filter(isImageAttachment);
+  const images = mosaicImages(note.kind, note.content, note.attachments);
   // Audio clips are the audio note's own player, not a chip.
   const files = note.attachments.filter((a) => !isImageAttachment(a) && !isAudioAttachment(a));
-  const previews = linkPreviewUrls(noteLinkText(note));
+  const bookmark = bookmarkOf(note);
+  const previews = cardPreviewUrls(note);
   const hasPreviews = previews.length > 0;
-  const clip = note.kind === "audio" ? audioClip(note) : null;
   const sharedBy = sharedByLabel(note, notes.currentUserId);
   const empty = isNoteEmpty(note);
+  const filesShown = wide ? FILES_SHOWN.wide : FILES_SHOWN.compact;
+  const labelsShown = wide ? LABELS_SHOWN.wide : LABELS_SHOWN.compact;
 
   const hasTextBlock =
     note.title !== "" ||
     note.kind === "audio" ||
+    note.kind === "tracker" ||
     (note.kind !== "checklist" && note.content !== "") ||
     (checklist !== null && checklist.visible.length > 0) ||
     empty;
   const hasProgress = checklist !== null && checklist.visible.length > 0;
   const hasFooter = hasProgress || note.reminderAt !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
   const tailPad = hasPreviews ? "pb-3" : reserveActions ? "pb-1" : "pb-4";
+  const hasBody = note.content !== "" || (checklist?.rows.length ?? 0) > 0;
+  // The face the card was built with shows at once; only a change fades in.
+  const [face, setFace] = useState({ bookmark: bookmark !== null, changed: false });
+  if (!face.changed && face.bookmark !== (bookmark !== null)) {
+    setFace({ bookmark: bookmark !== null, changed: true });
+  }
+
+  const summarizing = (
+    <AnimatePresence initial={false}>
+      {note.summarizingLinks ? (
+        <motion.div key="summary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast} className="pt-2">
+          <LinkSummaryIndicator compact onCancel={() => void notes.cancelLinkSummaries(note.id)} />
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
 
   return (
     <div className="flex flex-col">
       {hasTextBlock ? (
-        <div className={cn("px-4 pt-4", images.length > 0 || hasFooter ? "pb-0" : tailPad)}>
-          {note.title !== "" ? (
-            // Room for the pin, always: tying it to hover made titles reflow under the cursor.
-            <div className={cn(note.trashed ? "" : "pr-7")}>
-              <CardTitle title={note.title} query={query} />
+        // A note turning into a bookmark, or back, fades its new face in while the card's height follows.
+        <div key={bookmark ? "bookmark" : "note"} className={cn(face.changed && "transition-opacity duration-150 ease-standard starting:opacity-0 motion-reduce:transition-none")}>
+          {bookmark ? (
+            <div className={cn(hasFooter ? "pb-0" : reserveActions ? "pb-1" : "pb-4")}>
+              <BookmarkCard url={bookmark.url} noteTitle={note.title} body={bookmark.body} />
+              {note.summarizingLinks ? <div className="px-4">{summarizing}</div> : null}
             </div>
-          ) : null}
-          {note.title !== "" && (note.content !== "" || (checklist?.rows.length ?? 0) > 0 || note.kind === "audio") ? <div className="h-2" /> : null}
-          {note.kind === "audio" ? (
-            <AudioBody note={note} clipId={clip?.id ?? null} />
-          ) : note.kind === "markdown" && note.content !== "" ? (
-            <div className="pointer-events-none overflow-hidden" style={{ maxHeight: MAX_MARKDOWN_PREVIEW_HEIGHT }}>
-              <NoteMarkdown source={note.content} variant="card" />
+          ) : (
+            <div className={cn("px-4 pt-4", images.length > 0 || hasFooter ? "pb-0" : tailPad)}>
+              {note.title !== "" ? (
+                // Room for the pin, always: tying it to hover made titles reflow under the cursor.
+                <div className={cn(note.trashed ? "" : "pr-7")}>
+                  <CardTitle title={note.title} query={query} />
+                </div>
+              ) : null}
+              {note.title !== "" && hasBody ? <div className="h-2" /> : null}
+              {note.kind === "drawing" ? (
+                note.content !== "" ? (
+                  <DrawingPreview drawing={Drawing.parse(note.content)} />
+                ) : null
+              ) : note.kind === "tracker" ? (
+                <TrackerCard
+                  tracker={Tracker.parse(note.content)}
+                  today={new Date()}
+                  onChange={note.trashed ? null : (tracker) => notes.updateNoteContent(note.id, { content: tracker.encode() })}
+                />
+              ) : note.kind === "audio" ? (
+                <AudioBody note={note} />
+              ) : note.kind === "markdown" && note.content !== "" ? (
+                <div className="pointer-events-none overflow-hidden" style={{ maxHeight: MAX_MARKDOWN_PREVIEW_HEIGHT }}>
+                  <NoteMarkdown source={note.content} variant="card" attachments={note.attachments} />
+                </div>
+              ) : note.kind !== "checklist" && note.content !== "" ? (
+                <p className="line-clamp-[20] text-sm leading-[1.45]">
+                  <LinkedText text={note.content} highlight={query} variant="card" />
+                </p>
+              ) : null}
+              {checklist ? <ChecklistRows note={note} rows={checklist.rows} hidden={checklist.hidden} /> : null}
+              {empty ? <p className="text-sm text-on-surface-variant">{t.emptyNote}</p> : null}
+              {summarizing}
             </div>
-          ) : note.kind !== "checklist" && note.content !== "" ? (
-            <p className="line-clamp-[20] text-sm leading-[1.45]">
-              <LinkedText text={note.content} highlight={query} variant="card" />
-            </p>
-          ) : null}
-          {checklist ? <ChecklistRows note={note} rows={checklist.rows} hidden={checklist.hidden} /> : null}
-          {empty ? <p className="text-sm text-on-surface-variant">Empty note</p> : null}
-          <AnimatePresence initial={false}>
-            {note.summarizingLinks ? (
-              <motion.div key="summary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast} className="pt-2.5">
-                <LinkSummaryIndicator compact onCancel={() => void notes.cancelLinkSummaries(note.id)} />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
+          )}
         </div>
       ) : null}
 
-      {images.length > 0 ? (
-        <div className={cn("relative", hasTextBlock && "pt-3")}>
-          <NoteImage attachment={images[0]!} url={notes.fileUrl(images[0]!)} maxHeight={MAX_IMAGE_HEIGHT} />
-          {images.length > 1 ? (
-            <span className="absolute right-2 bottom-2 rounded-md bg-black/55 px-2 py-0.5 text-xs text-white">+{images.length - 1}</span>
-          ) : null}
-        </div>
-      ) : null}
+      {/* Pictures sit under the text, full bleed; chips under the pictures. */}
+      {images.length > 0 ? <CardMosaic images={images} urlFor={(image) => notes.fileUrl(image)} className={cn(hasTextBlock && "mt-3")} /> : null}
 
       {hasFooter ? (
         <div className={cn("flex flex-wrap items-center gap-1.5 px-4", hasTextBlock || images.length > 0 ? "pt-3" : "pt-4", tailPad)}>
           {hasProgress && checklist ? <ProgressRing done={checklist.checkedCount} total={checklist.visible.length} /> : null}
           {note.reminderAt ? <ReminderChip at={note.reminderAt} repeat={note.reminderRepeat} /> : null}
-          {files.slice(0, VISIBLE_FILES).map((file) => (
+          {files.slice(0, filesShown).map((file) => (
             <span key={file.id} className="inline-flex h-6 max-w-[140px] items-center gap-1 rounded-md bg-on-surface/8 px-2 text-2xs font-medium text-on-surface-variant">
               <Paperclip aria-hidden className="size-[13px] shrink-0" />
-              <span className="truncate">{file.filename || "file"}</span>
+              <span className="truncate">{file.filename || t.fileWord}</span>
             </span>
           ))}
-          {files.length > VISIBLE_FILES ? <LabelChip name={`+${files.length - VISIBLE_FILES} files`} /> : null}
+          {files.length > filesShown ? <LabelChip name={t.plusFiles(files.length - filesShown)} /> : null}
           {showLabelsInBody ? (
             <>
-              {labels.slice(0, VISIBLE_BODY_LABELS).map((tag) => (
+              {labels.slice(0, labelsShown).map((tag) => (
                 <LabelChip key={tag.id} name={tag.name} color={tag.color} icon={tag.icon} />
               ))}
-              {labels.length > VISIBLE_BODY_LABELS ? <LabelChip name={`+${labels.length - VISIBLE_BODY_LABELS}`} /> : null}
+              {labels.length > labelsShown ? <LabelChip name={`+${labels.length - labelsShown}`} /> : null}
             </>
           ) : null}
           {isNoteShared(note) ? (
@@ -155,16 +202,15 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
 
 /** A title: plain with matches tinted, or rendered when it carries markdown. */
 function CardTitle({ title, query }: { title: string; query: string }) {
-  const className = "line-clamp-3 text-base leading-[1.3] font-semibold";
   if (titleHasMarkdown(title)) {
     return (
-      <div className="pointer-events-none max-h-[3.9em] overflow-hidden text-base leading-[1.3] font-semibold [&_*]:!text-base [&_*]:!leading-[1.3] [&_*]:!font-semibold [&_*]:!m-0">
+      <div className="pointer-events-none max-h-[3.9em] overflow-hidden text-base leading-[1.3] font-semibold [&_*]:!m-0 [&_*]:!text-base [&_*]:!leading-[1.3] [&_*]:!font-semibold">
         <NoteMarkdown source={title} variant="card" />
       </div>
     );
   }
   return (
-    <h3 className={className}>
+    <h3 className="line-clamp-3 text-base leading-[1.3] font-semibold">
       {highlightSegments(title, query).map((segment, i) =>
         segment.match ? (
           <mark key={i} className="rounded-xs bg-primary/30 text-inherit">
@@ -178,22 +224,18 @@ function CardTitle({ title, query }: { title: string; query: string }) {
   );
 }
 
-function AudioBody({ note, clipId }: { note: Note; clipId: string | null }) {
-  const transcribing = note.transcriptStatus === "pending";
-  const failed = note.transcriptStatus === "failed";
+/** "This is an audio note" and its transcript; the player lives in the editor the card opens. */
+function AudioBody({ note }: { note: Note }) {
+  const t = useT();
   return (
-    <div className="flex flex-col gap-2.5">
-      {clipId ? (
-        <AudioPlayer noteId={note.id} attachmentId={clipId} variant="card" />
-      ) : (
-        <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-on-surface/6 px-2.5 py-1 text-xs font-medium text-on-surface-variant">
-          <AudioLines aria-hidden className="size-[15px] text-primary" />
-          Audio
-        </span>
-      )}
-      {transcribing ? (
+    <div className="flex flex-col gap-2">
+      <span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-on-surface/6 px-2 py-1 text-xs font-medium text-on-surface-variant">
+        <AudioLines aria-hidden className="size-[15px] text-primary" />
+        {t.kindAudio}
+      </span>
+      {note.transcriptStatus === "pending" ? (
         <TranscribingIndicator compact />
-      ) : failed ? (
+      ) : note.transcriptStatus === "failed" ? (
         <TranscriptFailed compact />
       ) : note.content !== "" ? (
         <p className="line-clamp-[12] text-sm leading-[1.45]">
@@ -206,9 +248,11 @@ function AudioBody({ note, clipId }: { note: Note; clipId: string | null }) {
 
 /**
  * The card's open checklist rows. Only the box is pressable, so checking from
- * the grid never opens the editor; the rest of the row still does.
+ * the grid never opens the editor; the rest of the row still does. A checked
+ * row folds away; the rows below close the gap as it does.
  */
 function ChecklistRows({ note, rows, hidden }: { note: Note; rows: readonly ChecklistItem[]; hidden: number }) {
+  const t = useT();
   const notes = useNotesController();
   const [burst, setBurst] = useState(0);
   const canToggle = !note.trashed;
@@ -225,9 +269,10 @@ function ChecklistRows({ note, rows, hidden }: { note: Note; rows: readonly Chec
     <div className="relative">
       <AnimatePresence initial={false}>
         {rows.map((item) => (
+          // No layout animation: it measures every row on every render. The
+          // leaving row's own height collapsing moves the ones below.
           <motion.div
             key={item.id}
-            layout="position"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
@@ -238,7 +283,7 @@ function ChecklistRows({ note, rows, hidden }: { note: Note; rows: readonly Chec
           </motion.div>
         ))}
       </AnimatePresence>
-      {hidden > 0 ? <p className="pt-0.5 pl-7 text-xs text-on-surface-variant">+ {hidden} more</p> : null}
+      {hidden > 0 ? <p className="pt-0.5 pl-7 text-xs text-on-surface-variant">{t.plusMore(hidden)}</p> : null}
       {burst > 0 ? <AllDoneBurst key={burst} onDone={() => setBurst(0)} /> : null}
     </div>
   );
@@ -248,14 +293,17 @@ function CardChecklistRow({ item, canToggle, onCheck }: { item: ChecklistItem; c
   // The tick lands on the box first; the row files itself away a moment later.
   const [ticked, setTicked] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-    }
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+      }
+    },
+    [],
+  );
   const done = item.done || ticked;
   return (
-    <div className="flex items-start gap-2.5 py-0.5" style={{ paddingLeft: item.depth * 12 }} data-testid={`checklist-card-row-${item.id}`}>
+    <div className="flex items-start gap-2 py-0.5" style={{ paddingLeft: item.depth * 12 }} data-testid={`checklist-card-row-${item.id}`}>
       <button
         type="button"
         role="checkbox"
@@ -273,13 +321,17 @@ function CardChecklistRow({ item, canToggle, onCheck }: { item: ChecklistItem; c
           done ? "border-primary-container bg-primary-container text-on-primary-container" : "border-outline hover:bg-hover active:bg-pressed",
         )}
       >
-        <AnimatePresence initial={false}>
-          {done ? (
-            <motion.svg key="tick" viewBox="0 0 16 16" aria-hidden className="size-3" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={TRANSITION.pop}>
-              <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-            </motion.svg>
-          ) : null}
-        </AnimatePresence>
+        {/* The tick pops in on the box and falls away on the accelerate curve. */}
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden
+          className={cn(
+            "size-3 transition-transform duration-150",
+            done ? "scale-100 ease-pop" : "scale-0 ease-accelerate",
+          )}
+        >
+          <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       <span className={cn("line-clamp-2 min-w-0 flex-1 text-sm leading-[1.35] transition-colors duration-150 ease-standard", done && "text-on-surface-variant line-through")}>
         {item.text}
