@@ -77,37 +77,71 @@ int _wordPrefixDistance(String text, String query, int allowed) {
       continue;
     }
 
-    final int minEnd = start + math.max(1, query.length - allowed);
-    final int maxEnd = math.min(text.length, start + query.length + allowed);
-    for (var end = minEnd; end <= maxEnd; end++) {
-      best = math.min(best, _editDistance(query, text.substring(start, end)));
+    best = math.min(best, _prefixDistance(query, text, start, allowed));
+    if (best == 0) {
+      return 0;
     }
   }
   return best;
 }
 
-/// Optimal string alignment distance: insertions, deletions, substitutions,
-/// and swapping two neighbours each cost one.
-int _editDistance(String a, String b) {
-  final rows = List.generate(
-    a.length + 1,
-    (i) =>
-        List<int>.generate(b.length + 1, (j) => i == 0 ? j : (j == 0 ? i : 0)),
-  );
-  for (var i = 1; i <= a.length; i++) {
-    for (var j = 1; j <= b.length; j++) {
-      final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+/// The fewest edits turning [query] into some prefix of [text] from [start],
+/// or `allowed + 1` when none is within [allowed].
+///
+/// Optimal string alignment (insert, delete, substitute, swap two
+/// neighbours), computed once for every prefix length at the same time and
+/// only within [allowed] of the diagonal, so a long row costs a few cells
+/// per character rather than a table per prefix. Gives up as soon as a
+/// whole row of the table is over budget.
+int _prefixDistance(String query, String text, int start, int allowed) {
+  final over = allowed + 1;
+  final n = query.length;
+  final m = math.min(text.length - start, n + allowed);
+  final minEnd = math.max(1, n - allowed);
+  if (m < minEnd) {
+    return over;
+  }
+
+  // Three rows: the swap reaches two rows back.
+  var twoBack = List<int>.filled(m + 1, over);
+  var previous = List<int>.generate(m + 1, (j) => math.min(j, over));
+  var current = List<int>.filled(m + 1, over);
+  for (var i = 1; i <= n; i++) {
+    current.fillRange(0, m + 1, over);
+    current[0] = math.min(i, over);
+    var rowMin = current[0];
+    final a = query.codeUnitAt(i - 1);
+    final to = math.min(m, i + allowed);
+    for (var j = math.max(1, i - allowed); j <= to; j++) {
+      final b = text.codeUnitAt(start + j - 1);
       var d = math.min(
-        math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1),
-        rows[i - 1][j - 1] + cost,
+        math.min(previous[j] + 1, current[j - 1] + 1),
+        previous[j - 1] + (a == b ? 0 : 1),
       );
       final swapped =
-          i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1];
+          i > 1 &&
+          j > 1 &&
+          a == text.codeUnitAt(start + j - 2) &&
+          query.codeUnitAt(i - 2) == b;
       if (swapped) {
-        d = math.min(d, rows[i - 2][j - 2] + 1);
+        d = math.min(d, twoBack[j - 2] + 1);
       }
-      rows[i][j] = d;
+      current[j] = math.min(d, over);
+      rowMin = math.min(rowMin, current[j]);
     }
+    if (rowMin > allowed) {
+      return over;
+    }
+
+    final spare = twoBack;
+    twoBack = previous;
+    previous = current;
+    current = spare;
   }
-  return rows[a.length][b.length];
+
+  var best = over;
+  for (var j = minEnd; j <= m; j++) {
+    best = math.min(best, previous[j]);
+  }
+  return best;
 }
