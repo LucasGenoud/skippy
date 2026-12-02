@@ -127,6 +127,75 @@ describe("backup", () => {
   });
 });
 
+describe("backup restore of newer content", () => {
+  const general = (id: string, name = "General") => ({ id, workspaceId: "w-default", name, icon: null, color: null, layout: "masonry", sort: "custom", position: 0 });
+
+  async function restoreInto(api: FakeApi, bytes: Uint8Array): Promise<void> {
+    const { store } = testStore(api);
+    await store.load();
+    await store.restoreBackup(await parseBackupArchive(bytes));
+    store.dispose();
+  }
+
+  it("keeps nested checklists, drawings and trackers", async () => {
+    const drawing = '{"v":1,"s":[{"w":8,"p":[10,10,5,5]}]}';
+    const tracker = '{"v":1,"style":"habit","log":{"2026-11-01":1}}';
+    const base = { workspaceId: "w-default", collectionId: "c", createdAt: created, updatedAt: updated };
+    const bytes = await createBackupArchive({
+      workspaces: [makeWorkspace({ id: "w-default", name: "My notes", isDefault: true, collections: [general("c")] })],
+      notes: [
+        makeNote({ ...base, id: "list", title: "list", kind: "checklist", items: [{ id: "task", text: "Pack", done: false, depth: 0 }, { id: "sub", text: "Charger", done: false, depth: 1 }] }),
+        makeNote({ ...base, id: "sketch", title: "sketch", kind: "drawing", content: drawing }),
+        makeNote({ ...base, id: "habit", title: "habit", kind: "tracker", content: tracker }),
+      ],
+      labels: [],
+      stages: [],
+      readAttachment: async () => new Uint8Array(),
+    });
+    const api = new FakeApi();
+    await restoreInto(api, bytes);
+    const restored = (title: string): Note | undefined => [...api.notes.values()].find((n) => n.title === title);
+    expect(restored("list")?.items.map((i) => i.depth)).toEqual([0, 1]);
+    expect(restored("sketch")).toMatchObject({ kind: "drawing", content: drawing });
+    expect(restored("habit")).toMatchObject({ kind: "tracker", content: tracker });
+  });
+
+  it("keeps a label limited to its collection, and points inline pictures at the re-uploaded file", async () => {
+    const bytes = await createBackupArchive({
+      workspaces: [makeWorkspace({ id: "w-default", name: "My notes", isDefault: true, collections: [general("old-general"), { ...general("old-reading", "Reading"), position: 1 }] })],
+      notes: [
+        makeNote({
+          id: "doc-note",
+          workspaceId: "w-default",
+          collectionId: "old-general",
+          kind: "markdown",
+          title: "Doc",
+          content: "see ![doc](attachment:old-doc)",
+          attachments: [{ id: "old-doc", mime: "image/png", filename: "doc.png", size: 3, url: null, ocrText: "" }],
+          createdAt: created,
+          updatedAt: updated,
+        }),
+      ],
+      labels: [
+        { id: "everywhere", workspaceId: "w-default", name: "Urgent", color: null, icon: null, position: 1 },
+        { id: "scoped", workspaceId: "w-default", name: "Fiction", color: null, icon: null, position: 2, collectionId: "old-reading" },
+      ],
+      stages: [],
+      readAttachment: async () => new Uint8Array([4, 5, 6]),
+    });
+    const api = new FakeApi();
+    await restoreInto(api, bytes);
+    const reading = [...api.workspaces.values()].flatMap((w) => w.collections).find((c) => c.name === "Reading");
+    const label = (name: string) => [...api.labels.values()].find((l) => l.name === name);
+    expect(label("Fiction")?.collectionId).toBe(reading?.id);
+    expect(label("Urgent")?.collectionId ?? null).toBeNull();
+    const doc = [...api.notes.values()].find((n) => n.title === "Doc");
+    const file = doc?.attachments[0];
+    expect(file?.id).not.toBe("old-doc");
+    expect(doc?.content).toBe(`see ![doc](attachment:${file?.id})`);
+  });
+});
+
 describe("Keep import", () => {
   const usec2024 = Date.UTC(2024, 0, 1) * 1000;
   const usec2025 = Date.UTC(2025, 0, 1) * 1000;

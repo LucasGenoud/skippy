@@ -151,12 +151,12 @@ describe("formatting", () => {
     expect(editedLabel(new Date(now.getTime() - 5 * 60_000), { use24hTime: true, dateFormat: "dayFirst" }, now)).toBe("5m ago");
   });
 
-  it("resolves note colours from the palette, then the defaults", async () => {
+  it("resolves note colours from the palette, then the defaults, stock ones drawn soft", async () => {
     await settings.load();
     expect(resolveNoteColor(settings.state, "default", "light")).toBeNull();
-    expect(resolveNoteColor(settings.state, "red", "dark")).toBe("#5C2B29");
+    expect(resolveNoteColor(settings.state, "red", "dark")).toBe("#3D2423");
     settings.removePaletteColor("red");
-    expect(resolveNoteColor(settings.state, "red", "light")).toBe("#F28B82");
+    expect(resolveNoteColor(settings.state, "red", "light")).toBe("#F4B9B3");
     expect(resolveNoteColor(settings.state, "nope", "light")).toBeNull();
   });
 });

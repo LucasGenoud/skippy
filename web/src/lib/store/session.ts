@@ -1,6 +1,7 @@
 import type { Api } from "@/lib/api/client";
 import type { KeyValueStore } from "@/lib/state/local-cache";
-import type { AccountOrigin } from "@/lib/state/starter-notes";
+import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
+import { AvatarCache } from "./avatar-cache";
 import { LinkPreviewCache } from "./link-preview-cache";
 import { NotesStore } from "./notes-store";
 import { semanticSearchAvailable, SettingsStore } from "./settings-store";
@@ -16,6 +17,8 @@ export interface SessionOptions {
   readonly userId: string;
   readonly cache: KeyValueStore;
   readonly accountOrigin: AccountOrigin;
+  /** A just-created account's choice of the demo workspace. */
+  readonly starterContent?: StarterContent;
   readonly restoredSession: boolean;
   /** Shown when semantic search turns out to be disabled. */
   readonly notify?: (message: string) => void;
@@ -30,6 +33,8 @@ export class Session {
   readonly notes: NotesStore;
   /** Link previews can include metadata from private URLs: one cache per session. */
   readonly linkPreviews: LinkPreviewCache;
+  /** Profile pictures, by user and version. */
+  readonly avatars: AvatarCache;
   private started = false;
 
   constructor(options: SessionOptions) {
@@ -38,6 +43,7 @@ export class Session {
     this.ui = new UiController();
     this.settings = new SettingsStore(options.api);
     this.linkPreviews = new LinkPreviewCache(options.api);
+    this.avatars = new AvatarCache(options.api);
     this.notes = new NotesStore({
       api: options.api,
       ui: this.ui,
@@ -46,6 +52,7 @@ export class Session {
       cacheNamespace: options.api.baseUrl,
       migrateLegacyCache: options.restoredSession,
       accountOrigin: options.accountOrigin,
+      starterContent: options.starterContent,
       // Settings changes on other devices arrive on the same socket.
       onRemoteChange: () => void this.settings.load(),
       offlineGraceMs: options.offlineGraceMs,
@@ -85,5 +92,6 @@ export class Session {
     this.notes.dispose();
     this.settings.dispose();
     this.ui.dispose();
+    this.avatars.dispose();
   }
 }

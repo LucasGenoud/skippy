@@ -4,9 +4,11 @@ import { lazy, Suspense, useEffect, useRef, type FocusEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { closeTo, useRoute, type Route } from "@/lib/router";
 import { SessionProvider, useActiveLayout, useSettings, useUi } from "@/lib/store/hooks";
+import { isWorkspaceWide } from "@/lib/store/ui-store";
 import type { Session } from "@/lib/store/session";
 import { viewSwapVariants } from "@/lib/theme/motion";
 import { FrozenOnExit } from "./frozen-on-exit";
+import { LanguageSync } from "./language-sync";
 import { AppShell, ShortcutHelpHost } from "@/features/shell";
 import { NotesView } from "@/features/notes";
 import { BoardView } from "@/features/board";
@@ -42,42 +44,51 @@ function usePreloadPages(): void {
   }, []);
 }
 
-type ViewKind = "reminders" | "board" | "grid";
+type ViewKind = "reminders" | "board" | "journal" | "grid";
 
-/** The view the navigation state asks for: reminders, a board, or the grid. */
+/**
+ * The view the navigation state asks for. A collection view (the notes, a
+ * label, a smart view) takes the active collection's layout: a board, a
+ * journal (`calendar`, drawn by `NotesView`), or the grid.
+ */
 function useViewKind(): ViewKind {
   const destination = useUi((s) => s.destination);
   const layout = useActiveLayout();
   if (destination === "reminders") {
     return "reminders";
   }
-  if (destination === "notes" && layout === "board") {
+  if (isWorkspaceWide(destination)) {
+    return "grid";
+  }
+  if (layout === "board") {
     return "board";
   }
-  return "grid";
+  return layout === "calendar" ? "journal" : "grid";
 }
 
 /**
- * The active view. Switching between the grid, a board and the agenda slides
- * the new one up into place as the old one sinks away (the grid's own view
- * changes do the same inside it); the first view of the session just appears.
+ * The active view. Switching between the grid, a board, a journal and the
+ * agenda slides the new one up into place as the old one sinks away (the
+ * grid's own view changes do the same inside it); the first view of the
+ * session just appears.
  */
 function ActiveView() {
   const kind = useViewKind();
   const swap = viewSwapVariants(useReducedMotion());
   const body = kind === "reminders" ? <RemindersView /> : kind === "board" ? <BoardView /> : <NotesView />;
+  const fills = kind === "reminders" || kind === "board";
   return (
-    <div className={kind === "grid" ? "relative" : "relative h-full"}>
+    <div className={fills ? "relative h-full" : "relative"}>
       <AnimatePresence initial={false} mode="popLayout">
         <motion.div
           key={kind}
-          className={kind === "grid" ? undefined : "h-full"}
+          className={fills ? "h-full" : undefined}
           variants={swap}
           initial="enter"
           animate="shown"
           exit="leave"
         >
-          <FrozenOnExit className={kind === "grid" ? undefined : "h-full"}>{body}</FrozenOnExit>
+          <FrozenOnExit className={fills ? "h-full" : undefined}>{body}</FrozenOnExit>
         </motion.div>
       </AnimatePresence>
     </div>
@@ -187,6 +198,7 @@ export function SignedInApp({ session }: { session: Session }) {
   return (
     <SessionProvider session={session}>
       <SignedInTheme />
+      <LanguageSync />
       <SessionLifecycle session={session} />
       <RouteOutlet route={route} />
       {/* Once for every route: Settings > About opens it too. */}

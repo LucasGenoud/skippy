@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { L10n } from "@/lib/i18n";
 import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 
 // A tiny client router over `window.history`. The static export serves one
@@ -9,14 +10,50 @@ import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 // whatever precedes the first recognised segment, and it is kept on navigate.
 
 /** The settings pages, as `SettingsPage` in `widgets/settings/settings_pages.dart`. */
+// Titles are getters so they follow the shown language.
 export const SETTINGS_PAGES = [
-  { id: "account", title: "Account" },
-  { id: "appearance", title: "Appearance" },
-  { id: "reminders", title: "Reminders" },
-  { id: "ai", title: "AI & search" },
-  { id: "sharing", title: "Sharing & access" },
-  { id: "data", title: "Backup & import" },
-  { id: "about", title: "About" },
+  {
+    id: "account",
+    get title(): string {
+      return L10n.current.settingsAccount;
+    },
+  },
+  {
+    id: "appearance",
+    get title(): string {
+      return L10n.current.settingsAppearance;
+    },
+  },
+  {
+    id: "reminders",
+    get title(): string {
+      return L10n.current.settingsReminders;
+    },
+  },
+  {
+    id: "ai",
+    get title(): string {
+      return L10n.current.settingsAi;
+    },
+  },
+  {
+    id: "sharing",
+    get title(): string {
+      return L10n.current.settingsSharing;
+    },
+  },
+  {
+    id: "data",
+    get title(): string {
+      return L10n.current.settingsData;
+    },
+  },
+  {
+    id: "about",
+    get title(): string {
+      return L10n.current.settingsAbout;
+    },
+  },
 ] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 

@@ -129,6 +129,8 @@ export class FakeApi implements Api {
   fetchHistoryGate: Gate | null = null;
   patchGate: Gate | null = null;
   rewriteGate: Gate | null = null;
+  /** The task the most recent [rewriteNote] was asked to follow. */
+  lastRewriteTask: NoteRewriteTask | null = null;
 
   account: AuthUser = { id: "u-me", name: "Me Example", email: "me@example.test", hasPassword: true, avatar: null };
 
@@ -555,6 +557,7 @@ export class FakeApi implements Api {
 
   async rewriteNote(id: string, task: NoteRewriteTask): Promise<Note> {
     await FakeApi.pass(this.rewriteGate);
+    this.lastRewriteTask = task;
     return this.run(`rewriteNote:${id}:${task.id}`, () => {
       const note = this.notes.get(id);
       if (!note) {

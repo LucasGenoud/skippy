@@ -1,5 +1,5 @@
 import { generalCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
-import { hasReminder, type Label, type Note, type Stage } from "@/lib/models/note";
+import { hasReminder, labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
 import { filterNotes, scopeContains, scopeContainsWorkspace, selectNotes, sortModeFrom, type NoteSections, type SortMode, type ViewSelection, type WorkspaceScope } from "@/lib/state/note-collection";
 import { scheduledReminders, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
@@ -50,6 +50,12 @@ export function scopeOf(notes: NotesState, workspaceId: string | null, collectio
 export function labelsOf(notes: NotesState, workspaceId: string | null): Label[] {
   const scope = scopeOf(notes, workspaceId);
   return notes.labels.filter((l) => scopeContainsWorkspace(scope, l.workspaceId));
+}
+
+/** Labels offered in the open collection: the workspace's own plus those limited to it. */
+export function collectionLabelsOf(notes: NotesState, ui: UiState): Label[] {
+  const collectionId = activeCollectionOf(notes, ui)?.id;
+  return labelsOf(notes, ui.activeWorkspaceId).filter((l) => labelFits(l, collectionId));
 }
 
 /** Columns of [collection], left to right. */
@@ -176,7 +182,7 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
     stages: stagesOfCollection(notes, ui.activeWorkspaceId, collection?.id ?? null),
     scope: scopeOf(notes, ui.activeWorkspaceId, collection?.id ?? null),
     query: effectiveQueryOf(notes, ui),
-    labels: labelsOf(notes, ui.activeWorkspaceId),
+    labels: collectionLabelsOf(notes, ui),
     sortMode: activeSortOf(notes, ui),
     showAllUnassigned,
     rankedIds: ranked === null ? null : new Set(ranked),
@@ -187,7 +193,7 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
 export function remindersOf(notes: NotesState, ui: UiState): ReminderOccurrence[] {
   const scope = scopeOf(notes, ui.activeWorkspaceId);
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
-  const context = searchContext(labelsOf(notes, ui.activeWorkspaceId));
+  const context = searchContext(collectionLabelsOf(notes, ui));
   const visible = displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
   return scheduledReminders(visible);
 }

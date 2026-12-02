@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeNote, type ChatEvent } from "@/lib/models";
+import { DEFAULT_REWRITE_TASKS, freeTextRewriteTask, makeNote, type ChatEvent } from "@/lib/models";
 import { AbortedError, ApiError, NetworkError, errorMessage } from "./errors";
 import { HttpApi } from "./http-api";
 import { liveSyncBackoff } from "./sockets";
@@ -44,6 +44,15 @@ describe("ApiError wording", () => {
 });
 
 describe("requests", () => {
+  it("sends a saved rewrite task by id and a free-text one as its instruction", async () => {
+    const { api, calls } = apiWith(() => respond(200, { id: "n1" }));
+    await api.rewriteNote("n1", DEFAULT_REWRITE_TASKS[0]!);
+    await api.rewriteNote("n1", freeTextRewriteTask("Translate to Spanish"));
+    expect(calls[0]?.url).toBe("http://server.test/api/notes/n1/rewrite");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ task_id: "concise" });
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ instruction: "Translate to Spanish" });
+  });
+
   it("sends the bearer token and decodes JSON", async () => {
     const { api, calls } = apiWith(() => respond(200, [{ id: "n1", title: "Hi", updated_at: "2026-01-01T00:00:00.123456Z" }]));
     api.token = "tok";

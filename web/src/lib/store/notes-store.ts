@@ -5,6 +5,7 @@ import {
   hasReminder,
   isNoteOwnedBy,
   itemsToJson,
+  labelFits,
   makeNote,
   noteCanAutoDiscard,
   noteServerStamp,
@@ -195,6 +196,11 @@ function reconcileList<T extends { id: string }>(previous: readonly T[], next: r
     return kept;
   });
   return same ? previous : merged;
+}
+
+/** The collection [note] is filed in; a note from before collections counts as filed in General. */
+function collectionOf(note: Note): string {
+  return note.collectionId ?? generalCollectionId(note.workspaceId);
 }
 
 /** [note]'s item reminders, keeping only those whose item survives [items] unchecked. */
@@ -545,7 +551,23 @@ export class NotesStore {
     return { ...this.workspaceScope, collectionId: this.activeCollection?.id ?? null };
   }
 
-  /** Labels of [workspaceId] (the open one by default), sidebar order. */
+  /**
+   * Labels offered in the open collection: the workspace's own plus those
+   * limited to that collection. Switching workspaces or collections switches
+   * the sidebar.
+   */
+  get labels(): Label[] {
+    const collectionId = this.activeCollection?.id;
+    return this.labelsInWorkspace().filter((l) => labelFits(l, collectionId));
+  }
+
+  /** Labels [note] may carry where it is filed. */
+  labelsForNote(note: Note): Label[] {
+    const collectionId = collectionOf(note);
+    return this.labelsInWorkspace(note.workspaceId).filter((l) => labelFits(l, collectionId));
+  }
+
+  /** Labels of [workspaceId] (the open one by default), sidebar order, whatever their collection. */
   labelsInWorkspace(workspaceId: string | null = this.activeWorkspaceId): Label[] {
     const scope = this.scopeFor(workspaceId);
     return this.data.labels.filter((l) => scopeContainsWorkspace(scope, l.workspaceId));
@@ -741,6 +763,8 @@ export class NotesStore {
       return;
     }
     this.ui.store.setState({ collectionChoices: { ...this.ui.state.collectionChoices, [workspaceId]: id } });
+    // A label limited to the collection just left is no longer on offer.
+    this.reconcileDestination();
   }
 
   /** Remember [destination] as the open workspace's last view. */
@@ -775,7 +799,7 @@ export class NotesStore {
       return;
     }
     const available =
-      "label" in destination ? this.labelsInWorkspace().some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
+      "label" in destination ? this.labels.some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
     if (!available) {
       this.ui.showDestination("notes");
       this.rememberWorkspaceView("notes");
@@ -1762,8 +1786,13 @@ export class NotesStore {
   // ---------------------------------------------------------------------------
   // Labels (workspace taxonomy)
 
-  createLabel(name: string, style: { color?: string | null; icon?: string | null } = {}): Label {
+  /**
+   * Adds a label to the open workspace, offered in [style.collectionId] only
+   * or, when that is null or absent, in every collection.
+   */
+  createLabel(name: string, style: { color?: string | null; icon?: string | null; collectionId?: string | null } = {}): Label {
     const workspaceId = this.activeWorkspaceId ?? "";
+    const collectionId = style.collectionId ?? null;
     const label: Label = {
       id: newId(),
       workspaceId,
@@ -1771,13 +1800,65 @@ export class NotesStore {
       color: style.color ?? null,
       icon: style.icon ?? null,
       position: this.nextPosition(this.data.labels, workspaceId),
+      collectionId,
     };
     this.data = { ...this.data, labels: [...this.data.labels, label].sort(byLabelPosition) };
     this.notify();
-    this.enqueue(
-      pendingOp("labelCreate", label.id, { name: label.name, workspaceId, color: label.color, icon: label.icon, position: label.position }),
-    );
+    const data: JsonObject = { name: label.name, workspaceId, color: label.color, icon: label.icon, position: label.position };
+    if (collectionId !== null) {
+      data.collectionId = collectionId;
+    }
+    this.enqueue(pendingOp("labelCreate", label.id, data));
     return label;
+  }
+
+  /**
+   * Where a label created from [collectionId] (the open collection when
+   * absent) starts out offered. With one collection there is nothing to limit
+   * it to, and limiting it anyway would hide it from the next collection.
+   */
+  newLabelScope(collectionId?: string | null): string | null {
+    return this.collections.length > 1 ? (collectionId ?? this.activeCollection?.id ?? null) : null;
+  }
+
+  /**
+   * Offers label [id] in [collectionId] only, or in every collection when
+   * null. Narrowing it takes it off the notes filed elsewhere, as the server
+   * does in the same write.
+   */
+  setLabelCollection(id: string, collectionId: string | null): void {
+    const old = this.labelById(id);
+    if (!old) {
+      return;
+    }
+    const label: Label = { ...old, collectionId };
+    const notes: Record<string, Note> = { ...this.data.notes };
+    for (const [noteId, note] of Object.entries(notes)) {
+      if (note.labelIds.includes(id) && !labelFits(label, collectionOf(note))) {
+        notes[noteId] = { ...note, labelIds: note.labelIds.filter((l) => l !== id) };
+      }
+    }
+    this.data = { ...this.data, notes, labels: this.data.labels.map((l) => (l.id === id ? label : l)) };
+    this.reconcileDestination();
+    this.notify();
+    this.enqueue(pendingOp("labelUpdate", id, { name: old.name, color: old.color, icon: old.icon, collectionId }));
+  }
+
+  /** How many notes would lose label [id] if it were limited to [collectionId]. */
+  notesLosingLabel(id: string, collectionId: string): number {
+    const label = this.labelById(id);
+    if (!label) {
+      return 0;
+    }
+    return this.notesInWorkspace(label.workspaceId).filter((n) => n.labelIds.includes(id) && collectionOf(n) !== collectionId).length;
+  }
+
+  /** [note]'s labels that still apply once it is filed in [collectionId] of [workspaceId]. */
+  private labelsKeptIn(note: Note, workspaceId: string, collectionId: string): string[] {
+    return note.labelIds.filter((id) => {
+      const label = this.labelById(id);
+      return label !== null && label.workspaceId === workspaceId && labelFits(label, collectionId);
+    });
   }
 
   private nextPosition(items: readonly { workspaceId: string; position: number }[], workspaceId: string): number {
@@ -1806,6 +1887,7 @@ export class NotesStore {
       color: changes.color ?? null,
       icon: changes.icon ?? null,
       position: changes.position ?? existing.position,
+      collectionId: existing.collectionId ?? null,
     };
     this.data = { ...this.data, labels: this.data.labels.map((l) => (l.id === id ? updated : l)).sort(byLabelPosition) };
     this.notify();
@@ -1975,13 +2057,21 @@ export class NotesStore {
       return;
     }
     this.replaceWorkspace(workspaceId, (w) => ({ ...w, collections: w.collections.filter((c) => c.id !== id) }));
+    // Labels limited to the collection go with it, as on the server.
+    const gone = new Set(this.data.labels.filter((l) => l.collectionId === id).map((l) => l.id));
     const notes: Record<string, Note> = { ...this.data.notes };
     for (const [noteId, note] of Object.entries(notes)) {
       if (note.collectionId === id) {
-        notes[noteId] = { ...note, trashed: true, stageId: null };
+        notes[noteId] = { ...note, trashed: true, stageId: null, labelIds: note.labelIds.filter((l) => !gone.has(l)) };
       }
     }
-    this.data = { ...this.data, notes, stages: this.data.stages.filter((s) => s.collectionId !== id) };
+    this.data = {
+      ...this.data,
+      notes,
+      labels: this.data.labels.filter((l) => !gone.has(l.id)),
+      stages: this.data.stages.filter((s) => s.collectionId !== id),
+    };
+    this.reconcileDestination();
     this.enqueue(pendingOp("collectionDelete", id, { workspaceId }));
     this.notify();
   }
@@ -1990,13 +2080,18 @@ export class NotesStore {
     return this.workspaceById(workspaceId)?.collections.some((c) => c.id === collectionId) ?? false;
   }
 
-  /** File a note in another collection of its workspace; keeps labels, clears the stage. */
+  /**
+   * File a note in another collection of its workspace: keeps workspace-wide
+   * labels, drops those limited to the collection it left (as the server
+   * does), clears the stage.
+   */
   moveToCollection(noteId: string, collectionId: string): void {
     const note = this.noteById(noteId);
     if (!note || !this.hasCollection(note.workspaceId, collectionId)) {
       return;
     }
-    this.patchNote(noteId, { ...note, collectionId, stageId: null }, { collection_id: collectionId, stage_id: null });
+    const labelIds = this.labelsKeptIn(note, note.workspaceId, collectionId);
+    this.patchNote(noteId, { ...note, collectionId, stageId: null, labelIds }, { collection_id: collectionId, stage_id: null });
   }
 
   /** File into [collectionId] as a live note, out of archive or trash in the same patch. */
@@ -2011,7 +2106,7 @@ export class NotesStore {
     }
     this.patchNote(
       noteId,
-      { ...note, collectionId, stageId: null, archived: false, trashed: false },
+      { ...note, collectionId, stageId: null, labelIds: this.labelsKeptIn(note, note.workspaceId, collectionId), archived: false, trashed: false },
       { collection_id: collectionId, stage_id: null, archived: false, trashed: false },
     );
   }
@@ -2203,7 +2298,7 @@ export class NotesStore {
     if (collectionId === undefined) {
       return;
     }
-    const kept = note.labelIds.filter((id) => this.labelById(id)?.workspaceId === workspaceId);
+    const kept = this.labelsKeptIn(note, workspaceId, collectionId);
     this.patchNote(
       noteId,
       { ...note, workspaceId, collectionId, labelIds: kept, stageId: null },
@@ -2219,10 +2314,13 @@ export class NotesStore {
     await this.materializeForAttachment(noteId);
     await this.drainQueue();
     const attachment = await this.api.uploadAttachment(noteId, body, mime, filename);
+    // A refetch nudged by this very upload can land first and already hold
+    // the file; appending it again would show the picture twice.
     const note = this.noteById(noteId);
-    if (note) {
-      this.replace({ ...note, attachments: [...note.attachments, attachment] });
+    if (!note || note.attachments.some((a) => a.id === attachment.id)) {
+      return attachment;
     }
+    this.replace({ ...note, attachments: [...note.attachments, attachment] });
     return attachment;
   }
 
@@ -2282,6 +2380,11 @@ export class NotesStore {
   /** Ready-to-load (signed) URL for an attachment. */
   fileUrl(attachment: Attachment): string {
     return this.api.attachmentUrl(attachment);
+  }
+
+  /** An attachment's bytes, for a backup to carry. */
+  attachmentBytes(attachment: Attachment): Promise<Uint8Array> {
+    return this.api.attachmentBytes(attachment);
   }
 
   /**

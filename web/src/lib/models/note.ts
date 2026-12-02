@@ -96,6 +96,18 @@ export function parseRewriteTask(json: unknown): NoteRewriteTask | null {
   return { id, name, prompt };
 }
 
+/** The empty id no parsed task has, so a free-text task meets no saved one. */
+const FREE_TEXT_TASK_ID = "";
+
+/** An instruction written for one rewrite rather than saved in settings. */
+export function freeTextRewriteTask(instruction: string): NoteRewriteTask {
+  return { id: FREE_TEXT_TASK_ID, name: instruction, prompt: instruction };
+}
+
+export function isFreeTextTask(task: NoteRewriteTask): boolean {
+  return task.id === FREE_TEXT_TASK_ID;
+}
+
 export const DEFAULT_REWRITE_TASKS: readonly NoteRewriteTask[] = [
   {
     id: "concise",
@@ -116,6 +128,9 @@ export const DEFAULT_REWRITE_TASKS: readonly NoteRewriteTask[] = [
  * language, one the user renamed as they wrote it.
  */
 export function rewriteTaskLabel(task: NoteRewriteTask): string {
+  if (isFreeTextTask(task)) {
+    return L10n.current.rewriteCustomDone;
+  }
   const stock = DEFAULT_REWRITE_TASKS.some((t) => t.id === task.id && t.name === task.name);
   return stock ? L10n.current.rewriteTaskName(task.id) : task.name;
 }

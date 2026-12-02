@@ -1,6 +1,7 @@
 import {
   aiSwitchesToJson,
   collectionToJson,
+  isFreeTextTask,
   itemRemindersToJson,
   itemsToJson,
   parseApiToken,
@@ -456,7 +457,7 @@ export class HttpApi implements Api {
   }
 
   async rewriteNote(id: string, task: NoteRewriteTask, signal?: AbortSignal): Promise<Note> {
-    return parseNote(await this.request("POST", `/notes/${id}/rewrite`, { body: { task_id: task.id }, deadline: "ai", signal }));
+    return parseNote(await this.request("POST", `/notes/${id}/rewrite`, { body: isFreeTextTask(task) ? { instruction: task.prompt } : { task_id: task.id }, deadline: "ai", signal }));
   }
 
   async deleteNote(id: string): Promise<void> {

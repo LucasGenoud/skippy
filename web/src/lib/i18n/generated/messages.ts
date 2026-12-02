@@ -1372,6 +1372,16 @@ export interface Messages {
   readonly turnInto: string;
   /** Rewrite with AI */
   readonly rewriteWithAi: string;
+  /** Custom… */
+  readonly rewriteCustom: string;
+  /** Custom edit */
+  readonly rewriteCustomDone: string;
+  /** What should the AI do? */
+  readonly rewriteInstruction: string;
+  /** For example: make it friendlier, or translate it into English */
+  readonly rewriteInstructionHint: string;
+  /** Rewrite */
+  readonly rewriteAction: string;
   /** Card width */
   readonly cardWidth: string;
   /** Today */

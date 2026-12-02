@@ -10,6 +10,8 @@ import {
   type NoteRewriteTask,
   type UrlSummaryLength,
 } from "@/lib/models";
+import { appLanguageFromWire, calendarNames, L10n, type AppLanguage } from "@/lib/i18n";
+import { NOTE_KINDS, type NoteKind } from "@/lib/models/note";
 import { hexToRgb, rgbToHex } from "@/lib/theme/color";
 import { asArray, asObject, type JsonObject } from "@/lib/util/json";
 
@@ -21,7 +23,13 @@ import { asArray, asObject, type JsonObject } from "@/lib/util/json";
 export type ThemeMode = "system" | "light" | "dark";
 
 export const APP_FONTS = [
-  { id: "system", label: "System default", family: null },
+  {
+    id: "system",
+    get label(): string {
+      return L10n.current.fontSystemDefault;
+    },
+    family: null,
+  },
   { id: "inter", label: "Inter", family: "Inter" },
   { id: "nunito", label: "Nunito", family: "Nunito" },
   { id: "lora", label: "Lora", family: "Lora" },
@@ -29,29 +37,121 @@ export const APP_FONTS = [
 ] as const;
 export type AppFont = (typeof APP_FONTS)[number]["id"];
 
+/** July's short name in the shown language, for the date format examples. */
+const julyShort = (): string => calendarNames().monthsShort[6] ?? "Jul";
+
+// Labels and examples are getters so they follow the shown language.
 export const DATE_FORMATS = [
-  { id: "monthFirst", label: "Month day year", example: "Jul 15, 2026" },
-  { id: "dayFirst", label: "Day month year", example: "15 Jul 2026" },
-  { id: "numericUS", label: "Month/day/year", example: "07/15/2026" },
-  { id: "numericEU", label: "Day.month.year", example: "15.07.2026" },
-  { id: "iso", label: "Year-month-day", example: "2026-07-15" },
+  {
+    id: "monthFirst",
+    get label(): string {
+      return L10n.current.dateFormatMonthFirst;
+    },
+    get example(): string {
+      return `${julyShort()} 15, 2026`;
+    },
+  },
+  {
+    id: "dayFirst",
+    get label(): string {
+      return L10n.current.dateFormatDayFirst;
+    },
+    get example(): string {
+      return `15 ${julyShort()} 2026`;
+    },
+  },
+  {
+    id: "numericUS",
+    get label(): string {
+      return L10n.current.dateFormatNumericUs;
+    },
+    example: "07/15/2026",
+  },
+  {
+    id: "numericEU",
+    get label(): string {
+      return L10n.current.dateFormatNumericEu;
+    },
+    example: "15.07.2026",
+  },
+  {
+    id: "iso",
+    get label(): string {
+      return L10n.current.dateFormatIso;
+    },
+    example: "2026-07-15",
+  },
 ] as const;
 export type AppDateFormat = (typeof DATE_FORMATS)[number]["id"];
 
 /** How tightly the grid packs cards: the ideal card width and a column cap. */
 export const GRID_DENSITIES = [
-  { id: "compact", label: "Compact", blurb: "More, smaller cards", targetWidth: 200, maxColumns: 8 },
-  { id: "comfortable", label: "Comfortable", blurb: "The default balance", targetWidth: 250, maxColumns: 6 },
-  { id: "spacious", label: "Spacious", blurb: "Fewer, larger cards", targetWidth: 320, maxColumns: 5 },
+  {
+    id: "compact",
+    get label(): string {
+      return L10n.current.gridCompact;
+    },
+    get blurb(): string {
+      return L10n.current.gridCompactHint;
+    },
+    targetWidth: 200,
+    maxColumns: 8,
+  },
+  {
+    id: "comfortable",
+    get label(): string {
+      return L10n.current.gridComfortable;
+    },
+    get blurb(): string {
+      return L10n.current.gridComfortableHint;
+    },
+    targetWidth: 250,
+    maxColumns: 6,
+  },
+  {
+    id: "spacious",
+    get label(): string {
+      return L10n.current.gridSpacious;
+    },
+    get blurb(): string {
+      return L10n.current.gridSpaciousHint;
+    },
+    targetWidth: 320,
+    maxColumns: 5,
+  },
 ] as const;
 export type GridDensity = (typeof GRID_DENSITIES)[number]["id"];
 
 /** How wide the centred grid may grow. */
 export const GRID_WIDTHS = [
-  { id: "narrow", label: "Narrow", maxWidth: 1100 },
-  { id: "medium", label: "Medium", maxWidth: 1400 },
-  { id: "wide", label: "Wide", maxWidth: 1800 },
-  { id: "full", label: "Full", maxWidth: Number.POSITIVE_INFINITY },
+  {
+    id: "narrow",
+    get label(): string {
+      return L10n.current.gridNarrow;
+    },
+    maxWidth: 1100,
+  },
+  {
+    id: "medium",
+    get label(): string {
+      return L10n.current.gridMedium;
+    },
+    maxWidth: 1400,
+  },
+  {
+    id: "wide",
+    get label(): string {
+      return L10n.current.gridWide;
+    },
+    maxWidth: 1800,
+  },
+  {
+    id: "full",
+    get label(): string {
+      return L10n.current.gridFull;
+    },
+    maxWidth: Number.POSITIVE_INFINITY,
+  },
 ] as const;
 export type GridWidth = (typeof GRID_WIDTHS)[number]["id"];
 
@@ -75,6 +175,44 @@ export const DEFAULT_PALETTE: readonly PaletteEntry[] = [
   { key: "blue", name: "Blue", light: "#AECBFA", dark: "#2D555E" },
   { key: "gray", name: "Gray", light: "#E8EAED", dark: "#3C3F43" },
 ];
+
+/**
+ * How the stock palette is drawn: mid-depth tints in light, muted ones in
+ * dark, instead of the saturated Keep colours it is stored as.
+ */
+const SOFT_FILLS: Readonly<Record<string, { light: string; dark: string }>> = {
+  red: { light: "#F4B9B3", dark: "#3D2423" },
+  orange: { light: "#F7C994", dark: "#3D2C1C" },
+  yellow: { light: "#F2DA7E", dark: "#39321A" },
+  green: { light: "#BBDFAA", dark: "#213322" },
+  teal: { light: "#A5DACF", dark: "#1A3331" },
+  blue: { light: "#B0CBF0", dark: "#1D2B3D" },
+  gray: { light: "#D6D4D0", dark: "#2A2927" },
+};
+
+/**
+ * The name to show: a stock colour still under its stock name in the shown
+ * language, one the user renamed as they wrote it.
+ */
+export function paletteLabel(entry: PaletteEntry): string {
+  const stock = DEFAULT_PALETTE.some((e) => e.key === entry.key && e.name === entry.name);
+  return stock ? L10n.current.colorName(entry.key) : entry.name;
+}
+
+/**
+ * The colour to draw [entry] as in [scheme]. A stock colour still at its
+ * stored value is drawn softer; a colour the user picked is drawn as picked.
+ * The stored palette is never rewritten.
+ */
+export function paletteFill(entry: PaletteEntry, scheme: "light" | "dark"): string {
+  const stored = entry[scheme];
+  const soft = SOFT_FILLS[entry.key];
+  if (!soft) {
+    return stored;
+  }
+  const stock = DEFAULT_PALETTE.find((e) => e.key === entry.key);
+  return stock && stock[scheme].toUpperCase() === stored.toUpperCase() ? soft[scheme] : stored;
+}
 
 /** The default accent (`kDefaultAccent` in theme.dart). */
 export const DEFAULT_ACCENT = "#FBBC04";
@@ -116,6 +254,20 @@ export interface SettingsState {
   /** Personal board exits, by collection id. */
   readonly boardExitColumns: Readonly<Record<string, readonly BoardExit[]>>;
   readonly palette: readonly PaletteEntry[];
+  /** The interface language, the browser's by default. */
+  readonly language: AppLanguage;
+  /** The kind a new note starts as (composer, `n` shortcut). Never audio. */
+  readonly defaultNoteKind: NoteKind;
+  /**
+   * Kinds left out of the new-note buttons and shortcuts. Stored as the
+   * hidden ones, so a kind added later shows up until someone hides it. Text
+   * is never hidden. Replaced, never changed in place.
+   */
+  readonly hiddenNoteKinds: readonly NoteKind[];
+  /** Whether a new recording is transcribed without asking (`transcribe_audio`). */
+  readonly transcribeAudio: boolean;
+  /** The chat screen's own switch: answer only, never change notes. Personal. */
+  readonly chatReadOnly: boolean;
 
   // Server capabilities (from /api/capabilities, not persisted).
   readonly semanticSearchCapable: boolean;
@@ -165,6 +317,11 @@ export const DEFAULT_SETTINGS: SettingsState = {
   gridWidth: "medium",
   boardExitColumns: {},
   palette: DEFAULT_PALETTE,
+  language: "system",
+  defaultNoteKind: "text",
+  hiddenNoteKinds: [],
+  transcribeAudio: true,
+  chatReadOnly: false,
   semanticSearchCapable: false,
   audioTranscriptionCapable: false,
   imageOcrCapable: false,
@@ -201,16 +358,23 @@ export const configuredNotifyChannels = (s: SettingsState): string[] =>
 export const boardExitsFor = (s: SettingsState, collectionId: string | null | undefined): readonly BoardExit[] =>
   collectionId ? (s.boardExitColumns[collectionId] ?? []) : [];
 
-/** Resolved fill for a note colour key in [scheme]; null means the plain surface. */
+/** A new recording is transcribed: the server can, and the person has not turned it off. */
+export const transcribesAudio = (s: SettingsState): boolean => s.audioTranscriptionCapable && s.transcribeAudio;
+/** Whether the new-note buttons and shortcuts offer [kind]. */
+export const offersKind = (s: SettingsState, kind: NoteKind): boolean => !s.hiddenNoteKinds.includes(kind);
+
+/** Sunday (0) where the month is written first, else Monday (1), as `Date.getDay()` counts. */
+export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 =>
+  s.dateFormat === "monthFirst" || s.dateFormat === "numericUS" ? 0 : 1;
+
+/** Resolved fill for a note colour key in [scheme], soft stock fills applied; null means the plain surface. */
 export function resolveNoteColor(s: SettingsState, key: string, scheme: "light" | "dark"): string | null {
   if (key === "default") {
     return null;
   }
   const entry = s.palette.find((e) => e.key === key) ?? DEFAULT_PALETTE.find((e) => e.key === key);
-  return entry ? entry[scheme] : null;
+  return entry ? paletteFill(entry, scheme) : null;
 }
-
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pad2 = (v: number): string => String(v).padStart(2, "0");
 
 /** "18:30" or "6:30 PM". */
@@ -226,7 +390,7 @@ export function formatClock(t: Date, use24hTime: boolean): string {
 export function formatDate(d: Date, format: AppDateFormat, withYear = true): string {
   const dd = pad2(d.getDate());
   const mm = pad2(d.getMonth() + 1);
-  const month = MONTHS[d.getMonth()] ?? "";
+  const month = calendarNames().monthsShort[d.getMonth()] ?? "";
   switch (format) {
     case "monthFirst":
       return `${month} ${d.getDate()}${withYear ? `, ${d.getFullYear()}` : ""}`;
@@ -249,14 +413,15 @@ export function reminderLabel(t: Date, s: Pick<SettingsState, "use24hTime" | "da
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const delta = Math.round((day - today) / MS_PER_DAY);
   const clock = formatClock(t, s.use24hTime);
+  const l10n = L10n.current;
   if (delta === 0) {
-    return `Today ${clock}`;
+    return l10n.whenToday(clock);
   }
   if (delta === 1) {
-    return `Tomorrow ${clock}`;
+    return l10n.whenTomorrow(clock);
   }
   if (delta === -1) {
-    return `Yesterday ${clock}`;
+    return l10n.whenYesterday(clock);
   }
   return `${formatDate(t, s.dateFormat, t.getFullYear() !== now.getFullYear())}, ${clock}`;
 }
@@ -266,10 +431,10 @@ export function editedLabel(t: Date, s: Pick<SettingsState, "use24hTime" | "date
   const diffMs = now.getTime() - t.getTime();
   const minutes = Math.floor(diffMs / 60_000);
   if (diffMs < 60_000) {
-    return "just now";
+    return L10n.current.editedJustNow;
   }
   if (minutes < 60) {
-    return `${minutes}m ago`;
+    return L10n.current.editedMinutesAgo(minutes);
   }
   if (diffMs < MS_PER_DAY && now.getDate() === t.getDate()) {
     return formatClock(t, s.use24hTime);
@@ -405,11 +570,20 @@ export class SettingsStore {
       .map(parsePaletteEntry)
       .filter((e): e is PaletteEntry => e !== null);
     const summary = json.link_summary_length;
+    const hiddenNoteKinds = NOTE_KINDS.filter((k) => k !== "text" && asArray(json.hidden_note_kinds).includes(k));
+    const wantedKind = NOTE_KINDS.find((k) => k === json.default_note_kind);
+    const defaultNoteKind: NoteKind =
+      wantedKind === undefined || wantedKind === "audio" || hiddenNoteKinds.includes(wantedKind) ? "text" : wantedKind;
     return {
       ...s,
       themeMode: theme,
       accentColor: normalizeHex(typeof json.accent === "string" ? json.accent : null) ?? DEFAULT_ACCENT,
       font: oneOf(json.font, APP_FONTS, "system"),
+      language: appLanguageFromWire(json.language),
+      defaultNoteKind,
+      hiddenNoteKinds,
+      transcribeAudio: json.transcribe_audio !== false,
+      chatReadOnly: json.chat_read_only === true,
       dateFormat: oneOf(json.date_format, DATE_FORMATS, "dayFirst"),
       use24hTime: json.time_format !== "12h",
       defaultListMode: json.default_view === "list",
@@ -444,14 +618,18 @@ export class SettingsStore {
       theme: s.themeMode,
       accent: s.accentColor.toUpperCase(),
       font: s.font,
+      language: s.language,
       date_format: s.dateFormat,
       time_format: s.use24hTime ? "24h" : "12h",
       default_view: s.defaultListMode ? "list" : "grid",
       grid_density: s.gridDensity,
       grid_width: s.gridWidth,
+      default_note_kind: s.defaultNoteKind,
+      hidden_note_kinds: [...s.hiddenNoteKinds],
       board_exit_columns: Object.fromEntries(Object.entries(s.boardExitColumns).map(([k, v]) => [k, [...v]])),
       semantic_search: s.semanticSearchEnabled,
       semantic_ranking: s.semanticRanking,
+      transcribe_audio: s.transcribeAudio,
       llm_base_url: s.llmBaseUrl,
       llm_api_key: s.llmApiKey,
       llm_model: s.llmModel,
@@ -462,6 +640,7 @@ export class SettingsStore {
       llm_chat_create: s.llmChatCreateEnabled,
       llm_chat_edit: s.llmChatEditEnabled,
       llm_chat_organize: s.llmChatOrganizeEnabled,
+      chat_read_only: s.chatReadOnly,
     };
     // Every notify key appears, or a save from here would erase it.
     for (const key of NOTIFY_FIELD_KEYS) {
@@ -548,6 +727,41 @@ export class SettingsStore {
 
   setFont(font: AppFont): void {
     this.mutate(() => ({ font }));
+  }
+
+  setLanguage(language: AppLanguage): void {
+    this.mutate(() => ({ language }));
+  }
+
+  /** Audio is never a default: it needs a recording first. */
+  setDefaultNoteKind(kind: NoteKind): void {
+    if (kind === "audio") {
+      return;
+    }
+    this.mutate(() => ({ defaultNoteKind: kind }));
+  }
+
+  /** Shows or hides [kind] among the new-note buttons. Hiding the default makes text the default. */
+  setKindOffered(kind: NoteKind, offered: boolean): void {
+    if (kind === "text") {
+      return;
+    }
+    this.mutate((s) => {
+      const hidden = s.hiddenNoteKinds.filter((k) => k !== kind);
+      if (!offered) {
+        hidden.push(kind);
+      }
+      const defaultNoteKind = !offered && s.defaultNoteKind === kind ? "text" : s.defaultNoteKind;
+      return { hiddenNoteKinds: hidden, defaultNoteKind };
+    });
+  }
+
+  setTranscribeAudio(value: boolean): void {
+    this.mutate(() => ({ transcribeAudio: value }));
+  }
+
+  setChatReadOnly(value: boolean): void {
+    this.mutate(() => ({ chatReadOnly: value }));
   }
 
   setDateFormat(dateFormat: AppDateFormat): void {
@@ -647,7 +861,7 @@ export class SettingsStore {
       return;
     }
     const key = `custom-${Date.now()}-${this.customCounter++}`;
-    this.mutate((s) => ({ palette: [...s.palette, { key, name: name.trim() || "Custom", light: l, dark: d }] }));
+    this.mutate((s) => ({ palette: [...s.palette, { key, name: name.trim() || L10n.current.colorCustom, light: l, dark: d }] }));
   }
 
   updatePaletteColor(key: string, changes: { name?: string; light?: string; dark?: string }): void {

@@ -1,10 +1,13 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { Api, AccountUpdate, AuthResult } from "@/lib/api/client";
+import type { Api, AccountUpdate, AuthResult, UploadBody } from "@/lib/api/client";
 import { ApiError, NetworkError } from "@/lib/api/errors";
+import { L10n } from "@/lib/i18n";
 import { ACTIVE_URL_KEY, defaultApiBase, normalizeBaseUrl, SAVED_URLS_KEY } from "@/lib/api/base-url";
 import { authUserToJson, parseAuthUser, type AuthUser } from "@/lib/models/note";
 import { navigationCacheKey, notesCacheKey, type KeyValueStore } from "@/lib/state/local-cache";
-import type { AccountOrigin } from "@/lib/state/starter-notes";
+import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
+import { squareAvatarPng } from "@/lib/util/avatar-image";
+import { leaveForSso, pkceChallenge, pkceVerifier, ssoReturnTo } from "@/lib/util/sso-browser";
 import { describeConnectionFailure } from "@/lib/util/network-error";
 
 // Session restoration, sign-in/up/out, the saved server list, and account
@@ -27,6 +30,8 @@ export interface AuthState {
   readonly restoredSession: boolean;
   /** Set by registration, so the new account gets its starter notes. */
   readonly accountOrigin: AccountOrigin;
+  /** What registration asked the new account to start with (the demo workspace or not). */
+  readonly starterContent: StarterContent;
   /** Every server the user has saved. */
   readonly savedUrls: readonly string[];
   /** The server in use. */
@@ -42,6 +47,14 @@ export interface SessionApi extends Api {
   onUnauthorized: (() => void) | null;
 }
 
+/** Where single sign-on leaves for and comes back to; replaceable in tests. */
+export interface SsoBrowser {
+  returnTo(): string;
+  leave(start: string): void;
+}
+
+const BROWSER_SSO: SsoBrowser = { returnTo: ssoReturnTo, leave: leaveForSso };
+
 /** Synchronous key/value storage (localStorage in the app, a map in tests). */
 export interface PreferenceStorage {
   getItem(key: string): string | null;
@@ -51,6 +64,8 @@ export interface PreferenceStorage {
 
 const TOKEN_KEY = "sticky_notes_token";
 const USER_KEY = "sticky_notes_user";
+/** A sign-in in flight: its PKCE verifier and the server it started on, kept across the provider round trip. */
+const SSO_PENDING_KEY = "sticky_notes_sso_pending";
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_CONFLICT = 409;
@@ -105,6 +120,7 @@ export class AuthStore {
     private readonly prefs: PreferenceStorage,
     /** The offline notes cache, cleared when the account is deleted. */
     private readonly notesCache?: KeyValueStore,
+    private readonly sso: SsoBrowser = BROWSER_SSO,
   ) {
     this.store = createStore<AuthState>(() => ({
       status: "restoring",
@@ -114,6 +130,7 @@ export class AuthStore {
       errorStatus: null,
       restoredSession: false,
       accountOrigin: "existing",
+      starterContent: "welcome",
       savedUrls: [],
       activeUrl: api.baseUrl,
       prefillEmail: null,
@@ -292,7 +309,11 @@ export class AuthStore {
     }
   }
 
-  private async authenticate(call: () => Promise<AuthResult>, origin: AccountOrigin): Promise<boolean> {
+  private async authenticate(
+    call: () => Promise<AuthResult>,
+    origin: () => AccountOrigin,
+    options: { starter?: StarterContent; rejected?: string } = {},
+  ): Promise<boolean> {
     const generation = ++this.generation;
     const baseUrl = this.api.baseUrl;
     const isCurrent = (): boolean => generation === this.generation && this.api.baseUrl === baseUrl;
@@ -305,7 +326,13 @@ export class AuthStore {
       this.prefs.setItem(TOKEN_KEY, result.token);
       this.prefs.setItem(USER_KEY, JSON.stringify(authUserToJson(result.user)));
       this.api.token = result.token;
-      this.set({ restoredSession: false, accountOrigin: origin, user: result.user, status: "signedIn" });
+      this.set({
+        restoredSession: false,
+        accountOrigin: origin(),
+        starterContent: options.starter ?? "welcome",
+        user: result.user,
+        status: "signedIn",
+      });
       return true;
     } catch (e) {
       if (!isCurrent()) {
@@ -314,9 +341,9 @@ export class AuthStore {
       if (e instanceof ApiError) {
         const error =
           e.statusCode === HTTP_UNAUTHORIZED
-            ? "Wrong email or password"
+            ? (options.rejected ?? L10n.current.wrongCredentials)
             : e.statusCode === HTTP_CONFLICT
-              ? "That email is already registered"
+              ? L10n.current.emailTaken
               : e.serverMessage;
         this.set({ errorStatus: e.statusCode, error });
       } else {
@@ -343,11 +370,69 @@ export class AuthStore {
   }
 
   signIn(email: string, password: string): Promise<boolean> {
-    return this.authenticate(() => this.api.login(email, password), "existing");
+    return this.authenticate(() => this.api.login(email, password), () => "existing");
   }
 
-  registerAccount(name: string, email: string, password: string): Promise<boolean> {
-    return this.authenticate(() => this.api.register(name, email, password), "justCreated");
+  /** [options.starter] `"demo"` also gives the new account the demo workspace. */
+  registerAccount(name: string, email: string, password: string, options: { starter?: StarterContent } = {}): Promise<boolean> {
+    return this.authenticate(() => this.api.register(name, email, password), () => "justCreated", { starter: options.starter });
+  }
+
+  // -- single sign-on -----------------------------------------------------------
+
+  /**
+   * Sign in through the server's identity provider: the page leaves for it
+   * and [completeSsoReturn] finishes when it is loaded again at `/sso`.
+   * Offer it when `capabilities.ssoName` is set.
+   */
+  async signInWithSso(): Promise<void> {
+    const verifier = pkceVerifier();
+    const start = this.api.ssoStartUrl({ returnTo: this.sso.returnTo(), codeChallenge: await pkceChallenge(verifier) });
+    this.set({ error: null, errorStatus: null });
+    this.prefs.setItem(SSO_PENDING_KEY, JSON.stringify({ verifier, server: this.api.baseUrl }));
+    this.sso.leave(start);
+  }
+
+  /**
+   * Finish a sign-in the page was loaded with (`takeSsoReturn()` from
+   * `@/lib/util/sso-browser`). The pending verifier is spent either way.
+   */
+  async completeSsoReturn(back: URL): Promise<boolean> {
+    const raw = this.prefs.getItem(SSO_PENDING_KEY);
+    this.prefs.removeItem(SSO_PENDING_KEY);
+    let verifier: string | null = null;
+    try {
+      const pending = asPending(raw === null ? null : JSON.parse(raw));
+      verifier = pending !== null && pending.server === this.api.baseUrl ? pending.verifier : null;
+    } catch {
+      verifier = null;
+    }
+    if (verifier === null) {
+      this.set({ error: L10n.current.signInExpired, errorStatus: null });
+      return false;
+    }
+    return this.finishSso(back, verifier);
+  }
+
+  private finishSso(back: URL, verifier: string): Promise<boolean> {
+    const code = back.searchParams.get("sso_code");
+    if (code === null) {
+      const reason = back.searchParams.get("sso_error") ?? L10n.current.signInUnfinished;
+      this.set({ error: sentence(reason), errorStatus: null });
+      return Promise.resolve(false);
+    }
+    let origin: AccountOrigin = "existing";
+    return this.authenticate(
+      async () => {
+        const result = await this.api.ssoExchange(code, verifier);
+        if (result.created) {
+          origin = "justCreated";
+        }
+        return result;
+      },
+      () => origin,
+      { rejected: L10n.current.signInExpired },
+    );
   }
 
   /** Ask for a reset link; resolves whether or not the address has an account. */
@@ -362,7 +447,33 @@ export class AuthStore {
 
   /** Rejects with ApiError on refusal (wrong current password, email taken). */
   async updateAccount(update: AccountUpdate): Promise<void> {
-    const user = await this.api.updateAccount(update);
+    this.adopt(await this.api.updateAccount(update));
+  }
+
+  /** Make [png] (already a square PNG) the profile picture. Rejects with ApiError/NetworkError. */
+  async setAvatar(png: UploadBody): Promise<void> {
+    this.adopt(await this.api.setAvatar(png));
+  }
+
+  /**
+   * Crop [image] (any picture the browser reads) to a 160 px square PNG and
+   * make it the profile picture. False when it is not a readable picture.
+   */
+  async setAvatarImage(image: Blob): Promise<boolean> {
+    const png = await squareAvatarPng(image);
+    if (png === null) {
+      return false;
+    }
+    await this.setAvatar(png);
+    return true;
+  }
+
+  async removeAvatar(): Promise<void> {
+    this.adopt(await this.api.removeAvatar());
+  }
+
+  /** Take [user] as the signed-in profile, here and in the offline copy. */
+  private adopt(user: AuthUser): void {
     this.prefs.setItem(USER_KEY, JSON.stringify(authUserToJson(user)));
     this.set({ user });
   }
@@ -406,4 +517,17 @@ export class AuthStore {
     this.prefs.removeItem(USER_KEY);
     this.set({ busy: false, restoredSession: false, user: null, status: "signedOut" });
   }
+}
+
+function asPending(value: unknown): { verifier: string; server: string } | null {
+  if (value === null || typeof value !== "object") {
+    return null;
+  }
+  const { verifier, server } = value as { verifier?: unknown; server?: unknown };
+  return typeof verifier === "string" && typeof server === "string" ? { verifier, server } : null;
+}
+
+/** Server reasons are lowercase fragments ("sign-in was cancelled"). */
+function sentence(reason: string): string {
+  return reason === "" ? reason : `${reason.charAt(0).toUpperCase()}${reason.slice(1)}`;
 }

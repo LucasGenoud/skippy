@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import type { Api } from "@/lib/api/client";
 import { hasReminder, type Label, type Note, type Stage } from "@/lib/models/note";
 import type { NoteCollection, SavedView, Workspace, WorkspaceAi } from "@/lib/models/workspace";
@@ -21,6 +21,7 @@ import {
   activeWorkspaceOf,
   boardOf,
   boardsEqual,
+  collectionLabelsOf,
   composeLabelIdsOf,
   effectiveQueryOf,
   highlightQueryOf,
@@ -86,6 +87,17 @@ export const useSettingsController = (): SettingsStore => useSession().settings;
 export const useUiController = (): UiController => useSession().ui;
 export const useLinkPreviews = (): LinkPreviewCache => useSession().linkPreviews;
 export const useApi = (): Api => useSession().api;
+
+/**
+ * A loadable URL for [userId]'s profile picture at [version] (the `avatar` on
+ * `UserRef`/`AuthUser`), or null while it loads, when there is none, or when
+ * [version] is null. Feed it to `UserAvatar`'s `src`.
+ */
+export function useAvatarUrl(userId: string | null | undefined, version: number | null | undefined): string | null {
+  const avatars = useSession().avatars;
+  const read = (): string | null => (userId && version != null ? (avatars.url(userId, version) ?? null) : null);
+  return useSyncExternalStore(avatars.subscribe, read, read);
+}
 
 // -- generic selectors ----------------------------------------------------------
 
@@ -202,9 +214,30 @@ export function useCollections(): readonly NoteCollection[] {
   return useNav((notes, ui) => activeWorkspaceOf(notes, ui)?.collections ?? EMPTY);
 }
 
-/** Labels of [workspaceId], or of the open workspace when omitted. */
+/**
+ * With no argument, the labels the open collection offers (the sidebar, search
+ * filters, quick add). With [workspaceId], every label of that workspace,
+ * whatever collection it is limited to (label management).
+ */
 export function useLabels(workspaceId?: string | null): readonly Label[] {
-  return useNav((notes, ui) => labelsOf(notes, workspaceId === undefined ? ui.activeWorkspaceId : workspaceId), listIdentityEqual, [workspaceId]);
+  return useNav(
+    (notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)),
+    listIdentityEqual,
+    [workspaceId],
+  );
+}
+
+/** Labels note [id] may carry where it is filed (the label picker). */
+export function useLabelsForNote(id: string | null): readonly Label[] {
+  const notes = useNotesController();
+  return useNotesSelector(
+    () => {
+      const note = id === null ? null : notes.noteById(id);
+      return note ? notes.labelsForNote(note) : EMPTY;
+    },
+    listIdentityEqual,
+    [id],
+  );
 }
 
 export function useLabel(id: string | null | undefined): Label | null {
