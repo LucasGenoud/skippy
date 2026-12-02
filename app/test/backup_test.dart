@@ -335,7 +335,8 @@ void main() {
                 id: 'backup-project-note',
                 kind: NoteKind.markdown,
                 title: 'Imported',
-                content: '**kept** [[$homeNoteId|Home]]',
+                content:
+                    '**kept** [[$homeNoteId|Home]] ![doc](attachment:old-doc)',
                 items: const [],
                 color: 'green',
                 pinned: true,
@@ -347,6 +348,7 @@ void main() {
                 labelIds: const [],
                 attachments: [
                   BackupAttachment(
+                    id: 'old-doc',
                     filename: 'doc.txt',
                     mime: 'text/plain',
                     bytes: Uint8List.fromList([4, 5, 6]),
@@ -434,8 +436,13 @@ void main() {
       );
       expect(restoredProject.trashed, isTrue);
       // Restored notes get new ids, and links between them follow.
-      expect(restoredProject.content, '**kept** [[${restoredHome.id}|Home]]');
-      expect(restoredProject.attachments.single.filename, 'doc.txt');
+      // Re-uploaded files get new ids too, and pictures in the text follow.
+      final doc = restoredProject.attachments.single;
+      expect(doc.filename, 'doc.txt');
+      expect(
+        restoredProject.content,
+        '**kept** [[${restoredHome.id}|Home]] ![doc](attachment:${doc.id})',
+      );
     },
   );
 

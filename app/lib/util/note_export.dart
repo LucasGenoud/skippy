@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../models/note.dart';
+import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/tracker.dart';
 import '../models/workspace.dart';
@@ -143,7 +144,9 @@ String _toMarkdown(
     } else if (n.content.trim().isNotEmpty) {
       // text and markdown notes both round-trip as their raw body, less the
       // ids of their note links, which mean nothing outside Skippy.
-      buf.writeln('${plainNoteLinks(n.content).trimRight()}\n');
+      buf.writeln(
+        '${plainInlineImages(plainNoteLinks(n.content)).trimRight()}\n',
+      );
     }
     final labels = _labelNames(n, names);
     if (labels.isNotEmpty) {
@@ -172,7 +175,9 @@ String noteToPlainText(Note note, {List<String> labels = const []}) {
   } else if (note.isTracker) {
     buf.writeln('${Tracker.parse(note.content).summary(DateTime.now())}\n');
   } else if (note.content.trim().isNotEmpty) {
-    buf.writeln('${plainNoteLinks(note.content).trimRight()}\n');
+    buf.writeln(
+      '${plainInlineImages(plainNoteLinks(note.content)).trimRight()}\n',
+    );
   }
   if (labels.isNotEmpty) buf.writeln('Labels: ${labels.join(', ')}\n');
   return buf.toString();

@@ -327,6 +327,49 @@ async fn collections_copy_attachments_and_member_owns_copy() {
 }
 
 #[tokio::test]
+async fn collections_copy_points_inline_images_at_copies() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = workspace(&app, &ada).await;
+    let wid = w["id"].as_str().unwrap();
+    let note = create_note(&app, &ada, json!({"kind":"markdown","title":"Pic"})).await;
+    let note_id = note["id"].as_str().unwrap();
+    let (_, attachment) = upload(&app, &ada, note_id, "image/png", b"png").await;
+    let old_id = attachment["id"].as_str().unwrap();
+    send(
+        &app,
+        "PATCH",
+        &format!("/api/notes/{note_id}"),
+        Some(&ada),
+        Some(json!({"content": format!("a\n![cat](attachment:{old_id})\nb")})),
+    )
+    .await;
+
+    let (status, copy) = send(
+        &app,
+        "POST",
+        &format!("/api/workspaces/{wid}/duplicate"),
+        Some(&ada),
+        Some(json!({"name":"Copy","content":"notes"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{copy}");
+
+    let (_, notes) = send(&app, "GET", "/api/notes", Some(&ada), None).await;
+    let copied = notes
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["workspace_id"] == copy["id"])
+        .unwrap();
+    let new_id = copied["attachments"][0]["id"].as_str().unwrap();
+    assert_eq!(
+        copied["content"],
+        format!("a\n![cat](attachment:{new_id})\nb")
+    );
+}
+
+#[tokio::test]
 async fn collections_failed_copy_rolls_back_destination() {
     let state = state().await;
     let app = build_app(state.clone());

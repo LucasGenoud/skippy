@@ -17,9 +17,23 @@ extension _EditorUploads on _EditorScreenState {
     _rebuild(() => _uploading = true);
     try {
       for (final f in accepted) {
-        _rebuild(() => _pendingUploads.add(f));
+        // A markdown note places a picture in its text, so no mosaic tile
+        // stands in for it; the progress bar does.
+        final inline =
+            _kind == NoteKind.markdown && f.mime.startsWith('image/');
+        if (!inline) {
+          _rebuild(() => _pendingUploads.add(f));
+        }
         try {
-          await _store.uploadFile(id, f.bytes, f.mime, f.name);
+          final attachment = await _store.uploadFile(
+            id,
+            f.bytes,
+            f.mime,
+            f.name,
+          );
+          if (inline && mounted) {
+            _placeInline(attachment);
+          }
         } finally {
           if (mounted) _rebuild(() => _pendingUploads.remove(f));
         }
@@ -33,6 +47,20 @@ extension _EditorUploads on _EditorScreenState {
     } finally {
       if (mounted) _rebuild(() => _uploading = false);
     }
+  }
+
+  /// Writes [attachment] into the markdown at the caret, on its own line.
+  void _placeInline(Attachment attachment) {
+    final value = _contentController.value;
+    final placed = placeAsParagraph(
+      value.text,
+      value.selection.isValid ? value.selection.extentOffset : -1,
+      inlineImageToken(attachment.id),
+    );
+    _contentController.value = TextEditingValue(
+      text: placed.text,
+      selection: TextSelection.collapsed(offset: placed.caret),
+    );
   }
 
   Future<void> _pickImage() async {

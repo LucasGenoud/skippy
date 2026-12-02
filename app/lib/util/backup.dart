@@ -211,11 +211,15 @@ class BackupChecklistItem {
 }
 
 class BackupAttachment {
+  /// The attachment's id when backed up, so a restore can point pictures
+  /// placed in the text at the re-uploaded file. Empty in older backups.
+  final String id;
   final String filename;
   final String mime;
   final Uint8List bytes;
 
   const BackupAttachment({
+    this.id = '',
     required this.filename,
     required this.mime,
     required this.bytes,
@@ -283,6 +287,7 @@ Future<Uint8List> createBackupArchive({
             '$attachmentIndex-${_safeName(attachment.filename)}';
         archive.addFile(ArchiveFile.bytes(path, bytes));
         attachmentDocs.add({
+          'id': attachment.id,
           'path': path,
           'filename': attachment.filename,
           'mime': attachment.mime,
@@ -648,6 +653,7 @@ BackupWorkspace _parseWorkspaceContents(
       }
       attachments.add(
         BackupAttachment(
+          id: _optionalString(attachment['id'], max: 200) ?? '',
           filename: _requiredString(attachment, 'filename', max: 255),
           mime: _requiredString(attachment, 'mime', max: 200),
           bytes: entry.content,

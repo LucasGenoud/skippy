@@ -17,6 +17,8 @@ import '../widgets/drawing/drawing_painter.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/masonry.dart';
 import '../widgets/state_cross_fade.dart';
+import '../state/inline_images.dart';
+import '../widgets/inline_note_image.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
 import '../l10n/l10n.dart';
@@ -491,7 +493,7 @@ class PublicNoteCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final fill = _publicNoteColor(note.color, theme.brightness);
-    final images = note.attachments.where((a) => a.isImage).toList();
+    final images = mosaicImages(note.kind, note.content, note.attachments);
     final noteLabels = [
       for (final id in note.labelIds)
         if (labels[id] case final Label label) label,
@@ -544,6 +546,10 @@ class PublicNoteCard extends StatelessWidget {
                       selectable: false,
                       styleSheet: noteMarkdownStyle(theme),
                       builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+                      imageBuilder: inlineImageBuilder(
+                        attachments: note.attachments,
+                        urlFor: api.attachmentUrl,
+                      ),
                     )
                   else if (note.content.trim().isNotEmpty)
                     LinkedText(

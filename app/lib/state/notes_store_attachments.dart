@@ -5,7 +5,7 @@ part of 'notes_store.dart';
 extension NotesStoreAttachments on NotesStore {
   /// Await-based: the editor shows progress and needs the server-issued id.
   /// Accepts any file type; the server decides how it may be served.
-  Future<void> uploadFile(
+  Future<Attachment> uploadFile(
     String noteId,
     Uint8List bytes,
     String mime,
@@ -23,10 +23,11 @@ extension NotesStoreAttachments on NotesStore {
     // the file; appending it again would show the picture twice.
     final note = noteById(noteId);
     if (note == null || note.attachments.any((a) => a.id == attachment.id)) {
-      return;
+      return attachment;
     }
 
     _replace(note.copyWith(attachments: [...note.attachments, attachment]));
+    return attachment;
   }
 
   Future<void> _materializeForAttachment(String noteId) async {

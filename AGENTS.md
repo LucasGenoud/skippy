@@ -63,6 +63,7 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/note_conversion.dart`: conversion between text, markdown, and checklist content.
 - `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
+- `state/inline_images.dart`: the `![alt](attachment:id)` syntax that places a markdown note's own pictures in its text, and which pictures stay in the mosaic.
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
@@ -152,6 +153,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
   the ntfy/Telegram/SMTP connectors.
 - `backend/src/unfurl.rs`: outbound URL validation, SSRF protections, fetching, and metadata parsing.
+- `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
 - `backend/tests/api/main.rs`: modular API integration test entry point.
@@ -315,6 +317,10 @@ Client-generated UUIDs allow offline creation. Empty drafts remain local until m
 ### Note links
 
 A note links to another by writing `[[id|Title]]` into its text or markdown body. The id is what the link follows; the title is only what shows where the live title is unknown (the editor source, exports, a note the reader cannot reach). The syntax belongs to the client (`state/note_links.dart`); the server only reads it (`note_links.rs`). Backlinks are computed on the client from notes it already holds, so they are participant-scoped for free and need no table. Anything that gives notes new ids must remap links between them: workspace duplication does it on the server, backup restore on the client. Readable exports drop the ids; JSON and backups keep them.
+
+### Inline images
+
+A markdown note places one of its own image attachments in its text as `![alt](attachment:id)`; the picture then renders there and leaves the mosaic. The attachment stays an ordinary attachment, so upload, signing, OCR and cleanup are unchanged. The syntax belongs to the client (`state/inline_images.dart`); the server only reads it (`inline_images.rs`). Like note links, anything that gives attachments new ids must remap the references: workspace duplication on the server, backup restore on the client (backups carry each attachment's old id for this). A note converted away from markdown shows every picture in the mosaic again.
 
 ### Single sign-on
 

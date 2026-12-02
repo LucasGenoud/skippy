@@ -57,7 +57,7 @@ class _NoteCardContent extends StatelessWidget {
     final checked = visibleItems.where((i) => i.done).toList();
     final previewItems = unchecked.take(_maxChecklistPreviewItems).toList();
 
-    final images = note.attachments.where((a) => a.isImage).toList();
+    final images = mosaicImages(note.kind, note.content, note.attachments);
     // Audio clips are represented by the audio note's own player, not a chip.
     final files = note.attachments
         .where((a) => !a.isImage && !a.isAudio)
@@ -236,6 +236,8 @@ class _NoteCardContent extends StatelessWidget {
                                             note.content,
                                             titleFor: store.linkTitleFor,
                                           ),
+                                          attachments: note.attachments,
+                                          store: store,
                                         ),
                                       ),
                                     ),
@@ -503,7 +505,16 @@ class _CardTitle extends StatelessWidget {
 /// subtree entirely (identical widget == no rebuild).
 class _MarkdownPreview extends StatefulWidget {
   final String content;
-  const _MarkdownPreview({required this.content});
+
+  /// Where the pictures placed in [content] come from.
+  final List<Attachment> attachments;
+  final NotesStore store;
+
+  const _MarkdownPreview({
+    required this.content,
+    required this.attachments,
+    required this.store,
+  });
 
   @override
   State<_MarkdownPreview> createState() => _MarkdownPreviewState();
@@ -512,6 +523,7 @@ class _MarkdownPreview extends StatefulWidget {
 class _MarkdownPreviewState extends State<_MarkdownPreview> {
   Widget? _built;
   String? _builtContent;
+  List<Attachment>? _builtAttachments;
   ThemeData? _builtTheme;
 
   @override
@@ -519,8 +531,10 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
     final theme = Theme.of(context);
     if (_built == null ||
         _builtContent != widget.content ||
+        !identical(_builtAttachments, widget.attachments) ||
         _builtTheme != theme) {
       _builtContent = widget.content;
+      _builtAttachments = widget.attachments;
       _builtTheme = theme;
       _built = MarkdownBody(
         data: widget.content,
@@ -529,6 +543,10 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
           body: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
         ),
         builders: noteMarkdownBuilders(CodeBlockMode.preview),
+        imageBuilder: inlineImageBuilder(
+          attachments: widget.attachments,
+          urlFor: widget.store.fileUrl,
+        ),
       );
     }
     return _built!;

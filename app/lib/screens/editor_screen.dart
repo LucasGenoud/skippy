@@ -16,6 +16,7 @@ import '../state/checklist_tree.dart';
 import '../state/drawing.dart';
 import '../state/tracker.dart';
 import '../state/editor_history.dart';
+import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/note_availability.dart';
 import '../state/notes_store.dart';
@@ -66,6 +67,7 @@ import '../widgets/reminders/reminder_editing.dart';
 import '../widgets/screen_width.dart';
 import '../widgets/transcribing_indicator.dart';
 import '../widgets/state_cross_fade.dart';
+import '../widgets/inline_note_image.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
 import '../l10n/l10n.dart';
@@ -1465,6 +1467,10 @@ class _EditorScreenState extends State<EditorScreen> {
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),
         builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+        imageBuilder: inlineImageBuilder(
+          attachments: _note?.attachments ?? const [],
+          urlFor: _store.fileUrl,
+        ),
         checkboxBuilder: _previewTaskBox(trashed: trashed),
         // A tap on preview text returns to its markdown source. Drag and
         // long-press gestures remain owned by the selectable text.
@@ -1733,8 +1739,15 @@ class _EditorScreenState extends State<EditorScreen> {
   /// shows up immediately instead of only once the network call resolves.
   List<Widget> _buildAttachments(Note? note) {
     final trashed = note?.trashed ?? false;
+    // Pictures a markdown note places in its text show there, not here.
+    final placed = _kind == NoteKind.markdown
+        ? inlineImageIds(_contentController.text)
+        : const <String>{};
     return attachmentTiles(
-      attachments: note?.attachments ?? const [],
+      attachments: [
+        for (final a in note?.attachments ?? const <Attachment>[])
+          if (!placed.contains(a.id)) a,
+      ],
       uploading: _pendingUploads,
       urlOf: _store.fileUrl,
       onRemove: trashed

@@ -581,7 +581,10 @@ async fn open_to_assistants(
 fn body_text(view: &NoteView) -> String {
     let note = &view.note;
     if note.kind != KIND_CHECKLIST {
-        return note_links::plain_text(prose(&note.kind, &note.content));
+        return crate::inline_images::plain_text(&note_links::plain_text(prose(
+            &note.kind,
+            &note.content,
+        )));
     }
     note.items
         .iter()

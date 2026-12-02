@@ -5,6 +5,7 @@ pub mod config;
 pub mod error;
 pub mod files;
 pub mod handlers;
+pub mod inline_images;
 pub mod llm;
 pub mod models;
 pub mod note_links;
