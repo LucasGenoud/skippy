@@ -820,14 +820,27 @@ class _EmptyColumn extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(
-          column.isUnassigned
-              ? context.l10n.unplacedNotesHere
-              : context.l10n.dropNotesHere,
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              column.isUnassigned
+                  ? Icons.inbox_outlined
+                  : Icons.move_to_inbox_outlined,
+              size: 28,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              column.isUnassigned
+                  ? context.l10n.unplacedNotesHere
+                  : context.l10n.dropNotesHere,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
