@@ -174,7 +174,7 @@ describe("NoteEditor", () => {
     fireEvent.keyDown(title, { key: "f", metaKey: true });
     const find = screen.getByLabelText("Find in note");
     fireEvent.change(find, { target: { value: "o" } });
-    expect(screen.getByText("1 of 1")).toBeTruthy();
+    expect(screen.getByText("1 found")).toBeTruthy();
   });
 });
 

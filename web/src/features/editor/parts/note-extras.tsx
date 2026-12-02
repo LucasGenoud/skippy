@@ -12,6 +12,7 @@ import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { findUrls } from "@/lib/util/linkify";
 import { LinkPreviewCard } from "@/features/notes/link-preview-card";
+import { useT } from "@/lib/i18n";
 import { NoteLabelPicker } from "../label-picker";
 
 // What sits under the note's text: reminder and label chips, and previews of
@@ -60,6 +61,7 @@ export function MetaChips({
   onReminder(value: ReminderValue | null): void;
   onRemoveLabel(labelId: string): void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [openedAt] = useState(Date.now);
   const reduced = useReducedMotion();
@@ -88,7 +90,7 @@ export function MetaChips({
                 />
               </PopoverContent>
             </Popover>
-            {readOnly ? null : <ChipRemove label="Remove reminder" onRemove={() => onReminder(null)} />}
+            {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={() => onReminder(null)} />}
           </motion.span>
         ) : null}
         {labels.map((label) => (
@@ -106,7 +108,7 @@ export function MetaChips({
                 </button>
               </NoteLabelPicker>
             )}
-            {readOnly ? null : <ChipRemove label={`Remove label ${label.name}`} onRemove={() => onRemoveLabel(label.id)} />}
+            {readOnly ? null : <ChipRemove label={t.removeThing(label.name)} onRemove={() => onRemoveLabel(label.id)} />}
           </motion.span>
         ))}
       </AnimatePresence>

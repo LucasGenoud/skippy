@@ -6,6 +6,7 @@ import { cn } from "cn";
 import { SectionLabel } from "@/components/common/section-label";
 import type { Note } from "@/lib/models/note";
 import { noteLinkTitle } from "@/lib/state/note-links";
+import { useT } from "@/lib/i18n";
 
 // Note links in the editor (`note_links_panel.dart`): the picker docked above
 // the bottom bar while `[[` is typed, and the links in and out of the note.
@@ -24,11 +25,12 @@ export function NoteLinkPicker({
   onPick(note: Note): void;
   onHover(index: number): void;
 }) {
+  const t = useT();
   return (
-    <div className="border-t border-hairline bg-surface-container-high" role="listbox" aria-label="Link to note">
+    <div className="border-t border-hairline bg-surface-container-high" role="listbox" aria-label={t.chooseNote}>
       {notes.length === 0 ? (
         <p className="px-4 py-3.5 text-sm text-on-surface-variant">
-          {query.trim() === "" ? "No notes to link to" : `No notes match “${query.trim()}”`}
+          {query.trim() === "" ? t.noNotesToLink : t.noNotesMatch(query.trim())}
         </p>
       ) : (
         <ul className="max-h-[220px] overflow-y-auto py-1">
@@ -96,10 +98,11 @@ export function NoteLinksSection({
   incoming: readonly LinkedNoteRef[];
   onOpen(id: string): void;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col">
-      {outgoing.length > 0 ? <LinkGroup label="Links" refs={outgoing} icon={ArrowUpRight} onOpen={onOpen} /> : null}
-      {incoming.length > 0 ? <LinkGroup label="Linked from" refs={incoming} icon={ArrowDownLeft} onOpen={onOpen} /> : null}
+      {outgoing.length > 0 ? <LinkGroup label={t.links} refs={outgoing} icon={ArrowUpRight} onOpen={onOpen} /> : null}
+      {incoming.length > 0 ? <LinkGroup label={t.linkedFrom} refs={incoming} icon={ArrowDownLeft} onOpen={onOpen} /> : null}
     </div>
   );
 }

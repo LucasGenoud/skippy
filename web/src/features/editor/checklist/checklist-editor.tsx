@@ -25,6 +25,10 @@ import type { ReminderValue } from "@/components/common/reminder-picker";
 import { MAX_ITEM_DEPTH, type ChecklistItem, type ItemReminder } from "@/lib/models/note";
 import { canShiftDepth, removeItem, reopenWhereWritten } from "@/lib/state/checklist-tree";
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { rowsForOneScreen } from "../lib/deferred";
+import { RollingText } from "@/components/common/roll-switcher";
+import { useT } from "@/lib/i18n";
+import { GrowingTextarea } from "../parts/growing-textarea";
 import { ChecklistRow, ComposerLeading, Suggestions, fitHeight, type RowActions } from "./checklist-row";
 import {
   INDENT_STEP,
@@ -73,7 +77,16 @@ export interface ChecklistEditorProps {
   onReplace(items: readonly ChecklistItem[]): void;
   onIndent(itemId: string, delta: number): void;
   onSetReminder(itemId: string, value: ReminderValue | null): void;
+  /**
+   * "windowed" draws only the rows one screen can show, so opening a long
+   * list costs what is visible; "full" draws them all (the editor switches
+   * once its open animation has settled).
+   */
+  extent?: "windowed" | "full";
 }
+
+/** A row's resting height (`min-h-11`), for sizing the first frame's window. */
+const ROW_HEIGHT_PX = 44;
 
 interface SuggestionState {
   readonly rowId: string;
@@ -113,6 +126,7 @@ function SortableRow({
 
 export function ChecklistEditor(props: ChecklistEditorProps) {
   const { items, readOnly } = props;
+  const t = useT();
   const reduced = useReducedMotion();
   const [composingId, setComposingId] = useState<string | null>(null);
   const [showChecked, setShowChecked] = useState(false);
@@ -144,7 +158,16 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   const order = useMemo(() => uncheckedIds(items, checkedIds, composing?.id ?? null), [items, checkedIds, composing]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const carried = drag ? blockFor(order, byId, drag.activeId).slice(1) : [];
-  const visibleOrder = carried.length > 0 ? order.filter((id) => !carried.includes(id)) : order;
+  const allVisible = carried.length > 0 ? order.filter((id) => !carried.includes(id)) : order;
+  const [windowSize] = useState(() => rowsForOneScreen(ROW_HEIGHT_PX));
+  const windowed = props.extent === "windowed" && allVisible.length > windowSize;
+  const visibleOrder = windowed ? allVisible.slice(0, windowSize) : allVisible;
+  // Rows held back by the window arrive with it lifted as if always there.
+  if (windowed) {
+    for (const id of allVisible.slice(windowSize)) {
+      noEntrance.add(id);
+    }
+  }
   const matchIds = useMemo(() => new Set(matchingRows(items, props.findQuery)), [items, props.findQuery]);
 
   // Find-in-note opens the checked section when the hit is in it.
@@ -598,18 +621,16 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
                 }}
               />
               <div className="flex min-w-0 flex-1 py-2.5">
-                <textarea
+                <GrowingTextarea
                   ref={composer}
-                  rows={1}
-                  aria-label="List item"
-                  placeholder="List item"
+                  defaultValue=""
+                  aria-label={t.listItem}
+                  placeholder={t.listItem}
                   autoCapitalize="sentences"
                   enterKeyHint="next"
-                  className="block w-full resize-none overflow-hidden bg-transparent text-base leading-6 text-on-surface outline-none placeholder:text-on-surface-variant/70"
-                  onInput={(e) => {
-                    fitHeight(e.currentTarget);
-                    composerInput(e.currentTarget.value);
-                  }}
+                  boxClassName="text-base leading-6"
+                  className="text-on-surface placeholder:text-on-surface-variant/70"
+                  onInput={(e) => composerInput(e.currentTarget.value)}
                   onKeyDown={(e) => {
                     if (composerKey(e)) {
                       e.preventDefault();
@@ -633,7 +654,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
               >
                 <IconButton
                   size="sm"
-                  label={composing ? "Remove item" : "Close keyboard"}
+                  label={composing ? t.removeItem : t.closeKeyboard}
                   icon={<X />}
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => {
@@ -673,11 +694,11 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
                   className="flex min-h-9 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 >
                   <ChevronRight aria-hidden className={cn("size-5 transition-transform duration-150 ease-standard", showChecked && "rotate-90")} />
-                  {checked.length} checked {checked.length === 1 ? "item" : "items"}
+                  <RollingText value={checked.length} label={t.checkedItems(checked.length)} />
                 </button>
                 {readOnly ? null : (
                   <Button variant="ghost" size="sm" onClick={props.onClearChecked}>
-                    Clear checked
+                    {t.clearChecked}
                   </Button>
                 )}
               </div>

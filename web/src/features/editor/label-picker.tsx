@@ -8,7 +8,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Label, Note } from "@/lib/models/note";
-import { useLabels, useNotesController, useNotesSelector } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { useLabels, useLabelsForNote, useNotesController, useNotesSelector } from "@/lib/store";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
@@ -42,8 +43,12 @@ export function NoteLabelPicker({ noteIds, children }: { noteIds: string[]; chil
 }
 
 function LabelList({ noteIds }: { noteIds: string[] }) {
+  const t = useT();
   const store = useNotesController();
-  const labels = useLabels();
+  const collectionLabels = useLabels();
+  // One note picks from what it may carry where it is filed; several from the open collection's.
+  const noteLabels = useLabelsForNote(noteIds[0] ?? "");
+  const labels = noteIds.length === 1 ? noteLabels : collectionLabels;
   const reduced = useReducedMotion();
   const [query, setQuery] = useState("");
   const notes = useNotesSelector(
@@ -78,7 +83,9 @@ function LabelList({ noteIds }: { noteIds: string[] }) {
     if (!name) {
       return;
     }
-    const label = store.createLabel(name);
+    // Created where the note is filed, so it is offered to the note it is made for.
+    const only = noteIds.length === 1 ? store.noteById(noteIds[0] ?? "") : null;
+    const label = store.createLabel(name, { collectionId: store.newLabelScope(only?.collectionId ?? undefined) });
     for (const note of notes) {
       store.addLabelToNote(note.id, label.id);
     }
@@ -86,15 +93,15 @@ function LabelList({ noteIds }: { noteIds: string[] }) {
   };
 
   return (
-    <Command shouldFilter={false} label={multiple ? `Add label to ${notes.length} notes` : "Label note"}>
-      <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder="Enter label name" />
+    <Command shouldFilter={false} label={multiple ? t.labelNotesCount(notes.length) : t.labelNote}>
+      <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder={t.enterLabelName} />
       <CommandList>
-        {labels.length === 0 && q === "" ? <CommandEmpty>No labels yet, type a name to create one.</CommandEmpty> : null}
-        <CommandGroup heading={multiple ? `Add to ${notes.length} notes` : undefined}>
+        {labels.length === 0 && q === "" ? <CommandEmpty>{t.noLabelsYet}</CommandEmpty> : null}
+        <CommandGroup heading={multiple ? t.labelNotesCount(notes.length) : undefined}>
           {q !== "" && !exactExists ? (
             <CommandItem value="__create__" onSelect={create}>
               <Plus />
-              <span className="truncate">Create “{query.trim()}”</span>
+              <span className="truncate">{t.createQuoted(query.trim())}</span>
             </CommandItem>
           ) : null}
           {visible.map((label) => {

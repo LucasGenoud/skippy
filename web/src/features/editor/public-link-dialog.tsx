@@ -24,22 +24,22 @@ import { showAppSnack } from "@/components/common/snack";
 import { ApiError } from "@/lib/api/errors";
 import type { ShareLinkRequest } from "@/lib/api/client";
 import { publicShareUrl, type ShareLink } from "@/lib/models/misc";
+import { useT } from "@/lib/i18n";
 import { useApi, useNote, useSettings, formatDate } from "@/lib/store";
 
 // Publish, copy or revoke the public, read-only link of one note or one view
 // (`public_link_dialog.dart`). Opening it publishes nothing: the link exists
 // only once asked for, so a stray tap never puts a page on the internet.
 
-const OFFLINE_MESSAGE = "Can't reach the server right now";
-const NOTE_SCOPE =
-  "Anyone with the link can read this note and open its images. They cannot edit it, and they never see who else it is shared with.";
 const MS_PER_DAY = 86_400_000;
+/** The request never reached the server; worded at render time. */
+const OFFLINE = "\u0000offline";
 
 const LIFETIMES = [
-  { id: "forever", label: "Until I revoke it", days: null },
-  { id: "day", label: "1 day", days: 1 },
-  { id: "week", label: "7 days", days: 7 },
-  { id: "month", label: "30 days", days: 30 },
+  { id: "forever", days: null },
+  { id: "day", days: 1 },
+  { id: "week", days: 7 },
+  { id: "month", days: 30 },
 ] as const;
 type Lifetime = (typeof LIFETIMES)[number]["id"];
 
@@ -79,8 +79,10 @@ export function ViewLinkDialog({ target, open, onOpenChange }: { target: PublicL
 }
 
 function NoteLinkBody({ noteId, onClose }: { noteId: string; onClose(): void }) {
-  const title = useNote(noteId)?.title.trim() || "this note";
-  const target = useMemo<PublicLinkTarget>(() => ({ request: { target: "note", noteId }, title, scope: NOTE_SCOPE }), [noteId, title]);
+  const t = useT();
+  const title = useNote(noteId)?.title.trim() || t.thisNote;
+  const scope = t.publicScopeNote;
+  const target = useMemo<PublicLinkTarget>(() => ({ request: { target: "note", noteId }, title, scope }), [noteId, title, scope]);
   return <LinkBody target={target} onClose={onClose} />;
 }
 
@@ -94,11 +96,13 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): void }) {
+  const t = useT();
   const api = useApi();
   const dateFormat = useSettings((s) => s.dateFormat);
   const [link, setLink] = useState<ShareLink | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // "offline", or the server's own words.
   const [error, setError] = useState<string | null>(null);
   const [lifetime, setLifetime] = useState<Lifetime>("forever");
   const [confirming, setConfirming] = useState(false);
@@ -116,7 +120,7 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
       () => {
         if (live) {
           setLoading(false);
-          setError(OFFLINE_MESSAGE);
+          setError(OFFLINE);
         }
       },
     );
@@ -142,9 +146,9 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
       setLink(created);
       setBusy(false);
       await copyText(publicShareUrl(api.baseUrl, created));
-      showAppSnack("Public link created and copied", { icon: Link2, kind: "success" });
+      showAppSnack(t.publicLinkCreated, { icon: Link2, kind: "success" });
     } catch (e) {
-      setError(e instanceof ApiError ? e.serverMessage : OFFLINE_MESSAGE);
+      setError(e instanceof ApiError ? e.serverMessage : OFFLINE);
     } finally {
       setBusy(false);
     }
@@ -159,9 +163,9 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
     try {
       await api.deleteShareLink(link.token);
       setLink(null);
-      showAppSnack("Public link revoked", { icon: Link2Off, kind: "danger" });
+      showAppSnack(t.linkRevoked, { icon: Link2Off, kind: "danger" });
     } catch {
-      setError(OFFLINE_MESSAGE);
+      setError(OFFLINE);
     } finally {
       setBusy(false);
     }
@@ -169,14 +173,14 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
 
   const copy = async (): Promise<void> => {
     if (await copyText(url)) {
-      showAppSnack("Link copied", { icon: Copy });
+      showAppSnack(t.linkCopied, { icon: Copy });
     }
   };
 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Public link</DialogTitle>
+        <DialogTitle>{t.publicLink}</DialogTitle>
         <DialogDescription>{target.scope}</DialogDescription>
       </DialogHeader>
       <div className="min-h-[68px]">
@@ -191,22 +195,22 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
               <input
                 readOnly
                 value={url}
-                aria-label="Public link"
+                aria-label={t.publicLink}
                 onFocus={(e) => e.currentTarget.select()}
                 className="min-w-0 flex-1 bg-transparent text-xs text-on-surface outline-none"
               />
-              <IconButton size="sm" label="Copy link" icon={<Copy />} onClick={() => void copy()} />
+              <IconButton size="sm" label={t.copyLink} icon={<Copy />} onClick={() => void copy()} />
             </div>
             <p className="flex items-center gap-2 text-xs text-on-surface-variant">
               {link.expiresAt === null ? <Forever aria-hidden className="size-4" /> : <Clock aria-hidden className="size-4" />}
-              {link.expiresAt === null ? "Works until you revoke it" : `Stops working on ${formatDate(link.expiresAt, dateFormat)}`}
+              {link.expiresAt === null ? t.worksUntilRevoked : t.stopsWorkingOn(formatDate(link.expiresAt, dateFormat))}
             </p>
           </div>
         ) : (
           <div className="flex flex-col gap-3 animate-in fade-in-0 duration-150">
-            <p className="text-sm text-on-surface">Sharing {title}</p>
+            <p className="text-sm text-on-surface">{t.sharingThing(title)}</p>
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="public-link-lifetime">Link lasts</Label>
+              <Label htmlFor="public-link-lifetime">{t.linkLasts}</Label>
               <Select value={lifetime} onValueChange={(v) => setLifetime(v as Lifetime)}>
                 <SelectTrigger id="public-link-lifetime" size="sm" className="min-w-40">
                   <SelectValue />
@@ -214,7 +218,7 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
                 <SelectContent>
                   {LIFETIMES.map((option) => (
                     <SelectItem key={option.id} value={option.id}>
-                      {option.label}
+                      {option.days === null ? t.untilIRevoke : t.daysCount(option.days)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -223,40 +227,38 @@ function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): vo
           </div>
         )}
       </div>
-      <AnimatedFormError message={error} className="pt-0" />
+      <AnimatedFormError message={error === OFFLINE ? t.serverUnreachableNow : error} className="pt-0" />
       <DialogFooter>
         {link ? (
           <Button variant="ghost" className="text-error hover:text-error sm:mr-auto" disabled={busy} onClick={() => setConfirming(true)}>
-            Revoke
+            {t.revoke}
           </Button>
         ) : null}
         <Button variant="ghost" onClick={onClose}>
-          Done
+          {t.done}
         </Button>
         {link ? (
           <Button onClick={() => void copy()}>
             <Copy />
-            Copy
+            {t.copy}
           </Button>
         ) : loading ? null : (
           <Button disabled={busy} onClick={() => void create()}>
             <Link2 />
-            Create link
+            {t.createLink}
           </Button>
         )}
       </DialogFooter>
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Revoke this link?</AlertDialogTitle>
-            <AlertDialogDescription>
-              The page stops working immediately for everyone holding it. Nothing else about the notes changes.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t.revokeThisLink}</AlertDialogTitle>
+            <AlertDialogDescription>{t.linkRevokeBody}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void revoke()}>
-              Revoke
+              {t.revoke}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

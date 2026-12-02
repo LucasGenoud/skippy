@@ -51,6 +51,19 @@ export function togglePrefix(marker: string, line: string): string {
   return line.startsWith(marker) ? line.slice(marker.length) : `${marker}${line}`;
 }
 
+const TASK_MARKER = /^- \[[ xX]\] /;
+
+/** Makes the line a task, turning a plain bullet into one rather than stacking markers; on a task it removes the box and bullet. */
+export function toggleTaskLine(line: string): string {
+  if (TASK_MARKER.test(line)) {
+    return line.replace(TASK_MARKER, "");
+  }
+  if (line.startsWith("- ")) {
+    return `- [ ] ${line.slice(2)}`;
+  }
+  return `- [ ] ${line}`;
+}
+
 /** `[label](url)` with the "url" placeholder selected, so the address is typed next. */
 export function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
   const [start, end] = clampRange(edit.text, edit.start, edit.end);
@@ -71,6 +84,7 @@ export type MarkdownAction =
   | "code"
   | "codeBlock"
   | "bullets"
+  | "task"
   | "numbers"
   | "quote"
   | "link";
@@ -95,6 +109,8 @@ export function applyMarkdownAction(edit: TextSelectionEdit, action: MarkdownAct
       return wrapSelection(edit, "```\n", "\n```");
     case "bullets":
       return rewriteLines(edit, (line) => togglePrefix("- ", line));
+    case "task":
+      return rewriteLines(edit, toggleTaskLine);
     case "numbers":
       return rewriteLines(edit, (line) => togglePrefix("1. ", line));
     case "quote":

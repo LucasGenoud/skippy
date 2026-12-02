@@ -23,9 +23,11 @@ import { useOverlayPresence } from "@/components/common/overlay-presence";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { StaggeredEntrance } from "@/components/common/staggered-entrance";
+import { useT } from "@/lib/i18n";
 import type { ChecklistItem, NoteKind, NoteVersion } from "@/lib/models/note";
 import { formatClock, formatDate, useNote, useNotesController, useSession, useSettings } from "@/lib/store";
 import { TRANSITION, pageVariants, transitionFor } from "@/lib/theme/motion";
+import { useEditorWords } from "./lib/words";
 
 // A note's version timeline (`history_screen.dart`): the current state on top,
 // then every earlier version newest first, each restorable. The server saves
@@ -51,11 +53,12 @@ function CheckMark({ checked }: { checked: boolean }) {
 }
 
 function VersionPreview({ kind, title, content, items }: { kind: NoteKind; title: string; content: string; items: readonly ChecklistItem[] }) {
+  const t = useT();
   const hasTitle = title.trim() !== "";
   const shown = items.slice(0, PREVIEW_ROWS);
   const empty = !hasTitle && (kind === "checklist" ? items.length === 0 : content.trim() === "");
   if (empty) {
-    return <p className="text-sm text-on-surface-variant italic">Empty note</p>;
+    return <p className="text-sm text-on-surface-variant italic">{t.emptyNote}</p>;
   }
   return (
     <div className="flex flex-col gap-1">
@@ -94,6 +97,7 @@ function VersionCard({
   onRestore: (() => void) | null;
   restoring: boolean;
 }) {
+  const t = useT();
   return (
     <article className="flex flex-col gap-2 rounded-lg bg-surface p-4 shadow-card">
       <header className="flex items-center gap-2">
@@ -101,18 +105,18 @@ function VersionCard({
           {stamp}
           {author ? <span className="font-normal text-on-surface-variant">{`  ·  ${author}`}</span> : null}
         </p>
-        {current ? <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">Current</span> : null}
+        {current ? <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">{t.historyCurrent}</span> : null}
       </header>
       {children}
       {onRestore || restoring ? (
         <div className="flex justify-end">
           <CrossFade stateKey={restoring}>
             {restoring ? (
-              <span aria-label="Restoring" className="m-2 size-[18px] animate-spin rounded-full border-2 border-on-surface-variant/30 border-t-primary" />
+              <span aria-label={t.restore} className="m-2 size-[18px] animate-spin rounded-full border-2 border-on-surface-variant/30 border-t-primary" />
             ) : (
               <Button variant="ghost" size="sm" onClick={() => onRestore?.()}>
                 <RotateCcw />
-                Restore
+                {t.restore}
               </Button>
             )}
           </CrossFade>
@@ -123,6 +127,8 @@ function VersionCard({
 }
 
 export default function HistoryScreen({ noteId, onClose }: { noteId: string; onClose(): void }) {
+  const t = useT();
+  const words = useEditorWords();
   const notes = useNotesController();
   const { userId } = useSession();
   const note = useNote(noteId);
@@ -190,10 +196,10 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
     try {
       await notes.restoreNoteVersion(noteId, version.id);
       close();
-      showAppSnack(`Restored version from ${stamp(version.createdAt)}`, { icon: History });
+      showAppSnack(t.historyRestored(stamp(version.createdAt)), { icon: History });
     } catch {
       setRestoringId(null);
-      showAppSnack("Couldn't restore this version");
+      showAppSnack(t.historyRestoreFailed);
     }
   };
 
@@ -213,7 +219,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   } else if (load.state === "failed") {
     body = (
       <div key="failed" className="pt-16">
-        <EmptyState icon={CloudOff} message="Couldn't load history" actionLabel="Try again" onAction={fetchVersions} />
+        <EmptyState icon={CloudOff} message={t.historyLoadFailed} actionLabel={t.tryAgain} onAction={fetchVersions} />
       </div>
     );
   } else {
@@ -225,11 +231,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
           </VersionCard>
         ) : null}
         {load.versions.length === 0 ? (
-          <p className="py-8 text-center text-sm text-on-surface-variant">
-            No earlier versions yet.
-            <br />
-            Edits you make from now on are saved here automatically.
-          </p>
+          <p className="py-8 text-center text-sm whitespace-pre-line text-on-surface-variant">{t.historyEmpty}</p>
         ) : null}
         {load.versions.map((version, index) => (
           <StaggeredEntrance key={version.id} index={index + 1}>
@@ -252,7 +254,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="Version history"
+      aria-label={t.versionHistory}
       // A page pushed over the note, leaving the way it came (also on browser back).
       variants={pageVariants(reduced)}
       initial="enter"
@@ -265,8 +267,8 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
       className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
     >
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
-        <IconButton label="Back" icon={<ArrowLeft />} onClick={close} />
-        <h1 className="text-base font-semibold text-on-surface">Version history</h1>
+        <IconButton label={words.back} icon={<ArrowLeft />} onClick={close} />
+        <h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
@@ -286,15 +288,15 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restore this version?</AlertDialogTitle>
+            <AlertDialogTitle>{t.historyRestoreTitle}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirm
-                ? `The note will roll back to how it was on ${stamp(confirm.createdAt)}. The current version is saved to history first, so you can undo this.`
+                ? t.historyRestoreBody(stamp(confirm.createdAt))
                 : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 const version = confirm;
@@ -304,7 +306,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
                 }
               }}
             >
-              Restore
+              {t.restore}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

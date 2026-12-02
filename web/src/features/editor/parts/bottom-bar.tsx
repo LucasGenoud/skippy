@@ -11,15 +11,19 @@ import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
+import { useT } from "@/lib/i18n";
 import type { NotePattern } from "@/lib/models/note";
 import type { Brightness } from "@/lib/theme/accent";
 import type { PaletteEntry } from "@/lib/theme/palette";
+import { useAfterFrames } from "../lib/deferred";
 import { useMediaQuery } from "../lib/hooks";
 import { NoteLabelPicker } from "../label-picker";
 
 // The editor's bottom strip (`editor_bottom_bar.dart`): what goes into the
-// note on the left, the edited stamp and sync state in the middle, undo and
-// redo on the right. Below 360px the two insert actions fold into one.
+// note on the left, the edited stamp in the middle, undo and redo on the
+// right. Below 360px the two insert actions fold into one. Built two frames
+// after the editor opens (`DeferredBuild(frames: 2)`), over a placeholder of
+// its own height, so the morph's first frames stay light.
 
 export interface BottomBarProps {
   noteId: string;
@@ -41,17 +45,28 @@ export interface BottomBarProps {
   onRedo: (() => void) | null;
 }
 
+/** The bar's height (`h-12`), which its placeholder keeps. */
+const BAR = "flex h-12 shrink-0 items-center gap-0.5 px-3 pb-1";
+
 export function BottomBar(props: BottomBarProps) {
+  const built = useAfterFrames(2);
+  if (!built) {
+    return <div aria-hidden className={BAR} />;
+  }
+  return <Bar {...props} />;
+}
+
+function Bar(props: BottomBarProps) {
+  const t = useT();
   const [reminderOpen, setReminderOpen] = useState(false);
   const veryNarrow = !useMediaQuery("(min-width: 360px)");
   const live = !props.trashed;
   return (
     <TooltipProvider>
-      {/* Full screen on a phone, the bar is chrome with a seam, as the top bar is. */}
-      <div className={cn("flex h-12 shrink-0 items-center gap-0.5 px-3 pb-1", !props.wide && "border-t border-hairline")}>
+      <div className={cn(BAR, "animate-in fade-in-0 duration-150")}>
         <Popover>
           <PopoverTrigger asChild>
-            <IconButton label="Note color" icon={<Palette />} side="top" disabled={!live} />
+            <IconButton label={t.noteColor} icon={<Palette />} side="top" disabled={!live} />
           </PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-[min(380px,calc(100vw-2rem))]">
             <BackgroundPicker
@@ -66,14 +81,14 @@ export function BottomBar(props: BottomBarProps) {
         </Popover>
         {live ? (
           <NoteLabelPicker noteIds={[props.noteId]}>
-            <IconButton label="Labels" icon={<Tag />} side="top" />
+            <IconButton label={t.labels} icon={<Tag />} side="top" />
           </NoteLabelPicker>
         ) : (
-          <IconButton label="Labels" icon={<Tag />} side="top" disabled />
+          <IconButton label={t.labels} icon={<Tag />} side="top" disabled />
         )}
         <Popover open={reminderOpen} onOpenChange={setReminderOpen}>
           <PopoverTrigger asChild>
-            <IconButton label="Remind me" icon={<BellPlus />} side="top" disabled={!live} />
+            <IconButton label={t.remindMe} icon={<BellPlus />} side="top" disabled={!live} />
           </PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-[360px]">
             <ReminderPicker
@@ -89,31 +104,31 @@ export function BottomBar(props: BottomBarProps) {
         {veryNarrow ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <IconButton label="Add to note" icon={<CirclePlus />} side="top" disabled={!props.onImage && !props.onAttach} />
+              <IconButton label={t.addToNote} icon={<CirclePlus />} side="top" disabled={!props.onImage && !props.onAttach} />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="top" align="start">
               <DropdownMenuItem disabled={!props.onImage} onSelect={() => props.onImage?.()}>
                 <ImageIcon />
-                <MenuLabel label="Add image" />
+                <MenuLabel label={t.addImage} />
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!props.onAttach} onSelect={() => props.onAttach?.()}>
                 <Paperclip />
-                <MenuLabel label="Attach file" />
+                <MenuLabel label={t.attachFile} />
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
           <>
-            <IconButton label="Add image" icon={<ImageIcon />} side="top" disabled={!props.onImage} onClick={() => props.onImage?.()} />
-            <IconButton label="Attach file" icon={<Paperclip />} side="top" disabled={!props.onAttach} onClick={() => props.onAttach?.()} />
+            <IconButton label={t.addImage} icon={<ImageIcon />} side="top" disabled={!props.onImage} onClick={() => props.onImage?.()} />
+            <IconButton label={t.attachFile} icon={<Paperclip />} side="top" disabled={!props.onAttach} onClick={() => props.onAttach?.()} />
           </>
         )}
         {/* The whole middle band, so the stamp is not cut down to "Edit…". */}
         <div className="flex min-w-0 flex-1 items-center justify-center px-2">
           {props.wide ? <span className="min-w-0 truncate text-xs text-on-surface-variant">{props.editedStamp}</span> : null}
         </div>
-        <IconButton label="Undo" icon={<Undo2 />} side="top" disabled={!props.onUndo} onClick={() => props.onUndo?.()} />
-        <IconButton label="Redo" icon={<Redo2 />} side="top" disabled={!props.onRedo} onClick={() => props.onRedo?.()} />
+        <IconButton label={t.undo} icon={<Undo2 />} side="top" disabled={!props.onUndo} onClick={() => props.onUndo?.()} />
+        <IconButton label={t.redo} icon={<Redo2 />} side="top" disabled={!props.onRedo} onClick={() => props.onRedo?.()} />
       </div>
     </TooltipProvider>
   );

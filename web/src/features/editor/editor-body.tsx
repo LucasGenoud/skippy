@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { CircleAlert, Sparkles, Trash2 } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { CircleAlert, Copy, CopyPlus, Sparkles, Trash2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
@@ -10,14 +10,33 @@ import { showAppSnack } from "@/components/common/snack";
 import type { ReminderValue } from "@/components/common/reminder-picker";
 import { REPEAT_LABELS } from "@/components/common/reminder-format";
 import { AbortedError } from "@/lib/api/errors";
-import { audioClip, makeNote, isTranscribing, transcriptFailed, type ChecklistItem, type Label, type Note, type NoteKind, type NotePattern, type NoteRewriteTask } from "@/lib/models/note";
+import { useT } from "@/lib/i18n";
+import {
+  audioClip,
+  holdsData,
+  isImageAttachment,
+  makeNote,
+  isTranscribing,
+  transcriptFailed,
+  type Attachment,
+  type ChecklistItem,
+  type Label,
+  type Note,
+  type NoteKind,
+  type NotePattern,
+  type NoteRewriteTask,
+} from "@/lib/models/note";
 import { navigate } from "@/lib/router";
 import { normalizeDepths, removeItem, shiftDepth } from "@/lib/state/checklist-tree";
+import { Drawing } from "@/lib/state/drawing";
 import { EditorHistory, type EditKind, type EditorSnapshot } from "@/lib/state/editor-history";
+import { inlineImageIds, inlineImageToken, placeAsParagraph } from "@/lib/state/inline-images";
+import { Tracker } from "@/lib/state/tracker";
 import { findNoteLinks, noteLinkTitle, noteLinkToken } from "@/lib/state/note-links";
 import {
   editedLabel,
   reminderLabel,
+  useActiveLayout,
   useApi,
   useBacklinkIds,
   useIsDraft,
@@ -32,13 +51,15 @@ import {
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { newId } from "@/lib/util/id";
 import { mimeFromName, pastedFileName } from "@/lib/util/mime";
+import { noteToPlainText } from "@/lib/util/note-export";
 import { AudioPlayer } from "@/features/notes/audio-player";
 import { LinkSummaryIndicator } from "@/features/notes/link-summary-indicator";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
-import { filesWithinLimit, rewriteWithAi, toggleArchive } from "@/features/notes/note-actions";
+import { filesWithinLimit, rewriteWithAi, toggleArchive, trashNote } from "@/features/notes/note-actions";
 import { PresenceRow, StateCrossFade } from "@/features/notes/motion-kit";
 import { TranscribingIndicator, TranscriptFailed } from "@/features/notes/transcribing-indicator";
 import { ChecklistEditor } from "./checklist/checklist-editor";
+import { DrawingCanvas } from "./drawing/drawing-canvas";
+import { TrackerEditor } from "./tracker/tracker-editor";
 import { matchingRows } from "./checklist/checklist-view";
 import { findMatches } from "./lib/body-segments";
 import { useBrightness } from "./lib/hooks";
@@ -46,20 +67,33 @@ import { applyMarkdownAction, setTaskLine, type MarkdownAction } from "./lib/mar
 import { AttachmentTiles, type PendingUpload } from "./parts/attachments";
 import { BodyField, type BodyFieldHandle } from "./parts/body-field";
 import { BottomBar } from "./parts/bottom-bar";
+import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
+import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
+import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
+import { NoteActionsButton } from "./parts/note-actions-button";
 import { LinkPreviews, MetaChips, linkPreviewUrls } from "./parts/note-extras";
 import { NoteLinkPicker, NoteLinksSection, type LinkedNoteRef } from "./parts/note-links";
+import { RewriteInstructionDialog } from "./parts/rewrite-instruction-dialog";
 import { TopBar } from "./parts/top-bar";
-import { ShareDialog } from "./share-dialog";
+
+// Opened rarely, so it is fetched when first asked for.
+const ShareDialog = lazy(() => import("./share-dialog").then((m) => ({ default: m.ShareDialog })));
 
 // Everything inside the editor's surface (`_EditorScreenState`): the fields,
 // the session's undo history, and every action on the note. Keystrokes stay
 // here: the fields are uncontrolled, and each edit goes to the store at the
 // typing pace, which throttles notifications so the grid never re-renders per
 // key (the open card is frozen anyway).
+//
+// The first frame is kept light: what is off screen or not needed yet (the
+// rest of a long checklist or markdown note, links, link previews, dialogs)
+// is built once the open morph has settled.
 
-const TRASH_HINT = "Can't edit in Trash, restore the note first";
-const SUMMARY_ADDED = "Page summary added";
+/** Settles the editor if the shell never reports the morph finished. */
+const SETTLE_FALLBACK_MS = DURATION.slow * 2;
+/** One sweep of the indeterminate upload bar, in seconds. */
+const PROGRESS_SWEEP_S = 1.1;
 
 /** Imperative hooks the surrounding shell needs. */
 export interface EditorBodyHandle {
@@ -79,12 +113,16 @@ function labelsEqual(a: readonly Label[], b: readonly Label[]): boolean {
   return a.length === b.length && a.every((l, i) => l === b[i]);
 }
 
-function fitTitle(element: HTMLTextAreaElement | null): void {
-  if (!element) {
-    return;
+/** The attachments the mosaic and file tiles show: all but pictures placed in a markdown note's text. */
+function tiledAttachments(note: Note): readonly Attachment[] {
+  if (note.kind !== "markdown") {
+    return note.attachments;
   }
-  element.style.height = "auto";
-  element.style.height = `${element.scrollHeight}px`;
+  const placed = inlineImageIds(note.content);
+  if (placed.size === 0) {
+    return note.attachments;
+  }
+  return note.attachments.filter((a) => !(isImageAttachment(a) && placed.has(a.id)));
 }
 
 /** The text that carries a note's links: title, body and rows. */
@@ -95,14 +133,20 @@ function noteLinkText(note: Note): string {
 export function EditorBody({
   noteId,
   wide,
+  fullScreen,
+  onToggleFullScreen,
   onClose,
   handleRef,
 }: {
   noteId: string;
   wide: boolean;
+  /** Whether the wide editor fills the window; null where it always does. */
+  fullScreen: boolean | null;
+  onToggleFullScreen(): void;
   onClose(): void;
   handleRef: Ref<EditorBodyHandle>;
 }) {
+  const t = useT();
   const notes = useNotesController();
   const settingsStore = useSettingsController();
   const api = useApi();
@@ -115,6 +159,8 @@ export function EditorBody({
   const brightness = useBrightness();
   const backlinkIds = useBacklinkIds(noteId);
   const reduced = useReducedMotion();
+  const transcriptionCapable = useSettings((s) => s.audioTranscriptionCapable);
+  const onBoard = useActiveLayout() === "board";
   const labels = useNotesSelector(
     (s) => {
       const n = s.notes[noteId];
@@ -163,7 +209,21 @@ export function EditorBody({
   const summaryAborts = useRef(new Map<string, AbortController>());
   const [composerFocus, setComposerFocus] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  // Dialogs mount when first opened and stay, so their exit still animates.
+  const [shareMounted, setShareMounted] = useState(false);
+  const [moveTab, setMoveTab] = useState<NoteMoveTarget | null>(null);
+  const [customRewrite, setCustomRewrite] = useState(false);
+  const [inlineUploads, setInlineUploads] = useState(0);
   const [dropping, setDropping] = useState(false);
+  // The open morph has finished: what the first frame left out is built now.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (settled) {
+      return;
+    }
+    const timer = setTimeout(() => setSettled(true), SETTLE_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [settled]);
 
   const kind: NoteKind = note?.kind ?? "text";
   const trashed = note?.trashed ?? false;
@@ -193,7 +253,7 @@ export function EditorBody({
     }
     if (title.current) {
       title.current.value = snapshot.title;
-      fitTitle(title.current);
+      syncGrow(title.current);
     }
     body.current?.setText(snapshot.content);
     notes.updateNoteContent(noteId, { kind: snapshot.kind, title: snapshot.title, content: snapshot.content, items: snapshot.items });
@@ -247,7 +307,7 @@ export function EditorBody({
     const el = title.current;
     if (el && noteTitle !== undefined && document.activeElement !== el && el.value !== noteTitle) {
       el.value = noteTitle;
-      fitTitle(el);
+      syncGrow(el);
     }
   }, [noteTitle]);
   useEffect(() => {
@@ -259,7 +319,10 @@ export function EditorBody({
       field.setText(noteContent);
     }
   }, [noteContent]);
-  useLayoutEffect(() => fitTitle(title.current), []);
+
+  // Drawings and trackers are their content, read back as it changes.
+  const drawing = useMemo(() => (kind === "drawing" ? Drawing.parse(noteContent ?? "") : Drawing.empty), [kind, noteContent]);
+  const tracker = useMemo(() => (kind === "tracker" ? Tracker.parse(noteContent ?? "") : Tracker.empty), [kind, noteContent]);
 
   // -- checklist ------------------------------------------------------------------
 
@@ -453,7 +516,7 @@ export function EditorBody({
       restoring.current = true;
       if (title.current) {
         title.current.value = updated.title;
-        fitTitle(title.current);
+        syncGrow(title.current);
       }
       if (updated.kind !== "checklist") {
         body.current?.setText(updated.content);
@@ -480,17 +543,59 @@ export function EditorBody({
   const deleteForever = (): void => {
     onClose();
     notes.deleteForever(noteId);
-    showAppSnack("Note deleted forever", { icon: Trash2, kind: "danger" });
+    showAppSnack(t.noteDeletedForever, { icon: Trash2, kind: "danger" });
+  };
+
+  const moveToTrash = (): void => {
+    onClose();
+    trashNote(notes, noteId);
   };
 
   const share = (): void => {
     const current = latestNote();
     if (!current || (current.title.trim() === "" && current.content.trim() === "" && current.items.length === 0 && current.attachments.length === 0)) {
-      showAppSnack("Add some content before sharing");
+      showAppSnack(t.addContentBeforeSharing);
       return;
     }
+    setShareMounted(true);
     setShareOpen(true);
   };
+
+  const copyText = async (): Promise<void> => {
+    const current = latestNote();
+    if (!current) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(noteToPlainText(current).trimEnd());
+      showAppSnack(t.notesCopied(1), { icon: Copy });
+    } catch {
+      showAppSnack(t.nothingToCopy, { icon: CircleAlert, kind: "danger" });
+    }
+  };
+
+  // The copy is what you keep editing (`_duplicateNote`): the original is
+  // left behind with the ending a close gives it, and the copy opens in place.
+  const duplicate = (): void => {
+    const copy = notes.duplicate(noteId);
+    if (!copy) {
+      return;
+    }
+    notes.finalizeNote(noteId, "keepEmpty");
+    navigate({ name: "note", noteId: copy.id }, { replace: true });
+    showAppSnack(t.duplicatedEditing(copy.title), { icon: CopyPlus });
+  };
+
+  const moveTargets: NoteMoveTarget[] = [];
+  if (onBoard && can.canMoveToStage) {
+    moveTargets.push("stage");
+  }
+  if (can.canMoveToCollection) {
+    moveTargets.push("collection");
+  }
+  if (can.canMoveToWorkspace) {
+    moveTargets.push("workspace");
+  }
 
   const setReminder = (value: ReminderValue | null): void => {
     notes.setReminder(noteId, value?.at ?? null, value?.repeat ?? null);
@@ -505,6 +610,20 @@ export function EditorBody({
     }
     for (const file of accepted) {
       const mime = file.type || mimeFromName(file.name);
+      // A markdown note places a picture in its text, so no tile stands in
+      // for it; the progress bar does.
+      if (latestNote()?.kind === "markdown" && mime.startsWith("image/")) {
+        setInlineUploads((n) => n + 1);
+        try {
+          placeInline(await notes.uploadFile(noteId, file, mime, file.name));
+        } catch {
+          showAppSnack(failure, { icon: CircleAlert, kind: "danger" });
+          return;
+        } finally {
+          setInlineUploads((n) => n - 1);
+        }
+        continue;
+      }
       const preview = mime.startsWith("image/") ? URL.createObjectURL(file) : null;
       const pending: PendingUpload = { key: newId(), name: file.name, mime, size: file.size, previewUrl: preview };
       setUploads((u) => [...u, pending]);
@@ -523,6 +642,18 @@ export function EditorBody({
     }
   };
 
+  /** Writes [attachment] into the markdown at the caret, on its own line. */
+  const placeInline = (attachment: Attachment): void => {
+    const field = body.current;
+    const focused = field !== null && document.activeElement === field.element();
+    const text = field?.getText() ?? latestNote()?.content ?? "";
+    const placed = placeAsParagraph(text, focused ? field.selection().start : -1, inlineImageToken(attachment.id));
+    field?.setText(placed.text, placed.caret);
+    notes.updateNoteContent(noteId, { content: placed.text });
+    record("discrete");
+  };
+
+  const failures = { paste: t.pasteUploadFailed };
   const uploadRef = useRef(uploadAll);
   useLayoutEffect(() => {
     uploadRef.current = uploadAll;
@@ -551,11 +682,11 @@ export function EditorBody({
       event.preventDefault();
       event.stopImmediatePropagation();
       const named = files.map((f) => new File([f], pastedFileName(f.type || mimeFromName(f.name), f.name), { type: f.type }));
-      void uploadRef.current(named, "Couldn't upload the pasted files");
+      void uploadRef.current(named, failures.paste);
     };
     window.addEventListener("paste", onPaste, true);
     return () => window.removeEventListener("paste", onPaste, true);
-  }, [trashed]);
+  }, [trashed, failures.paste]);
 
   // -- summaries ----------------------------------------------------------------------
 
@@ -581,10 +712,10 @@ export function EditorBody({
       body.current?.setText(content, "end");
       notes.updateNoteContent(noteId, { content });
       record("discrete");
-      showAppSnack(SUMMARY_ADDED, { icon: Sparkles });
+      showAppSnack(t.pageSummaryAdded, { icon: Sparkles });
     } catch (error) {
       if (!abort.signal.aborted && !(error instanceof AbortedError)) {
-        showAppSnack("Couldn't summarize page", { icon: CircleAlert, kind: "danger" });
+        showAppSnack(t.pageSummaryFailed, { icon: CircleAlert, kind: "danger" });
       }
     } finally {
       if (summaryAborts.current.get(url) === abort) {
@@ -628,7 +759,7 @@ export function EditorBody({
         openFind();
         return true;
       }
-      const inFind = event.target instanceof HTMLElement && event.target.getAttribute("aria-label") === "Find in note";
+      const inFind = event.target instanceof HTMLElement && event.target.hasAttribute("data-find-field");
       if (inFind || trashed) {
         return false;
       }
@@ -643,6 +774,7 @@ export function EditorBody({
       return false;
     },
     opened() {
+      setSettled(true);
       // A brand-new note opens on its title, once the morph has settled.
       if (startedNew.current && !trashed) {
         title.current?.focus();
@@ -655,13 +787,17 @@ export function EditorBody({
   }
 
   const clip = audioClip(note);
-  const urls = linkPreviewUrls(noteLinkText(note));
+  const urls = settled ? linkPreviewUrls(noteLinkText(note)) : [];
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
   const reminderText = note.reminderAt
     ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${REPEAT_LABELS[note.reminderRepeat]}` : ""}`
     : "";
   const formatBar = kind === "markdown" && bodyFocused && !preview && !finding && !trashed;
   const findQueryLive = finding ? findQuery : "";
+  const dataKind = holdsData(kind);
+  const uploading = uploads.length > 0 || inlineUploads > 0;
+  const urlOf = (a: Attachment): string => notes.fileUrl(a);
+  const editable = !readOnly && can.canEdit;
 
   const tapBelow = (): void => {
     if (readOnly) {
@@ -674,14 +810,14 @@ export function EditorBody({
     }
   };
 
-  const bodyField = (markdown: boolean, placeholder: string) => (
+  const bodyField = (markdown: boolean) => (
     <BodyField
       key={markdown ? "markdown" : "text"}
       ref={bindBody}
       initialText={note.content}
       markdown={markdown}
       readOnly={readOnly}
-      placeholder={placeholder}
+      placeholder={t.shareTargetNote}
       findQuery={findQueryLive}
       currentMatch={finding ? matchIndex : -1}
       onTextChange={onBodyText}
@@ -691,9 +827,14 @@ export function EditorBody({
       }}
       onFocusChange={setBodyFocused}
       onKeyDown={bodyKey}
-      onReadOnlyTap={() => trashed && showAppSnack(TRASH_HINT)}
+      onReadOnlyTap={() => trashed && showAppSnack(t.cantEditInTrash)}
     />
   );
+
+  const writeContent = (encoded: string): void => {
+    notes.updateNoteContent(noteId, { content: encoded });
+    record("discrete");
+  };
 
   let content;
   if (kind === "audio") {
@@ -720,7 +861,7 @@ export function EditorBody({
               </div>
             </PresenceRow>
           ) : null}
-          {!isTranscribing(note) ? <PresenceRow key="transcript">{bodyField(false, "Transcript")}</PresenceRow> : null}
+          {!isTranscribing(note) ? <PresenceRow key="transcript">{bodyField(false)}</PresenceRow> : null}
         </AnimatePresence>
       </div>
     );
@@ -734,6 +875,7 @@ export function EditorBody({
         currentMatchId={finding ? (findMatchesNow.rows[matchIndex] ?? null) : null}
         use24h={use24h}
         composerFocus={composerFocus}
+        extent={settled ? "full" : "windowed"}
         suggestionsFor={(q, exclude) => notes.suggestionsFor(noteId, q, exclude)}
         latestText={(id) => latestNote()?.items.find((i) => i.id === id)?.text ?? null}
         onToggle={checklist.toggle}
@@ -747,27 +889,41 @@ export function EditorBody({
         onSetReminder={(itemId, value) => notes.setItemReminder(noteId, itemId, value?.at ?? null, value?.repeat ?? null)}
       />
     );
+  } else if (kind === "drawing") {
+    content = (
+      <div className="py-3">
+        <DrawingCanvas drawing={drawing} onChange={editable ? (next) => writeContent(next.encode()) : null} />
+      </div>
+    );
+  } else if (kind === "tracker") {
+    content = (
+      <div className="py-3">
+        <TrackerEditor tracker={tracker} today={new Date()} onChange={editable ? (next) => writeContent(next.encode()) : null} />
+      </div>
+    );
   } else if (kind === "markdown" && preview) {
     content = (
       <div
         className="min-h-36 cursor-text py-3"
         onClick={(event) => {
-          // A tap on the rendered text goes back to its source; links and boxes keep theirs.
+          // A tap on the rendered text goes back to its source; links, boxes and pictures keep theirs.
           const target = event.target as HTMLElement;
-          if (!trashed && !target.closest("a, button, input, pre, code") && !window.getSelection()?.toString()) {
+          if (!trashed && !target.closest("a, button, input, pre, code, img") && !window.getSelection()?.toString()) {
             setMarkdownPreview(false);
           }
         }}
       >
-        {note.content.trim() === "" ? (
-          <p className="text-base text-on-surface-variant italic">Nothing to preview</p>
-        ) : (
-          <NoteMarkdown source={note.content} variant="editor" onToggleTask={trashed ? undefined : toggleTask} />
-        )}
+        <MarkdownPreview
+          source={note.content}
+          extent={settled ? "full" : "head"}
+          attachments={note.attachments}
+          urlOf={urlOf}
+          onToggleTask={trashed ? undefined : toggleTask}
+        />
       </div>
     );
   } else {
-    content = bodyField(kind === "markdown", "Note");
+    content = bodyField(kind === "markdown");
   }
 
   const onFiles = (list: FileList | null, failure: string): void => {
@@ -775,6 +931,32 @@ export function EditorBody({
       void uploadAll(Array.from(list), failure);
     }
   };
+
+  const actions = (
+    <NoteActionsButton
+      kind={kind}
+      title={note.title}
+      isOwner={can.isOwner}
+      archived={note.archived}
+      rewriting={rewriting}
+      gridSpan={note.gridSpan}
+      rewriteTasks={can.rewriteTasks}
+      moveTargets={moveTargets}
+      onFind={dataKind ? null : openFind}
+      onCopy={can.canCopy ? () => void copyText() : null}
+      onShare={can.canEdit ? share : null}
+      onArchive={!trashed && can.canArchive ? archive : null}
+      onDelete={can.canTrash ? moveToTrash : null}
+      onTranscribe={!trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable ? () => notes.retranscribe(noteId) : null}
+      onMove={moveTargets.length > 0 ? setMoveTab : null}
+      onHistory={can.canShowHistory ? () => navigate({ name: "history", noteId }) : null}
+      onDuplicate={can.canDuplicate ? duplicate : null}
+      onConvert={can.canEdit ? convert : null}
+      onRewrite={can.canRewrite ? (task) => void rewrite(task) : null}
+      onCustomRewrite={can.canRewrite ? () => setCustomRewrite(true) : null}
+      onGridSpan={can.canSetGridSpan ? (span) => notes.setGridSpan(noteId, span) : null}
+    />
+  );
 
   return (
     <div
@@ -800,55 +982,47 @@ export function EditorBody({
         event.stopPropagation();
         event.nativeEvent.stopImmediatePropagation();
         setDropping(false);
-        onFiles(event.dataTransfer.files, "Couldn't upload the dropped files");
+        onFiles(event.dataTransfer.files, t.dropUploadFailed);
       }}
     >
       <TopBar
-        noteId={noteId}
         wide={wide}
         onClose={onClose}
         trashed={trashed}
         pinned={note.pinned}
-        rewriting={rewriting}
         finding={finding}
         findQuery={findQuery}
         matchCount={findMatchesNow.count}
-        matchIndex={matchIndex}
         onFindQuery={(q) => {
           setFindQuery(q);
           setFindIndex(0);
         }}
         onFindStep={findStep}
-        onOpenFind={openFind}
         onCloseFind={closeFind}
         preview={kind === "markdown" ? preview : null}
         onTogglePreview={() => setMarkdownPreview(!preview)}
         onTogglePin={() => notes.togglePin(noteId)}
-        onArchive={can.canArchive ? archive : null}
-        onShare={can.canEdit ? share : null}
         onRestore={restore}
         onDeleteForever={deleteForever}
-        onConvert={can.canEdit ? convert : null}
-        onRewrite={can.canRewrite ? (task) => void rewrite(task) : null}
+        fullScreen={fullScreen}
+        onToggleFullScreen={onToggleFullScreen}
+        actions={actions}
       />
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
         <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
-          <textarea
+          <GrowingTextarea
             ref={title}
-            rows={1}
             defaultValue={note.title}
             readOnly={readOnly}
-            placeholder="Title"
-            aria-label="Title"
+            placeholder={t.title}
+            aria-label={t.title}
             autoCapitalize="sentences"
             enterKeyHint="next"
-            className="block w-full resize-none overflow-hidden bg-transparent py-2 text-xl leading-7 font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/70"
-            onInput={(e) => {
-              fitTitle(e.currentTarget);
-              onTitleInput(e.currentTarget.value);
-            }}
-            onPointerDown={() => trashed && showAppSnack(TRASH_HINT)}
+            boxClassName="py-2 text-xl leading-7 font-semibold"
+            className="text-on-surface placeholder:text-on-surface-variant/70"
+            onInput={(e) => onTitleInput(e.currentTarget.value)}
+            onPointerDown={() => trashed && showAppSnack(t.cantEditInTrash)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 // Enter moves on to the body.
@@ -868,9 +1042,9 @@ export function EditorBody({
           </Reveal>
           <div className="pt-2">
             <AttachmentTiles
-              attachments={note.attachments}
+              attachments={tiledAttachments(note)}
               uploading={uploads}
-              urlOf={(a) => notes.fileUrl(a)}
+              urlOf={urlOf}
               onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}
             />
           </div>
@@ -889,7 +1063,9 @@ export function EditorBody({
             ) : null}
           </Reveal>
           <Reveal>
-            {outgoing.length > 0 || incoming.length > 0 ? <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={openLinkedNote} /> : null}
+            {settled && (outgoing.length > 0 || incoming.length > 0) ? (
+              <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={openLinkedNote} />
+            ) : null}
           </Reveal>
           <Reveal>
             {urls.length > 0 ? (
@@ -903,7 +1079,7 @@ export function EditorBody({
             ) : null}
           </Reveal>
           {/* A tap under the note carries on writing at its end, like a sheet of paper. */}
-          <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && "cursor-text")} onClick={tapBelow} />
+          <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && !dataKind && "cursor-text")} onClick={tapBelow} />
         </div>
       </div>
 
@@ -912,10 +1088,11 @@ export function EditorBody({
           <NoteLinkPicker notes={linkCandidates} query={linkQuery} active={linkActive} onPick={insertNoteLink} onHover={setLinkActive} />
         ) : null}
       </Reveal>
+      {/* The formatting tray rises out of the bottom bar while markdown source has the caret. */}
       <Reveal>{formatBar ? <MarkdownToolbar onAction={formatMarkdown} /> : null}</Reveal>
-      <div className="relative h-0.5 shrink-0 overflow-hidden" aria-hidden={uploads.length === 0}>
+      <div className="relative h-0.5 shrink-0 overflow-hidden" aria-hidden={!uploading}>
         <AnimatePresence initial={false}>
-          {uploads.length > 0 ? (
+          {uploading ? (
             <motion.span
               key="uploading"
               className="absolute inset-0"
@@ -926,11 +1103,11 @@ export function EditorBody({
             >
               <motion.span
                 role="progressbar"
-                aria-label="Uploading"
+                aria-label={t.uploading("").trim()}
                 className="absolute inset-y-0 w-1/3 bg-primary"
                 initial={{ x: "-100%" }}
                 animate={reduced ? { x: "100%" } : { x: ["-100%", "300%"] }}
-                transition={reduced ? { duration: 0 } : { duration: 1.1, ease: "easeInOut", repeat: Infinity }}
+                transition={reduced ? { duration: 0 } : { duration: PROGRESS_SWEEP_S, ease: "easeInOut", repeat: Infinity }}
               />
             </motion.span>
           ) : null}
@@ -941,7 +1118,7 @@ export function EditorBody({
           noteId={noteId}
           trashed={trashed}
           wide={wide}
-          editedStamp={`Edited ${editedLabel(note.updatedAt, settingsStore.state)}`}
+          editedStamp={t.editedStamp(editedLabel(note.updatedAt, settingsStore.state))}
           color={note.color}
           pattern={note.pattern}
           brightness={brightness}
@@ -963,7 +1140,7 @@ export function EditorBody({
         accept="image/*"
         hidden
         onChange={(e) => {
-          onFiles(e.currentTarget.files, "Couldn't upload the image");
+          onFiles(e.currentTarget.files, t.uploadImageFailed);
           e.currentTarget.value = "";
         }}
       />
@@ -973,7 +1150,7 @@ export function EditorBody({
         multiple
         hidden
         onChange={(e) => {
-          onFiles(e.currentTarget.files, "Couldn't upload the file");
+          onFiles(e.currentTarget.files, t.uploadFileFailed);
           e.currentTarget.value = "";
         }}
       />
@@ -988,12 +1165,18 @@ export function EditorBody({
             transition={transitionFor(TRANSITION.fast, reduced)}
             className="pointer-events-none absolute inset-2 z-40 flex items-center justify-center rounded-md border-2 border-dashed border-primary bg-surface/85 text-sm font-medium text-primary"
           >
-            Drop files to attach
+            {t.dropFilesAttach}
           </motion.div>
         ) : null}
       </AnimatePresence>
 
-      <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
+      {shareMounted ? (
+        <Suspense fallback={null}>
+          <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
+        </Suspense>
+      ) : null}
+      <MoveNoteDialog noteId={noteId} targets={moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
+      <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={(task) => void rewrite(task)} />
     </div>
   );
 }

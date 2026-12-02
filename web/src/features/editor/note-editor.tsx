@@ -7,6 +7,7 @@ import { cn } from "cn";
 
 import { useOverlayPresence } from "@/components/common/overlay-presence";
 import { FadingPattern } from "@/features/notes/motion-kit";
+import { useT } from "@/lib/i18n";
 import { isChecklist } from "@/lib/models/note";
 import type { NotesStore } from "@/lib/store";
 import { useNote, useNotesController, useNotesLoading, useSettings } from "@/lib/store";
@@ -15,7 +16,7 @@ import { noteBackground } from "@/lib/theme/palette";
 import { prunedRows } from "./checklist/checklist-view";
 import { EditorBody, type EditorBodyHandle } from "./editor-body";
 import { WIDE_QUERY, useBrightness, useMediaQuery } from "./lib/hooks";
-import { MORPH_REST, boxOf, morphFrom, noteCardBox } from "./lib/morph";
+import { MORPH_REST, boxOf, morphFrom, noteCardBox, type Box } from "./lib/morph";
 
 // The note editor's surface (`openNoteEditor`, `EditorMorph`): a centred
 // dialog on wide screens, the whole screen on phones, growing out of the
@@ -38,6 +39,30 @@ const MS = 1000;
 const OPEN_FADE_SHARE = 0.12;
 /** Closing, the surface starts to dissolve into the card this far in (`t * 4` on the standard curve). */
 const CLOSE_FADE_FROM = 0.37;
+
+/** The floating panel's corner (`rounded-xl`); a panel filling the window has none. */
+const PANEL_RADIUS_PX = 12;
+
+/**
+ * Whether the last wide editor was left filling the window, so the next note
+ * opens the way it was last chosen. Kept for the session only (`_lastExpanded`).
+ */
+let lastExpanded = false;
+
+/** The frame a resize starts from: the panel drawn over its old box, in that box's corners. */
+function resizeFrom(old: Box, next: Box, radius: number): { transform: string; clipPath: string } | null {
+  const frame = morphFrom(old, next);
+  if (!frame) {
+    return null;
+  }
+  const scale = old.width / next.width;
+  return { transform: frame.transform, clipPath: frame.clipPath.replace(/round [\d.]+px/, `round ${Math.round((radius / scale) * 100) / 100}px`) };
+}
+
+/** The panel at rest, floating in its corners or filling the screen in none. */
+function restClip(floating: boolean): string {
+  return `inset(0px 0px 0px 0px round ${floating ? PANEL_RADIUS_PX : 0}px)`;
+}
 
 // Finalizing waits a tick, so a remount of the same note (React's strict
 // double mount, a re-key) does not discard a draft that is still open.
@@ -92,6 +117,7 @@ function useEditingLifecycle(notes: NotesStore, noteId: string, exists: boolean)
 }
 
 export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): void }) {
+  const t = useT();
   const notes = useNotesController();
   const note = useNote(noteId);
   const palette = useSettings((s) => s.palette);
@@ -119,6 +145,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
   const exists = note !== null;
   const loading = useNotesLoading();
   const [opened, setOpened] = useState(false);
+  const [expanded, setExpanded] = useState(lastExpanded);
+  const expandedFrom = useRef<Box | null>(null);
+  const filling = wide && expanded;
 
   useEditingLifecycle(notes, noteId, exists);
 
@@ -159,7 +188,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     animate(el, { opacity: [0, 1] }, { duration: duration * OPEN_FADE_SHARE, ease: [...EASE.standard] });
     void animate(
       el,
-      { transform: [frame.transform, MORPH_REST.transform], clipPath: [frame.clipPath, MORPH_REST.clipPath] },
+      { transform: [frame.transform, MORPH_REST.transform], clipPath: [frame.clipPath, restClip(wide && !filling)] },
       { duration, ease: [...EASE.emphasized] },
     ).then(() => {
       // A close that began mid-open owns the transform from here.
@@ -173,6 +202,42 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     // The morph belongs to the opening only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exists, panelNode]);
+
+  // Remembered for the next note this session.
+  useEffect(() => {
+    lastExpanded = expanded;
+  }, [expanded]);
+
+  const toggleExpanded = (): void => {
+    const el = panel.current;
+    expandedFrom.current = el && !reduced ? boxOf(el.getBoundingClientRect()) : null;
+    setExpanded((value) => !value);
+  };
+
+  // Growing to fill the window and back: the panel takes its new layout at
+  // once and is drawn from its old box into it, corners rounding off as it
+  // reaches the edges.
+  useLayoutEffect(() => {
+    const el = panel.current;
+    const old = expandedFrom.current;
+    expandedFrom.current = null;
+    if (!el || !old || closingRun.current) {
+      return;
+    }
+    const next = boxOf(el.getBoundingClientRect());
+    const from = resizeFrom(old, next, expanded ? PANEL_RADIUS_PX : 0);
+    if (!from) {
+      return;
+    }
+    const rest = restClip(!expanded);
+    void animate(el, { transform: [from.transform, MORPH_REST.transform], clipPath: [from.clipPath, rest] }, { duration: DURATION.slow / MS, ease: [...EASE.emphasized] }).then(() => {
+      if (closingRun.current) {
+        return;
+      }
+      el.style.clipPath = "";
+      el.style.transform = "";
+    });
+  }, [expanded]);
 
   const closeMorph = async (): Promise<void> => {
     const el = panel.current;
@@ -193,7 +258,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     // Calmer on the way back in: easing into the card rather than arriving at
     // full speed, and dissolving into it over the second half.
     animate(el, { opacity: [1, 1, 0] }, { duration, times: [0, CLOSE_FADE_FROM, 1], ease: [...EASE.standard] });
-    await animate(el, { transform: [MORPH_REST.transform, frame.transform], clipPath: [MORPH_REST.clipPath, frame.clipPath] }, { duration, ease: [...EASE.standard] });
+    await animate(el, { transform: [MORPH_REST.transform, frame.transform], clipPath: [restClip(wide && !filling), frame.clipPath] }, { duration, ease: [...EASE.standard] });
   };
 
   // The close morph, played once however many ways ask for it.
@@ -240,8 +305,8 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && requestClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay ref={scrim} className="fixed inset-0 z-50 bg-[#0D101A]/45" />
-        <div className={cn("pointer-events-none fixed inset-0 z-50 flex", wide ? "items-center justify-center p-4" : "")}>
+        <DialogPrimitive.Overlay ref={scrim} className="fixed inset-0 z-50 bg-scrim-editor" />
+        <div className={cn("pointer-events-none fixed inset-0 z-50 flex", wide && !filling ? "items-center justify-center p-4" : "")}>
           <DialogPrimitive.Content
             ref={attachPanel}
             aria-describedby={undefined}
@@ -274,13 +339,20 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
               "relative flex flex-col overflow-hidden text-on-surface outline-none transition-[background-color] duration-240 ease-standard",
               // A closing editor is on its way out: clicks reach nothing in it.
               closing ? "pointer-events-none" : "pointer-events-auto",
-              wide ? "max-h-[85dvh] w-full max-w-[600px] rounded-xl shadow-dialog" : "h-dvh w-full",
+              wide && !filling ? "max-h-[85dvh] w-full max-w-[600px] rounded-xl shadow-dialog" : "h-dvh w-full",
             )}
           >
-            <DialogPrimitive.Title className="sr-only">{note.title.trim() || "Note"}</DialogPrimitive.Title>
+            <DialogPrimitive.Title className="sr-only">{note.title.trim() || t.untitledNote}</DialogPrimitive.Title>
             <FadingPattern pattern={note.pattern} />
             <div ref={face} className="relative flex min-h-0 flex-1 flex-col">
-              <EditorBody noteId={noteId} wide={wide} onClose={requestClose} handleRef={body} />
+              <EditorBody
+                noteId={noteId}
+                wide={wide}
+                fullScreen={wide ? expanded : null}
+                onToggleFullScreen={toggleExpanded}
+                onClose={requestClose}
+                handleRef={body}
+              />
             </div>
           </DialogPrimitive.Content>
         </div>
