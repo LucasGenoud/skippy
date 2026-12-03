@@ -7,6 +7,7 @@ services:
     ports:
       - "8787:8787"
     environment:
+      FORCE_FLUTTER_WEB: ${FORCE_FLUTTER_WEB:-false}
       PUBLIC_URL: ${PUBLIC_URL:-}
       EMBED_URL: ${EMBED_URL:-}
       EMBED_MODEL: ${EMBED_MODEL:-bge-m3}

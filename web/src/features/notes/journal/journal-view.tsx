@@ -12,12 +12,11 @@ import { PageHeader } from "@/components/common/page-header";
 import { Reveal } from "@/components/common/reveal";
 import { RollingText, RollSwitcher } from "@/components/common/roll-switcher";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ReminderGroup, ReminderGroupHeader } from "@/features/reminders/reminder-tiles";
 import { calendarNames, useT } from "@/lib/i18n";
 import { noteProse, type Note } from "@/lib/models/note";
 import { openNote } from "@/features/editor/lib/morph";
-import { journalCounts, journalTime, latestMonth, onThisDay, type JournalDate } from "@/lib/state/journal";
+import { journalCounts, journalDays, journalTime, latestMonth, onThisDay, type JournalDate } from "@/lib/state/journal";
 import { dayOf } from "@/lib/state/reminder-agenda";
 import { firstWeekday, formatClock, formatDate, useSettings } from "@/lib/store";
 import type { RollDirection } from "@/lib/theme/motion";
@@ -27,12 +26,12 @@ import { NoteCard } from "../note-card";
 import { dayHeading, journalSummary, lookBackTitle, monthOf, nextMonth, timelinePlan, type JournalPanes } from "./journal-rules";
 
 // The calendar layout (`widgets/journal/journal_view.dart`): a collection's
-// notes filed on the days they were written (or last edited), a month at a
-// time, like a journal.
+// notes filed on the days they were written, with a month browser and an
+// all-dates timeline.
 //
 //   wide                                  narrow
 //   +------------+--------------------+   +-----------------------+
-//   | November   | [composer]         |   | 12 notes  [Created|..]|
+//   | November   | [composer]         |   | 12 notes  [Calendar|…]|
 //   |  calendar  | Today              |   | < November 2026 >  [#]|
 //   |            |  09:12  [card]     |   | (month, when opened)  |
 //   | On this day| Friday 27 Nov      |   | Today                 |
@@ -67,7 +66,8 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   const t = useT();
   const dateFormat = useSettings((s) => s.dateFormat);
   const weekStart = useSettings(firstWeekday);
-  const [by, setBy] = useState<JournalDate>("created");
+  const by = "created";
+  const [showTimeline, setShowTimeline] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const [month, setMonth] = useState(() => monthOf(now));
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
@@ -101,7 +101,10 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     moveFocus(target, keep);
   };
 
-  const summary = journalSummary(notes, by, month, now, { written: t.journalWritten, edited: t.journalEdited, streak: t.journalStreak });
+  const summary = showTimeline ? t.journalWritten(notes.length) : journalSummary(notes, by, month, now, {
+    written: t.journalWritten, edited: t.journalEdited, streak: t.journalStreak,
+  });
+  const allDays = useMemo(() => showTimeline ? journalDays(notes, by) : [], [notes, showTimeline, by]);
   const plan = useMemo(
     () => timelinePlan({ notes, by, month, selectedDay, now, searching, panes, canCompose: composer !== null }),
     [notes, by, month, selectedDay, now, searching, panes, composer],
@@ -163,7 +166,37 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     </div>
   );
 
-  const header = <PageHeader subtitle={summary} subtitleRoll={roll} trailing={<BasisToggle by={by} onChange={setBy} />} />;
+  const header = (
+    <PageHeader subtitle={summary} subtitleRoll={roll} trailing={
+      <div className="inline-flex rounded-md border border-outline-variant p-0.5">
+        <Button variant="ghost" size="sm" aria-pressed={!showTimeline} className={cn(!showTimeline && "text-primary")} onClick={() => setShowTimeline(false)}>
+          {t.layoutCalendar}
+        </Button>
+        <Button variant="ghost" size="sm" aria-pressed={showTimeline} className={cn(showTimeline && "text-primary")} onClick={() => setShowTimeline(true)}>
+          {t.journalTimeline}
+        </Button>
+      </div>
+    } />
+  );
+
+  if (showTimeline) {
+    return (
+      <div className="mx-auto w-full" style={{ maxWidth: panes === "one" ? TIMELINE_MAX_WIDTH : undefined }}>
+        {header}
+        <div className="mx-auto" style={{ maxWidth: TIMELINE_MAX_WIDTH }}>
+          {!searching && composer ? <div className="pt-2">{composer}</div> : null}
+          {allDays.length === 0 ? (
+            <div className="py-12">
+              <EmptyState icon={searching ? SearchX : NotebookPen} message={searching ? t.noMatchingNotes : t.noNotesYet} />
+            </div>
+          ) : null}
+          {allDays.map(({ day, notes }) => (
+            <DaySection key={day.getTime()} day={day} notes={notes} now={now} by={by} />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   if (panes === "two") {
     const lookBackDay = selectedDay ?? dayOf(now);
@@ -205,44 +238,6 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
       <RollSwitcher stateKey={timelineKey} direction={roll}>
         {timeline}
       </RollSwitcher>
-    </div>
-  );
-}
-
-/** Created or edited: which date files a note. */
-function BasisToggle({ by, onChange }: { by: JournalDate; onChange: (by: JournalDate) => void }) {
-  const t = useT();
-  const segments: { value: JournalDate; label: string; hint: string }[] = [
-    { value: "created", label: t.journalCreated, hint: t.journalCreatedHint },
-    { value: "edited", label: t.journalEditedLabel, hint: t.journalEditedHint },
-  ];
-  return (
-    <div role="radiogroup" className="relative inline-grid grid-cols-2 rounded-md border border-outline-variant bg-surface p-0.5">
-      {/* The highlight slides between the segments, inset from the border. */}
-      <span
-        aria-hidden
-        className="absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-sm bg-secondary-container transition-transform duration-240 ease-emphasized motion-reduce:transition-none"
-        style={{ transform: by === "created" ? "translateX(0)" : "translateX(100%)" }}
-      />
-      {segments.map((segment) => (
-        <Tooltip key={segment.value}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={by === segment.value}
-              onClick={() => onChange(segment.value)}
-              className={cn(
-                "relative h-7 rounded-sm px-3 text-[13px] font-medium transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                by === segment.value ? "text-on-secondary-container" : "text-on-surface-variant hover:text-on-surface",
-              )}
-            >
-              {segment.label}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{segment.hint}</TooltipContent>
-        </Tooltip>
-      ))}
     </div>
   );
 }
@@ -308,8 +303,8 @@ function DaySection({
   now: Date;
   by: JournalDate;
   /** A way back to the month, for a picked day. */
-  onClose: (() => void) | null;
-  closeLabel: string;
+  onClose?: (() => void) | null;
+  closeLabel?: string;
 }) {
   const t = useT();
   const dateFormat = useSettings((s) => s.dateFormat);

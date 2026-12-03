@@ -2639,6 +2639,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get journalTimeline => 'Chronologie';
+
+  @override
   String get journalCreated => 'Créées';
 
   @override

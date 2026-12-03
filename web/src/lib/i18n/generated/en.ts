@@ -709,6 +709,7 @@ export const en: Messages = {
   journalNothingThisMonth: "Nothing written yet this month",
   journalNothingIn: (month) => "Nothing written in " + String(month),
   goTo: (target) => "Go to " + String(target),
+  journalTimeline: "Timeline",
   journalCreated: "Created",
   journalCreatedHint: "File notes on the day they were written",
   journalEditedLabel: "Edited",

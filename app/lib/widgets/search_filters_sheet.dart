@@ -69,19 +69,10 @@ class SearchFiltersSheet extends StatelessWidget {
     );
   }
 
-  void _cycle(String token) {
-    final next = cycleSearchFilter(controller.text, token);
-    controller.setQuery(next);
-    onChanged(next);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Only labels of the open workspace: a `label:` chip for a name that isn't
-    // in this workspace would insert a filter that matches nothing.
-    final labels = context.watch<NotesStore>().labels;
 
     return SafeArea(
       top: false,
@@ -104,63 +95,12 @@ class SearchFiltersSheet extends StatelessWidget {
                   shrinkWrap: true,
                   padding: modalBodyPadding(hasFooter: true),
                   children: [
-                    if (labels.isNotEmpty)
-                      _Group(
-                        title: context.l10n.labels,
-                        tokens: [
-                          for (final label in labels)
-                            _quoted('label', label.name),
-                        ],
-                        query: query,
-                        onCycle: _cycle,
-                      ),
-                    _Group(
-                      title: context.l10n.filterState,
-                      tokens: const [
-                        'is:pinned',
-                        'is:archived',
-                        'is:trashed',
-                        'is:shared',
-                        'is:open',
-                        'is:done',
-                      ],
+                    SearchFilterChips(
                       query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: context.l10n.filterContents,
-                      tokens: const [
-                        'has:reminder',
-                        'has:attachment',
-                        'has:image',
-                        'has:audio',
-                        'has:link',
-                        'has:label',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: context.l10n.filterKind,
-                      tokens: const [
-                        'kind:text',
-                        'kind:checklist',
-                        'kind:markdown',
-                        'kind:audio',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: context.l10n.color,
-                      tokens: const [
-                        'color:red',
-                        'color:yellow',
-                        'color:green',
-                        'color:blue',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
+                      onChanged: (next) {
+                        controller.setQuery(next);
+                        onChanged(next);
+                      },
                     ),
                   ],
                 ),
@@ -199,6 +139,84 @@ class SearchFiltersSheet extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class SearchFilterChips extends StatelessWidget {
+  final String query;
+  final ValueChanged<String> onChanged;
+
+  const SearchFilterChips({
+    super.key,
+    required this.query,
+    required this.onChanged,
+  });
+
+  void _cycle(String token) => onChanged(cycleSearchFilter(query, token));
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.watch<NotesStore>().labels;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (labels.isNotEmpty)
+          _Group(
+            title: context.l10n.labels,
+            tokens: [for (final label in labels) _quoted('label', label.name)],
+            query: query,
+            onCycle: _cycle,
+          ),
+        _Group(
+          title: context.l10n.filterState,
+          tokens: const [
+            'is:pinned',
+            'is:archived',
+            'is:trashed',
+            'is:shared',
+            'is:open',
+            'is:done',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.filterContents,
+          tokens: const [
+            'has:reminder',
+            'has:attachment',
+            'has:image',
+            'has:audio',
+            'has:link',
+            'has:label',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.filterKind,
+          tokens: const [
+            'kind:text',
+            'kind:checklist',
+            'kind:markdown',
+            'kind:audio',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.color,
+          tokens: const [
+            'color:red',
+            'color:yellow',
+            'color:green',
+            'color:blue',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+      ],
     );
   }
 

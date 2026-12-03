@@ -1,7 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::{Router, http::HeaderValue, middleware, response::Response};
+use axum::{
+    Router,
+    extract::OriginalUri,
+    http::HeaderValue,
+    middleware,
+    response::{Redirect, Response},
+    routing::get,
+};
 use sticky_notes_server::config::ManagedSettings;
 use sticky_notes_server::files::{DiskStore, FileStore, S3Config, S3Store};
 use sticky_notes_server::llm::OpenAiCompatLlm;
@@ -44,8 +51,33 @@ fn web_service(web_dir: &str, index: PathBuf) -> Router {
 /// backlog pass keeps the container busy, not how much memory it costs.
 const OCR_BACKLOG_PER_START: u32 = 500;
 
-/// Where the optional Next.js web client is mounted.
-const NEXT_WEB_PATH: &str = "/web";
+fn web_client_dir<'a>(flutter: &'a str, next: &'a str, force_flutter: bool) -> Option<&'a str> {
+    let has_index = |dir: &str| Path::new(dir).join("index.html").is_file();
+    if !force_flutter && has_index(next) {
+        Some(next)
+    } else if has_index(flutter) {
+        Some(flutter)
+    } else {
+        None
+    }
+}
+
+async fn redirect_legacy_web(OriginalUri(uri): OriginalUri) -> Redirect {
+    let path = uri.path().strip_prefix("/web").unwrap_or("");
+    let mut destination = format!("/{}", path.trim_start_matches(['/', '\\']));
+    if let Some(query) = uri.query() {
+        destination.push('?');
+        destination.push_str(query);
+    }
+    Redirect::temporary(&destination)
+}
+
+fn mount_web_client(app: Router, directory: &str, index: PathBuf) -> Router {
+    app.route("/web", get(redirect_legacy_web))
+        .route("/web/", get(redirect_legacy_web))
+        .route("/web/{*path}", get(redirect_legacy_web))
+        .fallback_service(web_service(directory, index))
+}
 
 /// Load the persistent HMAC key used to sign file-access URLs, creating and
 /// storing one on first run. Persisting it means signed URLs stay valid across
@@ -355,28 +387,13 @@ async fn main() -> anyhow::Result<()> {
         .transpose()?;
     let mut app = build_app_with_cors_origin(state, cors_origin);
 
-    // If the Flutter web build exists, serve it so the whole app runs off one binary.
-    let web_dir = std::env::var("WEB").unwrap_or_else(|_| "../app/build/web".to_string());
-    if Path::new(&web_dir).join("index.html").exists() {
-        // A self-hoster can pin the backend URL browsers should use via
-        // PUBLIC_URL (e.g. behind a reverse proxy on :443). We
-        // stamp it into a runtime copy of index.html as `window.stickyNotesApiBase`
-        // so the app reads it without a rebuild; unset ⇒ serve the file as-is
-        // and the app falls back to same-origin.
-        let index = serve_index_path(&web_dir);
-        // `/` misses ServeDir and hits the fallback, so the injected copy is served.
-        app = app.fallback_service(web_service(&web_dir, index));
-        println!("serving web app from {web_dir}");
-    }
-
-    // The Next.js client, opt-in beside the Flutter one: built with
-    // NEXT_BASE_PATH=/web and pointed at by WEB_NEXT, it answers under /web.
-    if let Ok(next_dir) = std::env::var("WEB_NEXT")
-        && Path::new(&next_dir).join("index.html").exists()
-    {
-        let index = serve_index_path(&next_dir);
-        app = app.nest_service(NEXT_WEB_PATH, web_service(&next_dir, index));
-        println!("serving web client from {next_dir} at {NEXT_WEB_PATH}");
+    let flutter_dir = std::env::var("WEB").unwrap_or_else(|_| "../app/build/web".to_string());
+    let next_dir = std::env::var("WEB_NEXT").unwrap_or_else(|_| "../web/out".to_string());
+    let force_flutter = std::env::var("FORCE_FLUTTER_WEB")
+        .is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true"));
+    if let Some(directory) = web_client_dir(&flutter_dir, &next_dir, force_flutter) {
+        app = mount_web_client(app, directory, serve_index_path(directory));
+        println!("serving web client from {directory}");
     }
 
     let addr = std::env::var("ADDR").unwrap_or_else(|_| "0.0.0.0:8787".to_string());
@@ -388,9 +405,61 @@ async fn main() -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{inject_api_base, web_service};
-    use axum::{body::Body, http::Request};
+    use super::{inject_api_base, mount_web_client, web_client_dir, web_service};
+    use axum::{Router, body::Body, http::Request};
     use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn web_client_defaults_to_next_and_can_switch_to_flutter() {
+        let root = std::env::temp_dir().join(format!("skippy-web-{}", uuid::Uuid::new_v4()));
+        let flutter = root.join("flutter");
+        let next = root.join("next");
+        std::fs::create_dir_all(&flutter).unwrap();
+        std::fs::create_dir_all(&next).unwrap();
+        std::fs::write(flutter.join("index.html"), "flutter").unwrap();
+        let flutter_dir = flutter.to_str().unwrap();
+        let next_dir = next.to_str().unwrap();
+        assert_eq!(
+            web_client_dir(flutter_dir, next_dir, false),
+            Some(flutter_dir)
+        );
+        std::fs::write(next.join("index.html"), "next").unwrap();
+
+        for (force_flutter, expected) in [(false, "next"), (true, "flutter")] {
+            let directory = web_client_dir(flutter_dir, next_dir, force_flutter).unwrap();
+            let app = mount_web_client(
+                Router::new(),
+                directory,
+                std::path::Path::new(directory).join("index.html"),
+            );
+            for path in ["/", "/sso?sso_code=example"] {
+                let response = app
+                    .clone()
+                    .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+                    .await
+                    .unwrap();
+                let body = axum::body::to_bytes(response.into_body(), 32)
+                    .await
+                    .unwrap();
+                assert_eq!(body.as_ref(), expected.as_bytes());
+            }
+            let response = app
+                .oneshot(
+                    Request::builder()
+                        .uri("/web/sso?sso_code=example")
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                axum::http::StatusCode::TEMPORARY_REDIRECT
+            );
+            assert_eq!(response.headers()["location"], "/sso?sso_code=example");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[tokio::test]
     async fn web_responses_enable_wasm_threads() {

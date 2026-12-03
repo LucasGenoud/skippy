@@ -143,7 +143,7 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
                   key={w}
                   label={t.penSize(i + 1)}
                   active={tool === "pen" && width === w}
-                  className="shrink-0 rounded-sm"
+                  className="rounded-sm aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
                   onClick={() => {
                     setTool("pen");
                     setWidth(w);
@@ -157,7 +157,7 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
               <IconButton
                 label={t.ink}
                 active={tool === "pen" && color === null}
-                className="shrink-0 rounded-sm"
+                className="rounded-sm aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
                 onClick={() => {
                   setTool("pen");
                   setColor(null);
@@ -169,7 +169,7 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
                   key={c}
                   label={t.color}
                   active={tool === "pen" && color === c}
-                  className="shrink-0 rounded-sm"
+                  className="rounded-sm aria-pressed:shadow-[inset_0_0_0_1px_var(--primary)]"
                   onClick={() => {
                     setTool("pen");
                     setColor(c);

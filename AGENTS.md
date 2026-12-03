@@ -10,6 +10,13 @@ This file is the working map for agents modifying this repository. It applies to
 
 The product is named Skippy in the UI and packages; the repository is named `sticky_notes`. It is a Flutter web/iOS/Android/macOS/Windows client backed by a Rust axum API with SQLite persistence. The defining implementation constraints are optimistic client interactions, offline-capable writes, participant-scoped data access, and optional self-hosted AI services.
 
+Flutter (`app/`) and Next.js (`web/`) are both supported clients. For every
+shared product feature, UI adjustment, or behavior fix, implement and verify
+the equivalent change in both clients in the same task. Trace both entry points
+and use the same translations for shared strings. When a request explicitly
+targets one platform or the change is platform-specific, check the counterpart
+and keep the implementation in the applicable client.
+
 Before changing code:
 
 1. Read the root `README.md` for supported behavior and setup.
@@ -100,7 +107,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 
 - `README.md`: concise project entry point and documentation link.
 - `mkdocs-material/docs/`: product, setup, deployment, API, and design documentation.
-- `Dockerfile`: builds Flutter web, compiles the Rust binary, and produces the full-stack runtime image.
+- `Dockerfile`: builds Flutter web and Next.js, compiles the Rust binary, and produces the full-stack runtime image. Next.js is the default web client. `FORCE_FLUTTER_WEB=true` selects Flutter.
 - `docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.all.yml`: three self-contained stacks, each run alone with `-f`: the app on disk storage; plus Whisper and Tesseract; plus Garage (its config inlined) for S3 storage. A change to the server service belongs in all three. None defines Watchtower.
 - `.forgejo/workflows/build.yml`: full-stack image build and registry push on the `homeserver-runner` label.
 - `mkdocs-material/docs/`: public overview and self-hosting setup guides.
@@ -196,7 +203,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI.
 - `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
-- `app/lib/widgets/journal/`: the calendar layout, a collection's notes filed by the day they were created or edited beside a month calendar. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
+- `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
 - `app/lib/widgets/glyph_picker.dart`: the inline icon picker and the searchable icon browser; the icon set itself (`kGlyphs`, keys never renamed) is in `util/label_style.dart`.
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.

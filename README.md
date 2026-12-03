@@ -151,13 +151,19 @@ cd ../app
 flutter run -d chrome --dart-define=API_BASE=http://localhost:8787
 ```
 
-For a single-binary web deployment, build the Flutter web client first. The
-backend serves `app/build/web` when it contains `index.html`:
+The Docker image serves the Next.js client at the site root. To serve the
+Flutter web client instead, set `FORCE_FLUTTER_WEB=true` in the server environment
+or in the Compose `.env` file.
+
+To build and serve the Next.js client locally with the Rust backend:
 
 ```sh
-cd app && flutter build web --release
+cd web && npm ci && npm run build
 cd ../backend && cargo run
 ```
+
+The backend looks for `web/out` first and falls back to `app/build/web` if
+only the Flutter bundle is available.
 
 ## Tests
 

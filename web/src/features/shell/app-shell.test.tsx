@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BoardView } from "@/features/board";
+import { JournalView } from "@/features/notes/journal/journal-view";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
@@ -110,6 +111,41 @@ it("opens a label from the sidebar and toggles back to the notes", () => {
   expect(session.ui.state.destination).toEqual({ label: "l1" });
   fireEvent.click(screen.getByRole("button", { name: "Work" }));
   expect(session.ui.state.destination).toBe("notes");
+});
+
+it("shows every month in the timeline, ordered by creation date", async () => {
+  const now = new Date();
+  const current = api.seedNote({ id: "today", title: "This month", createdAt: now });
+  const older = api.seedNote({
+    id: "previous",
+    title: "Previous entry",
+    createdAt: new Date(now.getFullYear(), now.getMonth() - 1, 1),
+    updatedAt: new Date(now.getTime() + 1000),
+  });
+  await session.notes.load();
+  renderShell(<JournalView notes={[older, current]} query="" composer={null} width={900} />);
+
+  expect(screen.queryByText("Previous entry")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Edited" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+  const first = screen.getByText("This month");
+  const second = screen.getByText("Previous entry");
+  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("builds a smart view with the search filter chips", async () => {
+  renderShell();
+  fireEvent.click(screen.getByRole("button", { name: "Create a smart view" }));
+  await screen.findByRole("dialog", { name: "New smart view" });
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Work notes" } });
+  const query = screen.getByRole("textbox", { name: "Search" });
+  fireEvent.change(query, { target: { value: "project" } });
+  fireEvent.click(screen.getByRole("button", { name: "Search filters" }));
+  fireEvent.click(screen.getByRole("button", { name: "is:pinned" }));
+  expect((query as HTMLInputElement).value).toBe("project is:pinned");
+  expect(session.ui.state.query).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await screen.findByRole("button", { name: "Work notes" });
 });
 
 it("gives each sidebar section its own selection wash", () => {

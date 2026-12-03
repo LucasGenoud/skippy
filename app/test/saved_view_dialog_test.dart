@@ -6,6 +6,31 @@ import 'package:skippy/widgets/saved_view_dialog.dart';
 import 'fake_api.dart';
 
 void main() {
+  testWidgets('smart view filters edit the draft query', (tester) async {
+    final store = NotesStore(api: FakeApi(), currentUserId: 'u-me');
+    addTearDown(store.dispose);
+    await store.load();
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: store,
+        child: const MaterialApp(
+          home: SavedViewDialog(initialQuery: 'project'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search filters'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('is:pinned').first);
+    await tester.tap(find.text('is:pinned').first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+      'project is:pinned',
+    );
+    expect(store.savedViews, isEmpty);
+  });
+
   testWidgets('an open smart view editor handles a deleted view', (
     tester,
   ) async {

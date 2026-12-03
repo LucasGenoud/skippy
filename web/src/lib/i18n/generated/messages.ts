@@ -1412,6 +1412,8 @@ export interface Messages {
   readonly journalNothingIn: (month: string) => string;
   /** Go to {target} */
   readonly goTo: (target: string) => string;
+  /** Timeline */
+  readonly journalTimeline: string;
   /** Created */
   readonly journalCreated: string;
   /** File notes on the day they were written */

@@ -465,11 +465,17 @@ reach machines behind your firewall. Addresses you set yourself, in
 
 ### Server
 
+The server serves Next.js at the site root when its build is available. Set
+`FORCE_FLUTTER_WEB=true` to serve the Flutter web client at the same address.
+Existing `/web` links redirect to the site root or corresponding path.
+
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
 | `ADDR` | Address the server listens on inside the container. | `0.0.0.0:8787` | No |
 | `DB` | Database file. | `/data/sticky_notes.db` | No |
-| `WEB` | Web app folder. | `/app/web` | No |
+| `WEB` | Flutter web build folder. | `/app/web` | No |
+| `WEB_NEXT` | Next.js static export folder, built for the site root. | `/app/web-next` | No |
+| `FORCE_FLUTTER_WEB` | Use Flutter for the web app. | `false` | Yes |
 
 ### Documentation site port
 

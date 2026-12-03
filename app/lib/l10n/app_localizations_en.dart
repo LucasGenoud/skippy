@@ -2597,6 +2597,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get journalTimeline => 'Timeline';
+
+  @override
   String get journalCreated => 'Created';
 
   @override

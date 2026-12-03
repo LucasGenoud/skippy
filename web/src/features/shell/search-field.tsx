@@ -92,28 +92,28 @@ export function SearchField({
       </AnimatePresence>
       <IconButton size="sm" label={t.searchFilters} icon={<SlidersHorizontal />} onClick={() => dialogs.open({ type: "filters" })} />
       {semantic ? (
-        <span className="inline-grid">
+        <span className="grid size-8 place-items-center">
           <AnimatePresence initial={false}>
             {semanticBusy ? (
               <motion.span
                 key="busy"
                 role="status"
                 aria-label={t.searchByMeaning}
-                className="inline-flex size-8 items-center justify-center [grid-area:1/1]"
+                className="flex [grid-area:1/1] items-center justify-center"
                 initial={{ opacity: 0, scale: 0.6 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.6 }}
                 transition={fade}
               >
-                <LoaderCircle className="size-4 animate-spin-pulse text-primary" />
+                <LoaderCircle className="size-[18px] animate-spin-pulse text-primary" />
               </motion.span>
             ) : (
-              <motion.span key="toggle" className="[grid-area:1/1]" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
+              <motion.span key="toggle" className="flex [grid-area:1/1]" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
                 <IconButton
                   size="sm"
                   label={ranking ? t.semanticOn : t.searchByMeaning}
                   active={ranking}
-                  icon={<Sparkles className={ranking ? "text-primary" : undefined} />}
+                  icon={<Sparkles />}
                   onClick={() => session.toggleSemanticRanking()}
                 />
               </motion.span>

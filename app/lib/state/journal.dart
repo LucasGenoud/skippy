@@ -22,18 +22,19 @@ DateTime journalTime(Note note, JournalDate by) => switch (by) {
   JournalDate.edited => note.updatedAt,
 }.toLocal();
 
-/// The days from [from] (inclusive) to [to] (exclusive) that hold notes,
+/// Days with notes, optionally from [from] (inclusive) to [to] (exclusive),
 /// newest day first, and each day's notes newest first.
 List<JournalDay> journalDays(
   Iterable<Note> notes,
-  JournalDate by,
-  DateTime from,
-  DateTime to,
-) {
-  final inRange = [
-    for (final note in notes)
-      if (_within(journalTime(note, by), from, to)) note,
-  ]..sort((a, b) => journalTime(b, by).compareTo(journalTime(a, by)));
+  JournalDate by, [
+  DateTime? from,
+  DateTime? to,
+]) {
+  final inRange = notes.where((note) {
+    final at = journalTime(note, by);
+    return (from == null || !at.isBefore(from)) &&
+        (to == null || at.isBefore(to));
+  }).toList()..sort((a, b) => journalTime(b, by).compareTo(journalTime(a, by)));
 
   final days = <JournalDay>[];
   for (final note in inRange) {

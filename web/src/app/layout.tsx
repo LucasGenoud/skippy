@@ -6,6 +6,7 @@ import { FONT_FACE_CSS, MATERIAL_FONT_URL } from "./font-faces";
 export const metadata: Metadata = {
   title: "Skippy",
   description: "Notes, checklists, and boards",
+  icons: { icon: { url: `${BASE_PATH}/logo.svg`, type: "image/svg+xml" } },
 };
 
 export const viewport: Viewport = {

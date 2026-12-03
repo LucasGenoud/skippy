@@ -10,13 +10,13 @@ const SIZES = { sm: "icon-sm", default: "icon", lg: "icon-lg" } as const
 
 /**
  * A square ghost icon button with a hover tooltip (`AppIconButton`). The label
- * is both the tooltip and the accessible name. `active` marks a toggle that is on, in the accent wash.
+ * is both the tooltip and the accessible name. `active` marks a toggle that is on.
  */
 export function IconButton({
   label,
   icon,
   size = "default",
-  active = false,
+  active,
   side = "bottom",
   className,
   ...props
@@ -34,8 +34,8 @@ export function IconButton({
           variant="ghost"
           size={SIZES[size]}
           aria-label={label}
-          aria-pressed={active || undefined}
-          className={cn(active && "bg-secondary-container text-on-secondary-container hover:bg-secondary-container", className)}
+          aria-pressed={active}
+          className={cn(active && "text-primary hover:bg-transparent active:bg-transparent", className)}
           {...props}
         >
           {icon}

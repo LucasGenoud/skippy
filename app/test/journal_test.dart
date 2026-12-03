@@ -220,13 +220,9 @@ void main() {
       expect(find.text('On this day'), findsOneWidget);
       expect(find.text('1 year ago'), findsOneWidget);
 
-      // Edited files the old note on the day it changed.
-      await tester.tap(find.text('Edited'));
-      await tester.pumpAndSettle();
-      expect(find.text('Old trip'), findsOneWidget);
-      expect(find.textContaining('2 edited'), findsOneWidget);
+      expect(find.text('Edited'), findsNothing);
 
-      // Picking a day narrows the timeline to it, and back.
+      // Picking a day narrows the calendar to it, and back.
       await tester.tap(find.widgetWithText(TextButton, 'Today'));
       await tester.pumpAndSettle();
       final back = find.widgetWithText(TextButton, 'All of $month');
@@ -234,6 +230,34 @@ void main() {
       await tester.tap(back);
       await tester.pumpAndSettle();
       expect(back, findsNothing);
+    });
+
+    testWidgets('timeline shows notes from all months by creation date', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Timeline'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MonthCalendar), findsNothing);
+      expect(find.text('On this day'), findsNothing);
+      expect(find.text('3 written'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Old trip')).dy,
+        greaterThan(tester.getTopLeft(find.text('Morning pages')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Last year')).dy,
+        greaterThan(tester.getTopLeft(find.text('Old trip')).dy),
+      );
+
+      await tester.tap(find.text('Calendar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Old trip'), findsNothing);
     });
 
     testWidgets('a card\'s selection badge is not clipped by its entry', (

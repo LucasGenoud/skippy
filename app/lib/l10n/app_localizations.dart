@@ -4328,6 +4328,12 @@ abstract class AppLocalizations {
   /// **'Go to {target}'**
   String goTo(String target);
 
+  /// No description provided for @journalTimeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Timeline'**
+  String get journalTimeline;
+
   /// No description provided for @journalCreated.
   ///
   /// In en, this message translates to:

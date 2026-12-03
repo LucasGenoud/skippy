@@ -1532,6 +1532,7 @@
       }
     }
   },
+  "journalTimeline": "Timeline",
   "journalCreated": "Created",
   "journalCreatedHint": "File notes on the day they were written",
   "journalEditedLabel": "Edited",

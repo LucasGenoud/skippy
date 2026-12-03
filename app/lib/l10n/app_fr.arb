@@ -705,6 +705,7 @@
   "journalNothingThisMonth": "Rien d'écrit ce mois-ci pour l'instant",
   "journalNothingIn": "Rien d'écrit en {month}",
   "goTo": "Aller à {target}",
+  "journalTimeline": "Chronologie",
   "journalCreated": "Créées",
   "journalCreatedHint": "Classer les notes au jour de leur écriture",
   "journalEditedLabel": "Modifiées",

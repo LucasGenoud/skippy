@@ -48,12 +48,12 @@ List<String> get _weekdayNames => L10n.current.weekdayNames;
 enum _Panes { one, two }
 
 /// The calendar layout: a collection's notes filed on the days they were
-/// written (or last edited), a month at a time, like a journal.
+/// written, with a month browser and an all-dates timeline.
 ///
 /// ```text
 ///   wide                                  narrow
 ///   +------------+--------------------+   +-----------------------+
-///   | November   | [composer]         |   | 12 notes  [Created|..]|
+///   | November   | [composer]         |   | 12 notes  [Calendar|…]|
 ///   |  calendar  | Today              |   | < November 2026 >  [#]|
 ///   |            |  09:12  [card]     |   | (month, when opened)  |
 ///   | On this day| Friday 27 Nov      |   | Today                 |
@@ -91,7 +91,8 @@ class JournalView extends StatefulWidget {
 }
 
 class _JournalViewState extends State<JournalView> {
-  JournalDate _by = JournalDate.created;
+  static const _by = JournalDate.created;
+  bool _showTimeline = false;
   late DateTime _now = DateTime.now();
   late DateTime _month = _monthOf(_now);
   DateTime? _selectedDay;
@@ -166,21 +167,17 @@ class _JournalViewState extends State<JournalView> {
   bool get _searching => widget.query.trim().isNotEmpty;
 
   String _summary() {
+    if (_showTimeline) {
+      return context.l10n.journalWritten(widget.notes.length);
+    }
     final count = journalCounts(
       widget.notes,
       _by,
       _month,
       _monthEnd,
     ).values.fold(0, (sum, n) => sum + n);
-    // The month is named beside it, on the calendar or its bar.
-    final parts = [
-      _by == JournalDate.created
-          ? context.l10n.journalWritten(count)
-          : context.l10n.journalEdited(count),
-    ];
-    final streak = _by == JournalDate.created
-        ? journalStreak(widget.notes, _by, _now)
-        : 0;
+    final parts = [context.l10n.journalWritten(count)];
+    final streak = journalStreak(widget.notes, _by, _now);
     if (streak > 1) {
       parts.add(context.l10n.journalStreak(streak));
     }
@@ -190,8 +187,13 @@ class _JournalViewState extends State<JournalView> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
-      builder: (context, constraints) =>
-          constraints.maxWidth >= _twoPaneBreakpoint ? _twoPanes() : _onePane(),
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= _twoPaneBreakpoint;
+        if (_showTimeline) {
+          return _allDates(wide: wide);
+        }
+        return wide ? _twoPanes() : _onePane();
+      },
     );
   }
 
@@ -202,12 +204,95 @@ class _JournalViewState extends State<JournalView> {
       title: null,
       subtitle: _summary(),
       subtitleRoll: _roll,
-      trailing: _BasisToggle(
-        by: _by,
-        onChanged: (by) => setState(() => _by = by),
+      trailing: SegmentedButton<bool>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: [
+          ButtonSegment(value: false, label: Text(context.l10n.layoutCalendar)),
+          ButtonSegment(value: true, label: Text(context.l10n.journalTimeline)),
+        ],
+        selected: {_showTimeline},
+        onSelectionChanged: (value) =>
+            setState(() => _showTimeline = value.single),
       ),
     ),
   );
+
+  Widget _allDates({required bool wide}) {
+    final days = journalDays(widget.notes, _by);
+    final composer = _searching ? null : widget.composer;
+    final empty = days.isEmpty;
+    final hasLeadingRow = composer != null || empty;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: wide ? 32 : kSpaceLg),
+          child: _header(),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: context.read<NotesStore>().refresh,
+            color: scheme.primary,
+            backgroundColor: scheme.surfaceContainerHigh,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(
+                kSpaceLg,
+                kSpaceSm,
+                kSpaceLg,
+                _fabClearance,
+              ),
+              itemCount: days.length + (hasLeadingRow ? 1 : 0),
+              itemBuilder: (context, index) {
+                final leading = hasLeadingRow && index == 0;
+                final day = leading
+                    ? null
+                    : days[index - (hasLeadingRow ? 1 : 0)];
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: _timelineMaxWidth,
+                    ),
+                    child: day == null
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ?composer,
+                              if (empty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 48,
+                                  ),
+                                  child: EmptyState(
+                                    icon: _searching
+                                        ? Icons.search_off
+                                        : Icons.edit_calendar_outlined,
+                                    message: _searching
+                                        ? context.l10n.noMatchingNotes
+                                        : context.l10n.noNotesYet,
+                                  ),
+                                ),
+                            ],
+                          )
+                        : _DaySection(
+                            key: ValueKey(day.day),
+                            day: day.day,
+                            now: _now,
+                            by: _by,
+                            notes: day.notes,
+                            card: _card,
+                          ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _calendar(CalendarHeader header) => _CalendarCard(
     child: MonthCalendar(
@@ -443,34 +528,6 @@ class _JournalViewState extends State<JournalView> {
     selected: widget.selectedIds.contains(note.id),
     onSelectionChanged: (selected) =>
         widget.onSelectionChanged(note.id, selected),
-  );
-}
-
-/// Created or edited: which date files a note.
-class _BasisToggle extends StatelessWidget {
-  final JournalDate by;
-  final ValueChanged<JournalDate> onChanged;
-
-  const _BasisToggle({required this.by, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) => SegmentedButton<JournalDate>(
-    showSelectedIcon: false,
-    style: const ButtonStyle(visualDensity: VisualDensity.compact),
-    segments: [
-      ButtonSegment(
-        value: JournalDate.created,
-        label: Text(context.l10n.journalCreated),
-        tooltip: context.l10n.journalCreatedHint,
-      ),
-      ButtonSegment(
-        value: JournalDate.edited,
-        label: Text(context.l10n.journalEditedLabel),
-        tooltip: context.l10n.journalEditedHint,
-      ),
-    ],
-    selected: {by},
-    onSelectionChanged: (selected) => onChanged(selected.single),
   );
 }
 

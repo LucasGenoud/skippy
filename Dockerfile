@@ -1,5 +1,5 @@
-# Full-stack image: builds the Flutter web app and the Rust backend, ships a
-# single slim runtime that serves both on :8787.
+# Full-stack image: builds both web clients and the Rust backend, then serves
+# the selected client and the API from one runtime on :8787.
 
 # --- 1. Flutter web bundle ---------------------------------------------------
 # Flutter comes from its own tag rather than a prebuilt image: the cirruslabs
@@ -27,13 +27,15 @@ COPY app/ ./
 RUN flutter build web --wasm --release \
     --dart-define=SKIPPY_CLIENT_VERSION=${CLIENT_VERSION}${VERSION_SUFFIX}
 
-# --- 2. Next.js web client, served at /web beside the Flutter app ----------
+# --- 2. Next.js web client ---------------------------------------------------
 FROM node:22-slim AS web-next
 WORKDIR /src
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-RUN NEXT_BASE_PATH=/web npm run build
+ARG CLIENT_VERSION=0.0.0
+ARG VERSION_SUFFIX=-dev+local
+RUN NEXT_PUBLIC_SKIPPY_CLIENT_VERSION=${CLIENT_VERSION}${VERSION_SUFFIX} npm run build
 
 # --- 3. Rust server ----------------------------------------------------------
 FROM rust:trixie AS server
