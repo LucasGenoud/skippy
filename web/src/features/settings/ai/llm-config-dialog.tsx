@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Lock, Zap } from "lucide-react";
+import { Lock, Zap } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProbeResult } from "@/lib/api/client";

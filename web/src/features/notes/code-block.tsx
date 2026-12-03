@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useMemo } from "react";
-import { Copy } from "lucide-react";
+import { Copy } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, History, NotebookPen, SearchX, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, History, NotebookPen, SearchX, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ReminderGroup, ReminderGroupHeader } from "@/features/reminders/reminder-tiles";
 import { calendarNames, useT } from "@/lib/i18n";
 import { noteProse, type Note } from "@/lib/models/note";
-import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { journalCounts, journalTime, latestMonth, onThisDay, type JournalDate } from "@/lib/state/journal";
 import { dayOf } from "@/lib/state/reminder-agenda";
 import { firstWeekday, formatClock, formatDate, useSettings } from "@/lib/store";
@@ -395,7 +395,7 @@ function LookBackRow({ note, at, now }: { note: Note; at: Date; now: Date }) {
       type="button"
       initial={false}
       exit={{ opacity: 0, height: 0 }}
-      onClick={() => navigate({ name: "note", noteId: note.id })}
+      onClick={(event) => openNote(note.id, event.currentTarget)}
       className="flex w-full items-center gap-2 px-3 py-3 text-left transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:bg-hover"
     >
       <span className="w-11 shrink-0 text-xs font-semibold text-primary tabular-nums">{at.getFullYear()}</span>

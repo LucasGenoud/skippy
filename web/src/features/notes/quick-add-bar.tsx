@@ -20,7 +20,7 @@ import {
   UserPlus,
   X,
   Text,
-} from "lucide-react";
+} from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/lib/theme/material-icons";
 import { Input } from "@/components/ui/input";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";

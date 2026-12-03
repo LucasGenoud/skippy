@@ -24,7 +24,10 @@ const FACES: readonly (readonly [string, string, number])[] = [
  * The @font-face rules, built here rather than in globals.css so their URLs
  * carry the deployment's base path (the client can be served under /web).
  */
-export const FONT_FACE_CSS = FACES.map(
+export const MATERIAL_FONT_URL = `${BASE_PATH}/fonts/MaterialIcons/MaterialIcons.woff`;
+const MATERIAL_FACE = `@font-face{font-family:"Skippy Material Icons";src:url("${MATERIAL_FONT_URL}") format("woff");font-weight:400;font-style:normal;font-display:block}`;
+
+export const FONT_FACE_CSS = MATERIAL_FACE + FACES.map(
   ([family, file, weight]) =>
     `@font-face{font-family:"${family}";src:url("${BASE_PATH}/fonts/${file}") format("truetype");font-weight:${weight};font-style:normal;font-display:swap}`,
 ).join("");

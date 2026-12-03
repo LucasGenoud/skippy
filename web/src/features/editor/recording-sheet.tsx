@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Square } from "lucide-react";
+import { Mic, MicOff, Square } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";

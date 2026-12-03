@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, Folder, Layers } from "lucide-react";
+import { Check, Folder, Layers } from "@/lib/theme/material-icons";
 import { useReducedMotion } from "motion/react";
 import { cn } from "cn";
 

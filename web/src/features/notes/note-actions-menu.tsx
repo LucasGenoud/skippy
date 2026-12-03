@@ -22,7 +22,7 @@ import {
   UserPlus,
   WandSparkles,
   X,
-} from "lucide-react";
+} from "@/lib/theme/material-icons";
 
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";

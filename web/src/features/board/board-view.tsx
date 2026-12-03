@@ -23,7 +23,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, Plus, SquareKanban, Trash2 } from "lucide-react";
+import { Archive, Plus, SquareKanban, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 

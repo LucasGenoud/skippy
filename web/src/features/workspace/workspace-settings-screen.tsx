@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChartColumn, Copy, Folder, Layers, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, ChartColumn, Copy, Folder, Layers, Pencil, Plus } from "@/lib/theme/material-icons";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";

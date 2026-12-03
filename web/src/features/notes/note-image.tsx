@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { ImageOff } from "lucide-react";
+import { ImageOff } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import type { Attachment } from "@/lib/models/note";

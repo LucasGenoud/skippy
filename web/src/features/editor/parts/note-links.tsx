@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowUpRight, Link2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Link2 } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { SectionLabel } from "@/components/common/section-label";

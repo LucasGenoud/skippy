@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, memo, useContext, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import { Check, Folder } from "lucide-react";
+import { Check, Folder } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
@@ -10,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useT } from "@/lib/i18n";
 import { generalCollectionId } from "@/lib/models/workspace";
 import type { Note } from "@/lib/models/note";
-import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { highlightQueryOf, useNav, useNotesController, useSettings, useUiController } from "@/lib/store";
 import { LabelIcon } from "@/lib/theme/label-style";
 import { TRANSITION } from "@/lib/theme/motion";
@@ -148,7 +148,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
   const onClick = (event: MouseEvent): void => {
     const intent = cardClickIntent(event, selectionMode);
     if (intent === "open") {
-      navigate({ name: "note", noteId: note.id });
+      openNote(note.id, event.currentTarget as HTMLElement);
       return;
     }
     event.preventDefault();
@@ -168,7 +168,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
       if (selectionMode) {
         select("toggle");
       } else {
-        navigate({ name: "note", noteId: note.id });
+        openNote(note.id, event.currentTarget as HTMLElement);
       }
     } else if (event.key === " ") {
       event.preventDefault();

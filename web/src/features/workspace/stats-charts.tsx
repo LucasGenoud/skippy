@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import type { LucideIcon } from "lucide-react";
+import type { LucideIcon } from "@/lib/theme/material-icons";
 import { RollingCount } from "@/components/common/rolling-count";
 import { calendarNames, useT } from "@/lib/i18n";
 import type { MonthlyActivity } from "@/lib/util/workspace-stats";

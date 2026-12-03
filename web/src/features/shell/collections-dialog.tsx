@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Folder, Plus } from "lucide-react";
+import { ChevronRight, Folder, Plus } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";

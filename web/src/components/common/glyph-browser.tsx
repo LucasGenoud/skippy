@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, type ReactNode, type RefObject } from "react"
-import { LayoutGrid, Search, SearchX, X, type LucideIcon } from "lucide-react"
+import { LayoutGrid, Search, SearchX, X, type LucideIcon } from "@/lib/theme/material-icons"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { cn } from "cn"
 

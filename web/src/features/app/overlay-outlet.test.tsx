@@ -74,3 +74,17 @@ it("removes a leaving overlay that never reports back", () => {
     vi.useRealTimers();
   }
 });
+
+it("keeps the editor instance beneath a child route and restores it on back", () => {
+  const editor = aware("editor");
+  const child = aware("history");
+  const view = render(<OverlayOutlet entry={editor} />);
+  const original = view.container.querySelector('[data-overlay="editor"]');
+  view.rerender(<OverlayOutlet entry={child} parents={[editor]} />);
+  expect(view.container.querySelector('[data-overlay="editor"]')).toBe(original);
+  expect(presences.get("editor")).toMatchObject({ present: true, covered: true });
+
+  view.rerender(<OverlayOutlet entry={editor} />);
+  expect(view.container.querySelector('[data-overlay="editor"]')).toBe(original);
+  expect(presences.get("editor")).toMatchObject({ present: true, covered: false });
+});

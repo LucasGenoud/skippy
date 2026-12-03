@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Archive, Ban, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Archive, Ban, GripVertical, Plus, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { IconButton } from "@/components/common/icon-button";

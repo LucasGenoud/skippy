@@ -1,15 +1,7 @@
 import { L10n, type Messages } from "@/lib/i18n";
 import type { SyncStatus } from "@/lib/store";
 
-// The sync indicator's words (`SyncPill._describe`, the avatar menu, the sync
-// sheet), decided in one place.
-
-export type PillState = "synced" | "syncing" | "connecting" | "offline" | "error";
-
-/** The design system's pill state for the store's status. */
-export function pillState(status: SyncStatus): PillState {
-  return status === "failed" ? "error" : status;
-}
+// Shared status wording for the avatar menu and sync details.
 
 export interface SyncFacts {
   readonly status: SyncStatus;

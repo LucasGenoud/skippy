@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Folder, TriangleAlert } from "lucide-react";
+import { Check, Folder, TriangleAlert } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { showAppSnack } from "@/components/common/snack";

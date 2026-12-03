@@ -34,13 +34,13 @@ export const DEFAULT_PALETTE: readonly PaletteEntry[] = [
 // picked, and the settings document (shared with the other clients) is never
 // rewritten.
 const SOFT_FILLS: Readonly<Record<string, { light: string; dark: string }>> = {
-  red: { light: "#FAD2CF", dark: "#3D2423" },
-  orange: { light: "#FBDDBA", dark: "#3D2C1C" },
-  yellow: { light: "#FAEAA8", dark: "#39321A" },
-  green: { light: "#D2EDC6", dark: "#213322" },
-  teal: { light: "#C2E9E2", dark: "#1A3331" },
-  blue: { light: "#CCDFF8", dark: "#1D2B3D" },
-  gray: { light: "#E5E4E1", dark: "#2A2927" },
+  red: { light: "#F4B9B3", dark: "#3D2423" },
+  orange: { light: "#F7C994", dark: "#3D2C1C" },
+  yellow: { light: "#F2DA7E", dark: "#39321A" },
+  green: { light: "#BBDFAA", dark: "#213322" },
+  teal: { light: "#A5DACF", dark: "#1A3331" },
+  blue: { light: "#B0CBF0", dark: "#1D2B3D" },
+  gray: { light: "#D6D4D0", dark: "#2A2927" },
 };
 
 /** The fill to draw for a palette entry's colour in a brightness. */
@@ -51,6 +51,10 @@ export function displayFill(key: string, hex: string, brightness: Brightness): s
     return hex;
   }
   return soft[brightness];
+}
+
+export function paletteFill(entry: PaletteEntry, brightness: Brightness): string {
+  return displayFill(entry.key, entry[brightness], brightness);
 }
 
 /** "#RRGGBB" normalized to upper case, or null when it is not one. */
@@ -91,7 +95,7 @@ export function noteColor(
   if (!entry) {
     return null;
   }
-  return displayFill(key, brightness === "light" ? entry.light : entry.dark, brightness);
+  return paletteFill(entry, brightness);
 }
 
 /** The CSS background for a note: its fill, or the surface token. */

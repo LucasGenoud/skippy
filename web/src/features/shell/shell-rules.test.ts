@@ -234,18 +234,18 @@ describe("fabKinds", () => {
 
 describe("showsQuickAdd", () => {
   it("composes into a wide notes or label grid, never while searching", () => {
-    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 1200)).toBe(true);
-    expect(showsQuickAdd({ view: "label", labelId: "l" }, "list", false, 1200)).toBe(true);
-    expect(showsQuickAdd({ view: "notes" }, "masonry", true, 1200)).toBe(false);
-    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 700)).toBe(false);
-    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "masonry", false, 1200)).toBe(false);
-    expect(showsQuickAdd({ view: "archive" }, "masonry", false, 1200)).toBe(false);
+    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 1200, true)).toBe(true);
+    expect(showsQuickAdd({ view: "label", labelId: "l" }, "list", false, 1200, true)).toBe(true);
+    expect(showsQuickAdd({ view: "notes" }, "masonry", true, 1200, true)).toBe(false);
+    expect(showsQuickAdd({ view: "notes" }, "masonry", false, 700, true)).toBe(true);
+    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "masonry", false, 1200, true)).toBe(false);
+    expect(showsQuickAdd({ view: "archive" }, "masonry", false, 1200, true)).toBe(false);
   });
 
   it("keeps a board bare and lets a wide journal compose, even from a smart view", () => {
-    expect(showsQuickAdd({ view: "board" }, "board", false, 1200)).toBe(false);
-    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "calendar", false, 1200)).toBe(true);
-    expect(showsQuickAdd({ view: "notes" }, "calendar", false, 700)).toBe(false);
+    expect(showsQuickAdd({ view: "board" }, "board", false, 1200, true)).toBe(false);
+    expect(showsQuickAdd({ view: "smart", savedViewId: "s" }, "calendar", false, 1200, true)).toBe(true);
+    expect(showsQuickAdd({ view: "notes" }, "calendar", false, 700, true)).toBe(true);
   });
 });
 

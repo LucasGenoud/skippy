@@ -1,4 +1,4 @@
-import { CalendarDays, Columns3, LayoutDashboard, Rows3, type LucideIcon } from "lucide-react";
+import { CalendarDays, Columns3, LayoutDashboard, Rows3, type LucideIcon } from "@/lib/theme/material-icons";
 import { L10n, type Messages } from "@/lib/i18n";
 import type { CollectionLayout, CollectionSort } from "@/lib/models";
 

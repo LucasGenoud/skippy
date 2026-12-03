@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Check } from "lucide-react"
+import { Check } from "@/lib/theme/material-icons"
 import { motion, useReducedMotion } from "motion/react"
 
 import { DURATION, EASE } from "@/lib/theme/motion"

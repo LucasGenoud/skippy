@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, type LucideIcon } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";

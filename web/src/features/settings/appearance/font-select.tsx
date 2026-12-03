@@ -1,6 +1,6 @@
 "use client";
 
-import { Type } from "lucide-react";
+import { Type } from "@/lib/theme/material-icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";
 import { APP_FONTS, useSettings, useSettingsController, type AppFont } from "@/lib/store";

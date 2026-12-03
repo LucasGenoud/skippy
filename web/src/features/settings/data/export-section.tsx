@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useState } from "react";
-import { ArchiveRestore, CircleAlert, CircleCheck, Download, Inbox, Package } from "lucide-react";
+import { ArchiveRestore, CircleAlert, CircleCheck, Download, Inbox, Package } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";

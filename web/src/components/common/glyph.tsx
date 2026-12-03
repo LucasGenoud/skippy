@@ -3,7 +3,7 @@ import { memo } from "react"
 import type { GlyphNode } from "@/lib/theme/motif-glyphs"
 import { glyphMarkup } from "@/lib/theme/patterns"
 
-/** A motif glyph (lucide drawing data) as an inline icon in currentColor. */
+/** A motif glyph (Material icon outlines) as an inline icon in currentColor. */
 export const Glyph = memo(function Glyph({
   nodes,
   size = 20,

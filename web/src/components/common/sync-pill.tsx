@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { Check, CircleAlert, CloudOff, LoaderCircle, type LucideIcon } from "lucide-react"
+import { Check, CircleAlert, CloudOff, LoaderCircle, type LucideIcon } from "@/lib/theme/material-icons"
 import { cn } from "cn"
 
 import { CrossFade } from "./reveal"

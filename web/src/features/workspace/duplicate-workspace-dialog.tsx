@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";

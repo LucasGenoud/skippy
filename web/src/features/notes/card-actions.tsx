@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, ImagePlus, Palette, Tag } from "lucide-react";
+import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, ImagePlus, Palette, Tag } from "@/lib/theme/material-icons";
 
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";

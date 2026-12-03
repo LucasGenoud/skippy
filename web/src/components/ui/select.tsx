@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "@/lib/theme/material-icons"
 import { Select as SelectPrimitive } from "radix-ui"
 
 import { floatingMotion, floatingSurface, menuItem } from "@/components/ui/surface-styles"

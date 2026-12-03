@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MessageSquarePlus, MessagesSquare, PencilLine, PencilOff, Settings } from "lucide-react";
+import { ArrowLeft, MessageSquarePlus, MessagesSquare, PencilLine, PencilOff, Settings } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { IconButton } from "@/components/common/icon-button";
 import { CrossFade, Reveal } from "@/components/common/reveal";

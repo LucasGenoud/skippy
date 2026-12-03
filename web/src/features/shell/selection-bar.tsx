@@ -18,7 +18,7 @@ import {
   Undo2,
   X,
   ArrowRightLeft,
-} from "lucide-react";
+} from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { RollingCount } from "@/components/common/rolling-count";

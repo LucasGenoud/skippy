@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, MouseSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { Bell, CalendarDays, ChevronDown, ListTodo, SearchX, X } from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, ListTodo, SearchX, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { EmptyState } from "@/components/common/empty-state";

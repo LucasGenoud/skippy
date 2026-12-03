@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";

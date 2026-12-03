@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChecklistItem } from "@/lib/models/note";
 import { bodySegments, findMatches } from "../lib/body-segments";
 import { applyMarkdownAction, headingLine, setTaskLine } from "../lib/markdown-format";
-import { MORPH_REST, morphFrom } from "../lib/morph";
+import { morphSurface } from "../lib/morph";
 import { activeTexts, checkedRows, completesList, dropBlock, prunedRows, rowKeyAction } from "../checklist/checklist-view";
 import { cycleIndex } from "../checklist/checklist-editor";
 
@@ -71,22 +71,17 @@ describe("body painting", () => {
   });
 });
 
-describe("morph", () => {
-  it("scales the editor to the card's width and clips it to the card's height", () => {
-    const frame = morphFrom({ left: 10, top: 20, width: 200, height: 100 }, { left: 110, top: 70, width: 600, height: 500 });
-    expect(frame?.transform).toBe("translate(-100px, -50px) scale(0.3333)");
-    // 100px tall at a third of the scale is 300px of the editor: cut the other 200.
-    // The card's 10px corner, in the editor's unscaled coordinates, is 30px.
-    expect(frame?.clipPath).toBe("inset(0px 0px 200px 0px round 30px)");
-  });
+it("clips the editor to the card without scaling its contents", () => {
+  const panel = document.createElement("div");
+  const layer = document.createElement("div");
+  const source = { left: 10, top: 20, width: 200, height: 100 };
+  const target = { left: 110, top: 70, width: 600, height: 500 };
+  const run = morphSurface(panel, layer, target, { box: source, radius: 10 }, { box: target, radius: 12 }, null, "open");
 
-  it("rests in the panel's own corners, so dropping the clip changes nothing", () => {
-    expect(MORPH_REST.clipPath).toBe("inset(0px 0px 0px 0px round 12px)");
-  });
-
-  it("refuses an empty box", () => {
-    expect(morphFrom({ left: 0, top: 0, width: 0, height: 10 }, { left: 0, top: 0, width: 10, height: 10 })).toBeNull();
-  });
+  expect(panel.style.transform).toBe("translate(-100px, -50px)");
+  expect(panel.style.clipPath).toBe("inset(0px 400px 400px 0px round 10px)");
+  expect(layer.style.width).toBe("200px");
+  run.stop();
 });
 
 describe("checklist view rules", () => {

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { AlarmClock, Archive, BellOff, CalendarClock, Clock, EllipsisVertical, ListTodo, Repeat } from "lucide-react";
+import { AlarmClock, Archive, BellOff, CalendarClock, Clock, EllipsisVertical, ListTodo, Repeat } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useBrightness } from "@/features/board/use-viewport";
 import { useT } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { noteDisplayTitle } from "@/lib/state/display-title";
 import { REMINDER_SNOOZES, occurrenceKey, occurrenceTitle, snoozeAfter, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesController, useSettings } from "@/lib/store";
@@ -133,7 +133,7 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
   const past = reminder.at.getTime() < now.getTime();
   const time = timeStyle === "clock" ? formatClock(reminder.at, use24h) : reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }, now);
   const title = occurrenceTitle(reminder);
-  const open = (): void => navigate({ name: "note", noteId: reminder.note.id });
+  const open = (element: HTMLElement): void => openNote(reminder.note.id, element);
 
   return (
     <motion.div
@@ -152,7 +152,7 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
         role={undefined}
         // The editor grows out of this row and shrinks back into it.
         data-note-card={reminder.note.id}
-        onClick={open}
+        onClick={(event) => open(event.currentTarget)}
         className={cn(
           "group/tile relative flex min-h-14 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 transition-[background-color,opacity] duration-150 ease-standard hover:bg-hover active:bg-pressed",
           isDragging && "opacity-40",
@@ -166,7 +166,10 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
             type="button"
             onClick={(event) => {
               event.stopPropagation();
-              open();
+              const row = event.currentTarget.closest<HTMLElement>("[data-note-card]");
+              if (row) {
+                open(row);
+              }
             }}
             className={cn("line-clamp-2 rounded-xs text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", past ? "text-on-surface-variant" : "text-on-surface")}
           >

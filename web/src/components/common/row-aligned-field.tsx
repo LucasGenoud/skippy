@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import type { LucideIcon } from "lucide-react"
+import type { LucideIcon } from "@/lib/theme/material-icons"
 import { cn } from "cn"
 
 import { ROW_TITLE_INSET } from "@/lib/theme/spacing"

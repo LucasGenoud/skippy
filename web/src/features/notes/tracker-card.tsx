@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { RollingCount } from "@/components/common/rolling-count";

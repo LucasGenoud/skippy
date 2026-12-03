@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Globe, GlobeLock, LayoutGrid, LinkIcon, RefreshCw, StickyNote, Tag, Unlink, Columns3 } from "lucide-react";
+import { Copy, Globe, GlobeLock, LayoutGrid, LinkIcon, RefreshCw, StickyNote, Tag, Unlink, Columns3 } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";

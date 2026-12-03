@@ -1,6 +1,6 @@
 "use client";
 
-import { IdCard, Languages, Lock, Mail, Trash2, User, X } from "lucide-react";
+import { IdCard, Languages, Lock, Mail, Trash2, User, X } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";
 import { UserAvatar } from "@/components/common/user-avatar";

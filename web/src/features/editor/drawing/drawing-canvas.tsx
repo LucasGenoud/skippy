@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Eraser } from "lucide-react";
+import { Eraser } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";

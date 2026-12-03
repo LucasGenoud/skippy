@@ -1,7 +1,7 @@
 "use client";
 
 import { Component, useState, type ReactNode } from "react";
-import { Check, Paperclip } from "lucide-react";
+import { Check, Paperclip } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { LabelChip } from "@/components/common/label-chip";
 import { NotePattern } from "@/components/common/note-pattern";
@@ -12,6 +12,10 @@ import { plainNoteLinks } from "@/lib/state/note-links";
 import { noteBackground } from "@/lib/theme/palette";
 import { formatBytes } from "@/lib/util/mime";
 import { LinkedText } from "@/features/notes/linked-text";
+import { Drawing } from "@/lib/state/drawing";
+import { Tracker } from "@/lib/state/tracker";
+import { mosaicImages } from "@/lib/state/inline-images";
+import { DrawingPreview } from "@/features/notes/drawing-preview";
 import { NoteMarkdown } from "@/features/notes/note-markdown";
 import { checklistPreview } from "./public-layout";
 import { useBrightness } from "@/lib/theme/use-brightness";
@@ -30,7 +34,7 @@ export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api:
   // The stock palette: the publisher's own is a private setting the share does not carry.
   const background = noteBackground(note.color, brightness);
   const full = extent === "full";
-  const images = note.attachments.filter(isImageAttachment);
+  const images = mosaicImages(note.kind, note.content, note.attachments);
   const audio = note.attachments.filter(isAudioAttachment);
   const files = note.attachments.filter((a) => !isImageAttachment(a) && !isAudioAttachment(a));
   const noteLabels = note.labelIds.map((id) => labels.get(id)).filter((l): l is Label => l !== undefined);
@@ -45,9 +49,13 @@ export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api:
         ) : null}
         {note.kind === "checklist" ? (
           <PublicChecklist note={note} extent={extent} />
+        ) : note.kind === "drawing" ? (
+          <DrawingPreview drawing={Drawing.parse(note.content)} />
+        ) : note.kind === "tracker" ? (
+          <p className="text-sm text-on-surface">{Tracker.parse(note.content).summary(new Date())}</p>
         ) : note.kind === "markdown" ? (
           <MarkdownBoundary fallback={<p className="text-sm whitespace-pre-wrap">{content}</p>}>
-            <NoteMarkdown source={content} variant={full ? "editor" : "card"} />
+            <NoteMarkdown source={content} variant={full ? "editor" : "card"} attachments={note.attachments} attachmentUrl={(attachment) => api.attachmentUrl(attachment)} />
           </MarkdownBoundary>
         ) : content.trim() !== "" ? (
           <p className={cn("text-sm text-on-surface", !full && "line-clamp-[12]")}>

@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "cn"
-import { XIcon } from "lucide-react"
+import { XIcon } from "@/lib/theme/material-icons"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { scrim } from "@/components/ui/surface-styles"
 

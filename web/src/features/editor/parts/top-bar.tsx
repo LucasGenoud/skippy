@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ArrowLeft, Eye, Maximize2, Minimize2, Pencil, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowLeft, Eye, Maximize2, Minimize2, Pencil, RotateCcw, Search, Trash2, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 

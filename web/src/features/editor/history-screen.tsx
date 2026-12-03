@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, CloudOff, History, RotateCcw } from "lucide-react";
+import { ArrowLeft, CloudOff, History, RotateCcw } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
+import { Dialog as DialogPrimitive } from "radix-ui";
 
 import {
   AlertDialog,
@@ -179,15 +180,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
     };
   }, [notes, noteId]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && confirm === null) {
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close, confirm]);
+
 
   const restore = async (version: NoteVersion): Promise<void> => {
     setRestoringId(version.id);
@@ -249,66 +242,69 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   }
 
   return (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t.versionHistory}
-      // A page pushed over the note, leaving the way it came (also on browser back).
-      variants={pageVariants(reduced)}
-      initial="enter"
-      animate={presence.present ? "shown" : "leave"}
-      onAnimationComplete={(definition) => {
-        if (definition === "leave") {
-          presence.safeToRemove();
-        }
-      }}
-      className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
-    >
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
-        <IconButton label={t.back} icon={<ArrowLeft />} onClick={close} />
-        <h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={load.state}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={transitionFor(TRANSITION.base, reduced)}
-            >
-              {body}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </div>
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t.historyRestoreTitle}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm
-                ? t.historyRestoreBody(stamp(confirm.createdAt))
-                : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const version = confirm;
-                setConfirm(null);
-                if (version) {
-                  void restore(version);
-                }
-              }}
-            >
-              {t.restore}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </motion.div>
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content asChild aria-describedby={undefined} onPointerDownOutside={(event) => event.preventDefault()}>
+          <motion.div
+            // A page pushed over the note, leaving the way it came (also on browser back).
+            variants={pageVariants(reduced)}
+            initial="enter"
+            animate={presence.present ? "shown" : "leave"}
+            onAnimationComplete={(definition) => {
+              if (definition === "leave") {
+                presence.safeToRemove();
+              }
+            }}
+            className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
+          >
+            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
+              <IconButton label={t.back} icon={<ArrowLeft />} onClick={close} />
+              <DialogPrimitive.Title asChild><h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1></DialogPrimitive.Title>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={load.state}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={transitionFor(TRANSITION.base, reduced)}
+                  >
+                    {body}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+            <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t.historyRestoreTitle}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {confirm
+                      ? t.historyRestoreBody(stamp(confirm.createdAt))
+                      : null}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      const version = confirm;
+                      setConfirm(null);
+                      if (version) {
+                        void restore(version);
+                      }
+                    }}
+                  >
+                    {t.restore}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </motion.div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

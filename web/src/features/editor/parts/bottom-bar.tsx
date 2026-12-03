@@ -2,7 +2,7 @@
 
 import { cn } from "cn";
 import { useState } from "react";
-import { BellPlus, CirclePlus, Image as ImageIcon, Palette, Paperclip, Redo2, Tag, Undo2 } from "lucide-react";
+import { BellPlus, CirclePlus, Image as ImageIcon, Palette, Paperclip, Redo2, Tag, Undo2 } from "@/lib/theme/material-icons";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

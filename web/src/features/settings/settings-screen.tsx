@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, ChevronRight, User } from "lucide-react";
+import { ArrowLeft, ChevronRight, User } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { CrossFade } from "@/components/common/reveal";

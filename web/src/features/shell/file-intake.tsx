@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CircleAlert, FileUp } from "lucide-react";
+import { CircleAlert, FileUp } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { L10n, useT } from "@/lib/i18n";
 import { MAX_UPLOAD_BYTES } from "@/lib/util/mime";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LoaderCircle, LogOut, Send, UserPlus, X } from "lucide-react";
+import { LoaderCircle, LogOut, Send, UserPlus, X } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { IconButton } from "@/components/common/icon-button";

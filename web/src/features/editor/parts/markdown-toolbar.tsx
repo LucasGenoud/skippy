@@ -1,6 +1,6 @@
 "use client";
 
-import { Bold, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, SquareCode, Strikethrough } from "lucide-react";
+import { Bold, Code, Italic, Link, List, ListChecks, ListOrdered, Quote, SquareCode, Strikethrough } from "@/lib/theme/material-icons";
 import { Fragment, type ReactNode } from "react";
 
 import { IconButton } from "@/components/common/icon-button";

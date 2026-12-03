@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { AudioLines, Paperclip, Users } from "lucide-react";
+import { AudioLines, Paperclip, Users } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 

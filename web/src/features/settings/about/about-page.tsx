@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageUp, Keyboard, Mic, ScanSearch, Server, Monitor } from "lucide-react";
+import { ImageUp, Keyboard, Mic, ScanSearch, Server, Monitor } from "@/lib/theme/material-icons";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/store";
 import { SettingsRow, SettingsSection } from "../kit/rows";

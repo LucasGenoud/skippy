@@ -63,7 +63,7 @@ function DrawerContent({
         )}
         {...props}
       >
-        <div className="mx-auto mt-3 hidden h-1 w-10 shrink-0 rounded-xs bg-on-surface/20 group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
+        <DrawerPrimitive.Handle aria-hidden className="!mt-3 !h-1 !w-10 shrink-0 !bg-on-surface/20 group-data-[vaul-drawer-direction=right]/drawer-content:hidden group-data-[vaul-drawer-direction=left]/drawer-content:hidden group-data-[vaul-drawer-direction=top]/drawer-content:hidden" />
         {children}
       </DrawerPrimitive.Content>
     </DrawerPortal>

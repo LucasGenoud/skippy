@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Eye, Link2Off, LoaderCircle, RefreshCw } from "lucide-react";
+import { Eye, Link2Off, LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AppLogo } from "@/components/common/app-logo";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,8 @@ import type { Label, Note } from "@/lib/models/note";
 import type { PublicShare } from "@/lib/models/misc";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { PublicNoteCard } from "./public-note-card";
-import { boardColumns, gridColumnCount, masonryColumns } from "./public-layout";
+import { Masonry } from "@/features/notes/masonry";
+import { boardColumns, gridColumnCount } from "./public-layout";
 
 // The page behind a public link (`screens/public_share_screen.dart`):
 // someone else's notes, read only, with no account and no session. No store
@@ -22,6 +23,8 @@ import { boardColumns, gridColumnCount, masonryColumns } from "./public-layout";
 type Load = { readonly state: "loading" } | { readonly state: "ready"; readonly share: PublicShare } | { readonly state: "unavailable" };
 
 const GRID_GAP_PX = 8;
+const EMPTY_SELECTION = new Set<string>();
+const ignore = (): void => {};
 
 export function PublicShareScreen({ token, api }: { token: string; /** For tests; the page's own origin otherwise. */ api?: Api }) {
   const client = api ?? getPublicApi();
@@ -169,16 +172,21 @@ function useWidth(): [(element: HTMLDivElement | null) => void, number] {
 
 function Grid({ notes, api, labels }: { notes: readonly Note[]; api: Api; labels: ReadonlyMap<string, Label> }) {
   const [ref, width] = useWidth();
-  const columns = useMemo(() => masonryColumns(notes, gridColumnCount(width)), [notes, width]);
+  const byId = useMemo(() => new Map(notes.map((note) => [note.id, note])), [notes]);
+  const ids = useMemo(() => notes.map((note) => note.id), [notes]);
+  const spans = useMemo(() => new Map(notes.map((note) => [note.id, note.gridSpan])), [notes]);
+  const renderCard = useCallback((id: string) => {
+    const note = byId.get(id);
+    return note ? <PublicNoteCard note={note} api={api} labels={labels} extent="preview" /> : null;
+  }, [api, byId, labels]);
+
   return (
-    <div ref={ref} className="mx-auto flex max-w-[1100px] items-start px-4 py-2" style={{ gap: GRID_GAP_PX }}>
-      {columns.map((column, index) => (
-        <div key={index} className="flex min-w-0 flex-1 flex-col" style={{ gap: GRID_GAP_PX }}>
-          {column.map((note) => (
-            <PublicNoteCard key={note.id} note={note} api={api} labels={labels} extent="preview" />
-          ))}
-        </div>
-      ))}
+    <div className="mx-auto max-w-[1100px] px-4 py-2">
+      <div ref={ref}>
+        <Masonry ids={ids} spans={spans} columns={gridColumnCount(width)} spacing={GRID_GAP_PX}
+          renderCard={renderCard} dragEnabled={false} draggableIds={null} groupIds={EMPTY_SELECTION}
+          canReorder={false} onReorder={ignore} raisedId={null} />
+      </div>
     </div>
   );
 }

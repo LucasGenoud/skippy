@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 

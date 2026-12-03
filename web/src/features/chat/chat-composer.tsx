@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Square } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { CrossFade } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";

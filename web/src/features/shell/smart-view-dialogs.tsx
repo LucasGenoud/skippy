@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BookmarkCheck, Bookmark, Plus, Trash2 } from "lucide-react";
+import { BookmarkCheck, Bookmark, Plus, Trash2 } from "@/lib/theme/material-icons";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";

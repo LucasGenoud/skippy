@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
-import { ExternalLink, Globe, Sparkles, Square } from "lucide-react";
+import { ExternalLink, Globe, Sparkles, Square } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { CrossFade } from "@/components/common/reveal";

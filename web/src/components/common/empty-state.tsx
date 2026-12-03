@@ -1,6 +1,6 @@
 "use client"
 
-import { Plus, type LucideIcon } from "lucide-react"
+import { Plus, type LucideIcon } from "@/lib/theme/material-icons"
 import { motion, useReducedMotion } from "motion/react"
 
 import { Button } from "@/components/ui/button"

@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { CircleAlert, Copy, CopyPlus, Sparkles, Trash2 } from "lucide-react";
+import { CircleAlert, Copy, CopyPlus, Sparkles, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
@@ -904,7 +904,7 @@ export function EditorBody({
   } else if (kind === "markdown" && preview) {
     content = (
       <div
-        className="min-h-36 cursor-text py-3"
+        className="min-h-32 cursor-text py-3"
         onClick={(event) => {
           // A tap on the rendered text goes back to its source; links, boxes and pictures keep theirs.
           const target = event.target as HTMLElement;
@@ -1019,7 +1019,7 @@ export function EditorBody({
             aria-label={t.title}
             autoCapitalize="sentences"
             enterKeyHint="next"
-            boxClassName="py-2 text-xl leading-7 font-semibold"
+            boxClassName="py-2 text-2xl leading-8 font-semibold"
             className="text-on-surface placeholder:text-on-surface-variant/70"
             onInput={(e) => onTitleInput(e.currentTarget.value)}
             onPointerDown={() => trashed && showAppSnack(t.cantEditInTrash)}

@@ -20,6 +20,8 @@ export interface NoteMarkdownProps {
    * (`![alt](attachment:id)`); without them those show as missing.
    */
   attachments?: readonly Attachment[];
+  /** Signed URLs supplied by a public share, independent of any session. */
+  attachmentUrl?(attachment: Attachment): string;
 }
 
 // The parser and its plugins load on first use, so a grid without markdown

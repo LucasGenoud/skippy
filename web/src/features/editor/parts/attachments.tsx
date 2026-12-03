@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { CircleAlert, Copy, Download, File as FileIcon, ImageOff, X } from "lucide-react";
+import { CircleAlert, Copy, Download, File as FileIcon, ImageOff, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 

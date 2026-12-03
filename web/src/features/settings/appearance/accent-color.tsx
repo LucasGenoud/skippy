@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Palette, Plus } from "lucide-react";
+import { Palette, Plus } from "@/lib/theme/material-icons";
 import { Swatch, SwatchCheck } from "@/components/common/swatch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

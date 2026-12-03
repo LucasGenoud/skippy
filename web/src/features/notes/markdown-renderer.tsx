@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import renderMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ImageOff } from "lucide-react";
+import { ImageOff } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { useT } from "@/lib/i18n";
@@ -274,12 +274,12 @@ function parse(text: string): ReactElement {
   return tree;
 }
 
-export default function MarkdownRenderer({ source, variant, onToggleTask, attachments = NO_ATTACHMENTS }: NoteMarkdownProps) {
+export default function MarkdownRenderer({ source, variant, onToggleTask, attachments = NO_ATTACHMENTS, attachmentUrl }: NoteMarkdownProps) {
   const session = useOptionalSession();
   // Links show the linked note's live title; line count is unchanged, so task lines still match.
   const text = useMemo(() => markdownNoteLinks(source, session ? (id) => session.notes.linkTitleFor(id) : undefined), [source, session]);
-  const canOpenNotes = session !== null;
-  const fileUrl = useMemo(() => (session ? (attachment: Attachment) => session.notes.fileUrl(attachment) : null), [session]);
+  const canOpenNotes = session !== null && !attachmentUrl;
+  const fileUrl = useMemo(() => attachmentUrl ?? (session ? (attachment: Attachment) => session.notes.fileUrl(attachment) : null), [attachmentUrl, session]);
   const context = useMemo<RenderContext>(
     () => ({ variant, onToggleTask, canOpenNotes, attachments, fileUrl }),
     [variant, onToggleTask, canOpenNotes, attachments, fileUrl],

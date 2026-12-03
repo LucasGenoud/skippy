@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Circle, CircleCheck, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Circle, CircleCheck, Minus, Plus } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { cn } from "cn";
 

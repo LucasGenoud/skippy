@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "lucide-react";
+import { Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "@/lib/theme/material-icons";
 import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { llmConfigured, useActiveWorkspace, useSettings, useSettingsController } from "@/lib/store";

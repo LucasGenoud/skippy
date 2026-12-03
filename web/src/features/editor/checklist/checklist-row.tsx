@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { AlarmClock, AlarmClockCheck, GripVertical, History, Plus, X } from "lucide-react";
+import { AlarmClock, AlarmClockCheck, GripVertical, History, Plus, X } from "@/lib/theme/material-icons";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 

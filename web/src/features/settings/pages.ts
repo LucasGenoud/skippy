@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Info, Link2, Package, Palette, Sparkles, User, type LucideIcon } from "lucide-react";
+import { Bell, Info, Link2, Package, Palette, Sparkles, User, type LucideIcon } from "@/lib/theme/material-icons";
 import { L10n, useT, type Messages } from "@/lib/i18n";
 import { SETTINGS_PAGES, type SettingsPageId } from "@/lib/router";
 import { GRID_DENSITIES, llmConfigured, notifyConfigured, useAuth, useSettings, type SettingsState } from "@/lib/store";

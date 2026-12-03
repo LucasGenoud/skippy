@@ -12,6 +12,7 @@ import {
 } from "@/lib/models";
 import { appLanguageFromWire, calendarNames, L10n, type AppLanguage } from "@/lib/i18n";
 import { NOTE_KINDS, type NoteKind } from "@/lib/models/note";
+import { DEFAULT_PALETTE, noteColor, type PaletteEntry } from "@/lib/theme/palette";
 import { hexToRgb, rgbToHex } from "@/lib/theme/color";
 import { asArray, asObject, type JsonObject } from "@/lib/util/json";
 
@@ -158,60 +159,12 @@ export type GridWidth = (typeof GRID_WIDTHS)[number]["id"];
 /** Board exit columns a user may show per collection. */
 export type BoardExit = "archive" | "trash";
 
-/** One entry in the user's note-colour palette; colours are `#RRGGBB`. */
-export interface PaletteEntry {
-  readonly key: string;
-  readonly name: string;
-  readonly light: string;
-  readonly dark: string;
-}
+export { DEFAULT_PALETTE, paletteFill, type PaletteEntry } from "@/lib/theme/palette";
 
-export const DEFAULT_PALETTE: readonly PaletteEntry[] = [
-  { key: "red", name: "Red", light: "#F28B82", dark: "#5C2B29" },
-  { key: "orange", name: "Orange", light: "#FBBC04", dark: "#614A19" },
-  { key: "yellow", name: "Yellow", light: "#FFF475", dark: "#635D19" },
-  { key: "green", name: "Green", light: "#CCFF90", dark: "#345920" },
-  { key: "teal", name: "Teal", light: "#A7FFEB", dark: "#16504B" },
-  { key: "blue", name: "Blue", light: "#AECBFA", dark: "#2D555E" },
-  { key: "gray", name: "Gray", light: "#E8EAED", dark: "#3C3F43" },
-];
-
-/**
- * How the stock palette is drawn: mid-depth tints in light, muted ones in
- * dark, instead of the saturated Keep colours it is stored as.
- */
-const SOFT_FILLS: Readonly<Record<string, { light: string; dark: string }>> = {
-  red: { light: "#F4B9B3", dark: "#3D2423" },
-  orange: { light: "#F7C994", dark: "#3D2C1C" },
-  yellow: { light: "#F2DA7E", dark: "#39321A" },
-  green: { light: "#BBDFAA", dark: "#213322" },
-  teal: { light: "#A5DACF", dark: "#1A3331" },
-  blue: { light: "#B0CBF0", dark: "#1D2B3D" },
-  gray: { light: "#D6D4D0", dark: "#2A2927" },
-};
-
-/**
- * The name to show: a stock colour still under its stock name in the shown
- * language, one the user renamed as they wrote it.
- */
+/** Localize a stock name while preserving names edited by the user. */
 export function paletteLabel(entry: PaletteEntry): string {
-  const stock = DEFAULT_PALETTE.some((e) => e.key === entry.key && e.name === entry.name);
+  const stock = DEFAULT_PALETTE.some((item) => item.key === entry.key && item.name === entry.name);
   return stock ? L10n.current.colorName(entry.key) : entry.name;
-}
-
-/**
- * The colour to draw [entry] as in [scheme]. A stock colour still at its
- * stored value is drawn softer; a colour the user picked is drawn as picked.
- * The stored palette is never rewritten.
- */
-export function paletteFill(entry: PaletteEntry, scheme: "light" | "dark"): string {
-  const stored = entry[scheme];
-  const soft = SOFT_FILLS[entry.key];
-  if (!soft) {
-    return stored;
-  }
-  const stock = DEFAULT_PALETTE.find((e) => e.key === entry.key);
-  return stock && stock[scheme].toUpperCase() === stored.toUpperCase() ? soft[scheme] : stored;
 }
 
 /** The default accent (`kDefaultAccent` in theme.dart). */
@@ -369,11 +322,7 @@ export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 =>
 
 /** Resolved fill for a note colour key in [scheme], soft stock fills applied; null means the plain surface. */
 export function resolveNoteColor(s: SettingsState, key: string, scheme: "light" | "dark"): string | null {
-  if (key === "default") {
-    return null;
-  }
-  const entry = s.palette.find((e) => e.key === key) ?? DEFAULT_PALETTE.find((e) => e.key === key);
-  return entry ? paletteFill(entry, scheme) : null;
+  return noteColor(key, scheme, s.palette);
 }
 const pad2 = (v: number): string => String(v).padStart(2, "0");
 

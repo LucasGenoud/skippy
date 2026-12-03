@@ -17,6 +17,8 @@ import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } f
 export interface OverlayPresence {
   /** False once the route has left this overlay: play the exit now. */
   readonly present: boolean
+  /** A child route covers this overlay, which keeps its editor state. */
+  readonly covered: boolean
   /**
    * Call once the exit has finished (or at once, when the overlay already
    * played its exit before asking the route to close it). Ignored while
@@ -33,7 +35,7 @@ export interface OverlayPresenceSlot extends OverlayPresence {
 
 const OverlayPresenceContext = createContext<OverlayPresenceSlot | null>(null)
 
-const ALWAYS_PRESENT: OverlayPresence = { present: true, safeToRemove: () => {} }
+const ALWAYS_PRESENT: OverlayPresence = { present: true, covered: false, safeToRemove: () => {} }
 
 /** The slot's provider, used by the route outlet. */
 export function OverlayPresenceProvider({ value, children }: { value: OverlayPresenceSlot; children: ReactNode }) {
@@ -54,6 +56,7 @@ export function useOverlayPresence(): OverlayPresence {
   useLayoutEffect(() => register?.(), [register])
 
   const present = slot?.present ?? true
+  const covered = slot?.covered ?? false
   const safeToRemove = slot?.safeToRemove
-  return useMemo(() => (safeToRemove ? { present, safeToRemove } : ALWAYS_PRESENT), [present, safeToRemove])
+  return useMemo(() => (safeToRemove ? { present, covered, safeToRemove } : ALWAYS_PRESENT), [present, covered, safeToRemove])
 }

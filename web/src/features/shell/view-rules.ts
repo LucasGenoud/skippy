@@ -1,3 +1,4 @@
+import { WIDE_MIN_WIDTH } from "./responsive";
 import { L10n, type Messages } from "@/lib/i18n";
 import type { ViewSelection } from "@/lib/state/note-collection";
 
@@ -61,16 +62,13 @@ export function emptyCopy(selection: ViewSelection, searching: boolean, t: Messa
   }
 }
 
-/** The quick-add bar's width breakpoint (the notes view's `WIDE_BREAKPOINT`). */
-export const QUICK_ADD_MIN_WIDTH = 840;
-
 /**
  * Whether the view opens with the quick-add bar (`_showsQuickAdd`): a wide
  * grid you compose into (all notes, or a label), or a journal on a wide
  * window. Never while searching, never on a board. [width] is the content
  * area's.
  */
-export function showsQuickAdd(selection: ViewSelection, layout: string | null, searching: boolean, width: number): boolean {
+export function showsQuickAdd(selection: ViewSelection, layout: string | null, searching: boolean, width: number, wideWindow: boolean): boolean {
   if (searching) {
     return false;
   }
@@ -79,11 +77,10 @@ export function showsQuickAdd(selection: ViewSelection, layout: string | null, s
   if (shared === "board") {
     return false;
   }
-  const wide = width >= QUICK_ADD_MIN_WIDTH;
   if (shared === "calendar") {
-    return wide;
+    return wideWindow;
   }
-  return wide && (selection.view === "notes" || selection.view === "label");
+  return width >= WIDE_MIN_WIDTH && (selection.view === "notes" || selection.view === "label");
 }
 
 /** What "Share this view" publishes: the request, its name and what a reader can see. */

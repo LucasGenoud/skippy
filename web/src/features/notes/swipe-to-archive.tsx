@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Archive, ArchiveArrowUp } from "lucide-react";
+import { Archive, ArchiveArrowUp } from "@/lib/theme/material-icons";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
 import { cn } from "cn";
 

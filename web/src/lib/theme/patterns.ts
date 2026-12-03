@@ -63,10 +63,8 @@ interface Motif {
   seed: number;
 }
 
-// Flutter's flight icon points up and is tilted 45 degrees; lucide's plane
-// already points up and right, so it keeps a tilt of 0.
 const MOTIFS: Readonly<Partial<Record<NotePatternId, Motif>>> = {
-  airplanes: { glyphs: ["plane"], tilt: 0, sway: 8, seed: 3 },
+  airplanes: { glyphs: ["plane"], tilt: 45, sway: 8, seed: 3 },
   cars: { glyphs: ["car", "van"], tilt: 0, sway: 6, seed: 5 },
   notes: { glyphs: ["note", "pin", "pencil"], tilt: 0, sway: 20, seed: 7 },
   ideas: { glyphs: ["bulb", "sparkles"], tilt: 0, sway: 18, seed: 11 },
@@ -104,7 +102,7 @@ export function motifGlyph(pattern: NotePatternId): readonly GlyphNode[] | null 
   return name ? (MOTIF_GLYPHS[name] ?? null) : null;
 }
 
-/** A glyph's nodes as SVG markup, on lucide's 24-unit grid. */
+/** A glyph's nodes as SVG markup, on the Material icon grid. */
 export function glyphMarkup(nodes: readonly GlyphNode[]): string {
   return nodes
     .map(([tag, attrs]) => {
@@ -156,7 +154,7 @@ function motifTile(motif: Motif): string {
     }
   }
   const body = parts.join("");
-  return `<g fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+  return `<g fill="#000" color="#000">${body}</g>`;
 }
 
 interface Tile {

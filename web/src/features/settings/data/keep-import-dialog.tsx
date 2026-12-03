@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Inbox } from "lucide-react";
+import { Inbox } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useT } from "@/lib/i18n";

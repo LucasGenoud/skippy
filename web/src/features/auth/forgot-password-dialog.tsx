@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Mail, MailCheck } from "lucide-react";
+import { Mail, MailCheck } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";

@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CircleCheck, LoaderCircle, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, LoaderCircle, type LucideIcon } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { CrossFade } from "@/components/common/reveal";
 import type { ProbeResult } from "@/lib/api/client";

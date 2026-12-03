@@ -1,4 +1,4 @@
-import { CalendarDays } from "lucide-react"
+import { CalendarDays } from "@/lib/theme/material-icons"
 import { cn } from "cn"
 
 import { formatWhen, REPEAT_LABELS, type ReminderRepeat } from "./reminder-format"

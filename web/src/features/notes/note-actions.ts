@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveArrowUp, CircleAlert, CopyPlus, Trash2, WandSparkles } from "lucide-react";
+import { Archive, ArchiveArrowUp, CircleAlert, CopyPlus, Trash2, WandSparkles } from "@/lib/theme/material-icons";
 
 import { showAppSnack } from "@/components/common/snack";
 import { L10n } from "@/lib/i18n";

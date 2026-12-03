@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, MessagesSquare, Sparkles, Tag, WandSparkles } from "lucide-react";
+import { Bot, MessagesSquare, Sparkles, Tag, WandSparkles } from "@/lib/theme/material-icons";
 import { L10n, useT } from "@/lib/i18n";
 import type { AiSwitches, Workspace } from "@/lib/models";
 import { navigate } from "@/lib/router";

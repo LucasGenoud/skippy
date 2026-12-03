@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Plus, Settings, Users } from "lucide-react";
+import { Check, ChevronDown, Plus, Settings, Users } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { MenuLabel } from "@/components/common/menu-label";
 import {

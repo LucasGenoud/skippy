@@ -2,19 +2,16 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "cn";
-import { SyncPill } from "@/components/common/sync-pill";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import { useActiveCollection, useActiveLayout, useNotesSelector, useUi, useUiController, useViewSelection } from "@/lib/store";
+import { useActiveCollection, useActiveLayout, useUi, useUiController, useViewSelection } from "@/lib/store";
 import { FileDropOverlay, useFileIntake } from "./file-intake";
 import { HomeFabs } from "./home-fabs";
 import { useWide } from "./responsive";
 import { ScrollRootContext } from "./shell-actions";
-import { ShellDialogsProvider, useShellDialogs } from "./shell-dialogs";
+import { ShellDialogsProvider } from "./shell-dialogs";
 import { SIDEBAR_OPEN_PX, SIDEBAR_RAIL_PX, SidebarContent } from "./sidebar";
-import { pillState } from "./sync-rules";
 import { TopBar } from "./top-bar";
 import { useHomeShortcuts } from "./use-shortcuts";
 import { OfflineBanner, ViewEmptyState, ViewHeader } from "./view-chrome";
@@ -27,7 +24,7 @@ export { openShortcutHelp, ShortcutHelpHost } from "./shortcut-help";
  * The signed-in frame around the active view (`HomeScreen`'s scaffold): the
  * top bar, the docked sidebar on a wide window or a drawer on a phone, the
  * grid views' headers and empty states, the offline banner, the new-note
- * button and sync pill, window file drop and paste, and the keyboard
+ * button, window file drop and paste, and the keyboard
  * shortcuts.
  */
 export function AppShell({ children }: { children: ReactNode }) {
@@ -152,38 +149,15 @@ function ShellFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The new-note button, and on a wide window the sync pill centred beside it.
- * Beside the quick-add bar the button holds only the kinds the bar cannot
- * start ([width] is the content area's).
- */
+/** Beside quick add, the corner button offers only the remaining kinds. */
 function CornerControls({ wide, width }: { wide: boolean; width: number }) {
-  const t = useT();
   const selection = useViewSelection();
   const layout = useActiveLayout();
   const searching = useUi((s) => s.query.trim() !== "");
-  const menu = width > 0 && showsQuickAdd(selection, layout, searching, width) ? "editorKinds" : "everyKind";
+  const menu = showsQuickAdd(selection, layout, searching, width, wide) ? "editorKinds" : "everyKind";
   const collection = useActiveCollection();
-  const status = useNotesSelector((s) => s.syncStatus);
-  const pending = useNotesSelector((s) => s.pendingChanges);
-  const dialogs = useShellDialogs();
   return (
-    <div className="pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 flex items-end gap-3">
-      {wide ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={() => dialogs.open({ type: "sync" })}
-              className="pointer-events-auto mb-3.5 rounded-md outline-none transition-[filter] duration-150 ease-standard hover:brightness-[0.97] focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:hover:brightness-110"
-              aria-label={t.syncStatus}
-            >
-              <SyncPill state={pillState(status)} count={pending} />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top">{t.syncStatus}</TooltipContent>
-        </Tooltip>
-      ) : null}
+    <div className="pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10">
       {collection !== null ? <HomeFabs menu={menu} /> : null}
     </div>
   );

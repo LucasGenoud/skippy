@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";

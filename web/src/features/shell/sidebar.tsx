@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Archive, Bell, Bookmark, Folder, Pencil, Tag, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, Bell, Bookmark, FilledBookmark, FilledFolder, FilledPencil, FilledTag, Folder, Pencil, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { SectionLabel } from "@/components/common/section-label";
 import { Separator } from "@/components/ui/separator";
@@ -93,8 +93,8 @@ function Collections({ compact, destination, done, after }: SectionProps) {
         <SidebarRow
           key={c.id}
           rowKey={c.id}
-          icon={labelIconFor(c.icon)}
-          fallbackIcon={Folder}
+          icon={labelIconFor(c.icon, active?.id === c.id && scoped)}
+          fallbackIcon={active?.id === c.id && scoped ? FilledFolder : Folder}
           hasCustomIcon={c.icon !== null}
           iconColor={c.color}
           label={c.name}
@@ -142,8 +142,8 @@ function Labels({ compact, destination, done, after }: SectionProps) {
         <SidebarRow
           key={label.id}
           rowKey={label.id}
-          icon={labelIconFor(label.icon)}
-          fallbackIcon={Tag}
+          icon={labelIconFor(label.icon, current === label.id)}
+          fallbackIcon={current === label.id ? FilledTag : Tag}
           iconColor={label.color}
           hasCustomIcon={label.icon !== null}
           label={label.name}
@@ -190,7 +190,7 @@ function SmartViews({ compact, destination, done, after }: SectionProps) {
         <SidebarRow
           key={view.id}
           rowKey={view.id}
-          icon={view.icon === null ? Bookmark : labelIconFor(view.icon)}
+          icon={view.icon === null ? (current === view.id ? FilledBookmark : Bookmark) : labelIconFor(view.icon, current === view.id)}
           iconColor={view.color}
           hasCustomIcon
           label={view.name}
@@ -374,7 +374,7 @@ function SidebarRow({
   dropTone?: "default" | "danger";
 }) {
   const dropRef = useNoteDropTarget(onNoteDrop);
-  const Glyph = hasCustomIcon || !fallbackIcon ? Icon : fallbackIcon;
+  const Glyph = tone === "action" && selected ? FilledPencil : hasCustomIcon || !fallbackIcon ? Icon : fallbackIcon;
   const tint = labelColor(iconColor);
   const row: ReactNode = (
     <div
@@ -407,7 +407,7 @@ function SidebarRow({
           <Glyph
             aria-hidden
             className={cn(
-              "size-4.5 transition-colors duration-150 ease-standard",
+              "size-5 transition-colors duration-150 ease-standard",
               tone === "action" ? "text-on-surface-variant/72" : tint ? undefined : selected ? "text-on-secondary-container" : "text-on-surface-variant",
               // A drop target keeps its highlight legible over a label's own colour.
               dropTone === "danger" ? "group-data-[drop-hover]/row:text-on-error-container!" : "group-data-[drop-hover]/row:text-on-primary-container!",

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";

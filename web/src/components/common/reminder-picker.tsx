@@ -1,7 +1,7 @@
 "use client"
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { ArrowLeft, CalendarDays, Trash2 } from "lucide-react"
+import { ArrowLeft, CalendarDays, Trash2 } from "@/lib/theme/material-icons"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 
 import { Button } from "@/components/ui/button"

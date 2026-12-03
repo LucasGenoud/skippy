@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Archive, AudioLines, Bell, ChartColumn, File, Flag, Image, Paperclip, Pencil, StickyNote, Trash2 } from "lucide-react";
+import { Archive, AudioLines, Bell, ChartColumn, File, Flag, Image, Paperclip, Pencil, StickyNote, Trash2 } from "@/lib/theme/material-icons";
 import { EmptyState } from "@/components/common/empty-state";
 import { LabelChip } from "@/components/common/label-chip";
 import { Progress } from "@/components/ui/progress";

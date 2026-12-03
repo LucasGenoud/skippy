@@ -3,7 +3,7 @@
 // resolution for chips.
 // Never rename a key: labels that reference it would fall back to the default.
 
-import { Tag, type LucideIcon, type LucideProps } from "lucide-react";
+import { FilledTag, Tag, type LucideIcon, type LucideProps } from "@/lib/theme/material-icons";
 import { createElement, type CSSProperties } from "react";
 
 import { hexToRgb, rgbaHex } from "./color";
@@ -18,8 +18,9 @@ export const LABEL_ICONS: Readonly<Record<string, LucideIcon>> = Object.fromEntr
 );
 
 /** A label's icon for its key, or the default glyph. */
-export function labelIconFor(key: string | null | undefined): LucideIcon {
-  return glyphFor(key)?.icon ?? DEFAULT_LABEL_ICON;
+export function labelIconFor(key: string | null | undefined, filled = false): LucideIcon {
+  const glyph = glyphFor(key);
+  return filled ? (glyph?.filled ?? FilledTag) : (glyph?.icon ?? DEFAULT_LABEL_ICON);
 }
 
 /** A label's icon as an element: `<LabelIcon iconKey="star" className="size-4" />`. */

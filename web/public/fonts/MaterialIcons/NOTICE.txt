@@ -1,0 +1,4 @@
+Material Icons by Google, distributed with the Flutter SDK.
+The web client uses a subset of the SDK font converted to WOFF. Its note
+pattern tiles use SVG outlines extracted from the same font.
+The original license is bundled as LICENSE.txt.

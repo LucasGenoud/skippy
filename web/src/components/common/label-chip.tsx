@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react"
+import { MoreHorizontal } from "@/lib/theme/material-icons"
 import { cn } from "cn"
 
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style"

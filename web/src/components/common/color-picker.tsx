@@ -1,6 +1,6 @@
 "use client"
 
-import { DropletOff } from "lucide-react"
+import { DropletOff } from "@/lib/theme/material-icons"
 
 import type { Brightness } from "@/lib/theme/accent"
 import { DEFAULT_NOTE_COLOR, DEFAULT_PALETTE, noteColor, type PaletteEntry } from "@/lib/theme/palette"

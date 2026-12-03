@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ChevronRight, Link2, LogOut, Send, UserPlus, X } from "lucide-react";
+import { ChevronRight, Link2, LogOut, Send, UserPlus, X } from "@/lib/theme/material-icons";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";

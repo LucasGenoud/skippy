@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Folder, Trash2 } from "lucide-react";
+import { Folder, Trash2 } from "@/lib/theme/material-icons";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import {
   AlertDialog,

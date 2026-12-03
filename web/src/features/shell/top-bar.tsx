@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Menu, MessagesSquare, Settings } from "lucide-react";
+import { Menu, MessagesSquare, Settings } from "@/lib/theme/material-icons";
 import { AppLogo } from "@/components/common/app-logo";
 import { IconButton } from "@/components/common/icon-button";
 import { RollingText } from "@/components/common/roll-switcher";
@@ -32,7 +32,7 @@ export function TopBar({ onMenu }: { onMenu(): void }) {
   const variant = titled ? "wide" : "compact";
 
   return (
-    <header className="relative z-20 shrink-0 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
+    <header className="relative z-20 shrink-0 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)] min-[600px]:pt-[calc(env(safe-area-inset-top)+6px)] min-[600px]:pb-1.5">
       <TooltipProvider>
         <div className="relative flex items-center px-3" style={{ height: TOP_BAR_PX }}>
           <AnimatePresence initial={false} mode="popLayout">

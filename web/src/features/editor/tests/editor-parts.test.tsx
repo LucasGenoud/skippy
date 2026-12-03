@@ -8,6 +8,7 @@ import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { NoteEditor } from "../note-editor";
 import { BodyField } from "../parts/body-field";
+import { ImageViewer } from "../parts/image-viewer";
 import { NoteActionsButton, type NoteActionsButtonProps } from "../parts/note-actions-button";
 import { TrackerEditor } from "../tracker/tracker-editor";
 
@@ -256,4 +257,41 @@ describe("TrackerEditor", () => {
     );
     expect((screen.getByLabelText("Add one") as HTMLButtonElement).disabled).toBe(true);
   });
+});
+
+it("pinches to zoom and pans with the remaining finger without turning the page", () => {
+  const next = { ...PICTURE, id: "a2", filename: "next.png" };
+  render(
+    <TooltipProvider>
+      <ImageViewer images={[PICTURE, next]} index={0} onClose={vi.fn()} urlOf={(image) => image.url ?? ""} />
+    </TooltipProvider>,
+  );
+  const photo = screen.getByRole("img", { name: "cat.png" });
+  const viewport = photo.parentElement!;
+  Object.defineProperties(viewport, {
+    clientWidth: { value: 400 },
+    clientHeight: { value: 400 },
+    setPointerCapture: { value: vi.fn() },
+  });
+  Object.defineProperties(photo, { offsetWidth: { value: 400 }, offsetHeight: { value: 400 } });
+  vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 400));
+
+  const touch = (type: string, pointerId: number, clientX: number): void => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX, clientY: 200 });
+    Object.defineProperties(event, {
+      pointerId: { value: pointerId },
+      pointerType: { value: "touch" },
+    });
+    fireEvent(viewport, event);
+  };
+
+  touch("pointerdown", 1, 150);
+  touch("pointerdown", 2, 250);
+  touch("pointermove", 2, 350);
+  expect(photo.style.transform).toMatch(/^translate\(50px(?:, 0px)?\) scale\(2\)$/);
+  touch("pointerup", 2, 350);
+  touch("pointermove", 1, 175);
+  touch("pointerup", 1, 175);
+  expect(photo.style.transform).toMatch(/^translate\(75px(?:, 0px)?\) scale\(2\)$/);
+  expect(screen.queryByRole("img", { name: "next.png" })).toBeNull();
 });

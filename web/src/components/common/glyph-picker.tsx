@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { DropletOff, Ellipsis, type LucideIcon } from "lucide-react"
+import { DropletOff, Ellipsis, type LucideIcon } from "@/lib/theme/material-icons"
 import { AnimatePresence, motion } from "motion/react"
 
 import { Input } from "@/components/ui/input"

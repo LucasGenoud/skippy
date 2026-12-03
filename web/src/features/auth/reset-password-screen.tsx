@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { CircleCheck, KeyRound, Link2Off, LockKeyhole, LogIn } from "lucide-react";
+import { CircleCheck, KeyRound, Link2Off, LockKeyhole, LogIn } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { Button } from "@/components/ui/button";

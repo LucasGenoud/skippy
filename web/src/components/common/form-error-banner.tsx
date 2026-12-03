@@ -1,4 +1,4 @@
-import { CircleAlert } from "lucide-react"
+import { CircleAlert } from "@/lib/theme/material-icons"
 
 import { Reveal } from "./reveal"
 

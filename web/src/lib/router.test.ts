@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getRoute, navigate, parseRoute, routePath } from "./router";
+import { getRoute, navigate, parseRoute, routeParents, routePath } from "./router";
 
 // Route parsing (with `util/public_route.dart`'s hex-only tokens) and
 // navigation over window.history.
@@ -36,6 +36,16 @@ describe("parseRoute", () => {
 
 describe("navigate", () => {
   afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("remembers chat and covered editors while history or a linked note opens", () => {
+    navigate({ name: "chat" });
+    navigate({ name: "note", noteId: "first" });
+    navigate({ name: "note", noteId: "linked" });
+    navigate({ name: "history", noteId: "linked" });
+    expect(routeParents()).toEqual([{ name: "chat" }, { name: "note", noteId: "first" }, { name: "note", noteId: "linked" }]);
+    navigate({ name: "home" });
+    expect(routeParents()).toEqual([]);
+  });
 
   it("pushes and replaces entries, keeping a deployment's base path", () => {
     window.history.replaceState(null, "", "/app/");

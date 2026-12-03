@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Lock, LogOut, Trash2 } from "lucide-react";
+import { Copy, Lock, LogOut, Trash2 } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import {
   AlertDialog,

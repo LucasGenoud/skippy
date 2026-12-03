@@ -13,17 +13,17 @@ import { NOTE_PATTERNS, notePatternFromWire, patternStyle, motifGlyph, isMotif }
 
 describe("palette", () => {
   it("resolves a key per brightness, with legacy keys from the defaults", () => {
-    expect(noteColor("red", "light")).toBe("#FAD2CF");
+    expect(noteColor("red", "light")).toBe("#F4B9B3");
     expect(noteColor("red", "dark")).toBe("#3D2423");
     const custom = [{ key: "mint", name: "Mint", light: "#AAFFCC", dark: "#113322" }];
     expect(noteColor("mint", "dark", custom)).toBe("#113322");
-    expect(noteColor("blue", "light", custom)).toBe("#CCDFF8");
+    expect(noteColor("blue", "light", custom)).toBe("#B0CBF0");
   });
 
   it("softens only a stock colour, never one the user picked", () => {
     const picked = [{ key: "red", name: "Red", light: "#FF0000", dark: "#550000" }];
     expect(noteColor("red", "light", picked)).toBe("#FF0000");
-    expect(displayFill("red", "#f28b82", "light")).toBe("#FAD2CF");
+    expect(displayFill("red", "#f28b82", "light")).toBe("#F4B9B3");
   });
 
   it("draws default and unknown keys on the surface", () => {

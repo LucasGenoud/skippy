@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, X } from "lucide-react";
+import { ChevronRight, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Variants } from "motion/react";
 import {
   DndContext,

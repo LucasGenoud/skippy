@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
-import { ChevronRight, Lock, type LucideIcon } from "lucide-react";
+import { ChevronRight, Lock, type LucideIcon } from "@/lib/theme/material-icons";
 import { SectionLabel } from "@/components/common/section-label";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/i18n";

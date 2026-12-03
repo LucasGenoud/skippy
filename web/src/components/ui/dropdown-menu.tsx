@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cn } from "cn"
-import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { CheckIcon, ChevronRightIcon } from "@/lib/theme/material-icons"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { floatingMotion, floatingSurface, menuDescription, menuIndicator, menuItem, menuItemInset } from "@/components/ui/surface-styles"
 

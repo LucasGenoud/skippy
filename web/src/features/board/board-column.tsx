@@ -3,7 +3,7 @@
 import type { HTMLAttributes, Ref } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ChevronsLeft, ChevronsRight, Download, EllipsisVertical, Inbox, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Download, EllipsisVertical, Inbox, ListChecks, Pencil, Plus, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { L10n, useT } from "@/lib/i18n";
-import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { useComposeLabelIds, useNotesController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { normalizeHex } from "@/lib/theme/palette";
@@ -46,13 +46,13 @@ export function columnTitleOf(column: ColumnIds): string {
 }
 
 /** Compose a note filed in [stageId] from birth, as composing into a label view does. */
-export function useAddNoteToStage(): (stageId: string | null) => void {
+export function useAddNoteToStage(): (stageId: string | null, source: HTMLElement) => void {
   const notes = useNotesController();
   const labelIds = useComposeLabelIds();
-  return (stageId) => {
+  return (stageId, source) => {
     const draft = notes.createDraft({ stageId, labelIds });
     notes.beginEditing(draft.id, "new");
-    navigate({ name: "note", noteId: draft.id });
+    openNote(draft.id, source);
   };
 }
 
@@ -160,7 +160,7 @@ function Trough(props: BoardColumnProps) {
         {/* Quiet grey, not the accent: every column has one. */}
         <button
           type="button"
-          onClick={() => addNote(stageId)}
+          onClick={(event) => addNote(stageId, event.currentTarget)}
           className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md bg-on-surface/7 text-sm font-medium text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-on-surface/10 hover:text-on-surface active:bg-on-surface/12 focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <Plus className="size-4" />

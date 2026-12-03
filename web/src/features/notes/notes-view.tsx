@@ -1,14 +1,16 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Plus } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Plus } from "@/lib/theme/material-icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { NotesSkeleton } from "@/components/common/notes-skeleton";
 import { SectionLabel } from "@/components/common/section-label";
 import { ViewSwap } from "@/components/common/view-swap";
 import { Button } from "@/components/ui/button";
 import { useShellScrollRoot } from "@/features/shell";
+import { useWide, WIDE_MIN_WIDTH } from "@/features/shell/responsive";
+import { showsQuickAdd } from "@/features/shell/view-rules";
 import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
 import {
@@ -37,6 +39,7 @@ import { rangeSelection } from "./card-rules";
 import { JournalView } from "./journal/journal-view";
 import { gridMetrics } from "./masonry-layout";
 import { Masonry } from "./masonry";
+import { MasonryHandoff } from "./masonry-handoff";
 import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./note-card";
 import { PresenceRow } from "./motion-kit";
 import { QuickAddBar } from "./quick-add-bar";
@@ -45,8 +48,6 @@ const CollectionSettingsDialog = lazy(() =>
   import("@/features/workspace/collection-settings-dialog").then((m) => ({ default: m.CollectionSettingsDialog })),
 );
 
-/** Below this width there is no inline quick add (phones compose from the shell's button). */
-const WIDE_BREAKPOINT = 840;
 const GRID_SPACING = 8;
 
 /** Two id lists hold the same notes in the same order. */
@@ -63,6 +64,19 @@ export function NotesView() {
   const notes = useNotesController();
   const ui = useUiController();
   const { pinned, others } = useVisibleNoteIds();
+  const reduced = useReducedMotion();
+  const [sections, setSections] = useState({ pinned, others, transfers: EMPTY_SET });
+  let transfers = sections.transfers;
+  if (sections.pinned !== pinned || sections.others !== others) {
+    const priorPinned = new Set(sections.pinned);
+    const priorOthers = new Set(sections.others);
+    transfers = new Set([
+      ...pinned.filter((id) => priorOthers.has(id)),
+      ...others.filter((id) => priorPinned.has(id)),
+      ...[...sections.pinned, ...sections.others].filter((id) => notes.noteById(id) === null),
+    ]);
+    setSections({ pinned, others, transfers });
+  }
   const selection = useViewSelection();
   const layout = useActiveLayout();
   const sort = useActiveSort();
@@ -112,9 +126,9 @@ export function NotesView() {
     shellScroll?.current?.scrollTo?.({ top: 0 });
   }, [shellScroll, workspaceId, collection?.id]);
 
-  const compact = width > 0 && width < WIDE_BREAKPOINT;
+  const wide = useWide();
   const listLayout = layout === "list";
-  const metrics = gridMetrics(width || WIDE_BREAKPOINT, density, gridWidth.maxWidth, listLayout ? "list" : "masonry");
+  const metrics = gridMetrics(width || WIDE_MIN_WIDTH, density, gridWidth.maxWidth, listLayout ? "list" : "masonry");
   const selectionMode = selectedIds.length > 0;
   const canReorder = !searching && sort === "custom" && (view === "notes" || view === "archive");
   // Trash never reorders, but a card can still be dragged out of it onto a collection.
@@ -163,7 +177,7 @@ export function NotesView() {
     [ui],
   );
 
-  const showQuickAdd = !compact && width > 0 && !searching && (view === "notes" || view === "label");
+  const showQuickAdd = showsQuickAdd(selection, layout, searching, width, wide);
 
   const grid = (ids: readonly string[], section: "pinned" | "others") => (
     <Masonry
@@ -172,6 +186,7 @@ export function NotesView() {
       columns={metrics.columns}
       spacing={GRID_SPACING}
       renderCard={renderCard}
+      handoffIds={transfers}
       dragEnabled={dragEnabled}
       draggableIds={selectionMode ? selectedSet : null}
       groupIds={canReorder ? selectedSet : EMPTY_SET}
@@ -206,21 +221,21 @@ export function NotesView() {
   } else if (journal) {
     body = (
       <div key="journal">
-        <JournalNotes ids={visibleIds} query={query} composer={!compact && width > 0 ? composer : null} width={width - metrics.pad * 2} />
+        <JournalNotes ids={visibleIds} query={query} composer={showQuickAdd ? composer : null} width={width - metrics.pad * 2} />
       </div>
     );
   } else {
     body = (
-      <div key="grid">
+      <MasonryHandoff key="grid" transfers={transfers} reduced={Boolean(reduced)}>
         {/* The pinned section grows in and out, so the grid below glides rather than jumps. */}
         <AnimatePresence initial={false}>
           {pinned.length > 0 ? (
             <PresenceRow key="pinned">
               <SectionLabel className="block px-2 pt-3 pb-2">{t.pinned}</SectionLabel>
-              {grid(pinned, "pinned")}
             </PresenceRow>
           ) : null}
         </AnimatePresence>
+        {grid(pinned, "pinned")}
         <AnimatePresence initial={false}>
           {pinned.length > 0 && others.length > 0 ? (
             <PresenceRow key="others-label">
@@ -229,7 +244,7 @@ export function NotesView() {
           ) : null}
         </AnimatePresence>
         {grid(others, "others")}
-      </div>
+      </MasonryHandoff>
     );
   }
 
@@ -247,10 +262,10 @@ export function NotesView() {
         }}
       >
         <div
-          className="mx-auto pt-6"
+          className="mx-auto pt-4"
           style={{ paddingLeft: metrics.pad, paddingRight: metrics.pad, maxWidth: journal ? undefined : metrics.maxWidth + metrics.pad * 2 }}
         >
-          {showQuickAdd && !journal ? <div className="mx-auto w-full max-w-[600px] pt-4 pb-6">{composer}</div> : null}
+          {showQuickAdd && !journal ? <div className="mx-auto w-full max-w-[600px] px-4 pt-4 pb-6">{composer}</div> : null}
           {/* The swap clips; its padding gives the selection badges that hang past a card's corner room. */}
           <ViewSwap viewKey={viewKey} className="-m-2 p-2">
             <AnimatePresence initial={false} mode="popLayout">

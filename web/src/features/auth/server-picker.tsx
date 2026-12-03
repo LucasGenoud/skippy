@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, CloudOff, Pencil, Plus, Server, X } from "lucide-react";
+import { Check, ChevronDown, CloudOff, Pencil, Plus, Server, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";

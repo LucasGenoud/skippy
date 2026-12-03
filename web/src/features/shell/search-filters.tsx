@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Ban, BookmarkPlus, Check } from "lucide-react";
+import { Ban, BookmarkPlus, Check } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { RollingText } from "@/components/common/roll-switcher";
 import { SectionLabel } from "@/components/common/section-label";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Archive, Bell, CloudOff, Funnel, Kanban, LoaderCircle, SearchX, StickyNote, Tag, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, Bell, CloudOff, Funnel, Kanban, LoaderCircle, SearchX, StickyNote, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { CrossFade } from "@/components/common/reveal";

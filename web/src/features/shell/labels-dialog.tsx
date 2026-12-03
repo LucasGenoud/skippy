@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Plus, Trash2 } from "@/lib/theme/material-icons";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";

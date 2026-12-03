@@ -7,7 +7,7 @@
 // time: a new one replaces the current one.
 
 import { createElement } from "react"
-import type { LucideIcon } from "lucide-react"
+import type { LucideIcon } from "@/lib/theme/material-icons"
 import { toast } from "sonner"
 
 import { L10n } from "@/lib/i18n"

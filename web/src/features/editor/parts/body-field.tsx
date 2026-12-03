@@ -226,7 +226,7 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
 
   return (
     <div className="relative">
-      <div ref={mirror} aria-hidden className={cn(shared, "pointer-events-none min-h-36 text-on-surface select-none")}>
+      <div ref={mirror} aria-hidden className={cn(shared, "pointer-events-none min-h-32 text-on-surface select-none")}>
         {segments.map((segment, i) => (
           <span
             key={i}

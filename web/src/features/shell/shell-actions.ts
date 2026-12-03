@@ -3,6 +3,7 @@
 import { createContext, useContext, type RefObject } from "react";
 import type { NoteKind } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { destinationsEqual } from "@/lib/state/notes-cache-doc";
 import { chatAvailability } from "@/features/chat/chat-availability";
 import { composeLabelIdsOf, offersKind, useAiIn, useNotesController, useSettings, useSettingsController, useUi, useUiController, type Destination } from "@/lib/store";
@@ -55,12 +56,12 @@ export function useOpenDestination(): (destination: Destination, collectionId?: 
  * A kind the user hid starts nothing. With no collection to write into, offer
  * to create one instead.
  */
-export function useNewNote(): (requested: NoteKind | null) => void {
+export function useNewNote(): (requested: NoteKind | null, source?: HTMLElement) => void {
   const notes = useNotesController();
   const settings = useSettingsController();
   const ui = useUiController();
   const dialogs = useShellDialogs();
-  return (requested) => {
+  return (requested, source) => {
     const kind = requested ?? settings.state.defaultNoteKind;
     if (!offersKind(settings.state, kind)) {
       return;
@@ -74,7 +75,11 @@ export function useNewNote(): (requested: NoteKind | null) => void {
     }
     const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state) });
     notes.beginEditing(draft.id, "new");
-    navigate({ name: "note", noteId: draft.id });
+    if (source) {
+      openNote(draft.id, source);
+    } else {
+      navigate({ name: "note", noteId: draft.id });
+    }
   };
 }
 

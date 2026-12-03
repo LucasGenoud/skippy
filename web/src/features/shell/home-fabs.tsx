@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Brush, FileText, ListChecks, Mic, PenLine, Plus, Target, type LucideIcon } from "lucide-react";
+import { Brush, FileText, ListChecks, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
@@ -98,13 +98,13 @@ export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
     };
   }, [open]);
 
-  const pick = (kind: NoteKind | "audio-recording"): void => {
+  const pick = (kind: NoteKind | "audio-recording", source: HTMLElement): void => {
     setOpen(false);
     if (kind === "audio-recording") {
       dialogs.open({ type: "recording", labelIds: composeLabelIdsOf(ui.state) });
       return;
     }
-    newNote(kind);
+    newNote(kind, source);
   };
 
   // Up and Down walk the unfolded kinds and the button, as in a menu.
@@ -135,7 +135,7 @@ export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
                 <motion.button
                   key={entry.kind}
                   type="button"
-                  onClick={() => pick(entry.kind)}
+                  onClick={(event) => pick(entry.kind, event.currentTarget)}
                   className="pointer-events-auto inline-flex h-12 items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 text-sm font-semibold text-on-surface shadow-raised outline-none transition-colors duration-150 ease-standard hover:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_6%)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0, transition: { duration: DURATION.base / 1000, ease: EASE.emphasized, delay: reduced ? 0 : fromButton * STAGGER_S } }}

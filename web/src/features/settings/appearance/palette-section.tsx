@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Moon, Pencil, Plus, Sun, Trash2 } from "lucide-react";
+import { Moon, Pencil, Plus, Sun, Trash2 } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { Swatch, SwatchCheck } from "@/components/common/swatch";
 import { Button } from "@/components/ui/button";

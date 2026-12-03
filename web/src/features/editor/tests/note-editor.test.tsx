@@ -183,7 +183,7 @@ describe("NoteEditor", () => {
 // most, and one release of the route's slot.
 describe("NoteEditor closing", () => {
   function slot(present: boolean, safeToRemove: () => void): OverlayPresenceSlot {
-    return { present, safeToRemove: present ? () => undefined : safeToRemove, register: () => () => undefined };
+    return { present, covered: false, safeToRemove: present ? () => undefined : safeToRemove, register: () => () => undefined };
   }
 
   function openIn(present: boolean, onClose: () => void, safeToRemove: () => void) {

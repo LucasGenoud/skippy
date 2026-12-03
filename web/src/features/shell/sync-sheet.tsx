@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CloudCheck, CloudOff, Copy, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleAlert, CloudCheck, CloudOff, Copy, LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";

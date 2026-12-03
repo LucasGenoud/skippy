@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { LayoutGrid, Scan } from "lucide-react";
+import { LayoutGrid, Scan } from "@/lib/theme/material-icons";
 import { GRID_DENSITIES, GRID_WIDTHS, useSettings, useSettingsController, type GridDensity, type GridWidth } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";

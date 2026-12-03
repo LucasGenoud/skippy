@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, Send } from "lucide-react";
+import { BellRing, Send } from "@/lib/theme/material-icons";
 import { useT } from "@/lib/i18n";
 import { NOTIFY_CHANNELS } from "@/lib/models";
 import { configuredNotifyChannels, notifyConfigured, useSettings, useSettingsController } from "@/lib/store";

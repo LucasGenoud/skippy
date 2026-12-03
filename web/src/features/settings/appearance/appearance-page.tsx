@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, FilePlus2, FileText, ListChecks, Mic, PenLine, SunMoon, Target, type LucideIcon } from "lucide-react";
+import { CalendarDays, Clock, FilePlus2, FileText, ListChecks, Mic, PenLine, SunMoon, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTouchPrimary } from "@/features/notes/platform";

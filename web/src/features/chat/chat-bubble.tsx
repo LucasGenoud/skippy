@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactElement } from "react";
-import { Check, FilePen, FilePlus2, LoaderCircle, StickyNote, Undo2 } from "lucide-react";
+import { Check, FilePen, FilePlus2, LoaderCircle, StickyNote, Undo2 } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { CrossFade, Reveal } from "@/components/common/reveal";

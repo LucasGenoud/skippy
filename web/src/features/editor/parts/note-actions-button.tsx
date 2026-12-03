@@ -20,7 +20,7 @@ import {
   Trash2,
   UserPlus,
   WandSparkles,
-} from "lucide-react";
+} from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";

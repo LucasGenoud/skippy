@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { BadgeCheck, KeyRound, LockKeyhole, LogIn, Mail, UserPlus } from "lucide-react";
+import { BadgeCheck, KeyRound, LockKeyhole, LogIn, Mail, UserPlus } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type ReactNode } from "react"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "@/lib/theme/material-icons"
 import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Transition } from "motion/react"
 import { cn } from "cn"
 

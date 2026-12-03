@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Infinity as Forever, Link2, Link2Off, Clock } from "lucide-react";
+import { Copy, Infinity as Forever, Link2, Link2Off, Clock } from "@/lib/theme/material-icons";
 
 import {
   AlertDialog,

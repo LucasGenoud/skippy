@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Folder, Trash2 } from "lucide-react";
+import { Folder, Trash2 } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArchiveRestore } from "lucide-react";
+import { ArchiveRestore } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { BackupBundle } from "@/lib/util/backup";

@@ -99,6 +99,8 @@ export interface MasonryProps {
   columns: number;
   spacing?: number;
   renderCard: (id: string) => ReactNode;
+  /** Cards already being moved or faded by the parent across sections. */
+  handoffIds?: ReadonlySet<string>;
   /** Whether cards can be lifted at all (custom order, selection, or trash). */
   dragEnabled: boolean;
   /** When set, only these can start a drag (selection mode). */
@@ -109,7 +111,7 @@ export interface MasonryProps {
   canReorder: boolean;
   onReorder: (ordered: string[]) => void;
   /** A touch hold released in place (or a long press where nothing drags). */
-  onLongPress: (id: string) => void;
+  onLongPress?: (id: string) => void;
   /** Painted above its neighbours (a card being swiped). */
   raisedId: string | null;
   /** Shown on the lifted card when it carries several. */
@@ -129,6 +131,7 @@ export function Masonry({
   columns,
   spacing = 8,
   renderCard,
+  handoffIds,
   dragEnabled,
   draggableIds,
   groupIds,
@@ -264,14 +267,14 @@ export function Masonry({
         const prior = lastSlots.current;
         for (const id of left) {
           const slot = prior.get(id);
-          if (slot && visibleRef.current.has(id)) {
+          if (slot && !handoffIds?.has(id) && visibleRef.current.has(id)) {
             next.set(id, { slot, height: heightsRef.current.get(id) ?? ESTIMATED_CARD_HEIGHT });
           }
         }
       }
       return next;
     });
-  }, [ids, dragging]);
+  }, [ids, dragging, handoffIds]);
 
   // Mirrors for handlers and frame callbacks.
   useLayoutEffect(() => {
@@ -576,7 +579,7 @@ export function Masonry({
     const stationary = !moved.current;
     changedOrder.current = false;
     if (event && stationary && isTouch(event)) {
-      onLongPress(active.id);
+      onLongPress?.(active.id);
     }
   };
 
@@ -633,12 +636,12 @@ export function Masonry({
             id={id}
             slot={layout.slots.get(id)!}
             transition={spring}
-            arriving={arriving.has(id)}
-            staggerIndex={opening ? (mountOrder.get(id) ?? null) : null}
+            arriving={arriving.has(id) && !handoffIds?.has(id)}
+            staggerIndex={opening && !handoffIds?.has(id) ? (mountOrder.get(id) ?? null) : null}
             reduced={reduced}
             ghost={dragging?.ids.has(id) ?? false}
             dragDisabled={!dragEnabled || (draggableIds !== null && !draggableIds.has(id))}
-            longPressOnly={!dragEnabled || (draggableIds !== null && !draggableIds.has(id))}
+            longPressOnly={Boolean(onLongPress) && (!dragEnabled || (draggableIds !== null && !draggableIds.has(id)))}
             raised={id === raised}
             observeCard={observeCard}
             onLongPress={onLongPress}
@@ -686,7 +689,7 @@ interface TileProps {
   raised: boolean;
   /** Reports the card's size to the grid's observer; returns the unsubscribe. */
   observeCard: (element: Element, id: string) => () => void;
-  onLongPress: (id: string) => void;
+  onLongPress?: (id: string) => void;
   guardClick: () => void;
   children: ReactNode;
 }
@@ -783,7 +786,7 @@ const Tile = memo(function Tile({
         <div
           ref={setNodeRef}
           {...(dragDisabled ? {} : listeners)}
-          className="touch-pan-y"
+          className={cn((longPressOnly || !dragDisabled) && "touch-pan-y")}
           onPointerDown={(event) => {
             if (!dragDisabled) {
               listeners?.onPointerDown?.(event);
@@ -797,7 +800,7 @@ const Tile = memo(function Tile({
               timer: setTimeout(() => {
                 press.current = null;
                 guardClick();
-                onLongPress(id);
+                onLongPress?.(id);
               }, LONG_PRESS_MS),
             };
           }}

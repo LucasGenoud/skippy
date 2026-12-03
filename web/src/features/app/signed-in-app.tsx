@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useRef, type FocusEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { closeTo, useRoute, type Route } from "@/lib/router";
+import { closeTo, routeParents, useRoute, type Route } from "@/lib/router";
 import { SessionProvider, useActiveLayout, useSettings, useUi } from "@/lib/store/hooks";
 import { isWorkspaceWide } from "@/lib/store/ui-store";
 import type { Session } from "@/lib/store/session";
@@ -142,7 +142,13 @@ function pageFor(route: Route): PageEntry | null {
  * assistive technology until the page starts to leave.
  */
 function RouteOutlet({ route }: { route: Route }) {
-  const page = pageFor(route);
+  const parents = route.name === "note" || route.name === "history" ? routeParents() : [];
+  const page = pageFor(parents.find((parent) => parent.name === "chat") ?? route);
+  const overlay = overlayFor(route);
+  const parentOverlays = parents.flatMap((parent) => {
+    const item = overlayFor(parent);
+    return item && item.key !== overlay?.key ? [item] : [];
+  }).filter((item, index, items) => items.findIndex((other) => other.key === item.key) === index);
   const pageOpen = page !== null;
   const [covered, setCovered] = useCovered(pageOpen);
   const rememberFocus = useHomeFocusReturn(pageOpen);
@@ -157,8 +163,8 @@ function RouteOutlet({ route }: { route: Route }) {
           <ActiveView />
         </AppShell>
       </div>
-      <OverlayOutlet entry={overlayFor(route)} />
       <PageOutlet entry={page} onCovered={setCovered} />
+      <OverlayOutlet entry={overlay} parents={parentOverlays} />
     </>
   );
 }

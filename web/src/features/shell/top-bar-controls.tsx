@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { ArrowUpDown, CircleAlert, CloudCheck, CloudOff, LogOut, Monitor, Moon, RefreshCw, Settings, Share, Sun, type LucideIcon } from "lucide-react";
+import { ArrowUpDown, AutoBrightness, CircleAlert, CloudCheck, CloudOff, LogOut, Moon, RoundedCloudCheck, RoundedCloudOff, RoundedError, RoundedSync, Settings, Share, Sun, type LucideIcon } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
@@ -36,6 +36,7 @@ import {
   useSettingsController,
   useUiController,
   useViewSelection,
+  type SyncStatus,
   type ThemeMode,
 } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
@@ -62,7 +63,7 @@ export function sortLabel(mode: SortMode, t: Messages): string {
 }
 
 const THEME: Record<ThemeMode, { icon: LucideIcon; label: (t: Messages) => string }> = {
-  system: { icon: Monitor, label: (t) => t.settingsThemeAuto },
+  system: { icon: AutoBrightness, label: (t) => t.settingsThemeAuto },
   light: { icon: Sun, label: (t) => t.settingsThemeLight },
   dark: { icon: Moon, label: (t) => t.settingsThemeDark },
 };
@@ -244,10 +245,12 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={accountLabel(name, facts, t)}
-        className="relative inline-flex size-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="inline-flex size-12 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <UserAvatar name={name} src={avatar} size={32} tone="accent" className="font-semibold" />
-        <SyncBadge status={status} />
+        <span className="relative inline-flex">
+          <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
+          <SyncBadge status={status} />
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <div className="flex items-center gap-3 px-2.5 py-2">
@@ -299,14 +302,21 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
   );
 }
 
-/** A bare glyph over the avatar's corner: offline, failed, syncing (turning) or saved. */
-function SyncBadge({ status }: { status: string }) {
+const SYNC_BADGES = {
+  offline: { icon: RoundedCloudOff, color: "text-error", hint: "offlineWillSyncShort" },
+  failed: { icon: RoundedError, color: "text-error", hint: "changesNeedAttentionShort" },
+  connecting: { icon: RoundedSync, color: "text-primary", hint: "connecting" },
+  syncing: { icon: RoundedSync, color: "text-primary", hint: "syncing" },
+  synced: { icon: RoundedCloudCheck, color: "text-[#34A853]", hint: "allChangesSaved" },
+} as const;
+
+function SyncBadge({ status }: { status: SyncStatus }) {
+  const t = useT();
+  const { icon: Icon, color, hint } = SYNC_BADGES[status];
   const spinning = status === "syncing" || status === "connecting";
-  const Icon = status === "offline" ? CloudOff : status === "failed" ? CircleAlert : spinning ? RefreshCw : CloudCheck;
-  const tone = status === "offline" || status === "failed" ? "text-error" : spinning ? "text-primary" : "text-on-surface-variant";
   return (
-    <span aria-hidden className="absolute -right-0.5 -bottom-0.5 inline-flex size-4 items-center justify-center rounded-xs bg-surface">
-      <Icon className={cn("size-3 transition-colors duration-150 ease-standard", tone, spinning && "animate-spin-pulse")} strokeWidth={2.5} />
+    <span aria-hidden title={t[hint]} className={cn("absolute -right-0.5 -bottom-0.5 inline-flex drop-shadow-[0_0_2px_#0004]", color)}>
+      <Icon className={cn("size-[13px]", spinning && "motion-safe:animate-spin-pulse")} />
     </span>
   );
 }

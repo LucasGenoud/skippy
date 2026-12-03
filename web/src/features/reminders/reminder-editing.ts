@@ -1,4 +1,4 @@
-import { BellOff, CalendarDays, CircleCheck } from "lucide-react";
+import { BellOff, CalendarDays, CircleCheck } from "@/lib/theme/material-icons";
 
 import { showAppSnack } from "@/components/common/snack";
 import { movedToDay, occurrenceTitle, type ReminderOccurrence } from "@/lib/state/reminder-agenda";

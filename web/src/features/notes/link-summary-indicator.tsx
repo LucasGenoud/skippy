@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { useT } from "@/lib/i18n";
