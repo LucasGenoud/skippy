@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/note.dart';
@@ -96,6 +97,12 @@ class _JournalViewState extends State<JournalView> {
   late DateTime _now = DateTime.now();
   late DateTime _month = _monthOf(_now);
   DateTime? _selectedDay;
+  late DateTime _timelineMonth = _monthOf(_now);
+  DateTime? _timelineDay;
+  DateTime? _timelineAnchor;
+  int _timelineJump = 0;
+  final _newerDays = GlobalKey();
+  final _olderDays = GlobalKey();
 
   /// Whether a phone shows the month over the timeline.
   bool _calendarOpen = false;
@@ -162,6 +169,97 @@ class _JournalViewState extends State<JournalView> {
   void _stepMonth(int by) =>
       _showMonth(DateTime(_month.year, _month.month + by));
 
+  DateTime get _calendarMonth => _showTimeline ? _timelineMonth : _month;
+
+  void _changeMode(bool timeline) {
+    if (timeline) {
+      final first = latestMonth(widget.notes, _by);
+      _timelineMonth = first ?? _monthOf(_now);
+      _timelineDay = null;
+      _timelineAnchor = null;
+    }
+    setState(() => _showTimeline = timeline);
+  }
+
+  void _browseTimeline(DateTime date, {DateTime? day}) {
+    final month = _monthOf(date);
+    if (month == _timelineMonth && day == _timelineDay) {
+      return;
+    }
+    final entries = journalDays(
+      widget.notes,
+      _by,
+      day ?? month,
+      day == null
+          ? DateTime(month.year, month.month + 1)
+          : DateTime(day.year, day.month, day.day + 1),
+    );
+    setState(() {
+      _timelineMonth = month;
+      _timelineDay = day;
+      if (entries.isNotEmpty) {
+        _timelineAnchor = entries.first.day;
+        _timelineJump++;
+      }
+    });
+  }
+
+  bool _followTimeline(
+    ScrollUpdateNotification notification,
+    List<JournalDay> days,
+    int start,
+    int leading,
+  ) {
+    if (notification.depth != 0 || notification.metrics.outOfRange) {
+      return false;
+    }
+    final jump = _timelineJump;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _showTimeline && _timelineJump == jump) {
+        _followVisibleDay(days, start, leading);
+      }
+    });
+    return false;
+  }
+
+  void _followVisibleDay(List<JournalDay> days, int start, int leading) {
+    // Inspect only the rows the lazy slivers have laid out. Cached rows
+    // above and below the viewport can still have render boxes.
+    DateTime? visible;
+    var top = double.infinity;
+    for (final key in [_newerDays, _olderDays]) {
+      final sliver = key.currentContext?.findRenderObject();
+      if (sliver is! RenderSliverList) {
+        continue;
+      }
+      final viewport = RenderAbstractViewport.of(sliver) as RenderBox;
+      for (
+        var row = sliver.firstChild;
+        row != null;
+        row = sliver.childAfter(row)
+      ) {
+        final y = row.localToGlobal(Offset.zero, ancestor: viewport).dy;
+        if (y + row.size.height > 0 && y < viewport.size.height && y < top) {
+          final index = key == _olderDays
+              ? start + sliver.indexOf(row)
+              : start - 1 - sliver.indexOf(row);
+          final day = index - leading;
+          if (day >= 0 && day < days.length) {
+            visible = days[day].day;
+            top = y;
+          }
+        }
+      }
+    }
+    if (visible != null && _monthOf(visible) != _timelineMonth) {
+      final month = _monthOf(visible);
+      setState(() {
+        _timelineMonth = month;
+        _timelineDay = null;
+      });
+    }
+  }
+
   DateTime get _monthEnd => DateTime(_month.year, _month.month + 1);
 
   bool get _searching => widget.query.trim().isNotEmpty;
@@ -189,10 +287,7 @@ class _JournalViewState extends State<JournalView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _twoPaneBreakpoint;
-        if (_showTimeline) {
-          return _allDates(wide: wide);
-        }
-        return wide ? _twoPanes() : _onePane();
+        return wide ? _twoPanes() : _onePane(constraints.maxHeight);
       },
     );
   }
@@ -206,91 +301,105 @@ class _JournalViewState extends State<JournalView> {
       subtitleRoll: _roll,
       trailing: SegmentedButton<bool>(
         showSelectedIcon: false,
-        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        style: SegmentedButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          selectedBackgroundColor: Theme.of(
+            context,
+          ).colorScheme.secondaryContainer,
+          selectedForegroundColor: Theme.of(
+            context,
+          ).colorScheme.onSecondaryContainer,
+        ),
         segments: [
           ButtonSegment(value: false, label: Text(context.l10n.layoutCalendar)),
           ButtonSegment(value: true, label: Text(context.l10n.journalTimeline)),
         ],
         selected: {_showTimeline},
-        onSelectionChanged: (value) =>
-            setState(() => _showTimeline = value.single),
+        onSelectionChanged: (value) => _changeMode(value.single),
       ),
     ),
   );
 
-  Widget _allDates({required bool wide}) {
+  Widget _allDates({required _Panes panes}) {
     final days = journalDays(widget.notes, _by);
     final composer = _searching ? null : widget.composer;
     final empty = days.isEmpty;
-    final hasLeadingRow = composer != null || empty;
+    final leading = composer != null || empty ? 1 : 0;
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: wide ? 32 : kSpaceLg),
-          child: _header(),
+    final index = days.indexWhere((day) => day.day == _timelineAnchor);
+    final start = index < 0 ? 0 : index + leading;
+    final gutter = panes == _Panes.one ? kSpaceLg : 0.0;
+
+    Widget row(BuildContext context, int index) {
+      final day = index < leading ? null : days[index - leading];
+      return Align(
+        alignment: panes == _Panes.one
+            ? Alignment.topCenter
+            : AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _timelineMaxWidth),
+          child: day == null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?composer,
+                    if (empty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: EmptyState(
+                          icon: _searching
+                              ? Icons.search_off
+                              : Icons.edit_calendar_outlined,
+                          message: _searching
+                              ? context.l10n.noMatchingNotes
+                              : context.l10n.noNotesYet,
+                        ),
+                      ),
+                  ],
+                )
+              : _DaySection(
+                  key: ValueKey(day.day),
+                  day: day.day,
+                  now: _now,
+                  by: _by,
+                  notes: day.notes,
+                  card: _card,
+                ),
         ),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: context.read<NotesStore>().refresh,
-            color: scheme.primary,
-            backgroundColor: scheme.surfaceContainerHigh,
-            child: ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                kSpaceLg,
-                kSpaceSm,
-                kSpaceLg,
-                _fabClearance,
+      );
+    }
+
+    return NotificationListener<ScrollUpdateNotification>(
+      onNotification: (event) => _followTimeline(event, days, start, leading),
+      child: RefreshIndicator(
+        onRefresh: context.read<NotesStore>().refresh,
+        color: scheme.primary,
+        backgroundColor: scheme.surfaceContainerHigh,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(gutter, kSpaceSm, gutter, 0),
+          // A calendar jump starts at the chosen row. Both sides still build
+          // lazily, so the timeline can scroll back to newer entries.
+          child: CustomScrollView(
+            key: ValueKey(_timelineJump),
+            center: _olderDays,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverList.builder(
+                key: _newerDays,
+                itemCount: start,
+                itemBuilder: (context, index) =>
+                    row(context, start - 1 - index),
               ),
-              itemCount: days.length + (hasLeadingRow ? 1 : 0),
-              itemBuilder: (context, index) {
-                final leading = hasLeadingRow && index == 0;
-                final day = leading
-                    ? null
-                    : days[index - (hasLeadingRow ? 1 : 0)];
-                return Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: _timelineMaxWidth,
-                    ),
-                    child: day == null
-                        ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              ?composer,
-                              if (empty)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 48,
-                                  ),
-                                  child: EmptyState(
-                                    icon: _searching
-                                        ? Icons.search_off
-                                        : Icons.edit_calendar_outlined,
-                                    message: _searching
-                                        ? context.l10n.noMatchingNotes
-                                        : context.l10n.noNotesYet,
-                                  ),
-                                ),
-                            ],
-                          )
-                        : _DaySection(
-                            key: ValueKey(day.day),
-                            day: day.day,
-                            now: _now,
-                            by: _by,
-                            notes: day.notes,
-                            card: _card,
-                          ),
-                  ),
-                );
-              },
-            ),
+              SliverList.builder(
+                key: _olderDays,
+                itemCount: days.length + leading - start,
+                itemBuilder: (context, index) => row(context, start + index),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: _fabClearance)),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -298,10 +407,12 @@ class _JournalViewState extends State<JournalView> {
     child: MonthCalendar(
       header: header,
       now: _now,
-      month: _month,
-      selectedDay: _selectedDay,
-      onDaySelected: _toggleDay,
-      onMonthChanged: _showMonth,
+      month: _calendarMonth,
+      selectedDay: _showTimeline ? _timelineDay : _selectedDay,
+      onDaySelected: _showTimeline
+          ? (day) => _browseTimeline(day, day: day == _timelineDay ? null : day)
+          : _toggleDay,
+      onMonthChanged: _showTimeline ? _browseTimeline : _showMonth,
       pastMarks: PastMarks.plain,
       counts: (start, end) => journalCounts(widget.notes, _by, start, end),
       describe: (count) => switch (count) {
@@ -331,25 +442,28 @@ class _JournalViewState extends State<JournalView> {
                     ),
                     children: [
                       _calendar(CalendarHeader.shown),
-                      _OnThisDay(
-                        notes: onThisDay(widget.notes, _by, lookBackDay),
-                        by: _by,
-                        day: lookBackDay,
-                        now: _now,
-                      ),
+                      if (!_showTimeline)
+                        _OnThisDay(
+                          notes: onThisDay(widget.notes, _by, lookBackDay),
+                          by: _by,
+                          day: lookBackDay,
+                          now: _now,
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 24),
                 Expanded(
-                  child: RollSwitcher(
-                    direction: _roll,
-                    child: _ScrollingList(
-                      key: ValueKey((_month, _selectedDay, _by)),
-                      panes: _Panes.two,
-                      children: _timeline(_Panes.two),
-                    ),
-                  ),
+                  child: _showTimeline
+                      ? _allDates(panes: _Panes.two)
+                      : RollSwitcher(
+                          direction: _roll,
+                          child: _ScrollingList(
+                            key: ValueKey((_month, _selectedDay, _by)),
+                            panes: _Panes.two,
+                            children: _timeline(_Panes.two),
+                          ),
+                        ),
                 ),
               ],
             ),
@@ -359,59 +473,89 @@ class _JournalViewState extends State<JournalView> {
     );
   }
 
-  Widget _onePane() {
+  Widget _monthBar() {
+    final current = _calendarMonth;
+    final picked = _showTimeline ? _timelineDay : _selectedDay;
+    return _MonthBar(
+      key: const ValueKey('bar'),
+      month: current,
+      open: _calendarOpen,
+      showingToday:
+          current == _monthOf(_now) &&
+          (picked == null || picked == dayOf(_now)),
+      onToday: () => _showTimeline ? _browseTimeline(_now) : _showMonth(_now),
+      onStep: (by) => _showTimeline
+          ? _browseTimeline(DateTime(current.year, current.month + by))
+          : _stepMonth(by),
+      onToggle: () => setState(() => _calendarOpen = !_calendarOpen),
+    );
+  }
+
+  Widget _phoneCalendar() => AnimatedReveal(
+    key: const ValueKey('calendar'),
+    child: _calendarOpen
+        ? Padding(
+            padding: const EdgeInsets.only(top: kSpaceXs),
+            child: _calendar(CalendarHeader.hidden),
+          )
+        : null,
+  );
+
+  Widget _onePane(double height) {
     return Column(
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: kSpaceLg),
           child: _header(),
         ),
-        Expanded(
-          child: _ScrollingList(
-            panes: _Panes.one,
-            children: [
-              _MonthBar(
-                key: const ValueKey('bar'),
-                month: _month,
-                open: _calendarOpen,
-                showingToday:
-                    _month == _monthOf(_now) &&
-                    (_selectedDay == null || _selectedDay == dayOf(_now)),
-                onToday: () => _showMonth(_now),
-                onStep: _stepMonth,
-                onToggle: () => setState(() => _calendarOpen = !_calendarOpen),
-              ),
-              AnimatedReveal(
-                key: const ValueKey('calendar'),
-                child: _calendarOpen
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: kSpaceXs),
-                        child: _calendar(CalendarHeader.hidden),
-                      )
-                    : null,
-              ),
-              // A new month or day trades the whole timeline at once rather
-              // than folding each day away one by one.
-              AnimatedSize(
-                key: const ValueKey('timeline'),
-                duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: RollSwitcher(
-                  direction: _roll,
-                  child: AnimatedPresence(
-                    key: ValueKey((_month, _selectedDay, _by)),
-                    layout: (children) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: children,
-                    ),
-                    children: _timeline(_Panes.one),
+        if (_showTimeline) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: kSpaceLg),
+            child: Column(
+              children: [
+                _monthBar(),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: height / 2),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: _phoneCalendar(),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Expanded(child: _allDates(panes: _Panes.one)),
+        ] else
+          Expanded(
+            child: _ScrollingList(
+              panes: _Panes.one,
+              children: [
+                _monthBar(),
+                _phoneCalendar(),
+                // A new month or day trades the whole timeline at once rather
+                // than folding each day away one by one.
+                AnimatedSize(
+                  key: const ValueKey('timeline'),
+                  duration: Motion.reduced(context)
+                      ? Duration.zero
+                      : Motion.base,
+                  curve: Motion.emphasized,
+                  alignment: Alignment.topCenter,
+                  child: RollSwitcher(
+                    direction: _roll,
+                    child: AnimatedPresence(
+                      key: ValueKey((_month, _selectedDay, _by)),
+                      layout: (children) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: children,
+                      ),
+                      children: _timeline(_Panes.one),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -609,9 +753,10 @@ class _MonthBar extends StatelessWidget {
             opacity: showingToday ? 0 : 1,
             duration: Motion.fast,
             curve: Motion.standard,
-            child: TextButton(
+            child: IconButton(
+              tooltip: context.l10n.today,
               onPressed: showingToday ? null : onToday,
-              child: Text(context.l10n.today),
+              icon: const Icon(Icons.today_outlined),
             ),
           ),
           IconButton(

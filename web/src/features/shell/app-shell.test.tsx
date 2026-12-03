@@ -125,12 +125,28 @@ it("shows every month in the timeline, ordered by creation date", async () => {
   await session.notes.load();
   renderShell(<JournalView notes={[older, current]} query="" composer={null} width={900} />);
 
+  const scroll = screen.getByRole("main");
+  const scrollTo = vi.fn();
+  Object.defineProperty(scroll, "scrollTo", { value: scrollTo });
   expect(screen.queryByText("Previous entry")).toBeNull();
   expect(screen.queryByRole("button", { name: "Edited" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
   const first = screen.getByText("This month");
   const second = screen.getByText("Previous entry");
   expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Timeline", pressed: true }).dataset.variant).toBe("secondary");
+  expect(screen.getByRole("button", { name: "Previous month" })).toBeTruthy();
+
+  const [recent, past] = document.querySelectorAll<HTMLElement>("[data-timeline-day]");
+  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 900, 600));
+  vi.spyOn(recent!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -80, 400, 70));
+  vi.spyOn(past!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
+  fireEvent.scroll(scroll);
+  expect(screen.getByText(previous.toLocaleDateString("en-US", { month: "long", year: "numeric" }))).toBeTruthy();
+  scrollTo.mockClear();
+  fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+  expect(scrollTo).toHaveBeenCalledWith({ top: -80 });
 });
 
 it("builds a smart view with the search filter chips", async () => {

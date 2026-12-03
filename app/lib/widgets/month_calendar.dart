@@ -139,7 +139,9 @@ class _MonthCalendarState extends State<MonthCalendar> {
 
   void _showMonth(DateTime month) {
     final page = _pageOf(month);
-    if (page == _page || !_pages.hasClients) {
+    if (page == _gliding ||
+        (page == _page && _gliding == null) ||
+        !_pages.hasClients) {
       return;
     }
     if (Motion.reduced(context)) {
@@ -162,7 +164,10 @@ class _MonthCalendarState extends State<MonthCalendar> {
     if (gliding != null && gliding != page) {
       return;
     }
-    widget.onMonthChanged?.call(_monthAt(page));
+    final month = _monthAt(page);
+    if (month != widget.month) {
+      widget.onMonthChanged?.call(month);
+    }
   }
 
   @override

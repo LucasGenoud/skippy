@@ -235,7 +235,7 @@ void main() {
     testWidgets('timeline shows notes from all months by creation date', (
       tester,
     ) async {
-      tester.view.physicalSize = const Size(900, 1000);
+      tester.view.physicalSize = const Size(1280, 340);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(homeApp(store));
@@ -243,17 +243,59 @@ void main() {
 
       await tester.tap(find.text('Timeline'));
       await tester.pumpAndSettle();
-      expect(find.byType(MonthCalendar), findsNothing);
+      final calendar = find.byType(MonthCalendar);
+      final previous = DateTime(now.year, now.month - 3);
+      expect(calendar, findsOneWidget);
+      final switcher = tester.widget<SegmentedButton<bool>>(
+        find.byType(SegmentedButton<bool>),
+      );
+      expect(switcher.selected, {true});
+      expect(
+        switcher.style?.backgroundColor?.resolve({WidgetState.selected}),
+        Theme.of(tester.element(calendar)).colorScheme.secondaryContainer,
+      );
+      expect(
+        tester.widget<MonthCalendar>(calendar).month,
+        DateTime(now.year, now.month),
+      );
       expect(find.text('On this day'), findsNothing);
       expect(find.text('3 written'), findsOneWidget);
       expect(
         tester.getTopLeft(find.text('Old trip')).dy,
         greaterThan(tester.getTopLeft(find.text('Morning pages')).dy),
       );
+      final timelineScrollable = find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      ScrollPosition timelinePosition() =>
+          tester.state<ScrollableState>(timelineScrollable).position;
+      final offset =
+          tester.getTopLeft(find.text('Old trip')).dy -
+          tester.getTopLeft(find.text('Morning pages')).dy;
+      timelinePosition().jumpTo(offset + 60);
+      await tester.pumpAndSettle();
+      expect(tester.widget<MonthCalendar>(calendar).month, previous);
       expect(
-        tester.getTopLeft(find.text('Last year')).dy,
-        greaterThan(tester.getTopLeft(find.text('Old trip')).dy),
+        find.text('${kMonthNames[previous.month - 1]} ${previous.year}'),
+        findsOneWidget,
       );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Today').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<MonthCalendar>(calendar).selectedDay,
+        DateTime(now.year, now.month, now.day),
+      );
+      expect(find.text('Morning pages').hitTestable(), findsOneWidget);
+
+      timelinePosition().jumpTo(offset + 60);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Today').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Morning pages').hitTestable(), findsOneWidget);
 
       await tester.tap(find.text('Calendar'));
       await tester.pumpAndSettle();
@@ -323,6 +365,11 @@ void main() {
       await tester.tap(find.text('Go to $month ${now.year}'));
       await tester.pumpAndSettle();
       expect(find.text('Morning pages'), findsOneWidget);
+
+      await tester.tap(find.text('Timeline'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MonthCalendar), findsOneWidget);
+      expect(find.text('Morning pages').hitTestable(), findsOneWidget);
     });
   });
 }
