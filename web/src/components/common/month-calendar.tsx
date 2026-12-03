@@ -334,11 +334,6 @@ function DayCell({
       onClick={onSelect}
       className="group/day relative flex size-full flex-col items-center justify-center outline-none"
     >
-      {/* The hover and press circle, behind the mark (InkResponse, radius 24). */}
-      <span
-        aria-hidden
-        className="absolute top-1/2 left-1/2 size-11 -translate-1/2 rounded-full transition-colors duration-150 ease-standard group-hover/day:bg-hover group-active/day:bg-pressed group-focus-visible/day:ring-[3px] group-focus-visible/day:ring-ring/50"
-      />
       <span
         className={cn(
           "relative flex size-8 items-center justify-center rounded-full border-[1.5px] text-sm transition-[background-color,border-color,color] duration-150 ease-standard",
@@ -347,6 +342,11 @@ function DayCell({
           number,
         )}
       >
+        {/* The hover and press circle, on the selection circle's exact outline. */}
+        <span
+          aria-hidden
+          className="absolute -inset-[1.5px] rounded-full transition-colors duration-150 ease-standard group-hover/day:bg-hover group-active/day:bg-pressed group-focus-visible/day:ring-[3px] group-focus-visible/day:ring-ring/50"
+        />
         {day.getDate()}
       </span>
       <span aria-hidden className="relative mt-hair flex h-[5px] items-center justify-center gap-hair">
