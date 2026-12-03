@@ -167,7 +167,8 @@ function Trough(props: BoardColumnProps) {
           {t.addNote}
         </button>
       </div>
-      <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pt-2 pb-24">
+      {/* Contained vertically only, so a sideways swipe over a column still moves the board. */}
+      <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pt-2 pb-24">
         <SortableContext id={column.key} items={column.ids as string[]} strategy={verticalListSortingStrategy}>
           <LayoutGroup id={column.key}>
             <div className="flex flex-col gap-2">
