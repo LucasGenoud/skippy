@@ -3,7 +3,7 @@ import type { ChecklistItem } from "@/lib/models/note";
 import { bodySegments, findMatches } from "../lib/body-segments";
 import { applyMarkdownAction, headingLine, setTaskLine } from "../lib/markdown-format";
 import { morphSurface } from "../lib/morph";
-import { activeTexts, checkedRows, completesList, dropBlock, prunedRows, rowKeyAction } from "../checklist/checklist-view";
+import { activeTexts, checkedRows, clampDragOffset, completesList, dropBlock, prunedRows, rowKeyAction } from "../checklist/checklist-view";
 import { cycleIndex } from "../checklist/checklist-editor";
 
 const row = (id: string, depth = 0, done = false, text = id): ChecklistItem => ({ id, text, done, depth });
@@ -143,5 +143,25 @@ describe("checklist view rules", () => {
     expect(cycleIndex(-1, 1, 2)).toBe(0);
     expect(cycleIndex(1, 1, 2)).toBe(-1);
     expect(cycleIndex(-1, -1, 2)).toBe(1);
+  });
+});
+
+describe("checklist drag bounds", () => {
+  // A list from 100 to 300, a 40px row grabbed at 180 (`_dragUpdate` in checklist_drag.dart).
+  const list = { top: 100, bottom: 300 };
+  const grabbed = { top: 180, height: 40 };
+
+  it("lets the row travel anywhere inside the list", () => {
+    expect(clampDragOffset(-50, grabbed, list)).toBe(-50);
+    expect(clampDragOffset(60, grabbed, list)).toBe(60);
+  });
+
+  it("stops the row at the list's top and bottom edges", () => {
+    expect(clampDragOffset(-400, grabbed, list)).toBe(-80);
+    expect(clampDragOffset(400, grabbed, list)).toBe(80);
+  });
+
+  it("keeps a block taller than the list pinned to its top", () => {
+    expect(clampDragOffset(30, { top: 100, height: 260 }, list)).toBe(0);
   });
 });

@@ -160,3 +160,18 @@ export function rowKeyAction(key: { key: string; shiftKey: boolean; isComposing?
   }
   return { kind: "none" };
 }
+
+/**
+ * How far a dragged row may move from where it was grabbed, so the row (and
+ * any subtasks riding with it) stays between the list's top and bottom
+ * edges (`_dragUpdate` in checklist_drag.dart). All values are on screen.
+ */
+export function clampDragOffset(
+  y: number,
+  grabbed: { readonly top: number; readonly height: number },
+  list: { readonly top: number; readonly bottom: number },
+): number {
+  const highest = list.top - grabbed.top;
+  const lowest = Math.max(highest, list.bottom - grabbed.top - grabbed.height);
+  return Math.min(Math.max(y, highest), lowest);
+}

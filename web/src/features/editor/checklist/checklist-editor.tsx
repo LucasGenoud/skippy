@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronRight, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Variants } from "motion/react";
 import {
@@ -13,6 +13,7 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
+  type Modifier,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -35,6 +36,7 @@ import {
   activeTexts,
   blockFor,
   checkedRows,
+  clampDragOffset,
   completesList,
   dropBlock,
   matchingRows,
@@ -480,6 +482,21 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  // The dragged row stays inside the list, as in Flutter; its collision box
+  // moves with it, so it never targets anything past either end.
+  const listRef = useRef<HTMLDivElement>(null);
+  const keepInList = useCallback<Modifier>(({ transform, activeNodeRect }) => {
+    const list = listRef.current;
+    if (!list || !activeNodeRect) {
+      return transform;
+    }
+    // Live height: the grabbed row grows by the subtasks it carries once the drag starts.
+    const height = list.querySelector("[data-dragging-row]")?.getBoundingClientRect().height ?? activeNodeRect.height;
+    const y = clampDragOffset(transform.y, { top: activeNodeRect.top, height }, list.getBoundingClientRect());
+    return { ...transform, y };
+  }, []);
+  const modifiers = useMemo(() => [keepInList], [keepInList]);
+
   const onDragStart = (event: DragStartEvent): void => {
     setDrag({ activeId: String(event.active.id), depthDelta: 0 });
   };
@@ -557,7 +574,9 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
           onDragMove={onDragMove}
           onDragEnd={onDragEnd}
           onDragCancel={() => setDrag(null)}
+          modifiers={modifiers}
         >
+          <div ref={listRef}>
           <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
             <AnimatePresence initial={false} custom={checkedShown}>
               {visibleOrder.map((id) => {
@@ -603,6 +622,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
               })}
             </AnimatePresence>
           </SortableContext>
+          </div>
         </DndContext>
 
         {readOnly ? null : (
