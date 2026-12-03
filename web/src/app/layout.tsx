@@ -6,7 +6,12 @@ import { FONT_FACE_CSS, MATERIAL_FONT_URL } from "./font-faces";
 export const metadata: Metadata = {
   title: "Skippy",
   description: "Notes, checklists, and boards",
-  icons: { icon: { url: `${BASE_PATH}/logo.svg`, type: "image/svg+xml" } },
+  manifest: `${BASE_PATH}/manifest.webmanifest`,
+  appleWebApp: { capable: true, title: "Skippy", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: { url: `${BASE_PATH}/logo.svg`, type: "image/svg+xml" },
+    apple: `${BASE_PATH}/icons/Icon-192.png`,
+  },
 };
 
 export const viewport: Viewport = {

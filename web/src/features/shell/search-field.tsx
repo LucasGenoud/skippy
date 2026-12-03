@@ -124,14 +124,16 @@ export function SearchField({
     </span>
   );
 
-  // Focus is tracked on the whole pill, and blur settles a beat later, so a
-  // click on a control beside the field lands before the controls swap out.
-  const onFocus = (): void => {
+  // Only the input starts search mode. Focus within the pill keeps its
+  // current controls mounted long enough for them to receive a click.
+  const onFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
     if (blurTimer.current !== null) {
       window.clearTimeout(blurTimer.current);
       blurTimer.current = null;
     }
-    setFocused(true);
+    if (event.target === input.current) {
+      setFocused(true);
+    }
   };
   const onBlur = (event: React.FocusEvent<HTMLDivElement>): void => {
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) {

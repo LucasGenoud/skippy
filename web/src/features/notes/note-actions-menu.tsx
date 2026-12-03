@@ -86,6 +86,7 @@ const KIND_TARGETS: readonly { kind: NoteKind; label: (t: Messages) => string; i
 const GRID_SPANS = [1, 2, 3] as const;
 
 type Dialog = "share" | "deleteForever" | "rewrite" | null;
+type Placement = "board" | "collection";
 
 /**
  * The menu's rows are the same whether they drop down from the "more" button
@@ -125,6 +126,7 @@ const CONTEXT_KIT: MenuKit = {
 export interface NoteActionsMenuProps {
   noteId: string;
   surface: "card" | "editor";
+  placement?: Placement;
   /** A custom trigger; defaults to a "more" icon button. */
   children?: ReactNode;
   /** Tells the card its menu is open, so its hover row stays while the pointer is on the menu. */
@@ -155,11 +157,13 @@ export function NoteActionsMenu(props: NoteActionsMenuProps) {
  */
 export function NoteContextMenu({
   noteId,
+  placement,
   disabled,
   onOpenChange,
   children,
 }: {
   noteId: string;
+  placement: Placement;
   disabled?: boolean;
   onOpenChange?(open: boolean): void;
   children: ReactNode;
@@ -178,12 +182,12 @@ export function NoteContextMenu({
       <ContextMenuTrigger asChild disabled={disabled}>
         {children}
       </ContextMenuTrigger>
-      {built ? <NoteMenu noteId={noteId} surface="card" variant="context" /> : null}
+      {built ? <NoteMenu noteId={noteId} surface="card" placement={placement} variant="context" /> : null}
     </ContextMenu>
   );
 }
 
-function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert, onRewrite, onFind, onArchive, onShare, variant }: NoteActionsMenuProps & { variant: "dropdown" | "context" }) {
+function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose, onConvert, onRewrite, onFind, onArchive, onShare, variant }: NoteActionsMenuProps & { variant: "dropdown" | "context" }) {
   const t = useT();
   const notes = useNotesController();
   const note = useNote(noteId);
@@ -248,6 +252,26 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
 
   const collections = workspace?.collections ?? [];
   const collectionLive = collections.some((c) => c.id === note.collectionId);
+  const boardShortcut = placement === "board" || editor;
+  const filedOnBoard = collections.some((c) => c.id === note.collectionId && c.layout === "board");
+  const columnMenu = can.canMoveToStage && (boardShortcut || filedOnBoard) ? (
+    <M.Sub>
+      <M.SubTrigger>
+        <Kanban />
+        <MenuLabel label={t.moveToColumn} hint={hint(t.moveStageHint)} />
+      </M.SubTrigger>
+      <M.SubContent>
+        <M.RadioGroup value={note.stageId ?? ""} onValueChange={(value) => notes.setNoteStage(note.id, value === "" ? null : value)}>
+          {stages.map((stage) => (
+            <M.RadioItem key={stage.id} value={stage.id}>
+              <span className="truncate">{stage.name}</span>
+            </M.RadioItem>
+          ))}
+          <M.RadioItem value="">{t.unassigned}</M.RadioItem>
+        </M.RadioGroup>
+      </M.SubContent>
+    </M.Sub>
+  ) : null;
   const convertTargets = KIND_TARGETS.filter((target) => target.kind !== note.kind);
 
   const trigger = children ?? (
@@ -416,24 +440,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                 </>
               )}
 
-              {can.canMoveToStage ? (
-                <M.Sub>
-                  <M.SubTrigger>
-                    <Kanban />
-                    <MenuLabel label={t.moveToColumn} hint={hint(t.moveStageHint)} />
-                  </M.SubTrigger>
-                  <M.SubContent>
-                    <M.RadioGroup value={note.stageId ?? ""} onValueChange={(value) => notes.setNoteStage(note.id, value === "" ? null : value)}>
-                      {stages.map((stage) => (
-                        <M.RadioItem key={stage.id} value={stage.id}>
-                          <span className="truncate">{stage.name}</span>
-                        </M.RadioItem>
-                      ))}
-                      <M.RadioItem value="">{t.unassigned}</M.RadioItem>
-                    </M.RadioGroup>
-                  </M.SubContent>
-                </M.Sub>
-              ) : null}
+              {boardShortcut ? columnMenu : null}
 
               {can.canMoveToCollection && collections.length > 0 ? (
                 <M.Sub>
@@ -456,6 +463,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                         </M.RadioItem>
                       ))}
                     </M.RadioGroup>
+                    {!boardShortcut ? columnMenu : null}
                   </M.SubContent>
                 </M.Sub>
               ) : null}

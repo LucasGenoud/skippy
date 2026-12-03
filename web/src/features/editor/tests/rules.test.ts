@@ -74,14 +74,18 @@ describe("body painting", () => {
 it("clips the editor to the card without scaling its contents", () => {
   const panel = document.createElement("div");
   const layer = document.createElement("div");
+  const scrim = document.createElement("div");
   const source = { left: 10, top: 20, width: 200, height: 100 };
   const target = { left: 110, top: 70, width: 600, height: 500 };
-  const run = morphSurface(panel, layer, target, { box: source, radius: 10 }, { box: target, radius: 12 }, null, "open");
+  const run = morphSurface(panel, layer, target, { box: source, radius: 10 }, { box: target, radius: 12 }, null, "open", scrim);
 
   expect(panel.style.transform).toBe("translate(-100px, -50px)");
   expect(panel.style.clipPath).toBe("inset(0px 400px 400px 0px round 10px)");
   expect(layer.style.width).toBe("200px");
+  expect(panel.style.getPropertyValue("--editor-chrome-opacity")).toBe("0");
+  expect(scrim.style.opacity).toBe("0");
   run.stop();
+  expect(panel.style.getPropertyValue("--editor-chrome-opacity")).toBe("");
 });
 
 describe("checklist view rules", () => {

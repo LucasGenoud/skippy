@@ -1633,9 +1633,9 @@ class _EditorScreenState extends State<EditorScreen> {
                 key: const ValueKey('transcript-failed'),
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: TranscriptFailed(
-                  onRetry: trashed || _noteId == null
-                      ? null
-                      : () => _store.retranscribe(_noteId!),
+                  onRetry: _canTranscribe(note, NoteAvailability(_store, note))
+                      ? () => _store.retranscribe(_noteId!)
+                      : null,
                 ),
               ),
             if (!(note?.transcribing ?? false))

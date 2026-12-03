@@ -4,7 +4,7 @@ import { menuDescription } from "@/components/ui/surface-styles"
 
 /**
  * A menu entry's text: what it is, and a few grey words on what it does, on
- * one line. The hint gives way first when the menu is narrow.
+ * one line when there is room, with the hint wrapping below in narrow menus.
  *
  *   Duplicate  Make a copy
  *   Delete     Move to trash
@@ -22,9 +22,9 @@ export function MenuLabel({
   tone?: "default" | "destructive"
 }) {
   return (
-    <span className="flex min-w-0 flex-1 items-baseline gap-2">
-      <span className={cn("min-w-0 flex-[3_1_auto] truncate", tone === "destructive" && "text-error")}>{label}</span>
-      {hint ? <span className={menuDescription}>{hint}</span> : null}
+    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+      <span className={cn("max-w-full flex-[1_0_auto] truncate", tone === "destructive" && "text-error")}>{label}</span>
+      {hint ? <span className={cn(menuDescription, "max-w-full whitespace-normal")}>{hint}</span> : null}
     </span>
   )
 }

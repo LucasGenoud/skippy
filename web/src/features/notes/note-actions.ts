@@ -1,12 +1,12 @@
 "use client";
 
-import { Archive, ArchiveArrowUp, CircleAlert, CopyPlus, Trash2, WandSparkles } from "@/lib/theme/material-icons";
+import { Archive, ArchiveArrowUp, CircleAlert, Copy, CopyPlus, Trash2, WandSparkles } from "@/lib/theme/material-icons";
 
 import { showAppSnack } from "@/components/common/snack";
 import { L10n } from "@/lib/i18n";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import type { DroppedFile } from "@/lib/models/misc";
-import type { Note, NoteRewriteTask } from "@/lib/models/note";
+import { isNoteEmpty, type Note, type NoteRewriteTask } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
 import type { NotesStore } from "@/lib/store";
 import { MAX_UPLOAD_BYTES } from "@/lib/util/mime";
@@ -38,10 +38,29 @@ export function trashNote(store: NotesStore, id: string): void {
 
 /** Puts [note] on the clipboard as plain text, labels left out like the Dart client. */
 export async function copyNoteText(note: Note): Promise<void> {
+  await writeNoteClipboard(noteToPlainText(note).trimEnd());
+}
+
+export async function copyNotesText(notes: readonly Note[]): Promise<void> {
+  const copyable = notes.filter((note) => !isNoteEmpty(note));
+  if (copyable.length === 0) {
+    showAppSnack(L10n.current.nothingToCopy);
+    return;
+  }
+
+  const text = copyable.map((note) => noteToPlainText(note).trimEnd()).join("\n\n");
+  if (await writeNoteClipboard(text)) {
+    showAppSnack(L10n.current.notesCopied(copyable.length), { icon: Copy });
+  }
+}
+
+async function writeNoteClipboard(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(noteToPlainText(note).trimEnd());
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     showAppSnack(L10n.current.copyNoteFailed, { icon: CircleAlert, kind: "danger" });
+    return false;
   }
 }
 

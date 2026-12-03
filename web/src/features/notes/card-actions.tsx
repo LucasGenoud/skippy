@@ -25,7 +25,7 @@ import { pickFiles, useBrightness } from "./platform";
  * colour, labels, reminder, image, archive, and the menu. The card reserves
  * its slot at all times, so revealing it never moves anything.
  */
-export const CardActions = memo(function CardActions({ note, onOverlayChange }: { note: Note; onOverlayChange: (open: boolean) => void }) {
+export const CardActions = memo(function CardActions({ note, placement, onOverlayChange }: { note: Note; placement: "board" | "collection"; onOverlayChange: (open: boolean) => void }) {
   const t = useT();
   const notes = useNotesController();
   const palette = useSettings((s) => s.palette);
@@ -108,7 +108,7 @@ export const CardActions = memo(function CardActions({ note, onOverlayChange }: 
           icon={note.archived ? <ArchiveArrowUp /> : <Archive />}
           onClick={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
         />
-        <NoteActionsMenu noteId={note.id} surface="card" onOpenChange={onOverlayChange} />
+        <NoteActionsMenu noteId={note.id} surface="card" placement={placement} onOpenChange={onOverlayChange} />
       </div>
     </TooltipProvider>
   );

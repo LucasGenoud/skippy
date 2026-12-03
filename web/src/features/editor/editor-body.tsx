@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { CircleAlert, Copy, CopyPlus, Sparkles, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
@@ -137,6 +137,7 @@ export function EditorBody({
   onToggleFullScreen,
   onClose,
   handleRef,
+  edgeGesture,
 }: {
   noteId: string;
   wide: boolean;
@@ -145,6 +146,7 @@ export function EditorBody({
   onToggleFullScreen(): void;
   onClose(): void;
   handleRef: Ref<EditorBodyHandle>;
+  edgeGesture: ReactNode;
 }) {
   const t = useT();
   const notes = useNotesController();
@@ -792,6 +794,9 @@ export function EditorBody({
   }
 
   const clip = audioClip(note);
+  const transcribe = !trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable
+    ? () => notes.retranscribe(noteId)
+    : undefined;
   // In the first frame, as on the card it opens from: arriving after the morph reads as a second step.
   const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
@@ -863,7 +868,7 @@ export function EditorBody({
           {!isTranscribing(note) && transcriptFailed(note) ? (
             <PresenceRow key="failed">
               <div className="py-1">
-                <TranscriptFailed onRetry={trashed ? undefined : () => notes.retranscribe(noteId)} />
+                <TranscriptFailed onRetry={transcribe} />
               </div>
             </PresenceRow>
           ) : null}
@@ -953,7 +958,7 @@ export function EditorBody({
       onShare={can.canEdit ? share : null}
       onArchive={!trashed && can.canArchive ? archive : null}
       onDelete={can.canTrash ? moveToTrash : null}
-      onTranscribe={!trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable ? () => notes.retranscribe(noteId) : null}
+      onTranscribe={transcribe ?? null}
       onMove={moveTargets.length > 0 ? setMoveTab : null}
       onHistory={can.canShowHistory ? () => navigate({ name: "history", noteId }) : null}
       onDuplicate={can.canDuplicate ? duplicate : null}
@@ -991,105 +996,110 @@ export function EditorBody({
         onFiles(event.dataTransfer.files, t.dropUploadFailed);
       }}
     >
-      <TopBar
-        wide={wide}
-        onClose={onClose}
-        trashed={trashed}
-        pinned={note.pinned}
-        finding={finding}
-        findQuery={findQuery}
-        matchCount={findMatchesNow.count}
-        onFindQuery={(q) => {
-          setFindQuery(q);
-          setFindIndex(0);
-        }}
-        onFindStep={findStep}
-        onCloseFind={closeFind}
-        preview={kind === "markdown" ? preview : null}
-        onTogglePreview={() => setMarkdownPreview(!preview)}
-        onTogglePin={() => notes.togglePin(noteId)}
-        onRestore={restore}
-        onDeleteForever={deleteForever}
-        fullScreen={fullScreen}
-        onToggleFullScreen={onToggleFullScreen}
-        actions={actions}
-      />
+      <div className="[opacity:var(--editor-chrome-opacity,1)]">
+        <TopBar
+          wide={wide}
+          onClose={onClose}
+          trashed={trashed}
+          pinned={note.pinned}
+          finding={finding}
+          findQuery={findQuery}
+          matchCount={findMatchesNow.count}
+          onFindQuery={(q) => {
+            setFindQuery(q);
+            setFindIndex(0);
+          }}
+          onFindStep={findStep}
+          onCloseFind={closeFind}
+          preview={kind === "markdown" ? preview : null}
+          onTogglePreview={() => setMarkdownPreview(!preview)}
+          onTogglePin={() => notes.togglePin(noteId)}
+          onRestore={restore}
+          onDeleteForever={deleteForever}
+          fullScreen={fullScreen}
+          onToggleFullScreen={onToggleFullScreen}
+          actions={actions}
+        />
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
-          <GrowingTextarea
-            ref={title}
-            defaultValue={note.title}
-            readOnly={readOnly}
-            placeholder={t.title}
-            aria-label={t.title}
-            autoCapitalize="sentences"
-            enterKeyHint="next"
-            boxClassName="py-2 text-2xl leading-8 font-semibold"
-            className="text-on-surface placeholder:text-on-surface-variant/70"
-            onInput={(e) => onTitleInput(e.currentTarget.value)}
-            onPointerDown={() => trashed && showAppSnack(t.cantEditInTrash)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                // Enter moves on to the body.
-                e.preventDefault();
-                tapBelow();
-              }
-            }}
-          />
-          {/* A new kind, or markdown's source and preview, cross-fade in place. */}
-          <StateCrossFade stateKey={kind === "markdown" ? `markdown-${preview}` : kind}>{content}</StateCrossFade>
-          <Reveal>
-            {note.summarizingLinks ? (
-              <div className="pt-3">
-                <LinkSummaryIndicator onCancel={() => void notes.cancelLinkSummaries(noteId)} />
-              </div>
-            ) : null}
-          </Reveal>
-          <div className="pt-2">
-            <AttachmentTiles
-              attachments={tiledAttachments(note)}
-              uploading={uploads}
-              urlOf={urlOf}
-              onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
+            <GrowingTextarea
+              ref={title}
+              defaultValue={note.title}
+              readOnly={readOnly}
+              placeholder={t.title}
+              aria-label={t.title}
+              autoCapitalize="sentences"
+              enterKeyHint="next"
+              boxClassName="py-2 text-2xl leading-8 font-semibold"
+              className="text-on-surface placeholder:text-on-surface-variant/70"
+              onInput={(e) => onTitleInput(e.currentTarget.value)}
+              onPointerDown={() => trashed && showAppSnack(t.cantEditInTrash)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  // Enter moves on to the body.
+                  e.preventDefault();
+                  tapBelow();
+                }
+              }}
             />
+            {/* A new kind, or markdown's source and preview, cross-fade in place. */}
+            <StateCrossFade stateKey={kind === "markdown" ? `markdown-${preview}` : kind}>{content}</StateCrossFade>
+            <Reveal>
+              {note.summarizingLinks ? (
+                <div className="pt-3">
+                  <LinkSummaryIndicator onCancel={() => void notes.cancelLinkSummaries(noteId)} />
+                </div>
+              ) : null}
+            </Reveal>
+            <div className="pt-2">
+              <AttachmentTiles
+                attachments={tiledAttachments(note)}
+                uploading={uploads}
+                urlOf={urlOf}
+                onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}
+              />
+            </div>
+            <Reveal>
+              {reminder || (place && placeLocation) || labels.length > 0 ? (
+                <MetaChips
+                  noteId={noteId}
+                  reminder={reminder}
+                  reminderText={reminderText}
+                  labels={labels}
+                  readOnly={trashed}
+                  use24h={use24h}
+                  onReminder={setReminder}
+                  placeOptions={placeOptions}
+                  placeLocation={placeLocation}
+                  onRemovePlace={() => settingsStore.removeLocationReminder(noteId)}
+                  onRemoveLabel={(labelId) => notes.toggleLabelOnNote(noteId, labelId)}
+                />
+              ) : null}
+            </Reveal>
+            <Reveal>
+              {settled && (outgoing.length > 0 || incoming.length > 0) ? (
+                <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={openLinkedNote} />
+              ) : null}
+            </Reveal>
+            <Reveal>
+              {urls.length > 0 ? (
+                <LinkPreviews
+                  noteId={noteId}
+                  urls={urls}
+                  summarizing={summarizing}
+                  onSummarize={can.canSummarizeLinks ? (url) => void summarize(url) : null}
+                  onStopSummarize={stopSummarizing}
+                />
+              ) : null}
+            </Reveal>
+            {/* A tap under the note carries on writing at its end, like a sheet of paper. */}
+            <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && !dataKind && "cursor-text")} onClick={tapBelow} />
           </div>
-          <Reveal>
-            {reminder || (place && placeLocation) || labels.length > 0 ? (
-              <MetaChips
-                noteId={noteId}
-                reminder={reminder}
-                reminderText={reminderText}
-                labels={labels}
-                readOnly={trashed}
-                use24h={use24h}
-                onReminder={setReminder}
-                placeOptions={placeOptions}
-                placeLocation={placeLocation}
-                onRemovePlace={() => settingsStore.removeLocationReminder(noteId)}
-                onRemoveLabel={(labelId) => notes.toggleLabelOnNote(noteId, labelId)}
-              />
-            ) : null}
-          </Reveal>
-          <Reveal>
-            {settled && (outgoing.length > 0 || incoming.length > 0) ? (
-              <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={openLinkedNote} />
-            ) : null}
-          </Reveal>
-          <Reveal>
-            {urls.length > 0 ? (
-              <LinkPreviews
-                noteId={noteId}
-                urls={urls}
-                summarizing={summarizing}
-                onSummarize={can.canSummarizeLinks ? (url) => void summarize(url) : null}
-                onStopSummarize={stopSummarizing}
-              />
-            ) : null}
-          </Reveal>
-          {/* A tap under the note carries on writing at its end, like a sheet of paper. */}
-          <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && !dataKind && "cursor-text")} onClick={tapBelow} />
         </div>
+        {edgeGesture}
       </div>
 
       <Reveal>
@@ -1122,7 +1132,7 @@ export function EditorBody({
           ) : null}
         </AnimatePresence>
       </div>
-      <div className={cn(!wide && "border-t border-hairline")}>
+      <div className={cn("[opacity:var(--editor-chrome-opacity,1)]", !wide && "border-t border-hairline")}>
         <BottomBar
           noteId={noteId}
           trashed={trashed}

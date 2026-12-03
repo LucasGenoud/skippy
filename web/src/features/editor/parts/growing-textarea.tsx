@@ -19,14 +19,13 @@ export function syncGrow(element: HTMLTextAreaElement | null): void {
   element?.parentElement?.setAttribute("data-grow", element.value);
 }
 
-export interface GrowingTextareaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "defaultValue" | "value"> {
-  defaultValue: string;
+type GrowingTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "defaultValue" | "value"> & {
   /** Typography and padding, shared by the field and its size copy. */
   boxClassName?: string;
-}
+} & ({ defaultValue: string; value?: never } | { value: string; defaultValue?: never });
 
 export const GrowingTextarea = forwardRef<HTMLTextAreaElement, GrowingTextareaProps>(function GrowingTextarea(
-  { defaultValue, boxClassName, className, onInput, ...props },
+  { defaultValue, value, boxClassName, className, onInput, ...props },
   ref,
 ) {
   // Only the first value: later ones are written by syncGrow, so a render
@@ -34,7 +33,7 @@ export const GrowingTextarea = forwardRef<HTMLTextAreaElement, GrowingTextareaPr
   const [initial] = useState(defaultValue);
   return (
     <div
-      data-grow={initial}
+      data-grow={value ?? initial}
       className={cn(
         "grid w-full min-w-0 after:invisible after:col-start-1 after:row-start-1 after:break-words after:whitespace-pre-wrap after:content-[attr(data-grow)_'_']",
         boxClassName,
@@ -44,9 +43,12 @@ export const GrowingTextarea = forwardRef<HTMLTextAreaElement, GrowingTextareaPr
         ref={ref}
         rows={1}
         defaultValue={initial}
+        value={value}
         className={cn("col-start-1 row-start-1 block w-full resize-none overflow-hidden bg-transparent p-0 outline-none [font:inherit]", className)}
         onInput={(event) => {
-          syncGrow(event.currentTarget);
+          if (value === undefined) {
+            syncGrow(event.currentTarget);
+          }
           onInput?.(event);
         }}
         {...props}

@@ -13,7 +13,7 @@ import { ShortcutHelpDialog } from "./shortcut-help";
 import { SyncSheet } from "./sync-sheet";
 import { SearchFiltersSurface } from "./search-filters";
 import { RecordingDialog } from "./recording-dialog";
-import { BulkColorSurface, MoveToCollectionSurface, MoveToWorkspaceSurface, RestorePickerSurface } from "./bulk-dialogs";
+import { BulkColorSurface, BulkShareSurface, MoveToCollectionSurface, MoveToWorkspaceSurface, RestorePickerSurface } from "./bulk-dialogs";
 import { ConfirmDialog } from "./confirm-dialog";
 
 // The shell's dialogs, held above the sidebar drawer so closing the drawer
@@ -36,6 +36,7 @@ export type ShellDialog =
   | { readonly type: "filters" }
   | { readonly type: "recording"; readonly labelIds: readonly string[] }
   | { readonly type: "bulkColor"; readonly noteIds: readonly string[] }
+  | { readonly type: "bulkShare"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToCollection"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToWorkspace"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToStage"; readonly noteIds: readonly string[] }
@@ -131,6 +132,8 @@ function DialogFor({ dialog, open, onOpenChange }: { dialog: ShellDialog; open: 
       return <RecordingDialog {...props} labelIds={dialog.labelIds} />;
     case "bulkColor":
       return <BulkColorSurface {...props} noteIds={dialog.noteIds} />;
+    case "bulkShare":
+      return <BulkShareSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToCollection":
       return <MoveToCollectionSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToWorkspace":

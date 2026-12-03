@@ -7,6 +7,13 @@ import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { NoteEditor } from "../note-editor";
+import { openNote } from "../lib/morph";
+
+const reducedMotion = vi.hoisted(() => vi.fn(() => false));
+vi.mock("motion/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("motion/react")>()),
+  useReducedMotion: reducedMotion,
+}));
 
 // The editor's own rules, through the real stores and a fake API: typing goes
 // to the store, undo groups and restores, the checklist keys behave like an
@@ -17,6 +24,7 @@ let session: Session;
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  reducedMotion.mockReturnValue(false);
   window.matchMedia ??= ((query: string) => ({
     matches: query.includes("min-width"),
     media: query,
@@ -70,6 +78,23 @@ function type(element: HTMLElement, value: string): void {
 }
 
 describe("NoteEditor", () => {
+  it("offers transcript retry only when the server can transcribe the clip", async () => {
+    api.seedNote({
+      id: "audio",
+      kind: "audio",
+      transcriptStatus: "failed",
+      attachments: [{ id: "clip", filename: "clip.webm", mime: "audio/webm", size: 16, url: null, ocrText: "" }],
+    });
+    await session.notes.refresh();
+    await session.settings.load();
+    open("audio");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+
+    api.capabilities = { ...api.capabilities, audioTranscription: true };
+    await act(() => session.settings.load());
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
   it("writes typing through the store and undoes it with the shortcut", () => {
     open("t");
     const title = screen.getByLabelText("Title");
@@ -205,6 +230,31 @@ describe("NoteEditor closing", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
   }
+
+  it("returns focus to the opening card on browser back with reduced motion", async () => {
+    reducedMotion.mockReturnValue(true);
+    const card = document.createElement("button");
+    card.setAttribute("data-card-focus", "t");
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 20, 300, 120));
+    document.body.append(card);
+    try {
+      openNote("t", card);
+      const onClose = vi.fn();
+      const safeToRemove = vi.fn();
+      const { leave } = openIn(true, onClose, safeToRemove);
+      expect(screen.getByRole("dialog").style.clipPath).toBe("");
+      leave();
+      await act(async () => {});
+      expect(safeToRemove).toHaveBeenCalledOnce();
+      expect(onClose).not.toHaveBeenCalled();
+      cleanup();
+      await act(async () => vi.advanceTimersByTimeAsync(1));
+      expect(document.activeElement).toBe(card);
+    } finally {
+      card.remove();
+      window.history.replaceState(null, "", "/");
+    }
+  });
 
   it("plays the close on browser back and releases without navigating", async () => {
     const onClose = vi.fn();

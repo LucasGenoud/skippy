@@ -44,7 +44,7 @@ function CheckMark({ checked }: { checked: boolean }) {
       className={
         checked
           ? "mt-[3px] inline-flex size-3.5 shrink-0 items-center justify-center rounded-check bg-primary-container text-[9px] leading-none text-on-primary-container"
-          : "mt-[3px] inline-block size-3.5 shrink-0 rounded-check border-[1.5px] border-on-surface-variant/70"
+          : "mt-[3px] inline-block size-3.5 shrink-0 rounded-check border-2 border-on-surface-variant/70"
       }
     >
       {checked ? "✓" : null}

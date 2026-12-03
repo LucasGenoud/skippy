@@ -99,7 +99,7 @@ function PublicChecklist({ note, extent }: { note: Note; extent: CardExtent }) {
           <span
             aria-hidden
             className={cn(
-              "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-check border",
+              "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-check border-2",
               item.done ? "border-transparent bg-primary-container text-on-primary-container" : "border-outline",
             )}
           >

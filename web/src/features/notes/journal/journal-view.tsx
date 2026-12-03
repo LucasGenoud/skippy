@@ -76,7 +76,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   const [timelineDay, setTimelineDay] = useState<Date | null>(null);
   const shellScroll = useShellScrollRoot();
   const timelineDays = useRef<HTMLDivElement>(null);
-  const phoneHeader = useRef<HTMLDivElement>(null);
+  const timelineHeader = useRef<HTMLDivElement>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [roll, setRoll] = useState<RollDirection>("up");
   const panes: JournalPanes = width >= JOURNAL_TWO_PANE_FROM ? "two" : "one";
@@ -116,13 +116,16 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
 
   useEffect(() => {
     const scroll = shellScroll?.current;
-    const rows = timelineDays.current?.children;
-    if (!showTimeline || !scroll || !rows) {
+    if (!showTimeline || !scroll) {
       return;
     }
     const follow = () => {
+      const rows = timelineDays.current?.children;
+      if (!rows) {
+        return;
+      }
       const { top: scrollTop, bottom } = scroll.getBoundingClientRect();
-      const top = Math.max(scrollTop, phoneHeader.current?.getBoundingClientRect().bottom ?? scrollTop);
+      const top = Math.max(scrollTop, timelineHeader.current?.getBoundingClientRect().bottom ?? scrollTop);
       const first = Array.from(rows).find((row) => {
         const rect = row.getBoundingClientRect();
         return rect.bottom > top && rect.top < bottom;
@@ -162,7 +165,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     const row = timelineDays.current?.children[index];
     const scroll = shellScroll?.current;
     if (row && scroll) {
-      const top = Math.max(scroll.getBoundingClientRect().top, phoneHeader.current?.getBoundingClientRect().bottom ?? -Infinity);
+      const top = Math.max(scroll.getBoundingClientRect().top, timelineHeader.current?.getBoundingClientRect().bottom ?? -Infinity);
       scroll.scrollTo?.({ top: scroll.scrollTop + row.getBoundingClientRect().top - top });
     }
   };
@@ -263,10 +266,12 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     const lookBackDay = selectedDay ?? dayOf(now);
     return (
       <div className="flex flex-col">
-        {header}
+        <div ref={showTimeline ? timelineHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 min-h-16 bg-canvas")}>
+          {header}
+        </div>
         <div className="flex items-start gap-6 pt-2">
           {/* The month stays in view beside a long timeline. */}
-          <div className="sticky top-2 flex shrink-0 flex-col pb-6" style={{ width: CALENDAR_PANE_WIDTH }}>
+          <div className={cn("sticky flex shrink-0 flex-col pb-6", showTimeline ? "top-[4.5rem]" : "top-2")} style={{ width: CALENDAR_PANE_WIDTH }}>
             {calendar("shown")}
             {!showTimeline && <OnThisDay notes={searching ? [] : onThisDay(notes, by, lookBackDay)} by={by} day={lookBackDay} now={now} />}
           </div>
@@ -284,8 +289,8 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   const showingToday = calendarMonth.getTime() === monthOf(today).getTime() && (calendarDay === null || calendarDay.getTime() === today.getTime());
   return (
     <div className="mx-auto flex w-full flex-col" style={{ maxWidth: TIMELINE_MAX_WIDTH }}>
-      {header}
-      <div ref={showTimeline ? phoneHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 bg-canvas")}>
+      <div ref={showTimeline ? timelineHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 bg-canvas")}>
+        {header}
         <MonthBar
           month={calendarMonth}
           label={`${names.months[calendarMonth.getMonth()]} ${calendarMonth.getFullYear()}`}

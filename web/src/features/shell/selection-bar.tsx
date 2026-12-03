@@ -7,6 +7,7 @@ import {
   ArchiveRestore,
   CheckCheck,
   Columns3,
+  Copy,
   EllipsisVertical,
   FolderInput,
   Palette,
@@ -16,6 +17,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  UserPlus,
   X,
   ArrowRightLeft,
 } from "@/lib/theme/material-icons";
@@ -27,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
+import { copyNotesText } from "@/features/notes/note-actions";
 import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
 import { useActiveLayout, useBoard, useNotesController, useNotesSelector, useSelectedIds, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
@@ -160,17 +163,25 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   if (labelButton) {
     actions.push({ key: "label", node: labelButton });
   }
+  const copy = { key: "copy", icon: <Copy />, label: t.copyToClipboard, run: () => void copyNotesText(selected) };
+  if (variant === "wide") {
+    actions.push({ key: copy.key, node: <IconButton label={t.copySelected} icon={copy.icon} disabled={none} onClick={copy.run} /> });
+  } else {
+    overflow.push(copy);
+  }
   if (!inTrash) {
+    const share = { key: "share", icon: <UserPlus />, label: t.share, run: () => dialogs.open({ type: "bulkShare", noteIds: ids }) };
     const color = { key: "color", icon: <Palette />, label: t.changeColor, run: () => dialogs.open({ type: "bulkColor", noteIds: ids }) };
     const pin = { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? t.pinNotes : t.unpinNotes, run: setPinned };
     const collection = { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })) };
     const workspace = { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })) };
     if (variant === "wide") {
+      actions.push({ key: share.key, node: <IconButton label={t.shareSelected} icon={share.icon} disabled={none} onClick={share.run} /> });
       actions.push({ key: "color", node: <IconButton label={t.colorSelected} icon={color.icon} disabled={none} onClick={color.run} /> });
       actions.push({ key: "pin", node: <IconButton label={pins ? t.pinSelected : t.unpinSelected} icon={pin.icon} disabled={none} onClick={pin.run} /> });
       overflow.push(collection, workspace);
     } else {
-      overflow.push(pin, color, collection, workspace);
+      overflow.push(share, pin, color, collection, workspace);
     }
   }
   if (offer.archive) {

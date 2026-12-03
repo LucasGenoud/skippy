@@ -175,6 +175,8 @@ export function NotesView() {
   );
 
   const showQuickAdd = showsQuickAdd(selection, layout, searching, width, wide);
+  const loadingGrid = loading || (semanticActive && semanticBusy);
+  const showCards = !loadingGrid && !journal;
 
   const grid = (ids: readonly string[], section: "pinned" | "others") => (
     <Masonry
@@ -182,6 +184,7 @@ export function NotesView() {
       spans={spans}
       columns={metrics.columns}
       spacing={GRID_SPACING}
+      entranceOffset={section === "others" ? pinned.length : 0}
       renderCard={renderCard}
       handoffIds={transfers}
       dragEnabled={dragEnabled}
@@ -209,7 +212,7 @@ export function NotesView() {
   );
 
   let body: React.ReactNode;
-  if (loading || (semanticActive && semanticBusy)) {
+  if (loadingGrid) {
     body = (
       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast} className="pt-2">
         <NotesSkeleton columns={metrics.columns} />
@@ -264,8 +267,8 @@ export function NotesView() {
         >
           {showQuickAdd && !journal ? <div className="mx-auto w-full max-w-[600px] px-4 pt-4 pb-6">{composer}</div> : null}
           {/* The swap clips; its padding gives the selection badges that hang past a card's corner room. */}
-          <ViewSwap viewKey={viewKey} className="-m-2 p-2">
-            <AnimatePresence initial={false} mode="popLayout">
+          <ViewSwap viewKey={viewKey} entrance={showCards ? "cards" : "view"} className="-m-2 p-2">
+            <AnimatePresence initial={showCards} mode="popLayout">
               {body}
             </AnimatePresence>
           </ViewSwap>

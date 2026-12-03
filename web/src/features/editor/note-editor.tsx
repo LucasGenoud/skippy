@@ -188,14 +188,14 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     setOpened(true);
     source.current = takeNoteSource(noteId);
     const scrimEl = scrim.current;
-    if (scrimEl) {
+    const origin = source.current;
+    if (scrimEl && (!origin || reduced)) {
       animate(scrimEl, { opacity: [0, 1] }, { duration: reduced ? 0 : DURATION.base / MS, ease: [...EASE.standard] });
     }
     if (reduced) {
       body.current?.opened();
       return;
     }
-    const origin = source.current;
     const target = el.getBoundingClientRect();
     opening.current = true;
     const done = (): void => {
@@ -211,7 +211,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     const visibility = origin.element.style.visibility;
     origin.element.style.visibility = "hidden";
     revealSource.current = () => { origin.element.style.visibility = visibility; };
-    const run = morphSurface(el, layer, target, origin, { box: target, radius }, origin, "open");
+    const run = morphSurface(el, layer, target, origin, { box: target, radius }, origin, "open", scrimEl);
     morph.current = run;
     void run.done.then(() => {
       morph.current = null;
@@ -390,8 +390,10 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
               panel.current?.focus({ preventScroll: true });
             }}
             onCloseAutoFocus={(event) => {
-              const target = restoreFocus.current ?? previousFocus.current;
-              if (target?.isConnected && !target.closest("[inert]")) {
+              const origin = source.current;
+              const target = [restoreFocus.current, origin?.focused, origin?.element, previousFocus.current]
+                .find((element) => element?.isConnected && !element.closest("[inert]"));
+              if (target) {
                 event.preventDefault();
                 target.focus({ preventScroll: true });
               }
@@ -432,9 +434,11 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
                 onToggleFullScreen={toggleExpanded}
                 onClose={requestClose}
                 handleRef={body}
+                edgeGesture={!wide ? (
+                  <motion.div aria-hidden className="absolute inset-y-0 left-0 z-10 w-6 touch-pan-y" onPan={moveEdge} onPanEnd={endEdge} />
+                ) : null}
               />
             </div>
-            {!wide ? <motion.div aria-hidden className="absolute inset-y-0 left-0 z-10 w-6 touch-pan-y" onPan={moveEdge} onPanEnd={endEdge} /> : null}
           </DialogPrimitive.Content>
         </div>
       </DialogPrimitive.Portal>

@@ -1,8 +1,11 @@
+"use client"
+
 import * as React from "react"
 import { cn } from "cn"
 import { XIcon } from "@/lib/theme/material-icons"
 import { Dialog as SheetPrimitive } from "radix-ui"
 import { scrim } from "@/components/ui/surface-styles"
+import { useT } from "@/lib/i18n"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -52,6 +55,7 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const t = useT()
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -75,7 +79,7 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close className="absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard hover:bg-hover hover:text-on-surface active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
             <XIcon className="size-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{t.close}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>

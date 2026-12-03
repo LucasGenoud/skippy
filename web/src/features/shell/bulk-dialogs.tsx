@@ -1,14 +1,20 @@
 "use client";
 
-import { Check, Folder, TriangleAlert } from "@/lib/theme/material-icons";
+import { useId, useRef, useState } from "react";
+import { Check, Folder, TriangleAlert, UserPlus } from "@/lib/theme/material-icons";
 import { cn } from "cn";
+import { ApiError } from "@/lib/api/errors";
 import { BackgroundPicker } from "@/components/common/color-picker";
+import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { showAppSnack } from "@/components/common/snack";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field, FormDialog } from "@/features/settings/kit/form-dialog";
 import { useT } from "@/lib/i18n";
-import type { Note } from "@/lib/models/note";
+import { isNoteOwnedBy, type Note } from "@/lib/models/note";
 import { isWorkspaceShared, type NoteCollection } from "@/lib/models/workspace";
 import { noteAvailability } from "@/lib/state/note-availability";
-import { useNotesController, useNotesSelector, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
+import { useNotesController, useNotesSelector, useSession, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
 import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
@@ -31,6 +37,78 @@ function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
 /** The selected notes as stored now; ids that vanished are skipped. */
 function useNotes(ids: readonly string[]): Note[] {
   return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
+}
+
+/** Add one collaborator to the owned notes in the selection. */
+export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
+  const store = useNotesController();
+  const { userId } = useSession();
+  const selected = useNotes(noteIds);
+  const owned = selected.filter((note) => isNoteOwnedBy(note, userId));
+  const skipped = noteIds.length - owned.length;
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ email: string; shared: ReadonlySet<string> } | null>(null);
+  const address = email.trim().toLowerCase();
+  const shared = progress?.email === address ? progress.shared : null;
+
+  const share = async (): Promise<void> => {
+    if (busy || owned.length === 0 || !address || !input.current?.reportValidity()) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const completed = new Set(shared);
+    try {
+      for (const note of owned) {
+        if (!completed.has(note.id)) {
+          await store.addCollaborator(note.id, address);
+          completed.add(note.id);
+        }
+      }
+      showAppSnack(t.notesShared(completed.size), { icon: UserPlus });
+      onOpenChange(false);
+    } catch (cause) {
+      setProgress({ email: address, shared: completed });
+      setError(cause instanceof ApiError ? cause.serverMessage : t.serverUnreachableNow);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t.shareNotesTitle(owned.length)}
+      description={t.everyoneAddedCanEdit}
+      busy={busy}
+      onSubmit={() => void share()}
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button>
+          <Button disabled={busy || owned.length === 0 || !address} onClick={() => void share()}>
+            <UserPlus />
+            {t.share}
+          </Button>
+        </>
+      }
+    >
+      {skipped > 0 && <p className="mb-3 text-sm text-on-surface-variant">{t.sharedNotesExcluded(skipped)}</p>}
+      <Field label={t.addPersonByEmail} htmlFor={inputId}>
+        <Input ref={input} id={inputId} type="email" required value={email} disabled={busy || owned.length === 0} onChange={(event) => {
+          setEmail(event.target.value);
+          setError(null);
+        }} />
+      </Field>
+      {error && shared && shared.size > 0 && <p className="pt-2 text-sm text-on-surface-variant">{t.notesShared(shared.size)}</p>}
+      <AnimatedFormError message={error} />
+    </FormDialog>
+  );
 }
 
 /** Colour and pattern for every selected note; the check sits where they all agree. */

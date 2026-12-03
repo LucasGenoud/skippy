@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Masonry } from "./masonry";
 import { ESTIMATED_CARD_HEIGHT } from "./masonry-layout";
 
@@ -9,10 +9,17 @@ import { ESTIMATED_CARD_HEIGHT } from "./masonry-layout";
 
 type Callback = (entries: ResizeObserverEntry[]) => void;
 
+const reducedMotion = vi.hoisted(() => vi.fn(() => false));
+vi.mock("motion/react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("motion/react")>()),
+  useReducedMotion: reducedMotion,
+}));
+
 let observers: { callback: Callback; elements: Element[] }[] = [];
 
 beforeEach(() => {
   observers = [];
+  reducedMotion.mockReturnValue(false);
   class Observer {
     private readonly record: { callback: Callback; elements: Element[] };
     constructor(callback: Callback) {
@@ -68,4 +75,30 @@ it("commits measured card heights before the next paint, through one observer", 
 
   // No frame has run: the new layout is already in the DOM.
   expect(grid.style.height).toBe(`${300 * 2 + SPACING}px`);
+});
+
+
+it("shows every card in its slot immediately with reduced motion", () => {
+  reducedMotion.mockReturnValue(true);
+  const { getByText } = render(
+    <Masonry
+      ids={["first", "second"]}
+      spans={new Map()}
+      columns={1}
+      entranceOffset={3}
+      renderCard={(id) => <div>{id}</div>}
+      dragEnabled={false}
+      draggableIds={null}
+      groupIds={new Set()}
+      canReorder={false}
+      onReorder={() => undefined}
+      raisedId={null}
+    />,
+  );
+
+  for (const label of ["first", "second"]) {
+    const entrance = getByText(label).parentElement!.parentElement!;
+    expect(entrance.style.opacity).not.toBe("0");
+    expect(entrance.style.transform).not.toMatch(/translate/);
+  }
 });

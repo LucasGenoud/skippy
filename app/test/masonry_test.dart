@@ -7,6 +7,38 @@ import 'package:skippy/widgets/masonry.dart';
 import 'notes_store_test.dart' show serverNote;
 
 void main() {
+  testWidgets('cards slide in on successive beats', (tester) async {
+    final notes = [
+      serverNote('first', title: 'First'),
+      serverNote('second', title: 'Second'),
+    ];
+    Widget grid({required bool reduced}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: Scaffold(
+          body: AnimatedMasonry(
+            notes: notes,
+            columns: 1,
+            entranceOffset: 0,
+            itemBuilder: (_, note) =>
+                SizedBox(height: 40, child: Text(note.title)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(grid(reduced: false));
+    await tester.pump(const Duration(milliseconds: 16));
+    final first = find.text('First');
+    final second = find.text('Second');
+    expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(second).dx));
+
+    await tester.pumpWidget(grid(reduced: true));
+    expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
+
+    await tester.pumpWidget(grid(reduced: false));
+    expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
+  });
+
   testWidgets('selection rebuilds only the changed card', (tester) async {
     final notes = [
       for (var i = 0; i < 3; i++) serverNote('n$i', title: 'Card $i'),

@@ -1143,13 +1143,27 @@ class _HomeScreenState extends State<HomeScreen> {
     final pinned = sections.pinned.isNotEmpty;
     return [
       _sectionLabel(context.l10n.pinned, grid, shown: pinned),
-      _grid(store, sections.pinned, grid, view, section: 'pinned'),
+      _grid(
+        store,
+        sections.pinned,
+        grid,
+        view,
+        section: 'pinned',
+        entranceOffset: 0,
+      ),
       _sectionLabel(
         context.l10n.others,
         grid,
         shown: pinned && sections.others.isNotEmpty,
       ),
-      _grid(store, sections.others, grid, view, section: 'others'),
+      _grid(
+        store,
+        sections.others,
+        grid,
+        view,
+        section: 'others',
+        entranceOffset: sections.pinned.length,
+      ),
       // Fills unused space without extending it, or holds the empty state.
       SliverFillRemaining(
         hasScrollBody: false,
@@ -1270,6 +1284,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _GridMetrics grid,
     _HomeView view, {
     required String section,
+    required int entranceOffset,
   }) {
     final query = _highlightQuery;
     Widget tile(Note note) => NoteTile(
@@ -1304,7 +1319,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: grid.maxWidth),
             // Another collection or workspace is another grid: the old one
-            // fades out as one layer and the new one fades in after it.
+            // fades out as one layer while the new cards slide in one by one.
             // Another label or view of the same notes is the same grid, so
             // the cards both show glide to their new slots while the rest
             // leave and arrive (see AnimatedMasonry).
@@ -1323,7 +1338,22 @@ class _HomeScreenState extends State<HomeScreen> {
                 reverseDuration: reduced ? Duration.zero : Motion.fast,
                 switchInCurve: Motion.emphasized,
                 switchOutCurve: Motion.standard,
-                transitionBuilder: Motion.viewSwap,
+                transitionBuilder: (child, animation) => AnimatedBuilder(
+                  animation: animation,
+                  child: child,
+                  builder: (context, child) {
+                    final leaving =
+                        animation.status == AnimationStatus.reverse ||
+                        animation.status == AnimationStatus.dismissed;
+                    return IgnorePointer(
+                      ignoring: leaving,
+                      child: Opacity(
+                        opacity: leaving ? animation.value : 1,
+                        child: child,
+                      ),
+                    );
+                  },
+                ),
                 layoutBuilder: (current, previous) => Stack(
                   alignment: Alignment.topCenter,
                   children: [...previous, ?current],
@@ -1338,6 +1368,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   notes: notes,
                   columns: grid.columns,
                   spacing: 8,
+                  entranceOffset: entranceOffset,
                   dragEnabled: view.dragEnabled,
                   draggableIds: _selectionMode ? _selectedNoteIds : null,
                   reorderGroupIds: customOrder ? _selectedNoteIds : const {},

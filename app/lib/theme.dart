@@ -54,6 +54,9 @@ const BorderRadius kCheckBorderRadius = BorderRadius.all(
   Radius.circular(kRadiusXs),
 );
 
+/// The outline shared by editable checklist boxes and their previews.
+const double kCheckBorderWidth = 2;
+
 /// Shared layout rhythm for the compact controls built outside Material
 /// components. Keeping these values together prevents individual features
 /// from slowly drifting into slightly different spacings and icon sizes.

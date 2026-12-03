@@ -219,7 +219,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
       onArchive={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
       onActive={(active) => env?.onSwipeActive?.(note.id, active)}
     >
-      <NoteContextMenu noteId={note.id} disabled={touch} onOpenChange={setOverlayOpen}>
+      <NoteContextMenu noteId={note.id} placement={variant === "board" ? "board" : "collection"} disabled={touch} onOpenChange={setOverlayOpen}>
         <div
           className="relative"
           data-note-card={note.id}
@@ -275,6 +275,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
             {!note.trashed ? (
               // A CSS fade: one fewer animated element for every card the grid builds.
               <div
+                data-morph-exclude
                 className={cn(
                   "absolute top-1 right-1 transition-opacity duration-150 ease-standard",
                   !rewriting && (hovered || note.pinned) ? "opacity-100" : "pointer-events-none opacity-0",
@@ -307,6 +308,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
               {rewriting ? (
                 <motion.span
                   key="rewriting"
+                  data-morph-exclude
                   role="status"
                   aria-label={t.aiEditingNote}
                   className="absolute top-[11px] right-[11px]"
@@ -321,11 +323,11 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
             </AnimatePresence>
 
             {actionsSlot ? (
-              <div className="absolute right-2 left-2" style={{ bottom: 4 + previewInset, height: FOOTER_HEIGHT }}>
+              <div data-morph-exclude className="absolute right-2 left-2" style={{ bottom: 4 + previewInset, height: FOOTER_HEIGHT }}>
                 <AnimatePresence initial={false}>
                   {desktopActions && actionsVisible ? (
                     <motion.div key="actions" className="h-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast}>
-                      <CardActions note={note} onOverlayChange={setOverlayOpen} />
+                      <CardActions note={note} placement={variant === "board" ? "board" : "collection"} onOverlayChange={setOverlayOpen} />
                     </motion.div>
                   ) : null}
                 </AnimatePresence>
@@ -351,7 +353,7 @@ function CollectionMarker({ tag }: { tag: CardTag }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="absolute top-1.5 right-[38px] inline-flex size-7 items-center justify-center rounded-md bg-surface/75" aria-label={tag.name}>
+        <span data-morph-exclude className="absolute top-1.5 right-[38px] inline-flex size-7 items-center justify-center rounded-md bg-surface/75" aria-label={tag.name}>
           {tag.icon ? (
             <LabelIcon iconKey={tag.icon} aria-hidden className={cn("size-[15px]", !tag.color && "text-on-surface-variant")} style={tag.color ? { color: tag.color } : undefined} />
           ) : (

@@ -10,6 +10,7 @@ import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/util/motion.dart';
 import 'package:skippy/widgets/app_drawer.dart';
 import 'package:skippy/widgets/masonry.dart';
+import 'package:skippy/widgets/measure_size.dart';
 import 'package:skippy/widgets/note_card.dart';
 
 import 'fake_api.dart';
@@ -256,8 +257,8 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    // Where each card sits within its own grid. The whole grid slides in when
-    // the view changes, on purpose; what must not move is a card inside it.
+    // Measure each slot outside the card's entrance transform. The card
+    // slides over its slot while the grid packs directly into place.
     Map<String, Rect> cardRects(WidgetTester tester, String prefix) => {
       for (var i = 0; i < 6; i++)
         '$prefix $i': () {
@@ -266,7 +267,10 @@ void main() {
             of: card,
             matching: find.byType(AnimatedMasonry),
           );
-          return tester.getRect(card).shift(-tester.getTopLeft(grid));
+          final slot = find
+              .ancestor(of: card, matching: find.byType(MeasureSize))
+              .first;
+          return tester.getRect(slot).shift(-tester.getTopLeft(grid));
         }(),
     };
 
@@ -291,7 +295,7 @@ void main() {
       await flushTimers(tester);
     });
 
-    testWidgets('a collection shown for the first time does not glide', (
+    testWidgets('a collection shown for the first time packs directly', (
       tester,
     ) async {
       desktopWindow(tester);

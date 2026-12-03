@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -484,11 +484,12 @@ function BoardDnd(props: BoardDndProps) {
 }
 
 function CardOverlay({ noteId, width, count }: { noteId: string; width: number; count: number }) {
+  const t = useT();
   return (
     <div className="relative cursor-grabbing rounded-md shadow-raised" style={{ width }}>
       <NoteCard noteId={noteId} variant="board" />
       {count > 1 ? (
-        <span className="absolute -top-2 -right-2 rounded-md bg-primary-container px-1.5 py-0.5 text-2xs font-medium text-on-primary-container shadow-card">Move {count} cards</span>
+        <span className="absolute -top-2 -right-2 rounded-md bg-primary-container px-1.5 py-0.5 text-2xs font-medium text-on-primary-container shadow-card">{t.moveCards(count)}</span>
       ) : null}
     </div>
   );
@@ -687,6 +688,7 @@ function PagedBoard({
   onEditStages: () => void;
 }) {
   const reduced = useReducedMotion();
+  const id = useId();
   const [rawPage, setPage] = useState(0);
   // A stage deleted while the board is open can leave the page past the end.
   const page = Math.max(0, Math.min(rawPage, columns.length - 1));
@@ -699,17 +701,24 @@ function PagedBoard({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <StageStrip columns={columns} current={page} onSelect={showPage} draggedIds={draggedIds} exits={ordered} onEditStages={onEditStages} />
+      <StageStrip id={id} columns={columns} current={page} onSelect={showPage} draggedIds={draggedIds} exits={ordered} onEditStages={onEditStages} />
       <div
         ref={pagerRef}
         onScroll={(event) => setPage(pageAt(event.currentTarget.scrollLeft, pageWidth(), columns.length))}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none]"
         style={{ paddingInline: `${((1 - PAGE_FRACTION) / 2) * 100}%` }}
       >
-        {columns.map((column) => (
+        {columns.map((column, index) => (
           // The pager's padding already leaves the neighbours their edges, so a
           // page is the whole padded box: PAGE_FRACTION of the screen.
-          <div key={column.key} className="h-full w-full shrink-0 snap-center px-1 pb-3">
+          <div
+            key={column.key}
+            id={`${id}-panel-${index}`}
+            role="tabpanel"
+            aria-labelledby={`${id}-tab-${index}`}
+            inert={index !== page}
+            className="h-full w-full shrink-0 snap-center px-1 pb-3"
+          >
             {renderColumn(column)}
           </div>
         ))}
@@ -724,6 +733,7 @@ function PagedBoard({
  * than across pages, so nothing turns under the finger.
  */
 function StageStrip({
+  id,
   columns,
   current,
   onSelect,
@@ -731,6 +741,7 @@ function StageStrip({
   exits,
   onEditStages,
 }: {
+  id: string;
   columns: readonly ColumnIds[];
   current: number;
   onSelect: (index: number) => void;
@@ -748,24 +759,53 @@ function StageStrip({
     chips.current.get(current)?.scrollIntoView?.({ inline: "center", block: "nearest", behavior: reduced ? "auto" : "smooth" });
   }, [current, reduced]);
 
+  const moveFocus = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
+    const last = columns.length - 1;
+    let target: number;
+    switch (event.key) {
+      case "ArrowLeft":
+        target = index === 0 ? last : index - 1;
+        break;
+      case "ArrowRight":
+        target = index === last ? 0 : index + 1;
+        break;
+      case "Home":
+        target = 0;
+        break;
+      case "End":
+        target = last;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    chips.current.get(target)?.focus({ preventScroll: true });
+    onSelect(target);
+  };
+
   return (
-    <div className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none]" role="tablist" aria-label={t.layoutBoard}>
-      {columns.map((column, index) => (
-        <StageChip
-          key={column.key}
-          column={column}
-          selected={index === current}
-          draggedIds={draggedIds}
-          onSelect={() => onSelect(index)}
-          chipRef={(node) => {
-            if (node) {
-              chips.current.set(index, node);
-            } else {
-              chips.current.delete(index);
-            }
-          }}
-        />
-      ))}
+    <div className="flex h-11 shrink-0 items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
+      <div className="flex shrink-0 items-center gap-2" role="tablist" aria-label={t.layoutBoard}>
+        {columns.map((column, index) => (
+          <StageChip
+            key={column.key}
+            id={`${id}-tab-${index}`}
+            panelId={`${id}-panel-${index}`}
+            column={column}
+            selected={index === current}
+            draggedIds={draggedIds}
+            onSelect={() => onSelect(index)}
+            onKeyDown={(event) => moveFocus(event, index)}
+            chipRef={(node) => {
+              if (node) {
+                chips.current.set(index, node);
+              } else {
+                chips.current.delete(index);
+              }
+            }}
+          />
+        ))}
+      </div>
       {exits.map((exit) => (
         <ExitTarget key={exit} exit={exit} draggedIds={draggedIds} variant="compact" />
       ))}
@@ -782,16 +822,22 @@ function StageStrip({
 }
 
 function StageChip({
+  id,
+  panelId,
   column,
   selected,
   draggedIds,
   onSelect,
+  onKeyDown,
   chipRef,
 }: {
+  id: string;
+  panelId: string;
   column: ColumnIds;
   selected: boolean;
   draggedIds: readonly string[] | null;
   onSelect: () => void;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   chipRef: (node: HTMLElement | null) => void;
 }) {
   const notes = useNotesController();
@@ -809,8 +855,12 @@ function StageChip({
       }}
       type="button"
       role="tab"
+      id={id}
+      aria-controls={panelId}
       aria-selected={selected}
+      tabIndex={selected ? 0 : -1}
       onClick={onSelect}
+      onKeyDown={onKeyDown}
       className={cn(
         "flex h-8 shrink-0 items-center gap-2 rounded-md border px-3 text-sm font-medium transition-[background-color,border-color,color] duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         hovered

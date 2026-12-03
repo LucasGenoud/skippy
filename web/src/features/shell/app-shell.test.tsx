@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BoardView } from "@/features/board";
 import { JournalView } from "@/features/notes/journal/journal-view";
+import { NoteActionsMenu } from "@/features/notes/note-actions-menu";
+import { ApiError } from "@/lib/api/errors";
+import { generalCollection } from "@/lib/models/workspace";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
@@ -14,7 +17,7 @@ import { AppShell } from "./index";
 // The avatar menu reads the auth store, which this test does not build.
 vi.mock("./top-bar-controls", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./top-bar-controls")>()),
-  UserMenu: () => <span data-testid="user-menu" />,
+  UserMenu: () => <button type="button">Account menu</button>,
 }));
 
 beforeAll(() => {
@@ -77,6 +80,26 @@ it("focuses search with / and Cmd K, and Escape clears the search", () => {
   expect(document.activeElement).toBe(box);
 });
 
+it("keeps the phone account button available when it receives focus", () => {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  try {
+    renderShell();
+    const account = screen.getByRole("button", { name: "Account menu" });
+    act(() => account.focus());
+    expect(document.activeElement).toBe(account);
+    expect(screen.queryByRole("button", { name: "Search filters" })).toBeNull();
+    act(() => screen.getByRole("searchbox").focus());
+    expect(screen.getByRole("button", { name: "Search filters" })).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("Escape leaves selection mode before it clears the search", () => {
   renderShell();
   act(() => {
@@ -90,6 +113,62 @@ it("Escape leaves selection mode before it clears the search", () => {
   expect(session.ui.state.query).toBe("");
 });
 
+it("copies the selected notes as one plain-text block", async () => {
+  api.seedNote({ id: "b", title: "Beta", content: "Second note", position: 2 });
+  api.seedNote({ id: "empty", title: "", content: "", position: 3 });
+  await session.notes.refresh();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  try {
+    renderShell();
+    act(() => {
+      session.ui.setSelected("a", true);
+      session.ui.setSelected("empty", true);
+      session.ui.setSelected("b", true);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Copy selected notes" }));
+    expect(writeText).toHaveBeenCalledWith("Alpha\n\nBeta\n\nSecond note");
+  } finally {
+    if (clipboard) {
+      Object.defineProperty(navigator, "clipboard", clipboard);
+    } else {
+      Reflect.deleteProperty(navigator, "clipboard");
+    }
+  }
+});
+
+it("shares owned notes and retries only the remaining notes after a failure", async () => {
+  api.seedNote({ id: "b", title: "Beta", position: 2 });
+  api.seedNote({ id: "shared", title: "Shared", owner: { id: "other", name: "Other" }, position: 3 });
+  await session.notes.refresh();
+  const add = api.addCollaborator.bind(api);
+  const collaborate = vi.spyOn(api, "addCollaborator")
+    .mockImplementationOnce(add)
+    .mockRejectedValueOnce(new ApiError(403, '{"error":"Sharing denied"}'));
+  renderShell();
+  act(() => {
+    session.ui.setSelected("a", true);
+    session.ui.setSelected("shared", true);
+    session.ui.setSelected("b", true);
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Share selected notes" }));
+  expect(screen.getByRole("dialog", { name: "Share 2 notes" })).toBeTruthy();
+  expect(screen.getByText(/1 shared note is excluded/)).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Add person by email" }), {
+    target: { value: "reader@example.test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Share" }));
+  expect(await screen.findByText("Sharing denied")).toBeTruthy();
+  expect(screen.getByText("1 note shared")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Share" }));
+  await waitFor(() => expect(api.notes.get("b")?.collaborators).toHaveLength(1));
+  expect(api.notes.get("a")?.collaborators).toHaveLength(1);
+  expect(api.notes.get("shared")?.collaborators).toHaveLength(0);
+  expect(collaborate.mock.calls.map(([id]) => id)).toEqual(["a", "b", "b"]);
+});
+
 it("starts a note of the pressed kind and opens its editor", () => {
   renderShell();
   key("l");
@@ -97,6 +176,25 @@ it("starts a note of the pressed kind and opens its editor", () => {
   expect(ids).toHaveLength(1);
   expect(session.notes.noteById(ids[0]!)?.kind).toBe("checklist");
   expect(window.location.pathname).toBe(`/n/${ids[0]}`);
+});
+
+it("puts column moves under the collection menu for a grid card filed on a board", async () => {
+  const workspace = api.workspaces.get(api.defaultWorkspaceId)!;
+  const board = { ...generalCollection(workspace.id), id: "project", name: "Project", layout: "board" as const };
+  api.workspaces.set(workspace.id, { ...workspace, collections: [...workspace.collections, board] });
+  api.stages.set("stage", { id: "stage", workspaceId: workspace.id, collectionId: board.id, position: 1, name: "Review", color: null });
+  api.seedNote({ id: "a", title: "Alpha", collectionId: board.id });
+  await session.notes.refresh();
+  renderShell(<NoteActionsMenu noteId="a" surface="card" placement="collection" />);
+
+  fireEvent.keyDown(screen.getByRole("button", { name: "More note options" }), { key: "ArrowDown" });
+  const collection = await screen.findByRole("menuitem", { name: "Move to collection" });
+  expect(screen.queryByRole("menuitem", { name: "Move to column" })).toBeNull();
+  fireEvent.keyDown(collection, { key: "ArrowRight" });
+  const column = await screen.findByRole("menuitem", { name: "Move to column" });
+  fireEvent.keyDown(column, { key: "ArrowRight" });
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Review" }));
+  expect(session.notes.noteById("a")?.stageId).toBe("stage");
 });
 
 it("opens the shortcut reference with ?", async () => {
@@ -123,7 +221,7 @@ it("shows every month in the timeline, ordered by creation date", async () => {
     updatedAt: new Date(now.getTime() + 1000),
   });
   await session.notes.load();
-  renderShell(<JournalView notes={[older, current]} query="" composer={null} width={900} />);
+  const { rerender } = renderShell(<JournalView notes={[older, current]} query="" composer={null} width={900} />);
 
   const scroll = screen.getByRole("main");
   const scrollTo = vi.fn();
@@ -141,12 +239,30 @@ it("shows every month in the timeline, ordered by creation date", async () => {
   const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   vi.spyOn(scroll, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 900, 600));
   vi.spyOn(recent!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, -80, 400, 70));
-  vi.spyOn(past!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
+  const pastRect = vi.spyOn(past!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 400, 100));
   fireEvent.scroll(scroll);
   expect(screen.getByText(previous.toLocaleDateString("en-US", { month: "long", year: "numeric" }))).toBeTruthy();
   scrollTo.mockClear();
   fireEvent.click(screen.getByRole("button", { name: "Next month" }));
   expect(scrollTo).toHaveBeenCalledWith({ top: -80 });
+
+  pastRect.mockReturnValue(new DOMRect());
+  rerender(
+    <SessionProvider session={session}>
+      <AppShell>
+        <JournalView notes={[older, current]} query="" composer={null} width={390} />
+      </AppShell>
+    </SessionProvider>,
+  );
+  const [, phonePast] = document.querySelectorAll<HTMLElement>("[data-timeline-day]");
+  expect(phonePast).not.toBe(past);
+  const monthBar = screen.getByRole("button", { name: "Show calendar" });
+  expect(monthBar.textContent).toContain(now.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
+  vi.spyOn(phonePast!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 90, 390, 100));
+  fireEvent.scroll(scroll);
+  expect(monthBar.textContent).toContain(
+    previous.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+  );
 });
 
 it("builds a smart view with the search filter chips", async () => {

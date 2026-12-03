@@ -6,6 +6,8 @@ import { cn } from "cn"
 
 import { viewSwapVariants } from "@/lib/theme/motion"
 
+const CARD_ENTRANCE = { opacity: 1, y: 0, transition: { duration: 0 } }
+
 /**
  * Swaps one view of notes for another (`ViewSwap`): when `viewKey` changes,
  * the old view fades out where it is over FAST, and the new one fades in a
@@ -26,12 +28,15 @@ export function ViewSwap({
   viewKey,
   className,
   children,
+  entrance = "view",
 }: {
   viewKey: string | number
   className?: string
   children: ReactNode
+  entrance?: "view" | "cards"
 }) {
-  const variants = viewSwapVariants(useReducedMotion())
+  const view = viewSwapVariants(useReducedMotion())
+  const variants = entrance === "cards" ? { ...view, enter: CARD_ENTRANCE, shown: CARD_ENTRANCE } : view
   return (
     <div className={cn("grid overflow-clip", className)}>
       <AnimatePresence initial={false}>

@@ -61,11 +61,11 @@ const MOUSE_DRAG_DISTANCE = 4;
 const TOUCH_DRAG_DELAY_MS = 220;
 const TOUCH_DRAG_TOLERANCE = 6;
 /** Opening grids cascade in, offset per card, capped. */
-const STAGGER_MS = 18;
-const STAGGER_CAP_MS = 200;
+const STAGGER_MS = 24;
+const STAGGER_CAP_MS = 168;
 const HIDDEN_SCALE = 0.95;
-/** How far an opening grid's cards rise as they fade in. */
-const ENTRANCE_RISE_PX = 8;
+/** The short diagonal slide each card takes into its slot. */
+const ENTRANCE_SHIFT = { x: 18, y: 10 };
 const GHOST_OPACITY = 0.3;
 /** How long a card handed over from another grid paints above the rest. */
 const FLIGHT_MS = DURATION.slow * 2;
@@ -101,6 +101,8 @@ export interface MasonryProps {
   spans: ReadonlyMap<string, number>;
   columns: number;
   spacing?: number;
+  /** Start the main grid after the pinned cards in the same entrance. */
+  entranceOffset?: number;
   renderCard: (id: string) => ReactNode;
   /** Cards already being moved or faded by the parent across sections. */
   handoffIds?: ReadonlySet<string>;
@@ -133,6 +135,7 @@ export function Masonry({
   spans,
   columns,
   spacing = 8,
+  entranceOffset = 0,
   renderCard,
   handoffIds,
   dragEnabled,
@@ -171,7 +174,7 @@ export function Masonry({
   const [departing, setDeparting] = useState<ReadonlyMap<string, Departing>>(new Map());
   const [arriving, setArriving] = useState<ReadonlySet<string>>(new Set());
   const arrivingRef = useRef<ReadonlySet<string>>(arriving);
-  const [mountOrder] = useState<ReadonlyMap<string, number>>(() => new Map(ids.map((id, i) => [id, i])));
+  const [mountOrder] = useState<ReadonlyMap<string, number>>(() => new Map(ids.map((id, i) => [id, entranceOffset + i])));
   const previousIds = useRef<readonly string[]>(ids);
   const layoutRef = useRef<MasonryLayout | null>(null);
   const draggingRef = useRef<{ id: string; ids: ReadonlySet<string>; startOrder: readonly string[] } | null>(null);
@@ -795,6 +798,7 @@ const Tile = memo(function Tile({
 
   const entering = (arriving || staggerIndex !== null) && !reduced;
   const delay = staggerIndex !== null ? Math.min(staggerIndex * STAGGER_MS, STAGGER_CAP_MS) / 1000 : 0;
+  const slide: Transition = { ...TRANSITION.fast, ease: [...EASE.emphasized], delay };
 
   const cancelPress = (): void => {
     if (press.current) {
@@ -810,11 +814,12 @@ const Tile = memo(function Tile({
     <motion.div ref={placeRef} className="absolute top-0 left-0" style={{ width: slot.width, zIndex: flying ? 3 : raised ? 2 : 1, x, y }}>
       <motion.div
         ref={measureRef}
-        initial={entering ? { y: staggerIndex !== null ? ENTRANCE_RISE_PX : 0, opacity: 0, scale: arriving ? HIDDEN_SCALE : 1 } : false}
-        animate={{ y: 0, opacity: ghost ? GHOST_OPACITY : 1, scale: 1 }}
+        initial={entering ? { ...(staggerIndex !== null ? ENTRANCE_SHIFT : { x: 0, y: 0 }), opacity: 0, scale: arriving ? HIDDEN_SCALE : 1 } : false}
+        animate={{ x: 0, y: 0, opacity: ghost ? GHOST_OPACITY : 1, scale: 1 }}
         transition={{
-          y: { ...TRANSITION.base, delay },
-          opacity: { ...(ghost ? TRANSITION.fast : TRANSITION.base), delay: staggerIndex !== null ? delay : 0 },
+          x: slide,
+          y: slide,
+          opacity: { ...(ghost || staggerIndex !== null ? TRANSITION.fast : TRANSITION.base), delay },
           scale: TRANSITION.base,
         }}
       >

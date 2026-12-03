@@ -155,6 +155,7 @@ export function PopCheckbox({ checked, disabled, onToggle, label }: { checked: b
       ) : null}
       <span ref={scope} className="inline-flex">
         <Checkbox
+          className="border-2"
           checked={checked}
           disabled={disabled}
           aria-label={label}

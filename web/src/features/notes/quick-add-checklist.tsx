@@ -113,7 +113,7 @@ export function QuickAddChecklist({
                 aria-label={item.done ? t.markNotDone : t.markDone}
                 onClick={() => update(item.id, { done: !item.done })}
                 className={cn(
-                  "inline-flex size-[18px] shrink-0 items-center justify-center rounded-check border transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  "inline-flex size-[18px] shrink-0 items-center justify-center rounded-check border-2 transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                   item.done ? "border-primary-container bg-primary-container text-on-primary-container" : "border-outline hover:bg-hover active:bg-pressed",
                 )}
               >

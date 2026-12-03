@@ -9,6 +9,7 @@ import { FakeApi } from "@/tests/fake-api";
 
 import { NoteCard } from "./note-card";
 import { QuickAddBar } from "./quick-add-bar";
+import { AudioPlayer } from "./audio-player";
 
 // What the newer card faces show and do: a tracker counts without opening, a
 // card's pictures stop at four and count the rest, a lone link reads as a
@@ -39,6 +40,89 @@ afterEach(() => {
 });
 
 const inSession = (children: React.ReactNode) => <SessionProvider session={session}>{children}</SessionProvider>;
+
+it("shows a rejected audio playback and clears the error on retry", async () => {
+  api.seedNote({
+    id: "audio",
+    kind: "audio",
+    attachments: [{ ...image(1), mime: "audio/webm", filename: "clip.webm" }],
+  });
+  await session.notes.refresh();
+  const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play")
+    .mockRejectedValueOnce(new Error("Recording unavailable"))
+    .mockImplementation(async function (this: HTMLMediaElement) {
+      this.dispatchEvent(new Event("play"));
+    });
+  try {
+    render(inSession(<AudioPlayer noteId="audio" attachmentId="a1" variant="card" />));
+    expect(load).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(await screen.findByText("Audio failed: Recording unavailable")).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play" })));
+    expect(screen.queryByText(/Audio failed/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
+  } finally {
+    cleanup();
+    play.mockRestore();
+    pause.mockRestore();
+    load.mockRestore();
+  }
+});
+
+it("finds the end of a recording with infinite duration and restores its position", async () => {
+  api.seedNote({
+    id: "recording",
+    kind: "audio",
+    attachments: [{ ...image(1), mime: "audio/webm", filename: "clip.webm" }],
+  });
+  await session.notes.refresh();
+  const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  try {
+    render(inSession(<AudioPlayer noteId="recording" attachmentId="a1" variant="editor" />));
+    const audio = load.mock.contexts[0];
+    if (!(audio instanceof HTMLMediaElement)) {
+      throw new Error("The player did not load an audio element");
+    }
+    let duration = Infinity;
+    vi.spyOn(audio, "duration", "get").mockImplementation(() => duration);
+    vi.spyOn(audio, "readyState", "get").mockReturnValue(HTMLMediaElement.HAVE_METADATA);
+    audio.currentTime = 2;
+    fireEvent(audio, new Event("loadedmetadata"));
+    expect(audio.currentTime).toBeGreaterThan(37);
+
+    duration = 37;
+    fireEvent(audio, new Event("durationchange"));
+    expect(audio.currentTime).toBe(2);
+    const waveform = screen.getByRole("slider");
+    expect(waveform.getAttribute("aria-valuemax")).toBe("37");
+    fireEvent.keyDown(waveform, { key: "ArrowUp" });
+    expect(audio.currentTime).toBe(7);
+    fireEvent.keyDown(waveform, { key: "End" });
+    expect(audio.currentTime).toBe(37);
+    fireEvent.keyDown(waveform, { key: "ArrowDown" });
+    expect(audio.currentTime).toBe(32);
+    fireEvent.keyDown(waveform, { key: "Home" });
+    expect(audio.currentTime).toBe(0);
+    waveform.setPointerCapture = vi.fn();
+    waveform.hasPointerCapture = () => true;
+    waveform.getBoundingClientRect = () => new DOMRect(0, 0, 100, 28);
+    const touch = { pointerType: "touch", pointerId: 1, clientX: 50 };
+    fireEvent.pointerDown(waveform, touch);
+    expect(audio.currentTime).toBe(0);
+    fireEvent.pointerCancel(waveform, touch);
+    expect(audio.currentTime).toBe(0);
+    fireEvent.pointerDown(waveform, touch);
+    fireEvent.pointerUp(waveform, touch);
+    expect(audio.currentTime).toBe(18.5);
+  } finally {
+    cleanup();
+    pause.mockRestore();
+    load.mockRestore();
+  }
+});
 
 it("counts one on a tracker card without opening the note", () => {
   render(inSession(<NoteCard noteId="count" variant="grid" />));
@@ -71,6 +155,16 @@ it("offers in the bar only the kinds left shown, and opens on the default kind",
     fireEvent.click(screen.getByText("Take a note…"));
   });
   expect(screen.getByRole("textbox", { name: "New list item" })).toBeTruthy();
+});
+
+it("keeps the quick-add sizing copy in sync as the draft grows and shrinks", async () => {
+  render(inSession(<QuickAddBar labelIds={[]} />));
+  await act(async () => fireEvent.click(screen.getByText("Take a note…")));
+  const draft = screen.getByRole("textbox", { name: "Note" });
+  for (const value of ["First\nSecond\nThird", "First", ""]) {
+    fireEvent.change(draft, { target: { value } });
+    expect(draft.parentElement?.getAttribute("data-grow")).toBe(value);
+  }
 });
 
 it("draws a markdown card's placed picture in its text, and only the rest in the grid", async () => {

@@ -150,6 +150,9 @@ class AnimatedMasonry extends StatefulWidget {
   final List<Note> notes;
   final int columns;
   final double spacing;
+
+  /// Position of this grid's first card in the view's entrance sequence.
+  final int? entranceOffset;
   final Widget Function(BuildContext context, Note note) itemBuilder;
 
   /// Everything [itemBuilder] reads besides the note itself, per card.
@@ -211,6 +214,7 @@ class AnimatedMasonry extends StatefulWidget {
     required this.itemBuilder,
     this.itemBuildKey,
     this.spacing = 8,
+    this.entranceOffset,
     this.dragEnabled = true,
     this.draggableIds,
     this.reorderGroupIds = const {},
@@ -258,6 +262,9 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   /// How many off-screen cards in the margin around the viewport join per
   /// frame; see [_cardsToBuild].
   static const int _marginBatchSize = 3;
+  static const _entranceStep = Duration(milliseconds: 24);
+  static const _entranceCap = Duration(milliseconds: 168);
+  static const _entranceShift = Offset(18, 10);
 
   /// How long the pointer has to stay on one target before the grid reflows
   /// around it. Sweeping across a large grid would otherwise re-lay out every
@@ -280,6 +287,8 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   /// is not a move; a card joining a grid already shown is, and its
   /// neighbours glide out of its way.
   bool _opening = true;
+  final _entranceRanks = <String, int>{};
+  AnimationController? _entrance;
   List<String> _orderIds = [];
   int _unscrolledCount = 0;
   bool _batchScheduled = false;
@@ -362,6 +371,11 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   void initState() {
     super.initState();
     _orderIds = [for (final n in widget.notes) n.id];
+    if (widget.entranceOffset case final int offset) {
+      for (var i = 0; i < _orderIds.length; i++) {
+        _entranceRanks[_orderIds[i]] = offset + i;
+      }
+    }
     _unscrolledCount = math.min(_buildBatchSize, _orderIds.length);
     // The first frame lays the cards out on guesses and they measure
     // themselves after it; the frame after that places them. Registered
@@ -374,10 +388,27 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = Motion.reduced(context);
+    if (_entrance == null && _entranceRanks.isNotEmpty) {
+      final duration = Motion.fast + _entranceCap;
+      _entrance = AnimationController(
+        vsync: this,
+        duration: duration,
+        value: reduced ? 1 : 0,
+      )..forward();
+    } else if (reduced && _entrance?.isAnimating == true) {
+      _entrance!.value = 1;
+    }
+  }
+
+  @override
   void dispose() {
     widget.scrollController?.removeListener(_onScroll);
     _reorderTimer?.cancel();
     _autoScrollTicker.dispose();
+    _entrance?.dispose();
     super.dispose();
   }
 
@@ -1033,10 +1064,47 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
       onDeparted: () => _onDeparted(note.id),
       child: MeasureSize(
         onChange: (size) => _onHeightMeasured(note.id, size),
-        child: RepaintBoundary(child: _buildTile(note, layout)),
+        child: _enterCard(
+          note.id,
+          RepaintBoundary(child: _buildTile(note, layout)),
+        ),
       ),
     ),
   );
+
+  Widget _enterCard(String id, Widget child) {
+    final animation = _entrance;
+    final rank = _entranceRanks[id];
+    if (animation == null || rank == null) {
+      return child;
+    }
+    final delay = math.min(
+      rank * _entranceStep.inMilliseconds,
+      _entranceCap.inMilliseconds,
+    );
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final elapsed = animation.value * animation.duration!.inMilliseconds;
+        final progress = ((elapsed - delay) / Motion.fast.inMilliseconds).clamp(
+          0.0,
+          1.0,
+        );
+        return IgnorePointer(
+          ignoring: progress == 0,
+          child: Opacity(
+            opacity: Motion.standard.transform(progress),
+            child: Transform.translate(
+              offset:
+                  _entranceShift * (1 - Motion.emphasized.transform(progress)),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildTile(Note note, _Layout layout) {
     final child = _tileFor(note);

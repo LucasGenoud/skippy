@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store";
 import { Session } from "@/lib/store/session";
+import { takeNoteSource } from "@/features/editor/lib/morph";
 import { FakeApi } from "@/tests/fake-api";
 
 import { NoteCard } from "./note-card";
@@ -49,6 +50,19 @@ it("opens the note on a plain click and selects on a modifier click", () => {
   fireEvent.click(card, { metaKey: true });
   expect(session.ui.state.selectedIds).toEqual(["n2"]);
   expect(navigate).toHaveBeenCalledTimes(1);
+});
+
+it("captures only the note face for the opening animation", () => {
+  renderCard("n1");
+  const card = screen.getByRole("button", { name: "Open Groceries" });
+  vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(30, 40, 300, 180));
+  fireEvent.click(card);
+
+  const face = takeNoteSource("n1")?.face;
+  expect(face?.textContent).toContain("Groceries");
+  expect(face?.querySelector('[role="checkbox"]')).toBeTruthy();
+  expect(card.querySelector("[data-morph-exclude]")).toBeTruthy();
+  expect(face?.querySelector("[data-morph-exclude]")).toBeNull();
 });
 
 it("toggles in selection mode, and Enter / Space follow the same rules", () => {

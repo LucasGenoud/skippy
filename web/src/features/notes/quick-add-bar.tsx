@@ -32,6 +32,7 @@ import { MenuLabel } from "@/components/common/menu-label";
 import { REPEAT_LABELS, formatWhen } from "@/components/common/reminder-format";
 import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceChoice } from "@/components/common/reminder-picker";
 import { showLocationReminderCap } from "@/features/reminders/reminder-editing";
+import { GrowingTextarea } from "@/features/editor/parts/growing-textarea";
 import { locationReminderLabel } from "@/lib/models/saved-location";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
@@ -484,16 +485,17 @@ function AutoGrowArea({
   monospace: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   return (
-    <textarea
+    <GrowingTextarea
       ref={ref}
       value={value}
-      rows={2}
       placeholder={placeholder}
-      aria-label="Note"
+      aria-label={t.shareTargetNote}
       onChange={(event) => onChange(event.target.value)}
-      className={cn(
-        "field-sizing-content block min-h-12 w-full resize-none bg-transparent py-2 outline-none placeholder:text-on-surface-variant",
+      className="placeholder:text-on-surface-variant"
+      boxClassName={cn(
+        "min-h-12 py-2",
         monospace ? "font-mono text-sm leading-[1.4]" : "text-base leading-[1.4]",
       )}
     />
@@ -708,7 +710,7 @@ function DraftLabelPicker({
                 <span className="flex-1 truncate">{label.name}</span>
                 <span
                   className={cn(
-                    "inline-flex size-4 items-center justify-center rounded-check border transition-colors duration-150 ease-standard",
+                    "inline-flex size-4 items-center justify-center rounded-check border-2 transition-colors duration-150 ease-standard",
                     on ? "border-primary-container bg-primary-container text-on-primary-container" : "border-outline",
                   )}
                 >

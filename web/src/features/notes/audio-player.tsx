@@ -5,8 +5,12 @@ import { Pause, Play } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
+import { useT } from "@/lib/i18n";
 import { useNote, useNotesController } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
+
+// Match Flutter web's one-time seek past the end of an unindexed recording.
+const PAST_RECORDING_END = 1e101;
 
 export interface AudioPlayerProps {
   noteId: string;
@@ -43,6 +47,7 @@ function durationOf(audio: HTMLAudioElement): number {
  * HTMLAudioElement.
  */
 export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, variant }: AudioPlayerProps) {
+  const t = useT();
   const notes = useNotesController();
   const note = useNote(noteId);
   const attachment = note?.attachments.find((a) => a.id === attachmentId) ?? null;
@@ -50,7 +55,16 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [failure, setFailure] = useState<{ attachmentId: string; message: string } | null>(null);
   const url = attachment ? notes.fileUrl(attachment) : null;
+
+  const reportFailure = (audio: HTMLAudioElement, error: unknown): void => {
+    if (audioRef.current !== audio || (error instanceof Error && error.name === "AbortError")) {
+      return;
+    }
+    setPlaying(false);
+    setFailure({ attachmentId, message: error instanceof Error ? error.message : "" });
+  };
 
   const ensureAudio = (): HTMLAudioElement | null => {
     if (audioRef.current || !url) {
@@ -58,21 +72,59 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
     }
     const audio = new Audio();
     audio.preload = "auto";
+    let triedDuration = false;
+    let resumeAt: number | null = null;
+    const restorePosition = (): void => {
+      if (resumeAt !== null) {
+        const position = resumeAt;
+        resumeAt = null;
+        audio.currentTime = position;
+        setPosition(position);
+      }
+    };
     // Listeners before src: a cached clip can load its metadata quickly enough to miss them.
-    const update = (): void => setDuration(durationOf(audio));
+    const update = (): void => {
+      if (audioRef.current !== audio) {
+        return;
+      }
+      const duration = durationOf(audio);
+      if (duration > 0) {
+        restorePosition();
+        setDuration(duration);
+      } else if (!triedDuration && audio.duration === Infinity && audio.readyState >= audio.HAVE_METADATA) {
+        triedDuration = true;
+        resumeAt = audio.currentTime;
+        audio.currentTime = PAST_RECORDING_END;
+      }
+    };
     for (const event of ["loadedmetadata", "durationchange", "progress", "canplay", "canplaythrough"]) {
       audio.addEventListener(event, update);
     }
-    audio.addEventListener("timeupdate", () => setPosition(audio.currentTime));
+    audio.addEventListener("seeked", () => {
+      if (audioRef.current === audio && resumeAt !== null) {
+        update();
+        restorePosition();
+      }
+    });
+    audio.addEventListener("emptied", () => {
+      triedDuration = false;
+      resumeAt = null;
+    });
+    audio.addEventListener("timeupdate", () => {
+      if (audioRef.current === audio && resumeAt === null) {
+        setPosition(audio.currentTime);
+      }
+    });
     audio.addEventListener("pause", () => setPlaying(false));
     audio.addEventListener("play", () => setPlaying(true));
+    audio.addEventListener("error", () => reportFailure(audio, new Error(audio.error?.message)));
     audio.addEventListener("ended", () => {
       setPlaying(false);
       setPosition(0);
     });
+    audioRef.current = audio;
     audio.src = url;
     audio.load();
-    audioRef.current = audio;
     return audio;
   };
 
@@ -82,11 +134,11 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
     }
     return () => {
       const audio = audioRef.current;
+      audioRef.current = null;
       if (audio) {
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
-        audioRef.current = null;
       }
     };
     // The element is built once per clip; a rotated signed URL needs no reload.
@@ -101,7 +153,7 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
     }
     let frame = requestAnimationFrame(function tick() {
       const audio = audioRef.current;
-      if (audio) {
+      if (audio && !audio.seeking) {
         setPosition(audio.currentTime);
       }
       frame = requestAnimationFrame(tick);
@@ -115,7 +167,11 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
       return;
     }
     if (audio.paused) {
-      void audio.play().catch(() => setPlaying(false));
+      setFailure(null);
+      if (audio.error && url) {
+        audio.src = url;
+      }
+      void audio.play().catch((error: unknown) => reportFailure(audio, error));
       setPlaying(true);
     } else {
       audio.pause();
@@ -134,7 +190,7 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
   const compact = variant === "card";
   return (
     <div
-      className={cn("flex items-center gap-2 rounded-md bg-on-surface/6 px-2", compact ? "py-1" : "py-1.5")}
+      className={cn("flex flex-wrap items-center gap-2 rounded-md bg-on-surface/6 px-2", compact ? "py-1" : "py-1.5")}
       onClick={(event) => event.stopPropagation()}
       // Playing and seeking never start a card drag or open the note.
       onPointerDown={(event) => event.stopPropagation()}
@@ -168,6 +224,11 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
       <span className="shrink-0 pr-1 text-2xs text-on-surface-variant tabular-nums">
         {formatClock(position)} / {formatClock(duration)}
       </span>
+      {failure?.attachmentId === attachmentId && (
+        <span role="alert" className="w-full text-xs text-error">
+          {failure.message ? t.audioFailed(failure.message) : t.somethingWentWrong}
+        </span>
+      )}
     </div>
   );
 });
@@ -193,6 +254,7 @@ function AudioWaveform({
   onSeek?: (seconds: number) => void;
   height: number;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -214,11 +276,13 @@ function AudioWaveform({
   });
 
   const seekAt = (event: ReactPointerEvent<HTMLDivElement>): void => {
-    if (!onSeek || width === 0) {
+    if (!onSeek) {
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
-    onSeek(duration * Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+    if (rect.width > 0) {
+      onSeek(duration * Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
+    }
   };
 
   const row = (className: string) => (
@@ -233,20 +297,32 @@ function AudioWaveform({
     <div
       ref={ref}
       role="slider"
-      aria-label="Audio playback position"
+      aria-label={t.audioPosition}
+      aria-disabled={!onSeek}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration)}
       aria-valuenow={Math.round(position)}
-      aria-valuetext={duration > 0 ? `${Math.round(position)} of ${Math.round(duration)} seconds` : "Audio is loading"}
+      aria-valuetext={duration > 0 ? t.secondsOf(Math.round(position), Math.round(duration)) : t.audioLoading}
       tabIndex={onSeek ? 0 : -1}
-      className={cn("relative min-w-0 flex-1 touch-none outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", onSeek && "cursor-pointer")}
+      className={cn("relative min-w-11 flex-1 touch-pan-y outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", onSeek && "cursor-pointer")}
       style={{ height }}
       onPointerDown={(event) => {
+        if (!onSeek || event.button !== 0) {
+          return;
+        }
         event.currentTarget.setPointerCapture(event.pointerId);
-        seekAt(event);
+        if (event.pointerType !== "touch") {
+          seekAt(event);
+        }
       }}
       onPointerMove={(event) => {
-        if (event.buttons > 0) {
+        if (event.pointerType !== "touch" && event.currentTarget.hasPointerCapture(event.pointerId)) {
+          seekAt(event);
+        }
+      }}
+      onPointerUp={(event) => {
+        // A vertical scroll cancels the touch before it can seek.
+        if (event.pointerType === "touch" && event.currentTarget.hasPointerCapture(event.pointerId)) {
           seekAt(event);
         }
       }}
@@ -254,11 +330,28 @@ function AudioWaveform({
         if (!onSeek) {
           return;
         }
-        const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
-        if (step !== 0) {
-          event.preventDefault();
-          onSeek(Math.min(duration, Math.max(0, position + step)));
+        let target: number;
+        switch (event.key) {
+          case "ArrowRight":
+          case "ArrowUp":
+            target = position + 5;
+            break;
+          case "ArrowLeft":
+          case "ArrowDown":
+            target = position - 5;
+            break;
+          case "Home":
+            target = 0;
+            break;
+          case "End":
+            target = duration;
+            break;
+          default:
+            return;
         }
+        event.preventDefault();
+        event.stopPropagation();
+        onSeek(Math.min(duration, Math.max(0, target)));
       }}
     >
       {row("text-on-surface/14")}

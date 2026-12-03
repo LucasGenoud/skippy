@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
@@ -83,6 +83,29 @@ describe("BoardView", () => {
     // Each carries its icon above the line.
     expect(unassigned.querySelector("[data-empty-column] svg")).not.toBeNull();
     expect(doing.querySelector("[data-empty-column] svg")).not.toBeNull();
+  });
+
+  it("moves focus to the next board tab with the right arrow", async () => {
+    seedStage("s1", "Doing", 1000);
+    await renderWith(<BoardView />);
+    const unassigned = screen.getByRole("tab", { name: /Unassigned/ });
+    const doing = screen.getByRole("tab", { name: /Doing/ });
+    const pager = screen.getByRole("region", { name: "Unassigned" }).parentElement!.parentElement!;
+    const scrollTo = vi.fn(({ left }: ScrollToOptions) => {
+      fireEvent.scroll(pager, { target: { scrollLeft: left } });
+    });
+    Object.defineProperty(pager, "clientWidth", { value: 400 });
+    Object.defineProperty(pager, "scrollTo", { value: scrollTo });
+    unassigned.focus();
+    fireEvent.keyDown(unassigned, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(doing);
+    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(doing.getAttribute("aria-selected")).toBe("true");
+    expect(unassigned.tabIndex).toBe(-1);
+    const panel = screen.getByRole("tabpanel", { name: /Doing/ });
+    expect(doing.getAttribute("aria-controls")).toBe(panel.id);
+    expect(panel.hasAttribute("inert")).toBe(false);
+    expect(screen.getByRole("tabpanel", { name: /Unassigned/ }).hasAttribute("inert")).toBe(true);
   });
 
   it("composes a note straight into a column", async () => {
