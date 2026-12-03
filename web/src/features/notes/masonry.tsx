@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   DndContext,
@@ -32,6 +32,7 @@ import {
   type MasonryLayout,
   type MasonrySlot,
 } from "./masonry-layout";
+import { CardHandoffContext } from "./masonry-handoff";
 
 // A masonry grid where every layout change animates (`widgets/masonry.dart`).
 // Positions are computed in JS (masonry-layout.ts) and applied as transforms,
@@ -66,6 +67,8 @@ const HIDDEN_SCALE = 0.95;
 /** How far an opening grid's cards rise as they fade in. */
 const ENTRANCE_RISE_PX = 8;
 const GHOST_OPACITY = 0.3;
+/** How long a card handed over from another grid paints above the rest. */
+const FLIGHT_MS = DURATION.slow * 2;
 /** Geometry changes and reduced motion place cards outright. */
 const SNAP: Transition = { duration: 0 };
 
@@ -741,8 +744,13 @@ const Tile = memo(function Tile({
   const placeRef = useRef<HTMLDivElement | null>(null);
   const x = useMotionValue(slot.x);
   const y = useMotionValue(slot.y);
+  // A card handed over from another grid flies from where it was; a snap
+  // meanwhile (its new grid measuring it) retargets the flight, not the card.
+  const handoff = useContext(CardHandoffContext);
+  const flyingRef = useRef(false);
+  const [flying, setFlying] = useState(false);
   useLayoutEffect(() => {
-    if (transition === SNAP) {
+    if (transition === SNAP && !flyingRef.current) {
       x.jump(slot.x);
       y.jump(slot.y);
       if (placeRef.current) {
@@ -754,9 +762,36 @@ const Tile = memo(function Tile({
     if (x.get() === slot.x && y.get() === slot.y && !x.isAnimating() && !y.isAnimating()) {
       return;
     }
-    animate(x, slot.x, transition);
-    animate(y, slot.y, transition);
+    const glide = flyingRef.current ? TRANSITION.spring : transition;
+    animate(x, slot.x, glide);
+    animate(y, slot.y, glide);
   }, [x, y, slot.x, slot.y, transition]);
+
+  useLayoutEffect(() => {
+    const from = handoff?.claim(id);
+    const place = placeRef.current;
+    const grid = place?.parentElement;
+    if (!from || !place || !grid || reduced) {
+      return;
+    }
+    const origin = grid.getBoundingClientRect();
+    const startX = from.left - origin.left;
+    const startY = from.top - origin.top;
+    x.jump(startX);
+    y.jump(startY);
+    place.style.transform = `translateX(${startX}px) translateY(${startY}px)`;
+    flyingRef.current = true;
+    setFlying(true);
+    animate(x, slot.x, TRANSITION.spring);
+    animate(y, slot.y, TRANSITION.spring);
+    const landed = setTimeout(() => {
+      flyingRef.current = false;
+      setFlying(false);
+    }, FLIGHT_MS);
+    return () => clearTimeout(landed);
+    // Claimed once, as the tile mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const entering = (arriving || staggerIndex !== null) && !reduced;
   const delay = staggerIndex !== null ? Math.min(staggerIndex * STAGGER_MS, STAGGER_CAP_MS) / 1000 : 0;
@@ -772,7 +807,7 @@ const Tile = memo(function Tile({
     // The outer layer only places the card, so a corrected height snaps or
     // glides with the grid; the inner one plays the entrance (fade, rise, pop)
     // and never drags the card's position along with it.
-    <motion.div ref={placeRef} className="absolute top-0 left-0" style={{ width: slot.width, zIndex: raised ? 2 : 1, x, y }}>
+    <motion.div ref={placeRef} className="absolute top-0 left-0" style={{ width: slot.width, zIndex: flying ? 3 : raised ? 2 : 1, x, y }}>
       <motion.div
         ref={measureRef}
         initial={entering ? { y: staggerIndex !== null ? ENTRANCE_RISE_PX : 0, opacity: 0, scale: arriving ? HIDDEN_SCALE : 1 } : false}
