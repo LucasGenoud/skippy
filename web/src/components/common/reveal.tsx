@@ -23,7 +23,8 @@ export function Reveal({ children }: { children: ReactNode }) {
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={transition}
-          style={{ overflow: "hidden" }}
+          // Clipping zeroes a flex child's minimum height; keep a column from squashing it.
+          style={{ overflow: "hidden", flexShrink: 0 }}
         >
           {children}
         </motion.div>
