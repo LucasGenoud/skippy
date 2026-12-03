@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { BoardView } from "@/features/board";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
@@ -41,12 +42,10 @@ afterEach(() => {
   session.dispose();
 });
 
-function renderShell() {
+function renderShell(view = <div data-testid="view" />) {
   return render(
     <SessionProvider session={session}>
-      <AppShell>
-        <div data-testid="view" />
-      </AppShell>
+      <AppShell>{view}</AppShell>
     </SessionProvider>,
   );
 }
@@ -208,6 +207,25 @@ it("leaves a calendar collection's empty days to its journal", async () => {
   act(() => session.notes.moveToTrash("a"));
   act(() => session.ui.showDestination("notes"));
   expect(screen.queryByText("Notes you add appear here")).toBeNull();
+});
+
+it.each([
+  ["Work", "No notes with this label yet"],
+  ["Reviews", "No notes match this smart view"],
+])("keeps the board in charge of the empty %s filter", async (filter, gridMessage) => {
+  const collection = session.notes.activeCollection!;
+  api.stages.set("doing", { id: "doing", workspaceId: api.defaultWorkspaceId, collectionId: collection.id, name: "Doing", color: null, position: 1000 });
+  await session.notes.load();
+  session.ui.setLayoutOverride(collection.id, "board");
+  session.notes.addSavedView({ name: "Reviews", query: "review" });
+  renderShell(<BoardView />);
+
+  expect(screen.getByText("Alpha")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: filter }));
+  await waitFor(() => expect(screen.queryByText("Alpha")).toBeNull());
+  expect(screen.getByRole("region", { name: "Doing" })).toBeTruthy();
+  expect(screen.queryByText(gridMessage)).toBeNull();
+  expect(screen.getByRole("main").classList.contains("overflow-y-hidden")).toBe(true);
 });
 
 it("opens the collection's settings with Cmd G", async () => {

@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useT } from "@/lib/i18n";
-import { useActiveCollection, useActiveLayout, useUi, useUiController, useViewSelection } from "@/lib/store";
+import { isWorkspaceWide, useActiveCollection, useActiveLayout, useUi, useUiController, useViewSelection } from "@/lib/store";
 import { FileDropOverlay, useFileIntake } from "./file-intake";
 import { HomeFabs } from "./home-fabs";
 import { useWide } from "./responsive";
@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 function useGridView(): boolean {
   const destination = useUi((s) => s.destination);
   const layout = useActiveLayout();
-  return destination !== "reminders" && !(destination === "notes" && layout === "board");
+  return destination !== "reminders" && !(layout === "board" && !isWorkspaceWide(destination));
 }
 
 /** A calendar collection's journal heads its own days, so the shell adds no header over it. */

@@ -21,7 +21,7 @@ export interface LinkPreviewCardProps {
   url: string;
   /**
    * "card": a full-bleed strip under a hairline, continuing the note surface.
-   * "editor": a bordered strip; stack several inside a rounded group.
+   * "editor": a square-cornered strip inside a rounded group.
    */
   variant: "card" | "editor";
   /** Editor only: offers "Summarize page" beside the link. */
@@ -101,7 +101,7 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onS
       }}
       className={cn(
         "flex cursor-pointer items-center bg-on-surface/[0.045] transition-colors duration-150 ease-standard outline-none hover:bg-on-surface/[0.07] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
-        variant === "card" ? "border-t border-on-surface/8" : "overflow-hidden rounded-md border border-outline-variant",
+        variant === "card" && "border-t border-on-surface/8",
       )}
       style={{ height: LINK_PREVIEW_HEIGHT }}
     >
