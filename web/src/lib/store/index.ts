@@ -26,6 +26,8 @@ export {
   formatDate,
   reminderLabel,
   editedLabel,
+  savedLocationById,
+  locationReminderForNote,
 } from "./settings-store";
 export type { UiState, SemanticState, Destination, UiController } from "./ui-store";
 export { selectionForDestination, isWorkspaceWide } from "./ui-store";

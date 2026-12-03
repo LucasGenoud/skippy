@@ -5,8 +5,17 @@ import {
   DEFAULT_REWRITE_TASKS,
   NOTIFY_CHANNELS,
   NOTIFY_FIELD_KEYS,
+  isValidLocation,
+  LOCATION_REMINDER_CAP,
+  locationReminderToJson,
+  parseLocationReminder,
   parseRewriteTask,
+  parseSavedLocation,
+  savedLocationToJson,
+  type LocationReminder,
+  type LocationTrigger,
   type ManagedSetting,
+  type SavedLocation,
   type NoteRewriteTask,
   type UrlSummaryLength,
 } from "@/lib/models";
@@ -253,9 +262,9 @@ export interface SettingsState {
   readonly reminderNotificationsEnabled: boolean;
   readonly deviceNotificationsEnabled: boolean;
 
-  /** Native-only personal places, carried through untouched on the web. */
-  readonly savedLocations: readonly JsonObject[];
-  readonly locationReminders: readonly JsonObject[];
+  /** Personal places; a phone watches them, every client edits them. */
+  readonly savedLocations: readonly SavedLocation[];
+  readonly locationReminders: readonly LocationReminder[];
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -315,6 +324,11 @@ export const boardExitsFor = (s: SettingsState, collectionId: string | null | un
 export const transcribesAudio = (s: SettingsState): boolean => s.audioTranscriptionCapable && s.transcribeAudio;
 /** Whether the new-note buttons and shortcuts offer [kind]. */
 export const offersKind = (s: SettingsState, kind: NoteKind): boolean => !s.hiddenNoteKinds.includes(kind);
+
+export const savedLocationById = (s: SettingsState, id: string | null | undefined): SavedLocation | null =>
+  s.savedLocations.find((l) => l.id === id) ?? null;
+export const locationReminderForNote = (s: SettingsState, noteId: string | null | undefined): LocationReminder | null =>
+  s.locationReminders.find((r) => r.noteId === noteId) ?? null;
 
 /** Sunday (0) where the month is written first, else Monday (1), as `Date.getDay()` counts. */
 export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 =>
@@ -523,6 +537,10 @@ export class SettingsStore {
     const wantedKind = NOTE_KINDS.find((k) => k === json.default_note_kind);
     const defaultNoteKind: NoteKind =
       wantedKind === undefined || wantedKind === "audio" || hiddenNoteKinds.includes(wantedKind) ? "text" : wantedKind;
+    const savedLocations = asArray(json.saved_locations)
+      .map(parseSavedLocation)
+      .filter((l): l is SavedLocation => l !== null);
+    const placeIds = new Set(savedLocations.map((l) => l.id));
     return {
       ...s,
       themeMode: theme,
@@ -555,8 +573,11 @@ export class SettingsStore {
       notifyValues,
       reminderNotificationsEnabled: json.reminder_notifications !== false,
       deviceNotificationsEnabled: json.device_notifications === true,
-      savedLocations: asArray(json.saved_locations).filter((e): e is JsonObject => asObject(e) !== null),
-      locationReminders: asArray(json.location_reminders).filter((e): e is JsonObject => asObject(e) !== null),
+      savedLocations,
+      // A reminder for a place that is gone cannot fire.
+      locationReminders: asArray(json.location_reminders)
+        .map(parseLocationReminder)
+        .filter((r): r is LocationReminder => r !== null && placeIds.has(r.locationId)),
       palette: parsedPalette.length > 0 ? parsedPalette : s.palette,
     };
   }
@@ -598,8 +619,8 @@ export class SettingsStore {
     Object.assign(doc, {
       reminder_notifications: s.reminderNotificationsEnabled,
       device_notifications: s.deviceNotificationsEnabled,
-      saved_locations: [...s.savedLocations],
-      location_reminders: [...s.locationReminders],
+      saved_locations: s.savedLocations.map(savedLocationToJson),
+      location_reminders: s.locationReminders.map(locationReminderToJson),
       palette: s.palette.map((e) => ({ key: e.key, name: e.name, light: e.light.toUpperCase(), dark: e.dark.toUpperCase() })),
     });
     // Managed keys belong to the server; persist what the user configured.
@@ -836,12 +857,61 @@ export class SettingsStore {
     this.mutate(() => ({ palette: DEFAULT_PALETTE }));
   }
 
-  /** Drop the location reminders of deleted notes, keeping the document tidy. */
-  removeLocationReminders(noteIds: ReadonlySet<string>): void {
-    if (!this.state.locationReminders.some((r) => noteIds.has(String(r.note_id)))) {
+  // -- saved places and personal place reminders -----------------------------
+
+  addSavedLocation(place: Omit<SavedLocation, "id">): SavedLocation {
+    const location: SavedLocation = { ...place, id: `location-${Date.now()}-${this.customCounter++}`, name: place.name.trim() };
+    if (!isValidLocation(location)) {
+      throw new RangeError("Invalid saved location");
+    }
+    this.mutate((s) => ({ savedLocations: [...s.savedLocations, location] }));
+    return location;
+  }
+
+  updateSavedLocation(id: string, place: Omit<SavedLocation, "id">): void {
+    if (!savedLocationById(this.state, id)) {
       return;
     }
-    this.mutate((s) => ({ locationReminders: s.locationReminders.filter((r) => !noteIds.has(String(r.note_id))) }));
+    const updated: SavedLocation = { ...place, id, name: place.name.trim() };
+    if (!isValidLocation(updated)) {
+      throw new RangeError("Invalid saved location");
+    }
+    this.mutate((s) => ({ savedLocations: s.savedLocations.map((l) => (l.id === id ? updated : l)) }));
+  }
+
+  /** Removes the place and every reminder that used it. */
+  removeSavedLocation(id: string): void {
+    this.mutate((s) => ({
+      savedLocations: s.savedLocations.filter((l) => l.id !== id),
+      locationReminders: s.locationReminders.filter((r) => r.locationId !== id),
+    }));
+  }
+
+  /** False when the place is unknown or the cap is reached, so the caller can explain. */
+  setLocationReminder(noteId: string, locationId: string, trigger: LocationTrigger, repeats = false): boolean {
+    if (!savedLocationById(this.state, locationId)) {
+      return false;
+    }
+    const replacing = locationReminderForNote(this.state, noteId) !== null;
+    if (!replacing && this.state.locationReminders.length >= LOCATION_REMINDER_CAP) {
+      return false;
+    }
+    this.mutate((s) => ({
+      locationReminders: [...s.locationReminders.filter((r) => r.noteId !== noteId), { noteId, locationId, trigger, repeats }],
+    }));
+    return true;
+  }
+
+  removeLocationReminder(noteId: string): void {
+    this.removeLocationReminders(new Set([noteId]));
+  }
+
+  /** Drop the location reminders of [noteIds], keeping the document tidy. */
+  removeLocationReminders(noteIds: ReadonlySet<string>): void {
+    if (!this.state.locationReminders.some((r) => noteIds.has(r.noteId))) {
+      return;
+    }
+    this.mutate((s) => ({ locationReminders: s.locationReminders.filter((r) => !noteIds.has(r.noteId)) }));
   }
 
   dispose(): void {

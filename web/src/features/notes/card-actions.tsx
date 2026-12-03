@@ -5,14 +5,15 @@ import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, ImagePlus, Pa
 
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
-import { ReminderPicker } from "@/components/common/reminder-picker";
+import { REMINDER_POPOVER_CLASS, ReminderPicker } from "@/components/common/reminder-picker";
 import { showAppSnack } from "@/components/common/snack";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
 import { useT } from "@/lib/i18n";
 import { hasReminder, type Note } from "@/lib/models/note";
-import { useNotesController, useSettings } from "@/lib/store";
+import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
+import { useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import type { NotePatternId } from "@/lib/theme/patterns";
 
 import { filesWithinLimit, toggleArchive, uploadFiles } from "./note-actions";
@@ -29,10 +30,13 @@ export const CardActions = memo(function CardActions({ note, onOverlayChange }: 
   const notes = useNotesController();
   const palette = useSettings((s) => s.palette);
   const use24h = useSettings((s) => s.use24hTime);
+  const settings = useSettingsController();
+  const places = useSettings((s) => s.savedLocations);
+  const { reminder: place } = usePlaceReminder(note.id);
   const brightness = useBrightness();
   const [colorOpen, setColorOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
-  const reminder = hasReminder(note);
+  const reminder = hasReminder(note) || place !== null;
 
   const overlay = (setter: (open: boolean) => void) => (open: boolean) => {
     setter(open);
@@ -68,6 +72,7 @@ export const CardActions = memo(function CardActions({ note, onOverlayChange }: 
               onPatternChange={(pattern) => notes.setPattern(note.id, pattern)}
               brightness={brightness}
               palette={palette}
+              title={t.noteBackground}
             />
           </PopoverContent>
         </Popover>
@@ -78,12 +83,19 @@ export const CardActions = memo(function CardActions({ note, onOverlayChange }: 
           <PopoverTrigger asChild>
             <IconButton label={reminder ? t.editReminder : t.addReminder} size="sm" icon={reminder ? <BellRing /> : <BellPlus />} />
           </PopoverTrigger>
-          <PopoverContent className="w-[360px]" onClick={stop}>
+          <PopoverContent className={REMINDER_POPOVER_CLASS} onClick={stop}>
             <ReminderPicker
+              title={t.setReminder}
               value={note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null}
               use24h={use24h}
+              places={places}
+              place={place}
               onChange={(value) => {
-                notes.setReminder(note.id, value?.at ?? null, value?.repeat ?? null);
+                setNoteTimeReminder(notes, settings, note.id, value);
+                overlay(setReminderOpen)(false);
+              }}
+              onPlace={(choice) => {
+                setNotePlaceReminder(notes, settings, note.id, choice);
                 overlay(setReminderOpen)(false);
               }}
             />

@@ -16,18 +16,19 @@ import { IconButton } from "@/components/common/icon-button";
 import { swallowNextClick } from "@/features/board/swallow-click";
 import { useElementWidth, useMediaQuery, useMinWidth } from "@/features/board/use-viewport";
 import { useT } from "@/lib/i18n";
-import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
-import { formatDate, useEffectiveQuery, useNotesController, useReminderOccurrences, useSettings } from "@/lib/store";
+import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import { formatDate, useEffectiveQuery, useNotesController, usePlaceReminders, useReminderOccurrences, useSettings } from "@/lib/store";
 import { TRANSITION, transitionFor, type RollDirection } from "@/lib/theme/motion";
 
 import { ReminderCalendar } from "./reminder-calendar";
 import { clearReminders, moveReminderToDay } from "./reminder-editing";
 import { dayHeading, emptyAgendaMessage, remindersSummary } from "./reminder-rules";
-import { REMINDER_DRAG_TYPE, ReminderDragPreview, ReminderGroup, ReminderGroupHeader, ReminderTile } from "./reminder-tiles";
+import { PlaceReminderTile, REMINDER_DRAG_TYPE, ReminderDragPreview, ReminderGroup, ReminderGroupHeader, ReminderTile } from "./reminder-tiles";
 
-// The Reminders destination: every timed reminder in the open workspace, as a
-// day-by-day agenda and a month calendar (`reminders_view.dart`). No place
-// reminders on the web.
+// The Reminders destination: every reminder in the open workspace, as a
+// day-by-day agenda and a month calendar, then those at a saved place
+// (`reminders_view.dart`). Places sit under the calendar on wide screens and
+// at the end of the agenda on narrow ones.
 //
 //   wide                               narrow
 //   +-----------+------------------+   +---------------------+
@@ -63,6 +64,7 @@ export function RemindersView() {
   const t = useT();
   const notes = useNotesController();
   const scheduled = useReminderOccurrences();
+  const places = usePlaceReminders();
   const now = useNow();
   const query = useEffectiveQuery();
   const dateFormat = useSettings((s) => s.dateFormat);
@@ -76,7 +78,7 @@ export function RemindersView() {
   const [roll, setRoll] = useState<RollDirection>("up");
   const [carried, setCarried] = useState<ReminderOccurrence | null>(null);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }));
-  const summary = remindersSummary(scheduled, now, t);
+  const summary = remindersSummary(scheduled, now, t, places.length);
   const searching = query.trim() !== "";
 
   const onDragStart = ({ active }: DragStartEvent): void => {
@@ -118,6 +120,7 @@ export function RemindersView() {
             <CalendarCard>
               <ReminderCalendar scheduled={scheduled} now={now} selectedDay={selectedDay} onDaySelected={toggleDay} />
             </CalendarCard>
+            <PlacesSection places={places} />
           </div>
           <RollSwitcher
             stateKey={selectedDay ? `day:${selectedDay.getTime()}` : "agenda"}
@@ -129,7 +132,7 @@ export function RemindersView() {
                 <DaySection day={selectedDay} now={now} scheduled={scheduled} draggable={pointer} onClose={() => pick(null)} />
               </ScrollingList>
             ) : (
-              <Agenda scheduled={scheduled} now={now} searching={searching} panes="two" draggable={pointer} />
+              <Agenda scheduled={scheduled} places={[]} placeCount={places.length} now={now} searching={searching} panes="two" draggable={pointer} />
             )}
           </RollSwitcher>
         </div>
@@ -150,7 +153,7 @@ export function RemindersView() {
         <div className="px-4">{header(tabs)}</div>
         <Fade stateKey={mode}>
           {mode === "agenda" ? (
-            <Agenda scheduled={scheduled} now={now} searching={searching} panes="one" draggable={pointer} />
+            <Agenda scheduled={scheduled} places={places} placeCount={places.length} now={now} searching={searching} panes="one" draggable={pointer} />
           ) : (
             <ScrollingList panes="one">
               <div className="pt-2">
@@ -243,16 +246,55 @@ function DayHeader({ day, now, count, trailing }: { day: Date; now: Date; count?
   return <ReminderGroupHeader title={heading.title} subtitle={heading.subtitle} count={count} highlighted={heading.isToday} trailing={trailing} />;
 }
 
-/** Every reminder from today on, one group per day, after a folded group of earlier ones. */
-function Agenda({ scheduled, now, searching, panes, draggable }: { scheduled: readonly ReminderOccurrence[]; now: Date; searching: boolean; panes: "one" | "two"; draggable: boolean }) {
+/** Notes reminded at a saved place. They have no day, so they get a section of their own. */
+function PlacesSection({ places }: { places: readonly PlaceReminder[] }) {
+  const t = useT();
+  return (
+    <Reveal>
+      {places.length > 0 ? (
+        <section>
+          {/* Only a phone watches a place; say so where they are shown but cannot fire. */}
+          <ReminderGroupHeader title={t.atAPlace} subtitle={t.arrivesOnPhone} count={places.length} />
+          <ReminderGroup>
+            {places.map((place) => (
+              <PlaceReminderTile key={place.note.id} reminder={place} />
+            ))}
+          </ReminderGroup>
+        </section>
+      ) : null}
+    </Reveal>
+  );
+}
+
+/**
+ * Every reminder from today on, one group per day, after a folded group of
+ * earlier ones, then [places] when the calendar is not showing them.
+ */
+function Agenda({
+  scheduled,
+  places,
+  placeCount,
+  now,
+  searching,
+  panes,
+  draggable,
+}: {
+  scheduled: readonly ReminderOccurrence[];
+  places: readonly PlaceReminder[];
+  placeCount: number;
+  now: Date;
+  searching: boolean;
+  panes: "one" | "two";
+  draggable: boolean;
+}) {
   const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
   const [showEarlier, setShowEarlier] = useState(false);
   const { earlier, days } = agendaFor(scheduled, now);
 
-  if (earlier.length === 0 && days.length === 0) {
-    return <EmptyState icon={searching ? SearchX : Bell} message={emptyAgendaMessage(searching, t)} />;
+  if (earlier.length === 0 && days.length === 0 && places.length === 0) {
+    return <EmptyState icon={searching ? SearchX : Bell} message={emptyAgendaMessage(searching, t, placeCount)} />;
   }
 
   return (
@@ -306,6 +348,7 @@ function Agenda({ scheduled, now, searching, panes, draggable }: { scheduled: re
           </Section>
         ))}
       </AnimatePresence>
+      <PlacesSection places={places} />
     </ScrollingList>
   );
 }

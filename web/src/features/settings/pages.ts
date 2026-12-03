@@ -30,9 +30,17 @@ export function settingsSummary(page: Exclude<SettingsPageId, "account">, s: Set
       const density = GRID_DENSITIES.find((d) => d.id === s.gridDensity)?.label ?? "";
       return t.settingsAppearanceSummary(theme, density);
     }
-    case "reminders":
-      // The web has no device notifications or places; push is all there is.
-      return notifyConfigured(s) && s.reminderNotificationsEnabled ? t.settingsPush : t.settingsRemindersNowhere;
+    case "reminders": {
+      // The web schedules nothing on the device.
+      const parts: string[] = [];
+      if (notifyConfigured(s) && s.reminderNotificationsEnabled) {
+        parts.push(t.settingsPush);
+      }
+      if (s.savedLocations.length > 0) {
+        parts.push(t.settingsPlacesCount(s.savedLocations.length));
+      }
+      return parts.length === 0 ? t.settingsRemindersNowhere : parts.join(" · ");
+    }
     case "ai":
       return llmConfigured(s) ? t.settingsAiProvider(s.llmModel) : t.settingsAiNoProvider;
     case "sharing":

@@ -110,8 +110,8 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
         </div>
       ) : null}
       <div className="-mx-modal min-h-0 overflow-y-auto px-3">
-        <CrossFade stateKey={reduced ? "static" : target}>
-          <div className="flex flex-col">{rows}</div>
+        <CrossFade stateKey={reduced ? "static" : target} className="w-full">
+          <div className="flex w-full flex-col">{rows}</div>
         </CrossFade>
       </div>
     </>

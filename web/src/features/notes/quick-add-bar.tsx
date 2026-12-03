@@ -11,6 +11,7 @@ import {
   EllipsisVertical,
   FileText,
   ImagePlus,
+  MapPin,
   Palette,
   Paperclip,
   Pencil,
@@ -29,7 +30,9 @@ import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { REPEAT_LABELS, formatWhen } from "@/components/common/reminder-format";
-import { ReminderPicker } from "@/components/common/reminder-picker";
+import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceChoice } from "@/components/common/reminder-picker";
+import { showLocationReminderCap } from "@/features/reminders/reminder-editing";
+import { locationReminderLabel } from "@/lib/models/saved-location";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -38,7 +41,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import { makeNote, type ChecklistItem, type NoteKind, type NotePattern as NotePatternId, type ReminderRepeat } from "@/lib/models/note";
 import { convertNoteKind } from "@/lib/state/note-conversion";
-import { useLabels, useNotesController, useSettings } from "@/lib/store";
+import { useLabels, useNotesController, useSettings, useSettingsController } from "@/lib/store";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION } from "@/lib/theme/motion";
 import { noteColor } from "@/lib/theme/palette";
@@ -77,6 +80,8 @@ interface Draft {
   pattern: NotePatternId;
   labelIds: readonly string[];
   reminder: { at: Date; repeat?: ReminderRepeat } | null;
+  /** A place reminder, exclusive with [reminder]; written to settings on create. */
+  place: PlaceChoice | null;
   pinned: boolean;
   files: readonly File[];
 }
@@ -90,13 +95,14 @@ const emptyDraft = (kind: NoteKind, labelIds: readonly string[]): Draft => ({
   pattern: "none",
   labelIds,
   reminder: null,
+  place: null,
   pinned: false,
   files: [],
 });
 
 /** Whether a draft is worth a note. A reminder counts: it is an alarm someone set. */
-export function draftHasContent(draft: Pick<Draft, "kind" | "title" | "content" | "items" | "files" | "reminder">): boolean {
-  if (draft.title.trim() !== "" || draft.files.length > 0 || draft.reminder !== null) {
+export function draftHasContent(draft: Pick<Draft, "kind" | "title" | "content" | "items" | "files" | "reminder"> & { place?: PlaceChoice | null }): boolean {
+  if (draft.title.trim() !== "" || draft.files.length > 0 || draft.reminder !== null || (draft.place ?? null) !== null) {
     return true;
   }
   if (draft.kind === "checklist") {
@@ -115,6 +121,7 @@ export function draftHasContent(draft: Pick<Draft, "kind" | "title" | "content" 
 export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
   const t = useT();
   const notes = useNotesController();
+  const settings = useSettingsController();
   const defaultKind = useSettings((s) => s.defaultNoteKind);
   const hiddenKinds = useSettings((s) => s.hiddenNoteKinds);
   // The bar starts as the default kind when that kind is written in place;
@@ -177,6 +184,16 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
       notes.updateNoteContent(note.id, { title: current.title, items: current.items.filter((i) => i.text.trim() !== "") });
     } else {
       notes.updateNoteContent(note.id, { title: current.title, content: current.content });
+    }
+    // Personal, so it goes to settings against the id the note was just given.
+    if (current.place) {
+      const { locationId, trigger, repeats } = current.place;
+      if (settings.setLocationReminder(note.id, locationId, trigger, repeats)) {
+        // A place reminder keeps even a wordless note.
+        notes.finalizeNote(note.id, "keepEmpty");
+      } else {
+        showLocationReminderCap();
+      }
     }
     if (current.files.length > 0) {
       void uploadFiles(notes, note.id, current.files);
@@ -354,12 +371,13 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                   </StateCrossFade>
                   <PendingFiles files={draft.files} onRemove={(file) => patch({ files: draft.files.filter((f) => f !== file) })} />
                   <AnimatePresence initial={false}>
-                    {draft.reminder || draft.labelIds.length > 0 ? (
+                    {draft.reminder || draft.place || draft.labelIds.length > 0 ? (
                       <motion.div key="meta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: TRANSITION.fast }} transition={TRANSITION.base}>
                         <MetaChips
                           draft={draft}
                           use24h={use24h}
                           onClearReminder={() => patch({ reminder: null })}
+                          onClearPlace={() => patch({ place: null })}
                           onRemoveLabel={(id) => patch({ labelIds: draft.labelIds.filter((l) => l !== id) })}
                         />
                       </motion.div>
@@ -379,13 +397,21 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                         onPatternChange={(pattern) => patch({ pattern })}
                         brightness={brightness}
                         palette={palette}
+                        title={t.noteBackground}
                       />
                     </PopoverContent>
                   </Popover>
                   <DraftLabelPicker selected={draft.labelIds} onChange={(ids) => patch({ labelIds: ids })} onOpenChange={tracked}>
                     <IconButton label={t.labels} size="sm" icon={<Tag />} />
                   </DraftLabelPicker>
-                  <ReminderButton value={draft.reminder} use24h={use24h} onChange={(reminder) => patch({ reminder })} onOpenChange={tracked} />
+                  <ReminderButton
+                    value={draft.reminder}
+                    place={draft.place}
+                    use24h={use24h}
+                    onChange={(reminder) => patch({ reminder, place: null })}
+                    onPlace={(place) => patch({ place, reminder: null })}
+                    onOpenChange={tracked}
+                  />
                   <IconButton label={t.addImage} size="sm" icon={<ImagePlus />} onClick={() => void pick("image/*")} />
                   <IconButton label={t.attachFile} size="sm" icon={<Paperclip />} onClick={() => void pick()} />
                   <IconButton label={t.collaborators} size="sm" icon={<UserPlus />} onClick={share} />
@@ -524,11 +550,25 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
 }
 
 /** The reminder and labels the note will be born with, each removable. */
-function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: Draft; use24h: boolean; onClearReminder: () => void; onRemoveLabel: (id: string) => void }) {
+function MetaChips({
+  draft,
+  use24h,
+  onClearReminder,
+  onClearPlace,
+  onRemoveLabel,
+}: {
+  draft: Draft;
+  use24h: boolean;
+  onClearReminder: () => void;
+  onClearPlace: () => void;
+  onRemoveLabel: (id: string) => void;
+}) {
   const t = useT();
   const labels = useLabels();
+  const places = useSettings((s) => s.savedLocations);
+  const location = places.find((l) => l.id === draft.place?.locationId) ?? null;
   const chosen = labels.filter((l) => draft.labelIds.includes(l.id)).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
-  if (!draft.reminder && chosen.length === 0) {
+  if (!draft.reminder && !(draft.place && location) && chosen.length === 0) {
     return null;
   }
   return (
@@ -539,6 +579,15 @@ function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: D
           {formatWhen(draft.reminder.at, { use24h })}
           {draft.reminder.repeat ? ` · ${REPEAT_LABELS[draft.reminder.repeat]}` : ""}
           <button type="button" aria-label={t.removeReminder} onClick={onClearReminder} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+            <X aria-hidden className="size-3.5" />
+          </button>
+        </span>
+      ) : null}
+      {draft.place && location ? (
+        <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-on-surface/8 pr-1 pl-2 text-xs">
+          <MapPin aria-hidden className="size-4 text-on-surface-variant" />
+          {`${locationReminderLabel(draft.place)} · ${location.name}`}
+          <button type="button" aria-label={t.removeReminder} onClick={onClearPlace} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
@@ -558,16 +607,21 @@ function MetaChips({ draft, use24h, onClearReminder, onRemoveLabel }: { draft: D
 
 function ReminderButton({
   value,
+  place,
   use24h,
   onChange,
+  onPlace,
   onOpenChange,
 }: {
   value: Draft["reminder"];
+  place: PlaceChoice | null;
   use24h: boolean;
   onChange: (value: Draft["reminder"]) => void;
+  onPlace: (place: PlaceChoice) => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const t = useT();
+  const places = useSettings((s) => s.savedLocations);
   const [open, setOpen] = useState(false);
   const set = (next: boolean): void => {
     setOpen(next);
@@ -578,12 +632,20 @@ function ReminderButton({
       <PopoverTrigger asChild>
         <IconButton label={t.remindMe} size="sm" icon={<BellPlus />} />
       </PopoverTrigger>
-      <PopoverContent className="w-[360px]">
+      <PopoverContent className={REMINDER_POPOVER_CLASS}>
         <ReminderPicker
+          title={t.setReminder}
           value={value}
           use24h={use24h}
+          places={places}
+          // Shaped like a saved one so the picker opens on it; nothing reads the note id.
+          place={place ? { noteId: "", ...place } : null}
           onChange={(next) => {
             onChange(next);
+            set(false);
+          }}
+          onPlace={(next) => {
+            onPlace(next);
             set(false);
           }}
         />

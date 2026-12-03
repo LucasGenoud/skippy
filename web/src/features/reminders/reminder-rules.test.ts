@@ -21,6 +21,7 @@ describe("remindersSummary", () => {
 
   it("says when nothing is coming", () => {
     expect(remindersSummary([], now)).toBe("Nothing coming up");
+    expect(remindersSummary([], now, undefined, 2)).toBe("2 at places");
   });
 });
 
@@ -51,5 +52,6 @@ describe("calendar arithmetic", () => {
   it("says why the agenda is empty", () => {
     expect(emptyAgendaMessage(true)).toBe("No matching reminders");
     expect(emptyAgendaMessage(false)).toBe("Notes with reminders appear here");
+    expect(emptyAgendaMessage(false, undefined, 1)).toBe("Nothing scheduled for a time");
   });
 });

@@ -7,7 +7,7 @@ import { cn } from "cn";
 
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
-import type { ReminderValue } from "@/components/common/reminder-picker";
+import type { PlaceOptions, ReminderValue } from "@/components/common/reminder-picker";
 import { REPEAT_LABELS } from "@/components/common/reminder-format";
 import { AbortedError } from "@/lib/api/errors";
 import { useT } from "@/lib/i18n";
@@ -45,9 +45,11 @@ import {
   useNoteAvailability,
   useNotesController,
   useNotesSelector,
+  usePlaceReminder,
   useSettings,
   useSettingsController,
 } from "@/lib/store";
+import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { newId } from "@/lib/util/id";
 import { mimeFromName, pastedFileName } from "@/lib/util/mime";
@@ -154,6 +156,8 @@ export function EditorBody({
   const isDraft = useIsDraft(noteId);
   const use24h = useSettings((s) => s.use24hTime);
   const palette = useSettings((s) => s.palette);
+  const places = useSettings((s) => s.savedLocations);
+  const { reminder: place, location: placeLocation } = usePlaceReminder(noteId);
   const brightness = useBrightness();
   const backlinkIds = useBacklinkIds(noteId);
   const reduced = useReducedMotion();
@@ -595,8 +599,11 @@ export function EditorBody({
     moveTargets.push("workspace");
   }
 
-  const setReminder = (value: ReminderValue | null): void => {
-    notes.setReminder(noteId, value?.at ?? null, value?.repeat ?? null);
+  const setReminder = (value: ReminderValue | null): void => setNoteTimeReminder(notes, settingsStore, noteId, value);
+  const placeOptions: PlaceOptions = {
+    places,
+    place,
+    onPlace: (choice) => void setNotePlaceReminder(notes, settingsStore, noteId, choice),
   };
 
   // -- files ------------------------------------------------------------------------
@@ -1047,7 +1054,7 @@ export function EditorBody({
             />
           </div>
           <Reveal>
-            {reminder || labels.length > 0 ? (
+            {reminder || (place && placeLocation) || labels.length > 0 ? (
               <MetaChips
                 noteId={noteId}
                 reminder={reminder}
@@ -1056,6 +1063,9 @@ export function EditorBody({
                 readOnly={trashed}
                 use24h={use24h}
                 onReminder={setReminder}
+                placeOptions={placeOptions}
+                placeLocation={placeLocation}
+                onRemovePlace={() => settingsStore.removeLocationReminder(noteId)}
                 onRemoveLabel={(labelId) => notes.toggleLabelOnNote(noteId, labelId)}
               />
             ) : null}
@@ -1126,6 +1136,7 @@ export function EditorBody({
           reminder={reminder}
           use24h={use24h}
           onReminder={setReminder}
+          placeOptions={placeOptions}
           onImage={trashed ? null : () => imageInput.current?.click()}
           onAttach={trashed ? null : () => fileInput.current?.click()}
           onUndo={!trashed && canUndo ? undo : null}

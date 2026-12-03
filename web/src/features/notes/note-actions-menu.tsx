@@ -14,6 +14,7 @@ import {
   History,
   Kanban,
   ListChecks,
+  NotebookPen,
   Repeat,
   RotateCcw,
   Search,
@@ -69,6 +70,7 @@ import { LabelIcon } from "@/lib/theme/label-style";
 
 import { copyNoteText, duplicateNote, rewriteWithAi, trashNote } from "./note-actions";
 import { ShareDialog } from "@/features/editor/share-dialog";
+import { RewriteInstructionDialog } from "@/features/editor/parts/rewrite-instruction-dialog";
 
 // Everything you do *to* a note, flat and split by intent (`note_card/actions.dart`
 // menu, `editor/note_actions_button.dart`, `note_actions.dart`, gated by
@@ -83,7 +85,7 @@ const KIND_TARGETS: readonly { kind: NoteKind; label: (t: Messages) => string; i
 
 const GRID_SPANS = [1, 2, 3] as const;
 
-type Dialog = "share" | "deleteForever" | null;
+type Dialog = "share" | "deleteForever" | "rewrite" | null;
 
 /**
  * The menu's rows are the same whether they drop down from the "more" button
@@ -331,6 +333,12 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
                             <span className="truncate">{task.name}</span>
                           </M.Item>
                         ))}
+                        {editor ? null : (
+                          <M.Item disabled={rewriting} onSelect={() => queue(() => setDialog("rewrite"))}>
+                            <NotebookPen />
+                            <span className="truncate">{t.rewriteCustom}</span>
+                          </M.Item>
+                        )}
                       </M.SubContent>
                     </M.Sub>
                   ) : null}
@@ -511,6 +519,8 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
           {rows}
         </ContextMenuContent>
       )}
+
+      <RewriteInstructionDialog open={dialog === "rewrite"} onOpenChange={(open) => !open && setDialog(null)} onRewrite={(task) => void rewriteWithAi(notes, note.id, task)} />
 
       {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
 

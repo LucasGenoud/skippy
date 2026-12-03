@@ -9,8 +9,8 @@ import { useOverlayPresence } from "@/components/common/overlay-presence";
 import { FadingPattern } from "@/features/notes/motion-kit";
 import { useT } from "@/lib/i18n";
 import { isChecklist } from "@/lib/models/note";
-import type { NotesStore } from "@/lib/store";
-import { useNote, useNotesController, useNotesLoading, useSettings } from "@/lib/store";
+import type { NotesStore, SettingsStore } from "@/lib/store";
+import { locationReminderForNote, useNote, useNotesController, useNotesLoading, useSettings, useSettingsController } from "@/lib/store";
 import { DURATION, EASE } from "@/lib/theme/motion";
 import { noteBackground } from "@/lib/theme/palette";
 import { prunedRows } from "./checklist/checklist-view";
@@ -62,7 +62,7 @@ function pendingFor(notes: NotesStore): Map<string, ReturnType<typeof setTimeout
 }
 
 /** What closing the editor does to its note (`_finalize`). */
-export function finalizeEditing(notes: NotesStore, noteId: string): void {
+export function finalizeEditing(notes: NotesStore, settings: SettingsStore, noteId: string): void {
   const note = notes.noteById(noteId);
   if (note && isChecklist(note)) {
     // Rows that are only whitespace go before the final save.
@@ -71,11 +71,12 @@ export function finalizeEditing(notes: NotesStore, noteId: string): void {
       notes.updateNoteContent(noteId, { items: pruned });
     }
   }
-  notes.finalizeNote(noteId);
+  // A place reminder keeps even a wordless note.
+  notes.finalizeNote(noteId, locationReminderForNote(settings.state, noteId) ? "keepEmpty" : "discardIfEmpty");
   notes.endEditing(noteId);
 }
 
-function useEditingLifecycle(notes: NotesStore, noteId: string, exists: boolean): void {
+function useEditingLifecycle(notes: NotesStore, settings: SettingsStore, noteId: string, exists: boolean): void {
   useEffect(() => {
     if (!exists) {
       return;
@@ -93,16 +94,17 @@ function useEditingLifecycle(notes: NotesStore, noteId: string, exists: boolean)
         noteId,
         setTimeout(() => {
           pendingFinalize.delete(noteId);
-          finalizeEditing(notes, noteId);
+          finalizeEditing(notes, settings, noteId);
         }, 0),
       );
     };
-  }, [notes, noteId, exists]);
+  }, [notes, settings, noteId, exists]);
 }
 
 export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): void }) {
   const t = useT();
   const notes = useNotesController();
+  const settingsStore = useSettingsController();
   const note = useNote(noteId);
   const palette = useSettings((s) => s.palette);
   const brightness = useBrightness();
@@ -143,7 +145,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
   const filling = wide && expanded;
   const radius = wide && !filling ? PANEL_RADIUS_PX : 0;
 
-  useEditingLifecycle(notes, noteId, exists);
+  useEditingLifecycle(notes, settingsStore, noteId, exists);
 
   // A note that is not here once the notes have loaded (a reload on an unsaved
   // draft), or that vanished underneath us (deleted elsewhere, or we left it),

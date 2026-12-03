@@ -2,13 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { AlarmClock, Archive, BellOff, CalendarClock, Clock, EllipsisVertical, ListTodo, Repeat } from "@/lib/theme/material-icons";
+import { AlarmClock, Archive, BellOff, CalendarClock, Clock, EllipsisVertical, ListTodo, MapPin, MapPinOff, Navigation, Repeat } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
-import { ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
+import { ReminderPicker, type PlaceOptions, type ReminderValue } from "@/components/common/reminder-picker";
 import { REPEAT_LABELS } from "@/components/common/reminder-format";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,12 +17,13 @@ import { useBrightness } from "@/features/board/use-viewport";
 import { useT } from "@/lib/i18n";
 import { openNote } from "@/features/editor/lib/morph";
 import { noteDisplayTitle } from "@/lib/state/display-title";
-import { REMINDER_SNOOZES, occurrenceKey, occurrenceTitle, snoozeAfter, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
-import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesController, useSettings } from "@/lib/store";
+import { locationReminderLabel } from "@/lib/models/saved-location";
+import { REMINDER_SNOOZES, occurrenceKey, occurrenceTitle, placeName, snoozeAfter, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { displayFill } from "@/lib/theme/palette";
 
-import { completeReminderItem, removeReminder, rescheduleReminder } from "./reminder-editing";
+import { completeReminderItem, removePlaceReminder, removeReminder, rescheduleReminder, setNotePlaceReminder, setNoteTimeReminder } from "./reminder-editing";
 
 // The rows of the Reminders view (`reminder_tiles.dart`):
 //
@@ -80,14 +81,14 @@ function Meta({ icon: Icon, children }: { icon: typeof Clock; children: ReactNod
 }
 
 /** A square in the note's own colour, so a row is recognisable as the card it came from. */
-function NoteBadge({ noteId }: { noteId: string }) {
+function NoteBadge({ noteId, icon: Icon = AlarmClock }: { noteId: string; icon?: typeof Clock }) {
   const note = useNote(noteId);
   const brightness = useBrightness();
   const stored = useSettings((s) => (note ? resolveNoteColor(s, note.color, brightness) : null));
   const fill = note && stored ? displayFill(note.color, stored, brightness) : stored;
   return (
     <span className="grid size-8 place-items-center rounded-md border border-hairline bg-surface-container-highest text-on-surface-variant" style={fill ? { background: fill } : undefined}>
-      <AlarmClock className="size-4" />
+      <Icon className="size-4" />
     </span>
   );
 }
@@ -248,32 +249,143 @@ function useStoredValue(reminder: ReminderOccurrence): ReminderValue | null {
 }
 
 export function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
-  const t = useT();
   const notes = useNotesController();
-  const use24h = useSettings((s) => s.use24hTime);
   const value = useStoredValue(reminder);
-
+  const item = reminder.item;
+  if (!item) {
+    return <NoteReminderDialog noteId={reminder.note.id} title={occurrenceTitle(reminder)} open={open} onOpenChange={onOpenChange} />;
+  }
   const apply = (next: ReminderValue | null): void => {
     onOpenChange(false);
-    const at = next?.at ?? null;
-    const repeat = next?.repeat ?? null;
-    if (reminder.item) {
-      notes.setItemReminder(reminder.note.id, reminder.item.id, at, repeat);
-    } else {
-      notes.setReminder(reminder.note.id, at, repeat);
-    }
+    notes.setItemReminder(reminder.note.id, item.id, next?.at ?? null, next?.repeat ?? null);
   };
+  return <ReminderDialog title={occurrenceTitle(reminder)} open={open} onOpenChange={onOpenChange} value={value} onChange={apply} />;
+}
 
+/** A note's own reminder, at a time or at a place (`editNoteReminder`). */
+function NoteReminderDialog({ noteId, title, open, onOpenChange }: { noteId: string; title: string; open: boolean; onOpenChange(open: boolean): void }) {
+  const notes = useNotesController();
+  const settings = useSettingsController();
+  const note = useNote(noteId);
+  const places = useSettings((s) => s.savedLocations);
+  const { reminder: place } = usePlaceReminder(noteId);
+  const value: ReminderValue | null = note?.reminderAt ? (note.reminderRepeat ? { at: note.reminderAt, repeat: note.reminderRepeat } : { at: note.reminderAt }) : null;
+  const placeOptions: PlaceOptions = {
+    places,
+    place,
+    onPlace: (choice) => {
+      onOpenChange(false);
+      setNotePlaceReminder(notes, settings, noteId, choice);
+    },
+  };
+  const apply = (next: ReminderValue | null): void => {
+    onOpenChange(false);
+    setNoteTimeReminder(notes, settings, noteId, next);
+  };
+  return <ReminderDialog title={title} open={open} onOpenChange={onOpenChange} value={value} onChange={apply} placeOptions={placeOptions} />;
+}
+
+function ReminderDialog({
+  title,
+  open,
+  onOpenChange,
+  value,
+  onChange,
+  placeOptions,
+}: {
+  title: string;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  value: ReminderValue | null;
+  onChange(value: ReminderValue | null): void;
+  placeOptions?: PlaceOptions;
+}) {
+  const t = useT();
+  const use24h = useSettings((s) => s.use24hTime);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="truncate">{occurrenceTitle(reminder)}</DialogTitle>
+          <DialogTitle className="truncate">{title}</DialogTitle>
           <DialogDescription>{t.editReminder}</DialogDescription>
         </DialogHeader>
-        {open ? <ReminderPicker value={value} onChange={apply} use24h={use24h} /> : null}
+        {open ? <ReminderPicker value={value} onChange={onChange} use24h={use24h} {...placeOptions} /> : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A note reminded at a saved place (`PlaceReminderTile`). */
+export function PlaceReminderTile({ reminder }: { reminder: PlaceReminder }) {
+  const t = useT();
+  const settings = useSettingsController();
+  const reduced = useReducedMotion();
+  const [editing, setEditing] = useState(false);
+  const title = noteDisplayTitle(reminder.note);
+  const open = (element: HTMLElement): void => openNote(reminder.note.id, element);
+
+  return (
+    <motion.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={transitionFor(TRANSITION.base, reduced)}
+      className="overflow-hidden"
+    >
+      <div
+        data-note-card={reminder.note.id}
+        onClick={(event) => open(event.currentTarget)}
+        className="group/tile relative flex min-h-14 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed"
+      >
+        <span className="grid size-10 shrink-0 place-items-center">
+          <NoteBadge noteId={reminder.note.id} icon={MapPin} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              const row = event.currentTarget.closest<HTMLElement>("[data-note-card]");
+              if (row) {
+                open(row);
+              }
+            }}
+            className="line-clamp-2 rounded-xs text-left text-sm text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            {title}
+          </button>
+          <span className="flex flex-wrap gap-x-3 gap-y-0.5">
+            <Meta icon={MapPin}>{placeName(reminder)}</Meta>
+            <Meta icon={reminder.reminder.repeats ? Repeat : Navigation}>{locationReminderLabel(reminder.reminder)}</Meta>
+            {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
+          </span>
+        </span>
+        <span className="relative z-[1]" onClick={(event) => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label={t.reminderOptions}
+                size="sm"
+                icon={<EllipsisVertical />}
+                className="text-on-surface-variant opacity-0 transition-opacity duration-150 ease-standard group-hover/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem onSelect={() => setEditing(true)}>
+                <CalendarClock />
+                <MenuLabel label={t.editReminder} />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onSelect={() => removePlaceReminder(settings, reminder.reminder)}>
+                <MapPinOff />
+                <MenuLabel label={t.removeReminder} tone="destructive" />
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      </div>
+      <NoteReminderDialog noteId={reminder.note.id} title={title} open={editing} onOpenChange={setEditing} />
+    </motion.div>
   );
 }
 

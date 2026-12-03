@@ -191,11 +191,15 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
 
 /** Stored reminders of the open workspace matching the search, soonest first. */
 export function remindersOf(notes: NotesState, ui: UiState): ReminderOccurrence[] {
+  return scheduledReminders(reminderNotesOf(notes, ui));
+}
+
+/** The notes the Reminders view draws from: the open workspace's, live, matching the search. */
+export function reminderNotesOf(notes: NotesState, ui: UiState): Note[] {
   const scope = scopeOf(notes, ui.activeWorkspaceId);
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
   const context = searchContext(collectionLabelsOf(notes, ui));
-  const visible = displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
-  return scheduledReminders(visible);
+  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
 }
 
 /** Notes with any reminder in the open workspace (for counts and badges). */

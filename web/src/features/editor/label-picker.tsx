@@ -56,13 +56,16 @@ function LabelList({ noteIds }: { noteIds: string[] }) {
     notesEqual,
     [noteIds.join("|")],
   );
+  // Names are unique across the workspace, so a label limited to another
+  // collection still blocks creating its namesake here.
+  const workspaceLabels = useLabels(notes[0]?.workspaceId ?? null);
   if (notes.length === 0) {
     return null;
   }
   const multiple = notes.length > 1;
   const q = query.trim().toLowerCase();
   const visible = labels.filter((l) => q === "" || l.name.toLowerCase().includes(q));
-  const exactExists = labels.some((l) => l.name.toLowerCase() === q);
+  const exactExists = workspaceLabels.some((l) => l.name.toLowerCase() === q);
   const assigned = (label: Label): boolean => notes.every((n) => n.labelIds.includes(label.id));
 
   const toggle = (label: Label): void => {
@@ -94,10 +97,11 @@ function LabelList({ noteIds }: { noteIds: string[] }) {
 
   return (
     <Command shouldFilter={false} label={multiple ? t.labelNotesCount(notes.length) : t.labelNote}>
+      <p className="truncate px-3 pt-3 pb-1 text-base font-semibold text-on-surface">{multiple ? t.labelNotesCount(notes.length) : t.labelNote}</p>
       <CommandInput autoFocus value={query} onValueChange={setQuery} placeholder={t.enterLabelName} />
       <CommandList>
         {labels.length === 0 && q === "" ? <CommandEmpty>{t.noLabelsYet}</CommandEmpty> : null}
-        <CommandGroup heading={multiple ? t.labelNotesCount(notes.length) : undefined}>
+        <CommandGroup>
           {q !== "" && !exactExists ? (
             <CommandItem value="__create__" onSelect={create}>
               <Plus />

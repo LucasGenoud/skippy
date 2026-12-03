@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { Api } from "@/lib/api/client";
 import { hasReminder, type Label, type Note, type Stage } from "@/lib/models/note";
 import type { NoteCollection, SavedView, Workspace, WorkspaceAi } from "@/lib/models/workspace";
@@ -8,7 +8,7 @@ import { NO_WORKSPACE_AI } from "@/lib/models/workspace";
 import type { Board } from "@/lib/state/board-layout";
 import { availabilityEqual, noteAvailability, type NoteAvailability } from "@/lib/state/note-availability";
 import type { SortMode, ViewSelection } from "@/lib/state/note-collection";
-import type { ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import { placeReminders, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import type { SyncIssue } from "@/lib/state/sync-issue";
 import { computeWorkspaceStats, type WorkspaceStats } from "@/lib/util/workspace-stats";
 import type { AuthState, AuthStore } from "./auth-store";
@@ -29,6 +29,7 @@ import {
   labelsOf,
   listIdentityEqual,
   occurrencesEqual,
+  reminderNotesOf,
   remindersOf,
   sectionIds,
   sectionIdsEqual,
@@ -40,7 +41,8 @@ import {
   type SectionIds,
 } from "./selectors";
 import type { Session } from "./session";
-import { semanticSearchAvailable, type SettingsState, type SettingsStore } from "./settings-store";
+import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
+import { locationReminderForNote, savedLocationById, semanticSearchAvailable, type SettingsState, type SettingsStore } from "./settings-store";
 import type { UiController, UiState } from "./ui-store";
 import { useStorePairSelector, useStoreSelector } from "./use-store";
 
@@ -159,6 +161,14 @@ export function useReminderOccurrences(): ReminderOccurrence[] {
   return useNav(remindersOf, occurrencesEqual);
 }
 
+/** Notes reminded at a saved place, among those the Reminders view draws from. */
+export function usePlaceReminders(): PlaceReminder[] {
+  const visible = useNav(reminderNotesOf, listIdentityEqual);
+  const reminders = useSettings((s) => s.locationReminders);
+  const places = useSettings((s) => s.savedLocations);
+  return useMemo(() => placeReminders(visible, reminders, places), [visible, reminders, places]);
+}
+
 /** Ids of every note in the open workspace that carries a reminder. */
 export function useReminderNoteIds(): readonly string[] {
   return useNav((notes, ui) => remindersOf(notes, ui).map((o) => o.note.id).filter((id, i, all) => all.indexOf(id) === i), idsEqual);
@@ -170,6 +180,14 @@ export function useHasReminder(id: string): boolean {
     const note = s.notes[id];
     return note ? hasReminder(note) : false;
   }, Object.is, [id]);
+}
+
+/** The note's personal place reminder, and the place it watches. */
+export function usePlaceReminder(id: string | null | undefined): { reminder: LocationReminder | null; location: SavedLocation | null } {
+  const store = useSettingsController().store;
+  const reminder = useStoreSelector(store, (s) => locationReminderForNote(s, id), Object.is, [id]);
+  const location = useStoreSelector(store, (s) => savedLocationById(s, reminder?.locationId), Object.is, [reminder]);
+  return { reminder, location };
 }
 
 export function useIsDraft(id: string): boolean {

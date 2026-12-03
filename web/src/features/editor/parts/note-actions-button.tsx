@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
   AudioLines,
   Braces,
+  Check,
   Copy,
   CopyPlus,
   EllipsisVertical,
@@ -96,6 +97,7 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
   const t = useT();
   const wide = useMediaQuery(WIDE_QUERY);
   const [open, setOpen] = useState(false);
+  const surface = useRef<HTMLDivElement>(null);
 
   const quick: Action[] = [];
   if (props.onCopy) {
@@ -223,6 +225,7 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
               aria-pressed={props.gridSpan === span}
               onClick={pick(() => props.onGridSpan?.(span))}
             >
+              {props.gridSpan === span ? <Check /> : null}
               {span === 1 ? t.llmSummaryStandard : t.columnsCount(span)}
             </Button>
           ))}
@@ -251,7 +254,18 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="end" className="max-h-[70dvh] w-[min(440px,calc(100vw-2rem))] overflow-y-auto p-0 pt-3">
+      <PopoverContent
+        ref={surface}
+        tabIndex={-1}
+        align="end"
+        className="max-h-[70dvh] w-[min(440px,calc(100vw-2rem))] overflow-y-auto p-0 pt-3 outline-none"
+        // Focus the surface, not its first tile: a focused tile shows its
+        // tooltip, which would sit over the note's title.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          surface.current?.focus();
+        }}
+      >
         {body}
       </PopoverContent>
     </Popover>

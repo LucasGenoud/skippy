@@ -75,13 +75,59 @@ it("cycles the theme through the system default", () => {
 });
 
 it("falls back to defaults per malformed field and keeps unknown native data", async () => {
-  api.settings = { theme: 42, accent: "nope", grid_width: "huge", palette: [{ key: "x" }], saved_locations: [{ id: "home" }] };
+  api.settings = { theme: 42, accent: "nope", grid_width: "huge", palette: [{ key: "x" }], saved_locations: [HOME, { id: "bad" }] };
   await settings.load();
   expect(settings.state).toMatchObject({ themeMode: "system", accentColor: DEFAULT_ACCENT, gridWidth: "medium" });
   expect(settings.state.palette).toEqual(DEFAULT_PALETTE);
   settings.setThemeMode("dark");
   await settleSave();
-  expect(api.settings.saved_locations).toEqual([{ id: "home" }]);
+  expect(api.settings.saved_locations).toEqual([HOME]);
+});
+
+const HOME = { id: "home", name: "Home", latitude: 46.9, longitude: 7.4, radius_meters: 150 };
+
+describe("place reminders", () => {
+  it("drops reminders whose place is gone and keeps one per note", async () => {
+    api.settings = {
+      saved_locations: [HOME],
+      location_reminders: [
+        { note_id: "a", location_id: "home", trigger: "arrive" },
+        { note_id: "b", location_id: "gone", trigger: "leave" },
+      ],
+    };
+    await settings.load();
+    expect(settings.state.locationReminders).toEqual([{ noteId: "a", locationId: "home", trigger: "arrive", repeats: false }]);
+    expect(settings.setLocationReminder("a", "home", "leave", true)).toBe(true);
+    expect(settings.state.locationReminders).toEqual([{ noteId: "a", locationId: "home", trigger: "leave", repeats: true }]);
+    expect(settings.setLocationReminder("c", "gone", "arrive")).toBe(false);
+  });
+
+  it("refuses a 21st reminder but still replaces an existing one", async () => {
+    api.settings = { saved_locations: [HOME] };
+    await settings.load();
+    for (let i = 0; i < 20; i++) {
+      expect(settings.setLocationReminder(`n${i}`, "home", "arrive")).toBe(true);
+    }
+    expect(settings.setLocationReminder("n20", "home", "arrive")).toBe(false);
+    expect(settings.setLocationReminder("n0", "home", "leave")).toBe(true);
+  });
+
+  it("removing a place removes its reminders", async () => {
+    api.settings = { saved_locations: [HOME], location_reminders: [{ note_id: "a", location_id: "home", trigger: "arrive" }] };
+    await settings.load();
+    settings.removeSavedLocation("home");
+    await settleSave();
+    expect(api.settings.saved_locations).toEqual([]);
+    expect(api.settings.location_reminders).toEqual([]);
+  });
+
+  it("refuses an invalid place", async () => {
+    await settings.load();
+    expect(() => settings.addSavedLocation({ name: " ", latitude: 0, longitude: 0, radiusMeters: 150 })).toThrow();
+    const office = settings.addSavedLocation({ name: " Office ", latitude: 1, longitude: 2, radiusMeters: 300 });
+    expect(office.name).toBe("Office");
+    expect(settings.state.savedLocations).toEqual([office]);
+  });
 });
 
 it("overrides, locks and hides managed keys", async () => {

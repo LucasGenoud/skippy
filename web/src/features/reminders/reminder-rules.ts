@@ -8,8 +8,8 @@ import { dayOf, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 const DAYS_PER_WEEK = 7;
 const MS_PER_DAY = 86_400_000;
 
-/** "2 later today · 5 upcoming", or "Nothing coming up". */
-export function remindersSummary(scheduled: readonly ReminderOccurrence[], now: Date, t: Messages = L10n.current): string {
+/** "2 later today · 5 upcoming · 1 at a place", or "Nothing coming up". */
+export function remindersSummary(scheduled: readonly ReminderOccurrence[], now: Date, t: Messages = L10n.current, placeCount = 0): string {
   const today = dayOf(now).getTime();
   const upcoming = scheduled.filter((r) => r.at.getTime() > now.getTime());
   const laterToday = upcoming.filter((r) => dayOf(r.at).getTime() === today).length;
@@ -19,6 +19,9 @@ export function remindersSummary(scheduled: readonly ReminderOccurrence[], now: 
   }
   if (upcoming.length > 0) {
     parts.push(t.upcomingCount(upcoming.length));
+  }
+  if (placeCount > 0) {
+    parts.push(t.atPlacesCount(placeCount));
   }
   return parts.length === 0 ? t.nothingComingUp : parts.join(" · ");
 }
@@ -66,7 +69,10 @@ export function dayHeading(day: Date, now: Date, formatDate: (day: Date, withYea
   return { title: relative, subtitle: relative === weekday ? date : `${weekday}, ${date}`, isToday: offset === 0 };
 }
 
-/** Which of the agenda's empty states applies (`_agenda`): no places on the web. */
-export function emptyAgendaMessage(searching: boolean, t: Messages = L10n.current): string {
-  return searching ? t.noMatchingReminders : t.emptyReminders;
+/** Which of the agenda's empty states applies (`_agenda`). */
+export function emptyAgendaMessage(searching: boolean, t: Messages = L10n.current, placeCount = 0): string {
+  if (searching) {
+    return t.noMatchingReminders;
+  }
+  return placeCount === 0 ? t.emptyReminders : t.nothingScheduled;
 }

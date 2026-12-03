@@ -86,6 +86,22 @@ describe("RemindersView", () => {
     expect(screen.getByText("Dentist")).toBeTruthy();
   });
 
+  it("lists place reminders in a section of their own and counts them", async () => {
+    api.settings = {
+      saved_locations: [{ id: "home", name: "Home", latitude: 46.9, longitude: 7.4, radius_meters: 150 }],
+      location_reminders: [{ note_id: "plants", location_id: "home", trigger: "arrive", repeats: true }],
+    };
+    api.seedNote({ id: "plants", title: "Water the plants" });
+    await act(async () => {
+      await session.settings.load();
+    });
+    await renderView();
+    expect(screen.getByText("1 at a place")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "At a place" })).toBeTruthy();
+    expect(screen.getByText("Water the plants")).toBeTruthy();
+    expect(screen.getByText("Every time I arrive")).toBeTruthy();
+  });
+
   it("ticks off a checklist row's reminder from its row", async () => {
     api.seedNote({
       id: "list",

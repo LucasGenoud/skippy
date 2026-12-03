@@ -1,10 +1,10 @@
 import { L10n } from "@/lib/i18n";
 import type { ChecklistItem, Note, ReminderRepeat } from "@/lib/models/note";
+import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
 import { noteDisplayTitle } from "./display-title";
 
 // Pure rules behind the Reminders view: which reminders exist, when they fall,
 // and how they group into days. Ported from `state/reminder_agenda.dart`.
-// Place reminders are out of scope on the web, as in the Flutter web build.
 
 const DAYS_PER_WEEK = 7;
 const MONTHS_PER_YEAR = 12;
@@ -226,4 +226,43 @@ export function snoozeAfter(snooze: ReminderSnooze, now: Date): Date {
 /** [at] moved onto [day], keeping its time of day. */
 export function movedToDay(at: Date, day: Date): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), at.getHours(), at.getMinutes());
+}
+
+/** A note reminded at a saved place. */
+export interface PlaceReminder {
+  readonly note: Note;
+  readonly reminder: LocationReminder;
+  /** Null only if the place went away under its reminder, which settings prevent. */
+  readonly place: SavedLocation | null;
+}
+
+export function placeName(r: PlaceReminder): string {
+  return r.place?.name ?? L10n.current.unknownPlace;
+}
+
+/**
+ * [reminders] joined with their notes and places, by place name and then
+ * title. A reminder whose note is not in [notes] (another workspace, trashed,
+ * filtered out by a search) is left out.
+ */
+export function placeReminders(notes: Iterable<Note>, reminders: Iterable<LocationReminder>, places: Iterable<SavedLocation>): PlaceReminder[] {
+  const notesById = new Map<string, Note>();
+  for (const note of notes) {
+    if (!note.trashed) {
+      notesById.set(note.id, note);
+    }
+  }
+  const placesById = new Map<string, SavedLocation>();
+  for (const place of places) {
+    placesById.set(place.id, place);
+  }
+  const found: PlaceReminder[] = [];
+  for (const reminder of reminders) {
+    const note = notesById.get(reminder.noteId);
+    if (note) {
+      found.push({ note, reminder, place: placesById.get(reminder.locationId) ?? null });
+    }
+  }
+  const byText = (a: string, b: string): number => a.toLowerCase().localeCompare(b.toLowerCase());
+  return found.sort((a, b) => byText(placeName(a), placeName(b)) || byText(noteDisplayTitle(a.note), noteDisplayTitle(b.note)));
 }

@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "@/components/common/icon-button";
 import { ReminderChip } from "@/components/common/reminder-chip";
-import { ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
+import { REMINDER_POPOVER_CLASS, ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
 import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { DURATION, EASE, flourish } from "@/lib/theme/motion";
 import { useT } from "@/lib/i18n";
@@ -187,12 +187,14 @@ function ReminderButton({
   onChange(value: ReminderValue | null): void;
   children: ReactNode;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent className="w-[360px]" align="end">
+      <PopoverContent className={REMINDER_POPOVER_CLASS} align="end">
         <ReminderPicker
+          title={t.setReminder}
           value={reminder ? { at: reminder.at, repeat: reminder.repeat ?? undefined } : null}
           use24h={use24h}
           onChange={(value) => {

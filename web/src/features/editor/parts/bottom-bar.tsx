@@ -10,7 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
-import { ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
+import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceOptions, type ReminderValue } from "@/components/common/reminder-picker";
 import { useT } from "@/lib/i18n";
 import type { NotePattern } from "@/lib/models/note";
 import type { Brightness } from "@/lib/theme/accent";
@@ -39,6 +39,7 @@ export interface BottomBarProps {
   reminder: ReminderValue | null;
   use24h: boolean;
   onReminder(value: ReminderValue | null): void;
+  placeOptions: PlaceOptions;
   onImage: (() => void) | null;
   onAttach: (() => void) | null;
   onUndo: (() => void) | null;
@@ -76,6 +77,7 @@ function Bar(props: BottomBarProps) {
               onPatternChange={(p) => props.onPattern(p as NotePattern)}
               brightness={props.brightness}
               palette={props.palette}
+              title={t.noteBackground}
             />
           </PopoverContent>
         </Popover>
@@ -90,12 +92,18 @@ function Bar(props: BottomBarProps) {
           <PopoverTrigger asChild>
             <IconButton label={t.remindMe} icon={<BellPlus />} side="top" disabled={!live} />
           </PopoverTrigger>
-          <PopoverContent side="top" align="start" className="w-[360px]">
+          <PopoverContent side="top" align="start" className={REMINDER_POPOVER_CLASS}>
             <ReminderPicker
+              title={t.setReminder}
               value={props.reminder}
               use24h={props.use24h}
+              {...props.placeOptions}
               onChange={(value) => {
                 props.onReminder(value);
+                setReminderOpen(false);
+              }}
+              onPlace={(choice) => {
+                props.placeOptions.onPlace(choice);
                 setReminderOpen(false);
               }}
             />

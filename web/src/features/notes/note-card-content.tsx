@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef, useState } from "react";
-import { AudioLines, Paperclip, Users } from "@/lib/theme/material-icons";
+import { AudioLines, MapPin, Paperclip, Users } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
@@ -12,12 +12,13 @@ import { ReminderChip } from "@/components/common/reminder-chip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMinWidth } from "@/features/shell/responsive";
 import { useT } from "@/lib/i18n";
+import { locationReminderLabel } from "@/lib/models/saved-location";
 import { isAudioAttachment, isImageAttachment, isNoteEmpty, isNoteShared, type ChecklistItem, type Note } from "@/lib/models/note";
 import { bookmarkOf } from "@/lib/state/bookmark";
 import { Drawing } from "@/lib/state/drawing";
 import { mosaicImages } from "@/lib/state/inline-images";
 import { Tracker } from "@/lib/state/tracker";
-import { useNotesController } from "@/lib/store";
+import { useNotesController, usePlaceReminder } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
 import { highlightSegments } from "@/lib/util/highlight";
 
@@ -88,7 +89,9 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
     (checklist !== null && checklist.visible.length > 0) ||
     empty;
   const hasProgress = checklist !== null && checklist.visible.length > 0;
-  const hasFooter = hasProgress || note.reminderAt !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
+  const placeReminder = usePlaceReminder(note.id);
+  const placeLabel = placeReminder.reminder && placeReminder.location ? `${locationReminderLabel(placeReminder.reminder)} · ${placeReminder.location.name}` : null;
+  const hasFooter = hasProgress || note.reminderAt !== null || placeLabel !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
   const tailPad = hasPreviews ? "pb-3" : reserveActions ? "pb-1" : "pb-4";
   const hasBody = note.content !== "" || (checklist?.rows.length ?? 0) > 0;
   // The face the card was built with shows at once; only a change fades in.
@@ -162,6 +165,12 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
         <div className={cn("flex flex-wrap items-center gap-1.5 px-4", hasTextBlock || images.length > 0 ? "pt-3" : "pt-4", tailPad)}>
           {hasProgress && checklist ? <ProgressRing done={checklist.checkedCount} total={checklist.visible.length} /> : null}
           {note.reminderAt ? <ReminderChip at={note.reminderAt} repeat={note.reminderRepeat} /> : null}
+          {placeLabel ? (
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-on-surface/8 px-2 py-chip text-2xs font-medium text-on-surface-variant">
+              <MapPin aria-hidden className="size-[13px] shrink-0" />
+              <span className="truncate">{placeLabel}</span>
+            </span>
+          ) : null}
           {files.slice(0, filesShown).map((file) => (
             <span key={file.id} className="inline-flex h-6 max-w-[140px] items-center gap-1 rounded-md bg-on-surface/8 px-2 text-2xs font-medium text-on-surface-variant">
               <Paperclip aria-hidden className="size-[13px] shrink-0" />
