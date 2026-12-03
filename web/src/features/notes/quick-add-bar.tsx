@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   BellPlus,
@@ -50,8 +50,7 @@ import { PinIcon } from "./pin-icon";
 import { pickFiles, useBrightness } from "./platform";
 import { QuickAddChecklist } from "./quick-add-checklist";
 import { Spinner } from "./link-summary-indicator";
-
-const ShareDialog = lazy(() => import("@/features/editor/share-dialog").then((m) => ({ default: m.ShareDialog })));
+import { ShareDialog } from "@/features/editor/share-dialog";
 
 /**
  * The kinds the bar writes in place (`_kBarKinds`). Audio, trackers and
@@ -441,7 +440,7 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
           </AnimatePresence>
         </div>
       </div>
-      <Suspense fallback={null}>{shareId ? <ShareDialog noteId={shareId} open onOpenChange={(open) => !open && setShareId(null)} /> : null}</Suspense>
+      {shareId ? <ShareDialog noteId={shareId} open onOpenChange={(open) => !open && setShareId(null)} /> : null}
     </TooltipProvider>
   );
 }

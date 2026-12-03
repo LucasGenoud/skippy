@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -43,10 +43,7 @@ import { MasonryHandoff } from "./masonry-handoff";
 import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./note-card";
 import { PresenceRow } from "./motion-kit";
 import { QuickAddBar } from "./quick-add-bar";
-
-const CollectionSettingsDialog = lazy(() =>
-  import("@/features/workspace/collection-settings-dialog").then((m) => ({ default: m.CollectionSettingsDialog })),
-);
+import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 
 const GRID_SPACING = 8;
 
@@ -275,9 +272,7 @@ export function NotesView() {
         </div>
       </div>
       {collectionDialog && workspaceId ? (
-        <Suspense fallback={null}>
-          <CollectionSettingsDialog workspaceId={workspaceId} open onOpenChange={(open) => !open && setCollectionDialog(false)} />
-        </Suspense>
+        <CollectionSettingsDialog workspaceId={workspaceId} open onOpenChange={(open) => !open && setCollectionDialog(false)} />
       ) : null}
     </CardEnvironmentContext.Provider>
   );

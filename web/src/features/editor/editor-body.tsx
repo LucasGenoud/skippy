@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
 import { CircleAlert, Copy, CopyPlus, Sparkles, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
@@ -76,9 +76,7 @@ import { LinkPreviews, MetaChips, linkPreviewUrls } from "./parts/note-extras";
 import { NoteLinkPicker, NoteLinksSection, type LinkedNoteRef } from "./parts/note-links";
 import { RewriteInstructionDialog } from "./parts/rewrite-instruction-dialog";
 import { TopBar } from "./parts/top-bar";
-
-// Opened rarely, so it is fetched when first asked for.
-const ShareDialog = lazy(() => import("./share-dialog").then((m) => ({ default: m.ShareDialog })));
+import { ShareDialog } from "./share-dialog";
 
 // Everything inside the editor's surface (`_EditorScreenState`): the fields,
 // the session's undo history, and every action on the note. Keystrokes stay
@@ -1171,9 +1169,7 @@ export function EditorBody({
       </AnimatePresence>
 
       {shareMounted ? (
-        <Suspense fallback={null}>
-          <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
-        </Suspense>
+        <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
       ) : null}
       <MoveNoteDialog noteId={noteId} targets={moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
       <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={(task) => void rewrite(task)} />

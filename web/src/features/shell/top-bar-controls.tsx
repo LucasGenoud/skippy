@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowUpDown, AutoBrightness, CircleAlert, CloudCheck, CloudOff, LogOut, Moon, RoundedCloudCheck, RoundedCloudOff, RoundedError, RoundedSync, Settings, Share, Sun, type LucideIcon } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
@@ -41,12 +41,10 @@ import {
 } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { isWorkspaceOwnedBy } from "@/lib/models/workspace";
-import type { PublicLinkTarget } from "@/features/editor/public-link-dialog";
 import { useShellDialogs } from "./shell-dialogs";
 import { accountLabel, syncMenuLabel } from "./sync-rules";
 import { viewLink } from "./view-rules";
-
-const ViewLinkDialog = lazy(() => import("@/features/editor/public-link-dialog").then((m) => ({ default: m.ViewLinkDialog })));
+import { ViewLinkDialog, type PublicLinkTarget } from "@/features/editor/public-link-dialog";
 
 /** A sort mode's name (`_sortModes`). */
 export function sortLabel(mode: SortMode, t: Messages): string {
@@ -148,9 +146,7 @@ function useShareView(): { share: (() => void) | null; dialog: ReactNode } {
   const link = useViewLink();
   const [target, setTarget] = useState<PublicLinkTarget | null>(null);
   const dialog = target ? (
-    <Suspense fallback={null}>
-      <ViewLinkDialog target={target} open onOpenChange={(open) => !open && setTarget(null)} />
-    </Suspense>
+    <ViewLinkDialog target={target} open onOpenChange={(open) => !open && setTarget(null)} />
   ) : null;
   return { share: link ? () => setTarget(link) : null, dialog };
 }

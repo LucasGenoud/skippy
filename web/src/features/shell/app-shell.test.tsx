@@ -166,10 +166,10 @@ it("opens the shortcut reference from outside the shell through a host", async (
   expect(await screen.findByText("Keyboard shortcuts")).toBeTruthy();
 });
 
-it("manages collections from the sidebar's Manage collections row", async () => {
+it("opens Manage collections on the first click", () => {
   renderShell();
   fireEvent.click(screen.getByRole("button", { name: "Manage collections" }));
-  expect(await screen.findByRole("heading", { name: "Manage collections" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Manage collections" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "New collection" })).toBeTruthy();
 });
 

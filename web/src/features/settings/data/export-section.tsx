@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { ArchiveRestore, CircleAlert, CircleCheck, Download, Inbox, Package } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
@@ -16,11 +16,8 @@ import { downloadFile, pickFile } from "../kit/files";
 import { SettingsRow } from "../kit/rows";
 import { useDialog } from "../kit/use-dialog";
 import { importedMessage, partialMessage, restoredMessage } from "./data-messages";
-import type { KeepImportChoice } from "./keep-import-dialog";
-
-// Zip handling (jszip) and the two choosers load only when used.
-const RestoreBackupDialog = lazy(() => import("./restore-backup-dialog"));
-const KeepImportDialog = lazy(() => import("./keep-import-dialog"));
+import RestoreBackupDialog from "./restore-backup-dialog";
+import KeepImportDialog, { type KeepImportChoice } from "./keep-import-dialog";
 
 const ATTACHMENT_TIMEOUT_MS = 60_000;
 const HTTP_OK = 200;
@@ -199,28 +196,26 @@ export function ExportSection() {
           </div>
         ) : null}
       </Reveal>
-      <Suspense fallback={null}>
-        {restore.value ? (
-          <RestoreBackupDialog
-            key={restore.key}
-            backup={restore.value}
-            open={restore.open}
-            onOpenChange={restore.onOpenChange}
-            onRestore={(ids) => restore.value && void runRestore(restore.value, ids)}
-          />
-        ) : null}
-        {keep.value ? (
-          <KeepImportDialog
-            key={keep.key}
-            archive={keep.value}
-            workspaces={notes.workspaces}
-            initialWorkspaceId={notes.activeWorkspaceId}
-            open={keep.open}
-            onOpenChange={keep.onOpenChange}
-            onImport={(choice) => keep.value && void runKeep(keep.value, choice)}
-          />
-        ) : null}
-      </Suspense>
+      {restore.value ? (
+        <RestoreBackupDialog
+          key={restore.key}
+          backup={restore.value}
+          open={restore.open}
+          onOpenChange={restore.onOpenChange}
+          onRestore={(ids) => restore.value && void runRestore(restore.value, ids)}
+        />
+      ) : null}
+      {keep.value ? (
+        <KeepImportDialog
+          key={keep.key}
+          archive={keep.value}
+          workspaces={notes.workspaces}
+          initialWorkspaceId={notes.activeWorkspaceId}
+          open={keep.open}
+          onOpenChange={keep.onOpenChange}
+          onImport={(choice) => keep.value && void runKeep(keep.value, choice)}
+        />
+      ) : null}
     </>
   );
 }

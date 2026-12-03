@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, type FocusEvent } from "react";
+import { lazy, useEffect, useRef, type FocusEvent } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { closeTo, routeParents, useRoute, type Route } from "@/lib/router";
 import { SessionProvider, useActiveLayout, useSettings, useUi } from "@/lib/store/hooks";
@@ -13,18 +13,16 @@ import { AppShell, ShortcutHelpHost } from "@/features/shell";
 import { NotesView } from "@/features/notes";
 import { BoardView } from "@/features/board";
 import { RemindersView } from "@/features/reminders";
-import { NoteEditor } from "@/features/editor";
+import { HistoryScreen, NoteEditor } from "@/features/editor";
 import { SessionLifecycle } from "./lifecycle";
 import { OverlayOutlet, type OverlayEntry } from "./overlay-outlet";
 import { PageOutlet, useCovered, type PageEntry } from "./page-outlet";
 import { ThemeSync } from "./theme-sync";
 
 // Heavy, rarely opened screens load on demand.
-const loadEditor = () => import("@/features/editor");
 const loadSettings = () => import("@/features/settings");
 const loadWorkspace = () => import("@/features/workspace");
 const loadChat = () => import("@/features/chat");
-const HistoryScreen = lazy(() => loadEditor().then((m) => ({ default: m.HistoryScreen })));
 const SettingsScreen = lazy(() => loadSettings().then((m) => ({ default: m.SettingsScreen })));
 const WorkspaceSettingsScreen = lazy(() => loadWorkspace().then((m) => ({ default: m.WorkspaceSettingsScreen })));
 const WorkspaceStatsScreen = lazy(() => loadWorkspace().then((m) => ({ default: m.WorkspaceStatsScreen })));
@@ -106,11 +104,7 @@ function overlayFor(route: Route): OverlayEntry | null {
       const noteId = route.noteId;
       return {
         key: `history:${noteId}`,
-        node: (
-          <Suspense fallback={null}>
-            <HistoryScreen noteId={noteId} onClose={() => closeTo({ name: "note", noteId })} />
-          </Suspense>
-        ),
+        node: <HistoryScreen noteId={noteId} onClose={() => closeTo({ name: "note", noteId })} />,
       };
     }
     default:

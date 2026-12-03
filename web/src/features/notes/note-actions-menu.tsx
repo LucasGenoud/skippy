@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -68,13 +68,12 @@ import { useT, type Messages } from "@/lib/i18n";
 import { LabelIcon } from "@/lib/theme/label-style";
 
 import { copyNoteText, duplicateNote, rewriteWithAi, trashNote } from "./note-actions";
+import { ShareDialog } from "@/features/editor/share-dialog";
 
 // Everything you do *to* a note, flat and split by intent (`note_card/actions.dart`
 // menu, `editor/note_actions_button.dart`, `note_actions.dart`, gated by
 // `note_availability`). Families that would add several near-identical rows
 // (AI rewrites, conversions, card width, destinations) are one submenu each.
-
-const ShareDialog = lazy(() => import("@/features/editor/share-dialog").then((m) => ({ default: m.ShareDialog })));
 
 const KIND_TARGETS: readonly { kind: NoteKind; label: (t: Messages) => string; icon: typeof Text }[] = [
   { kind: "text", label: (t) => t.settingsKindText, icon: Text },
@@ -513,9 +512,7 @@ function NoteMenu({ noteId, surface, children, onOpenChange, onClose, onConvert,
         </ContextMenuContent>
       )}
 
-      <Suspense fallback={null}>
-        {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
-      </Suspense>
+      {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
 
       <AlertDialog open={dialog === "deleteForever"} onOpenChange={(open) => !open && setDialog(null)}>
         <AlertDialogContent onClick={(event) => event.stopPropagation()}>
