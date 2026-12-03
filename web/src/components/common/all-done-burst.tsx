@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "motion/react"
 
 import { DURATION, EASE } from "@/lib/theme/motion"
 
+import { PlaysOnMount } from "./plays-on-mount"
+
 const PIECES = 24
 const SAMPLES = 12
 const MIN_FIELD = 160
@@ -88,36 +90,38 @@ export function AllDoneBurst({ onDone }: { onDone?: () => void }) {
 
   const seconds = DURATION.celebration / 1000
   return (
-    <div ref={box} aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-visible">
-      {field === null
-        ? null
-        : confetti.map((piece, i) => (
-            <motion.span
-              key={i}
-              className="absolute top-1/2 left-1/2"
-              style={{
-                width: piece.round ? piece.thickness * 2 : piece.thickness,
-                height: piece.round ? piece.thickness * 2 : piece.length,
-                marginLeft: -piece.thickness / 2,
-                marginTop: -piece.length / 2,
-                borderRadius: piece.round ? "50%" : piece.thickness / 2,
-                background: piece.color,
-              }}
-              initial={{ x: 0, y: 0, opacity: 1 }}
-              animate={flight(piece, field)}
-              transition={{ duration: seconds, times, ease: "linear" }}
-            />
-          ))}
-      <motion.span
-        role="status"
-        className="relative inline-flex items-center gap-inline rounded-md bg-primary-container px-4 py-2 text-sm font-semibold text-on-primary-container shadow-raised"
-        initial={{ opacity: 0, scale: 0.7 }}
-        animate={{ opacity: [0, 1, 1, 0], scale: [0.7, 1, 0.97, 0.94] }}
-        transition={{ duration: seconds, times: [0, 0.1, 0.72, 1], ease: [[...EASE.back], "linear", [...EASE.standard]] }}
-      >
-        <Check className="size-[18px]" strokeWidth={2.5} />
-        All done
-      </motion.span>
-    </div>
+    <PlaysOnMount>
+      <div ref={box} aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-visible">
+        {field === null
+          ? null
+          : confetti.map((piece, i) => (
+              <motion.span
+                key={i}
+                className="absolute top-1/2 left-1/2"
+                style={{
+                  width: piece.round ? piece.thickness * 2 : piece.thickness,
+                  height: piece.round ? piece.thickness * 2 : piece.length,
+                  marginLeft: -piece.thickness / 2,
+                  marginTop: -piece.length / 2,
+                  borderRadius: piece.round ? "50%" : piece.thickness / 2,
+                  background: piece.color,
+                }}
+                initial={{ x: 0, y: 0, opacity: 1 }}
+                animate={flight(piece, field)}
+                transition={{ duration: seconds, times, ease: "linear" }}
+              />
+            ))}
+        <motion.span
+          role="status"
+          className="relative inline-flex items-center gap-inline rounded-md bg-primary-container px-4 py-2 text-sm font-semibold text-on-primary-container shadow-raised"
+          initial={{ opacity: 0, scale: 0.7 }}
+          animate={{ opacity: [0, 1, 1, 0], scale: [0.7, 1, 0.97, 0.94] }}
+          transition={{ duration: seconds, times: [0, 0.1, 0.72, 1], ease: [[...EASE.back], "linear", [...EASE.standard]] }}
+        >
+          <Check className="size-[18px]" strokeWidth={2.5} />
+          All done
+        </motion.span>
+      </div>
+    </PlaysOnMount>
   )
 }

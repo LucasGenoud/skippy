@@ -9,6 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "@/components/common/icon-button";
 import { ReminderChip } from "@/components/common/reminder-chip";
+import { PlaysOnMount } from "@/components/common/plays-on-mount";
 import { REMINDER_POPOVER_CLASS, ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
 import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { DURATION, EASE, flourish } from "@/lib/theme/motion";
@@ -131,24 +132,26 @@ export function PopCheckbox({ checked, disabled, onToggle, label }: { checked: b
   return (
     <span className="relative inline-flex size-6 items-center justify-center">
       {burst ? (
-        <span key={burst.key} aria-hidden className="pointer-events-none absolute inset-0">
-          {burst.dots.map((dot, i) => (
-            <motion.span
-              key={i}
-              className={cn("absolute top-1/2 left-1/2 rounded-full", dot.tone === "primary" ? "bg-primary" : "bg-tertiary")}
-              style={{ width: dot.size, height: dot.size, marginLeft: -dot.size / 2, marginTop: -dot.size / 2 }}
-              initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
-              animate={{ x: dot.x, y: dot.y, opacity: 0, scale: 0.6 }}
-              transition={{
-                duration: DURATION.slow / MS,
-                x: { duration: DURATION.slow / MS, ease: [...EASE.standard] },
-                y: { duration: DURATION.slow / MS, ease: [...EASE.standard] },
-                opacity: { duration: DURATION.slow / MS, ease: [...EASE.accelerate] },
-              }}
-              onAnimationComplete={i === 0 ? () => setBurst((b) => (b?.dots === burst.dots ? null : b)) : undefined}
-            />
-          ))}
-        </span>
+        <PlaysOnMount key={burst.key}>
+          <span aria-hidden className="pointer-events-none absolute inset-0">
+            {burst.dots.map((dot, i) => (
+              <motion.span
+                key={i}
+                className={cn("absolute top-1/2 left-1/2 rounded-full", dot.tone === "primary" ? "bg-primary" : "bg-tertiary")}
+                style={{ width: dot.size, height: dot.size, marginLeft: -dot.size / 2, marginTop: -dot.size / 2 }}
+                initial={{ x: 0, y: 0, opacity: 1, scale: 1 }}
+                animate={{ x: dot.x, y: dot.y, opacity: 0, scale: 0.6 }}
+                transition={{
+                  duration: DURATION.slow / MS,
+                  x: { duration: DURATION.slow / MS, ease: [...EASE.standard] },
+                  y: { duration: DURATION.slow / MS, ease: [...EASE.standard] },
+                  opacity: { duration: DURATION.slow / MS, ease: [...EASE.accelerate] },
+                }}
+                onAnimationComplete={i === 0 ? () => setBurst((b) => (b?.dots === burst.dots ? null : b)) : undefined}
+              />
+            ))}
+          </span>
+        </PlaysOnMount>
       ) : null}
       <span ref={scope} className="inline-flex">
         <Checkbox
