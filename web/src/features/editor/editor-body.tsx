@@ -87,7 +87,7 @@ import { ShareDialog } from "./share-dialog";
 // key (the open card is frozen anyway).
 //
 // The first frame is kept light: what is off screen or not needed yet (the
-// rest of a long checklist or markdown note, links, link previews, dialogs)
+// rest of a long checklist or markdown note, links, dialogs)
 // is built once the open morph has settled.
 
 /** Settles the editor if the shell never reports the morph finished. */
@@ -792,7 +792,8 @@ export function EditorBody({
   }
 
   const clip = audioClip(note);
-  const urls = settled ? linkPreviewUrls(noteLinkText(note)) : [];
+  // In the first frame, as on the card it opens from: arriving after the morph reads as a second step.
+  const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
   const reminderText = note.reminderAt
     ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${REPEAT_LABELS[note.reminderRepeat]}` : ""}`
