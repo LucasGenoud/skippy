@@ -9,6 +9,7 @@ import '../screens/editor_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../util/motion.dart';
+import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'note_zoom.dart';
 import 'recording_sheet.dart';
@@ -26,34 +27,18 @@ import '../l10n/l10n.dart';
 /// Each kind grows into its editor from where it sits. The kinds stay mounted
 /// while folded, so a note closing back into its button has somewhere to land.
 ///
-/// Beside the quick-add bar it holds only what the bar cannot start: the
-/// kinds that need the whole editor.
+/// It offers every kind, even beside the quick-add bar, so one button always
+/// starts any note.
 class NewNoteFabs extends StatefulWidget {
   /// Labels every note these buttons create, set when a label view is open,
   /// so writing a note there keeps it in the view you wrote it in. This is the
   /// only way to compose into a label on a phone (no quick-add bar there).
   final Set<String> labelIds;
 
-  final NewNoteMenu menu;
-
-  const NewNoteFabs({
-    super.key,
-    this.labelIds = const {},
-    this.menu = NewNoteMenu.everyKind,
-  });
+  const NewNoteFabs({super.key, this.labelIds = const {}});
 
   @override
   State<NewNoteFabs> createState() => _NewNoteFabsState();
-}
-
-/// Which kinds the new-note button unfolds.
-enum NewNoteMenu {
-  /// Every kind: no quick-add bar is on screen.
-  everyKind,
-
-  /// Only the kinds the full editor opens with (audio, tracker, drawing);
-  /// the quick-add bar on screen starts the ones written in place.
-  editorKinds,
 }
 
 class _NewNoteFabsState extends State<NewNoteFabs>
@@ -168,7 +153,6 @@ class _NewNoteFabsState extends State<NewNoteFabs>
     final scheme = Theme.of(context).colorScheme;
     final settings = context.watch<SettingsStore>();
     final offers = settings.offersKind;
-    final inPlace = widget.menu == NewNoteMenu.everyKind;
 
     // Top to bottom, so the kind nearest the button is the last one here.
     final kinds = [
@@ -190,24 +174,23 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           context.l10n.kindDrawing,
           NoteKind.drawing,
         ),
-      if (inPlace && offers(NoteKind.markdown))
+      if (offers(NoteKind.markdown))
         _noteKind(
-          Icons.article_outlined,
+          SkippyIcons.markdown,
           context.l10n.kindMarkdown,
           NoteKind.markdown,
         ),
-      if (inPlace && offers(NoteKind.checklist))
+      if (offers(NoteKind.checklist))
         _noteKind(
           Icons.check_box_outlined,
           context.l10n.kindChecklist,
           NoteKind.checklist,
         ),
-      if (inPlace)
-        _noteKind(
-          Icons.edit_outlined,
-          context.l10n.shareTargetNote,
-          NoteKind.text,
-        ),
+      _noteKind(
+        Icons.edit_outlined,
+        context.l10n.shareTargetNote,
+        NoteKind.text,
+      ),
     ];
     if (kinds.isEmpty) {
       return const SizedBox.shrink();
@@ -219,34 +202,39 @@ class _NewNoteFabsState extends State<NewNoteFabs>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IgnorePointer(
-            ignoring: !_open,
-            child: ExcludeSemantics(
-              excluding: !_open,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < kinds.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: kSpaceSm),
-                      child: _unfolding(
-                        kinds.length - 1 - i,
-                        kinds.length,
-                        kinds[i],
-                      ),
-                    ),
-                ],
+          // A short window (a phone on its side) scrolls the kinds rather
+          // than overflowing, anchored on the button. Unclipped, so their
+          // shadows still show; folded, drags pass through to the grid.
+          Flexible(
+            child: IgnorePointer(
+              ignoring: !_open,
+              child: ExcludeSemantics(
+                excluding: !_open,
+                child: SingleChildScrollView(
+                  reverse: true,
+                  clipBehavior: Clip.none,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < kinds.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: kSpaceSm),
+                          child: _unfolding(
+                            kinds.length - 1 - i,
+                            kinds.length,
+                            kinds[i],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: kSpaceXs),
           Tooltip(
-            message: _open
-                ? context.l10n.close
-                : inPlace
-                ? context.l10n.newNote
-                : context.l10n.otherKinds,
+            message: _open ? context.l10n.close : context.l10n.newNote,
             child: _HoverLift(
               child: Material(
                 color: scheme.primaryContainer,

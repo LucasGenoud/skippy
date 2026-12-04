@@ -1,7 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Braces, Columns3, Folder, FolderInput, Kanban, ListChecks, NotebookPen, Repeat, RotateCcw, Text, WandSparkles } from "@/lib/theme/material-icons";
+import {
+  Columns3,
+  Folder,
+  FolderInput,
+  Kanban,
+  ListChecks,
+  MarkdownMark,
+  NotebookPen,
+  Repeat,
+  RotateCcw,
+  Text,
+  WandSparkles,
+} from "@/lib/theme/material-icons";
 import { MenuLabel } from "@/components/common/menu-label";
 import type { NoteKind, NoteRewriteTask, Stage } from "@/lib/models/note";
 import type { NoteCollection, Workspace } from "@/lib/models/workspace";
@@ -15,7 +27,7 @@ import type { MenuKit } from "./menu-kit";
 const KIND_TARGETS: readonly { kind: NoteKind; label: (t: Messages) => string; icon: typeof Text }[] = [
   { kind: "text", label: (t) => t.settingsKindText, icon: Text },
   { kind: "checklist", label: (t) => t.kindChecklist, icon: ListChecks },
-  { kind: "markdown", label: (t) => t.kindMarkdown, icon: Braces },
+  { kind: "markdown", label: (t) => t.kindMarkdown, icon: MarkdownMark },
 ];
 
 const GRID_SPANS = [1, 2, 3] as const;

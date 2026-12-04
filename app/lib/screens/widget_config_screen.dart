@@ -5,6 +5,7 @@ import '../models/note.dart';
 import '../state/notes_store.dart';
 import '../util/home_widgets.dart';
 import '../util/motion.dart';
+import '../util/skippy_icons.dart';
 import '../util/widget_payload.dart';
 import '../widgets/state_cross_fade.dart';
 import '../theme.dart';
@@ -146,7 +147,7 @@ class _NoteRow extends StatelessWidget {
       selected: highlighted,
       leading: Icon(switch (note.kind) {
         NoteKind.checklist => Icons.checklist,
-        NoteKind.markdown => Icons.data_object,
+        NoteKind.markdown => SkippyIcons.markdown,
         NoteKind.audio => Icons.graphic_eq,
         NoteKind.drawing => Icons.draw_outlined,
         NoteKind.tracker => Icons.track_changes_outlined,

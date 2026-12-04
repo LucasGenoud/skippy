@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, FilePlus2, FileText, ListChecks, Mic, PenLine, SunMoon, Target, type LucideIcon } from "@/lib/theme/material-icons";
+import { CalendarDays, Clock, FilePlus2, ListChecks, MarkdownMark, Mic, PenLine, SunMoon, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTouchPrimary } from "@/hooks/use-media-query";
@@ -28,7 +28,7 @@ const CLOCK_OPTIONS = [
 /** The kinds a person may leave out of the new-note buttons; text is always offered. */
 export const OFFERABLE_KINDS: readonly { kind: NoteKind; icon: LucideIcon; label: (t: Messages) => string }[] = [
   { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist },
-  { kind: "markdown", icon: FileText, label: (t) => t.kindMarkdown },
+  { kind: "markdown", icon: MarkdownMark, label: (t) => t.kindMarkdown },
   { kind: "audio", icon: Mic, label: (t) => t.kindAudio },
   { kind: "drawing", icon: PenLine, label: (t) => t.kindDrawing },
   { kind: "tracker", icon: Target, label: (t) => t.kindTracker },

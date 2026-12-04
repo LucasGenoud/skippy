@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BookmarkCheck, Bookmark, Plus, SlidersHorizontal, Trash2 } from "@/lib/theme/material-icons";
+import { BookmarkCheck, Bookmark, Plus, Trash2 } from "@/lib/theme/material-icons";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";
@@ -104,7 +104,6 @@ export function SavedViewDialog({
   const [icon, setIcon] = useState<string | null>(setup.existing?.icon ?? null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [queryError, setQueryError] = useState<string | null>(null);
-  const [showFilters, setShowFilters] = useState(false);
   const creating = savedViewId === null;
 
   // The workspace switched, or the view was deleted on another device.
@@ -161,7 +160,7 @@ export function SavedViewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(760px,calc(100dvh-2rem))]">
+      <DialogContent className="max-h-[min(760px,calc(100dvh-2rem))] sm:max-w-[480px]">
         <form onSubmit={save} className="flex flex-col gap-5">
           <DialogHeader>
             <DialogTitle>{creating ? t.newSmartView : t.editSmartView}</DialogTitle>
@@ -177,33 +176,26 @@ export function SavedViewDialog({
               setNameError(null);
             }}
           />
-          <div className="flex flex-col gap-2">
-            <TextField
-              label={t.settingsSearch}
-              value={query}
-              className="[&_input]:font-mono [&_input]:text-[13px]"
-              placeholder="label:work is:pinned hasnot:reminder"
-              hint={t.sameFiltersAsSearch}
-              error={queryError}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setQueryError(null);
-              }}
-            />
-            <Button type="button" variant="ghost" size="sm" aria-expanded={showFilters} className="self-start" onClick={() => setShowFilters(!showFilters)}>
-              <SlidersHorizontal />
-              {t.searchFilters}
-            </Button>
-            {showFilters ? (
-              <SearchFilterChips
-                query={query}
-                onChange={(next) => {
-                  setQuery(next);
-                  setQueryError(null);
-                }}
-              />
-            ) : null}
-          </div>
+          {/* The search sheet's chips, tapped on and off; the field under them reads back the query and takes free words. */}
+          <SearchFilterChips
+            query={query}
+            onChange={(next) => {
+              setQuery(next);
+              setQueryError(null);
+            }}
+          />
+          <TextField
+            label={t.settingsSearch}
+            value={query}
+            className="[&_input]:font-mono [&_input]:text-[13px]"
+            placeholder="label:work is:pinned hasnot:reminder"
+            hint={t.sameFiltersAsSearch}
+            error={queryError}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setQueryError(null);
+            }}
+          />
           <GlyphPicker color={color} onColorChange={setColor} icon={icon} onIconChange={setIcon} defaultIcon={Bookmark} customHex="hidden" />
           <DialogFooter className="items-center">
             {creating ? null : (

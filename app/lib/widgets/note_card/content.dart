@@ -114,7 +114,7 @@ class _NoteCardContent extends StatelessWidget {
                           children: [
                             BookmarkCard(
                               url: bookmark.url,
-                              noteTitle: note.title,
+                              noteTitle: bookmark.title,
                               body: bookmark.body,
                             ),
                             // A summary on its way lands under the link, and

@@ -26,6 +26,7 @@ import 'saved_locations_section.dart';
 import '../../theme.dart';
 import '../../models/note.dart';
 import '../../util/platform.dart';
+import '../../util/skippy_icons.dart';
 import '../../l10n/l10n.dart';
 
 /// The account's settings, grouped by what someone comes looking for rather
@@ -498,7 +499,7 @@ class _FontField extends StatelessWidget {
 /// among them: it is always offered.
 List<(NoteKind, IconData, String)> _offerableKinds(AppLocalizations l10n) => [
   (NoteKind.checklist, Icons.check_box_outlined, l10n.kindChecklist),
-  (NoteKind.markdown, Icons.article_outlined, l10n.kindMarkdown),
+  (NoteKind.markdown, SkippyIcons.markdown, l10n.kindMarkdown),
   (NoteKind.audio, Icons.mic_none, l10n.kindAudio),
   (NoteKind.drawing, Icons.draw_outlined, l10n.kindDrawing),
   (NoteKind.tracker, Icons.track_changes_outlined, l10n.kindTracker),

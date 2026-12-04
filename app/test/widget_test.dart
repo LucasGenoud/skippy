@@ -3871,7 +3871,7 @@ void main() {
   });
 
   group('home screen layout', () {
-    testWidgets('wide, the bar writes in place and the button holds the rest', (
+    testWidgets('wide, the button beside the bar still holds every kind', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1200, 800);
@@ -3884,16 +3884,26 @@ void main() {
       expect(find.byTooltip('New drawing'), findsNothing);
       expect(find.byTooltip('New counter or habit'), findsNothing);
 
-      await tester.tap(findAction('Other kinds of note'));
+      // The bar has a "New note" button of its own; this is the corner one.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NewNoteFabs),
+          matching: find.byTooltip('New note'),
+        ),
+      );
       await tester.pumpAndSettle();
       Finder inMenu(String kind) => find
           .descendant(of: find.byType(NewNoteFabs), matching: find.text(kind))
           .hitTestable();
-      for (final kind in ['Audio', 'Tracker', 'Drawing']) {
+      for (final kind in [
+        'Audio',
+        'Tracker',
+        'Drawing',
+        'Markdown',
+        'Checklist',
+        'Note',
+      ]) {
         expect(inMenu(kind), findsOneWidget, reason: kind);
-      }
-      for (final kind in ['Note', 'Checklist', 'Markdown']) {
-        expect(inMenu(kind), findsNothing, reason: kind);
       }
       await flushTimers(tester);
     });

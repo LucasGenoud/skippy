@@ -5,17 +5,16 @@ import {
   Archive,
   CheckSquare,
   CircleAlert,
-  Braces,
   EllipsisVertical,
   FileText,
   ImagePlus,
+  MarkdownMark,
   Palette,
   Paperclip,
   Pencil,
   Tag,
   Trash2,
   UserPlus,
-  Text,
 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { AppLogo } from "@/components/common/app-logo";
@@ -53,13 +52,13 @@ import { AutoGrowArea, DraftLabelPicker, MetaChips, PendingFiles, ReminderButton
 const BAR_KINDS: readonly { kind: NoteKind; icon: typeof FileText; label: (t: Messages) => string }[] = [
   { kind: "text", icon: Pencil, label: (t) => t.newNote },
   { kind: "checklist", icon: CheckSquare, label: (t) => t.newChecklist },
-  { kind: "markdown", icon: Text, label: (t) => t.newMarkdownNote },
+  { kind: "markdown", icon: MarkdownMark, label: (t) => t.newMarkdownNote },
 ];
 
 const CONVERT: readonly { kind: NoteKind; label: (t: Messages) => string; icon: typeof FileText }[] = [
   { kind: "text", label: (t) => t.convertToText, icon: FileText },
   { kind: "checklist", label: (t) => t.convertToChecklist, icon: CheckSquare },
-  { kind: "markdown", label: (t) => t.convertToMarkdown, icon: Braces },
+  { kind: "markdown", label: (t) => t.convertToMarkdown, icon: MarkdownMark },
 ];
 
 /**

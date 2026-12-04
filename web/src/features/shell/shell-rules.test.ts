@@ -225,15 +225,13 @@ describe("browser files", () => {
 });
 
 describe("fabKinds", () => {
-  it("unfolds every kind alone, only the editor kinds beside the quick-add bar", () => {
-    expect(fabKinds(DEFAULT_SETTINGS, "everyKind")).toEqual(["audio-recording", "tracker", "drawing", "markdown", "checklist", "text"]);
-    expect(fabKinds(DEFAULT_SETTINGS, "editorKinds")).toEqual(["audio-recording", "tracker", "drawing"]);
+  it("unfolds every kind", () => {
+    expect(fabKinds(DEFAULT_SETTINGS)).toEqual(["audio-recording", "tracker", "drawing", "markdown", "checklist", "text"]);
   });
 
   it("leaves out the kinds the user hid, never text", () => {
     const settings = { ...DEFAULT_SETTINGS, hiddenNoteKinds: ["audio", "drawing", "markdown"] as const };
-    expect(fabKinds(settings, "everyKind")).toEqual(["tracker", "checklist", "text"]);
-    expect(fabKinds({ ...settings, hiddenNoteKinds: ["audio", "drawing", "tracker"] }, "editorKinds")).toEqual([]);
+    expect(fabKinds(settings)).toEqual(["tracker", "checklist", "text"]);
   });
 });
 

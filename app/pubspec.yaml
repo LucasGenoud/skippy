@@ -70,6 +70,11 @@ flutter:
     - assets/fonts/Nunito/
     - assets/fonts/Lora/
     - assets/fonts/JetBrainsMono/
+  fonts:
+    # A few icons Material lacks; tiny, so loading it up front costs nothing.
+    - family: SkippyIcons
+      fonts:
+        - asset: assets/icons/SkippyIcons.ttf
 
 flutter_launcher_icons:
   image_path: "launcher_assets/icon.png"

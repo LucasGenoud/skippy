@@ -2,7 +2,6 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
-import { useElementWidth } from "@/hooks/use-element-size";
 import { useWide } from "@/hooks/use-media-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -16,7 +15,6 @@ import { SIDEBAR_OPEN_PX, SIDEBAR_RAIL_PX, SidebarContent } from "./sidebar";
 import { TopBar } from "./top-bar";
 import { useHomeShortcuts } from "./use-shortcuts";
 import { OfflineBanner, ViewEmptyState, ViewHeader } from "./view-chrome";
-import { showsQuickAdd } from "./view-rules";
 
 export { useShellScrollRoot } from "./shell-actions";
 export { openShortcutHelp, ShortcutHelpHost } from "./shortcut-help";
@@ -54,8 +52,6 @@ function ShellFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const wide = useWide();
   const journal = useJournal();
-  const content = useRef<HTMLDivElement | null>(null);
-  const contentWidth = useElementWidth(content);
   const ui = useUiController();
   const sidebarOpen = useUi((s) => s.sidebarOpen);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -93,7 +89,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               </ScrollArea>
             </aside>
           ) : null}
-          <div ref={content} className="relative min-w-0 flex-1">
+          <div className="relative min-w-0 flex-1">
             <main
               ref={scrollRoot}
               data-shell-scroll
@@ -114,7 +110,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
                 <div className="min-h-0 flex-1">{children}</div>
               )}
             </main>
-            <CornerControls wide={wide} width={contentWidth} />
+            <CornerControls />
           </div>
         </div>
         {wide ? null : (
@@ -134,16 +130,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** Beside quick add, the corner button offers only the remaining kinds. */
-function CornerControls({ wide, width }: { wide: boolean; width: number }) {
-  const selection = useViewSelection();
-  const layout = useActiveLayout();
-  const searching = useUi((s) => s.query.trim() !== "");
-  const menu = showsQuickAdd(selection, layout, searching, width, wide) ? "editorKinds" : "everyKind";
+/** The corner button that starts any kind of note. */
+function CornerControls() {
   const collection = useActiveCollection();
   return (
-    <div className="pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10">
-      {collection !== null ? <HomeFabs menu={menu} /> : null}
-    </div>
+    <div className="pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10">{collection !== null ? <HomeFabs /> : null}</div>
   );
 }

@@ -5,7 +5,6 @@ import {
   Archive,
   ArchiveRestore,
   AudioLines,
-  Braces,
   Check,
   Copy,
   CopyPlus,
@@ -15,6 +14,7 @@ import {
   History,
   Kanban,
   ListChecks,
+  MarkdownMark,
   NotebookPen,
   Search,
   Text,
@@ -87,7 +87,7 @@ interface Action {
 const CONVERT_TARGETS: readonly { kind: NoteKind; icon: ReactNode; label: (t: Messages) => string }[] = [
   { kind: "text", icon: <Text />, label: (t) => t.settingsKindText },
   { kind: "checklist", icon: <ListChecks />, label: (t) => t.kindChecklist },
-  { kind: "markdown", icon: <Braces />, label: (t) => t.kindMarkdown },
+  { kind: "markdown", icon: <MarkdownMark />, label: (t) => t.kindMarkdown },
 ];
 
 const MOVE_ICONS: Record<NoteMoveTarget, ReactNode> = { stage: <Kanban />, collection: <Folder />, workspace: <FolderInput /> };

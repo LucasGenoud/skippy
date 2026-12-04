@@ -268,7 +268,6 @@ it("builds a smart view with the search filter chips", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Work notes" } });
   const query = screen.getByRole("textbox", { name: "Search" });
   fireEvent.change(query, { target: { value: "project" } });
-  fireEvent.click(screen.getByRole("button", { name: "Search filters" }));
   fireEvent.click(screen.getByRole("button", { name: "is:pinned" }));
   expect((query as HTMLInputElement).value).toBe("project is:pinned");
   expect(session.ui.state.query).toBe("");
@@ -336,15 +335,18 @@ it("opens Manage collections on the first click", () => {
   expect(screen.getByRole("button", { name: "New collection" })).toBeTruthy();
 });
 
-it("offers only the editor kinds beside a wide quick-add bar", async () => {
+it("offers every kind beside a wide quick-add bar", async () => {
   const width = Object.getOwnPropertyDescriptor(Element.prototype, "clientWidth");
   Object.defineProperty(Element.prototype, "clientWidth", { configurable: true, get: () => 1200 });
   try {
     renderShell();
-    fireEvent.click(screen.getByRole("button", { name: "Other kinds of note" }));
+    // The bar has its own "New note" kind button; the corner one is the one that unfolds.
+    const corner = screen.getAllByRole("button", { name: "New note" }).find((button) => button.hasAttribute("aria-expanded"))!;
+    fireEvent.click(corner);
     expect(await screen.findByRole("button", { name: "Tracker" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Drawing" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Checklist" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Checklist" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Markdown" })).toBeTruthy();
   } finally {
     if (width) {
       Object.defineProperty(Element.prototype, "clientWidth", width);

@@ -122,7 +122,7 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
         >
           {bookmark ? (
             <div className={cn(hasFooter ? "pb-0" : reserveActions ? "pb-1" : "pb-4")}>
-              <BookmarkCard url={bookmark.url} noteTitle={note.title} body={bookmark.body} />
+              <BookmarkCard url={bookmark.url} noteTitle={bookmark.title} body={bookmark.body} />
               {note.summarizingLinks ? <div className="px-4">{summarizing}</div> : null}
             </div>
           ) : (

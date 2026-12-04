@@ -210,3 +210,20 @@ export const WandSparkles = materialIcon("auto_fix_high_outlined");
 export const X = materialIcon("close");
 export const XIcon = materialIcon("close");
 export const Zap = materialIcon("bolt_outlined");
+
+/**
+ * The Markdown mark (an M and a down arrow in a frame); Material has no glyph
+ * for it. Filled, like the Material glyphs around it, and the same outline as
+ * the Flutter app's `SkippyIcons.markdown` (`scripts/build-icon-font.py`).
+ */
+export const MarkdownMark = createLucideIcon("markdown-mark", [
+  [
+    "path",
+    {
+      d: "M4.5 4.5H19.5Q23 4.5 23 8V16Q23 19.5 19.5 19.5H4.5Q1 19.5 1 16V8Q1 4.5 4.5 4.5ZM4.5 6.5Q3 6.5 3 8V16Q3 17.5 4.5 17.5H19.5Q21 17.5 21 16V8Q21 6.5 19.5 6.5ZM4.5 15.5V8.5H6.5L8.5 11.1L10.5 8.5H12.5V15.5H10.5V11.5L8.5 14.1L6.5 11.5V15.5ZM16.5 15.5L13.5 12.1H15.5V8.5H17.5V12.1H19.5Z",
+      fill: "currentColor",
+      stroke: "none",
+      key: "mark",
+    },
+  ],
+]);

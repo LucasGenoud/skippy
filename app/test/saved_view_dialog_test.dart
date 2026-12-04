@@ -6,7 +6,9 @@ import 'package:skippy/widgets/saved_view_dialog.dart';
 import 'fake_api.dart';
 
 void main() {
-  testWidgets('smart view filters edit the draft query', (tester) async {
+  testWidgets('smart view filter chips show at once and edit the query', (
+    tester,
+  ) async {
     final store = NotesStore(api: FakeApi(), currentUserId: 'u-me');
     addTearDown(store.dispose);
     await store.load();
@@ -19,8 +21,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Search filters'));
-    await tester.pumpAndSettle();
+    // The search sheet's chips, with no toggle to open first.
+    expect(find.text('Search filters'), findsNothing);
     await tester.ensureVisible(find.text('is:pinned').first);
     await tester.tap(find.text('is:pinned').first);
     await tester.pumpAndSettle();

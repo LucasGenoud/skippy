@@ -17,6 +17,7 @@ import '../util/label_style.dart';
 import '../util/location_geofences.dart';
 import '../util/location_reminder_grants.dart';
 import '../util/motion.dart';
+import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'checklist/animated_checklist.dart';
 import 'animated_presence.dart';
@@ -65,7 +66,7 @@ List<({IconData icon, String tooltip, NoteKind kind})> get _kBarKinds => [
     kind: NoteKind.checklist,
   ),
   (
-    icon: Icons.notes_outlined,
+    icon: SkippyIcons.markdown,
     tooltip: L10n.current.newMarkdownNote,
     kind: NoteKind.markdown,
   ),
@@ -1036,7 +1037,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
   static const _kindIcons = {
     NoteKind.text: Icons.notes_outlined,
     NoteKind.checklist: Icons.checklist,
-    NoteKind.markdown: Icons.data_object,
+    NoteKind.markdown: SkippyIcons.markdown,
   };
 
   Future<void> _onMenuSelected(String value) async {

@@ -59,7 +59,6 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
   String? _icon;
   String? _nameError;
   String? _queryError;
-  bool _showFilters = false;
   String? _workspaceId;
 
   bool get _isNew => widget.savedViewId == null;
@@ -201,6 +200,22 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
             },
           ),
           const SizedBox(height: kSpaceLg),
+          // The search sheet's chips, tapped on and off; the field under
+          // them reads back the query and takes free words.
+          ListenableBuilder(
+            listenable: _query,
+            builder: (context, _) => SearchFilterChips(
+              query: _query.text,
+              onChanged: (query) {
+                _query.value = TextEditingValue(
+                  text: query,
+                  selection: TextSelection.collapsed(offset: query.length),
+                );
+                if (_queryError != null) setState(() => _queryError = null);
+              },
+            ),
+          ),
+          const SizedBox(height: kSpaceLg),
           TextField(
             controller: _query,
             decoration: InputDecoration(
@@ -216,25 +231,6 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
             },
             onSubmitted: (_) => _save(),
           ),
-          TextButton.icon(
-            onPressed: () => setState(() => _showFilters = !_showFilters),
-            icon: const Icon(Icons.tune),
-            label: Text(context.l10n.searchFilters),
-          ),
-          if (_showFilters)
-            ListenableBuilder(
-              listenable: _query,
-              builder: (context, _) => SearchFilterChips(
-                query: _query.text,
-                onChanged: (query) {
-                  _query.value = TextEditingValue(
-                    text: query,
-                    selection: TextSelection.collapsed(offset: query.length),
-                  );
-                  if (_queryError != null) setState(() => _queryError = null);
-                },
-              ),
-            ),
           const SizedBox(height: 20),
           FormSectionLabel(context.l10n.color),
           const SizedBox(height: kSpaceMd),

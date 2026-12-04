@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/note.dart';
+import '../../util/skippy_icons.dart';
 import '../form_dialog.dart';
 import '../../theme.dart';
 import '../app_icon_button.dart';
@@ -105,7 +106,7 @@ class NoteActionsButton extends StatelessWidget {
   static const _kindIcons = {
     NoteKind.text: Icons.notes_outlined,
     NoteKind.checklist: Icons.checklist,
-    NoteKind.markdown: Icons.data_object,
+    NoteKind.markdown: SkippyIcons.markdown,
   };
 
   /// Audio notes come from a recording, so they are convertible away from but

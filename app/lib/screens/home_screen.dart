@@ -762,9 +762,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: _viewSwitcher(store, view),
                                   ),
                                   if (store.activeCollection != null)
-                                    Positioned.fill(
-                                      child: _newNoteButton(store, view),
-                                    ),
+                                    Positioned.fill(child: _newNoteButton()),
                                 ],
                               ),
                             ),
@@ -1068,26 +1066,14 @@ class _HomeScreenState extends State<HomeScreen> {
             _selection.view == NoteView.label);
   }
 
-  /// The new-note button in the corner of the view. Beside the quick-add bar
-  /// it holds only the kinds the bar cannot start. Both menus are built up
-  /// front, so a height change (the keyboard) re-runs the layout builder
-  /// without rebuilding the button.
-  Widget _newNoteButton(NotesStore store, _HomeView view) {
-    Widget button(NewNoteMenu menu) => Align(
+  /// The new-note button in the corner of the view, offering every kind.
+  Widget _newNoteButton() {
+    return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: NewNoteFabs(labelIds: _composeLabelIds, menu: menu),
+        child: NewNoteFabs(labelIds: _composeLabelIds),
       ),
-    );
-
-    final everyKind = button(NewNoteMenu.everyKind);
-    final editorKinds = button(NewNoteMenu.editorKinds);
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          _showsQuickAdd(store, view, constraints.maxWidth)
-          ? editorKinds
-          : everyKind,
     );
   }
 

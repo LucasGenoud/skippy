@@ -14,14 +14,24 @@ describe("bookmarks", () => {
   const of = (content: string, title = "", kind: NoteKind = "text") => bookmarkOf(makeNote({ id: "n", title, content, kind }));
 
   it("reads a note that is only a link as a bookmark", () => {
-    expect(of("https://example.com/a?b=1")).toEqual({ url: "https://example.com/a?b=1", body: "" });
+    expect(of("https://example.com/a?b=1")).toEqual({ url: "https://example.com/a?b=1", title: "", body: "" });
     expect(of("  \nwww.example.com  \n")?.url).toBe("https://www.example.com");
     expect(of("https://example.com", "", "markdown")).not.toBeNull();
     expect(of("https://example.com", "Read later")).not.toBeNull();
   });
 
+  it("reads a title that is only a link as a bookmark, the text under it as its body", () => {
+    expect(of("", "https://example.com/a")).toEqual({ url: "https://example.com/a", title: "", body: "" });
+    expect(of("A page about examples.", "  www.example.com/a ")).toEqual({ url: "https://www.example.com/a", title: "", body: "A page about examples." });
+    expect(of("", "https://example.com", "markdown")).not.toBeNull();
+  });
+
+  it("leads with the note's own title over a link in its body", () => {
+    expect(of("https://example.com", "Read later")?.title).toBe("Read later");
+  });
+
   it("keeps text under the link as its body", () => {
-    expect(of("https://example.com\n\nA page about examples.")).toEqual({ url: "https://example.com", body: "A page about examples." });
+    expect(of("https://example.com\n\nA page about examples.")).toEqual({ url: "https://example.com", title: "", body: "A page about examples." });
   });
 
   it("leaves anything else an ordinary note", () => {
@@ -29,6 +39,9 @@ describe("bookmarks", () => {
     expect(of("https://example.com and more")).toBeNull();
     expect(of("https://a.com\nhttps://b.com")).toBeNull();
     expect(of("https://a.com", "from https://b.com")).toBeNull();
+    expect(of("", "read https://example.com")).toBeNull();
+    expect(of("see https://b.com", "https://a.com")).toBeNull();
+    expect(of("", "https://example.com", "checklist")).toBeNull();
     expect(of("just words")).toBeNull();
     expect(of("")).toBeNull();
     expect(of("https://example.com", "", "checklist")).toBeNull();

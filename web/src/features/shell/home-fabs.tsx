@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Brush, FileText, ListChecks, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
+import { Brush, ListChecks, MarkdownMark, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
@@ -22,18 +22,11 @@ import { useShellDialogs } from "./shell-dialogs";
 //         [ pen  Note      ]
 //                       [+]
 //
-// Beside the quick-add bar it holds only what the bar cannot start: the kinds
-// that need the whole editor.
+// It offers every kind, even beside the quick-add bar, so one button always
+// starts any note.
 
 /** How far into the unfold each kind starts after the one below it. */
 const STAGGER_S = 0.035;
-
-/** Which kinds the button unfolds (`NewNoteMenu`). */
-export type NewNoteMenu =
-  /** Every kind: no quick-add bar is on screen. */
-  | "everyKind"
-  /** Only the kinds the full editor opens with; the quick-add bar starts the rest. */
-  | "editorKinds";
 
 type FabKind = NoteKind | "audio-recording";
 
@@ -41,34 +34,29 @@ interface KindEntry {
   readonly kind: FabKind;
   readonly icon: LucideIcon;
   readonly label: (t: Messages) => string;
-  /** Written in place by the quick-add bar, so left out beside it. */
-  readonly inPlace: boolean;
   /** The setting that hides it; text is always offered. */
   readonly offeredAs: NoteKind | null;
 }
 
 /** Every kind the button can unfold, top to bottom. */
 const KINDS: readonly KindEntry[] = [
-  { kind: "audio-recording", icon: Mic, label: (t) => t.kindAudio, inPlace: false, offeredAs: "audio" },
-  { kind: "tracker", icon: Target, label: (t) => t.kindTrackerShort, inPlace: false, offeredAs: "tracker" },
-  { kind: "drawing", icon: Brush, label: (t) => t.kindDrawing, inPlace: false, offeredAs: "drawing" },
-  { kind: "markdown", icon: FileText, label: (t) => t.kindMarkdown, inPlace: true, offeredAs: "markdown" },
-  { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist, inPlace: true, offeredAs: "checklist" },
-  { kind: "text", icon: PenLine, label: (t) => t.shareTargetNote, inPlace: true, offeredAs: null },
+  { kind: "audio-recording", icon: Mic, label: (t) => t.kindAudio, offeredAs: "audio" },
+  { kind: "tracker", icon: Target, label: (t) => t.kindTrackerShort, offeredAs: "tracker" },
+  { kind: "drawing", icon: Brush, label: (t) => t.kindDrawing, offeredAs: "drawing" },
+  { kind: "markdown", icon: MarkdownMark, label: (t) => t.kindMarkdown, offeredAs: "markdown" },
+  { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist, offeredAs: "checklist" },
+  { kind: "text", icon: PenLine, label: (t) => t.shareTargetNote, offeredAs: null },
 ];
 
-/** The kinds [menu] unfolds under these settings, top to bottom. */
-export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">, menu: NewNoteMenu): readonly FabKind[] {
-  return KINDS.filter((k) => (menu === "everyKind" || !k.inPlace) && (k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs))).map(
-    (k) => k.kind,
-  );
+/** The kinds the button unfolds under these settings, top to bottom. */
+export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">): readonly FabKind[] {
+  return KINDS.filter((k) => k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs)).map((k) => k.kind);
 }
 
-export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
+export function HomeFabs() {
   const t = useT();
-  // The hidden kinds, not the menu: the selector is cached against the settings alone.
   const hidden = useSettings((s) => s.hiddenNoteKinds);
-  const offered = fabKinds({ hiddenNoteKinds: hidden }, menu);
+  const offered = fabKinds({ hiddenNoteKinds: hidden });
   const kinds = KINDS.filter((k) => offered.includes(k.kind));
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -125,7 +113,7 @@ export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
   if (kinds.length === 0) {
     return null;
   }
-  const tip = open ? t.close : menu === "everyKind" ? t.newNote : t.otherKinds;
+  const tip = open ? t.close : t.newNote;
 
   return (
     <div ref={root} onKeyDown={onArrow} className="pointer-events-none flex flex-col items-end gap-2">
