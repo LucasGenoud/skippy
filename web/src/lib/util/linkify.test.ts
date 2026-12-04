@@ -11,14 +11,10 @@ describe("findUrls", () => {
   });
 
   it("stops at the end of a markdown link target", () => {
-    expect(findUrls("Kept : [site](https://github.com/x/kept) and more").map((u) => u.url)).toEqual([
-      "https://github.com/x/kept",
-    ]);
+    expect(findUrls("Kept : [site](https://github.com/x/kept) and more").map((u) => u.url)).toEqual(["https://github.com/x/kept"]);
   });
 
   it("keeps balanced brackets inside the URL", () => {
-    expect(findUrls("https://en.wikipedia.org/wiki/Dart_(language)").map((u) => u.url)).toEqual([
-      "https://en.wikipedia.org/wiki/Dart_(language)",
-    ]);
+    expect(findUrls("https://en.wikipedia.org/wiki/Dart_(language)").map((u) => u.url)).toEqual(["https://en.wikipedia.org/wiki/Dart_(language)"]);
   });
 });

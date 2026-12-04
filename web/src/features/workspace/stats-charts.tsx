@@ -17,7 +17,6 @@ export const SERIES_COLORS = ["var(--primary)", "var(--tertiary)", "var(--second
 
 export const seriesColor = (index: number): string => SERIES_COLORS[index % SERIES_COLORS.length] ?? "var(--primary)";
 
-
 /** The shortest a bar with anything in it is drawn, so one note never reads as an empty month. */
 const BAR_FLOOR = 0.06;
 
@@ -61,12 +60,7 @@ export function Breakdown({ slices, countLabel }: { slices: readonly Slice[]; co
   return (
     <div className="flex flex-col gap-3 px-3">
       <div className="h-2.5 overflow-hidden rounded-md bg-surface-container-highest">
-        <motion.div
-          className="flex h-full origin-left"
-          initial={{ scaleX: 0 }}
-          animate={{ scaleX: 1 }}
-          transition={transitionFor(TRANSITION.base, reduced)}
-        >
+        <motion.div className="flex h-full origin-left" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={transitionFor(TRANSITION.base, reduced)}>
           {slices
             .filter((s) => s.count > 0)
             .map((s, i) => (

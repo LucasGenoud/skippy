@@ -32,7 +32,19 @@ import { RollingCount } from "@/components/common/rolling-count";
 import { moveCardFocus } from "@/features/notes/card-focus";
 import { NoteCard } from "@/features/notes/note-card";
 import { useT, type Messages } from "@/lib/i18n";
-import { boardOf, boardExitsFor, listIdentityEqual, semanticSearchAvailable, useActiveCollection, useActiveSort, useNav, useNotesController, useSelectedIds, useSettings, useUiController } from "@/lib/store";
+import {
+  boardOf,
+  boardExitsFor,
+  listIdentityEqual,
+  semanticSearchAvailable,
+  useActiveCollection,
+  useActiveSort,
+  useNav,
+  useNotesController,
+  useSelectedIds,
+  useSettings,
+  useUiController,
+} from "@/lib/store";
 import type { BoardExit } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
 import { normalizeHex } from "@/lib/theme/palette";
@@ -237,7 +249,10 @@ function BoardDnd(props: BoardDndProps) {
     useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }),
     useSensor(TouchSensor, { activationConstraint: { delay: TOUCH_HOLD_MS, tolerance: TOUCH_TOLERANCE_PX } }),
     // Space picks a card up; Enter stays the card's own "open".
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] },
+    }),
   );
 
   const setColumns = (next: DragColumns | null): void => {
@@ -364,7 +379,13 @@ function BoardDnd(props: BoardDndProps) {
 
     if (overKind === "exit") {
       const exit = suffix(overId) as BoardExitKind;
-      if (!canDropOnExit(ids.map((id) => notes.noteById(id)), exit, (id) => notes.canTrash(id))) {
+      if (
+        !canDropOnExit(
+          ids.map((id) => notes.noteById(id)),
+          exit,
+          (id) => notes.canTrash(id),
+        )
+      ) {
         return;
       }
       // The dragged preview ends at the exit, and the original can leave immediately.
@@ -428,9 +449,10 @@ function BoardDnd(props: BoardDndProps) {
     finish();
   };
 
-  const dropAnimation: DropAnimation | null = reduced || cardDrop === "exit"
-    ? null
-    : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } }) };
+  const dropAnimation: DropAnimation | null =
+    reduced || cardDrop === "exit"
+      ? null
+      : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } }) };
 
   const toggleSelection = (column: ColumnIds): (() => void) | null => (column.ids.length === 0 ? null : () => ui.toggleSelectAll(column.ids));
   const shared = {
@@ -508,7 +530,9 @@ function CardOverlay({ noteId, width, count }: { noteId: string; width: number; 
     <div className="relative cursor-grabbing rounded-md shadow-raised" style={{ width }}>
       <NoteCard noteId={noteId} variant="board" />
       {count > 1 ? (
-        <span className="absolute -top-2 -right-2 rounded-md bg-primary-container px-1.5 py-0.5 text-2xs font-medium text-on-primary-container shadow-card">{t.moveCards(count)}</span>
+        <span className="absolute -top-2 -right-2 rounded-md bg-primary-container px-1.5 py-0.5 text-2xs font-medium text-on-primary-container shadow-card">
+          {t.moveCards(count)}
+        </span>
       ) : null}
     </div>
   );
@@ -519,7 +543,10 @@ function StageOverlay({ column }: { column: ColumnIds | null }) {
     return null;
   }
   return (
-    <div className="flex h-11 cursor-grabbing items-center gap-2 rounded-md border border-trough-border bg-surface px-3 shadow-raised" style={{ width: COLUMN_WIDTH }}>
+    <div
+      className="flex h-11 cursor-grabbing items-center gap-2 rounded-md border border-trough-border bg-surface px-3 shadow-raised"
+      style={{ width: COLUMN_WIDTH }}
+    >
       <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{columnTitleOf(column)}</span>
       <span className="text-2xs text-on-surface-variant">{column.totalCount}</span>
     </div>
@@ -665,7 +692,13 @@ function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; dragge
     }
   };
   const { setNodeRef, isOver } = useDroppable({ id: exitId(exit), data: { type: "exit", confirmDrop } });
-  const allowed = draggedIds !== null && canDropOnExit(draggedIds.map((id) => notes.noteById(id)), exit, (id) => notes.canTrash(id));
+  const allowed =
+    draggedIds !== null &&
+    canDropOnExit(
+      draggedIds.map((id) => notes.noteById(id)),
+      exit,
+      (id) => notes.canTrash(id),
+    );
   const active = isOver && allowed;
   const { icon: Icon } = EXIT_COPY[exit];
   const title = EXIT_COPY[exit].title(t);
@@ -681,7 +714,10 @@ function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; dragge
     return (
       <div
         ref={setNodeRef}
-        className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors duration-150 ease-standard", active ? tone : "border-trough-border bg-trough text-on-surface-variant")}
+        className={cn(
+          "flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors duration-150 ease-standard",
+          active ? tone : "border-trough-border bg-trough text-on-surface-variant",
+        )}
       >
         {icon}
         {title}
@@ -875,7 +911,13 @@ function StageChip({
   const { setNodeRef, isOver } = useDroppable({ id: chipId(column.key), data: { type: "chip" } });
   const stageId = column.stage?.id ?? null;
   // A chip does not light up for the column the card is already in.
-  const hovered = isOver && draggedIds !== null && canDropOnStage(draggedIds.map((id) => notes.noteById(id)), stageId);
+  const hovered =
+    isOver &&
+    draggedIds !== null &&
+    canDropOnStage(
+      draggedIds.map((id) => notes.noteById(id)),
+      stageId,
+    );
   const hex = normalizeHex(column.stage?.color);
 
   return (
@@ -907,4 +949,3 @@ function StageChip({
     </button>
   );
 }
-

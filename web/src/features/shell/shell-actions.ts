@@ -6,7 +6,17 @@ import { navigate } from "@/lib/router";
 import { openNote } from "@/features/editor/lib/morph";
 import { destinationsEqual } from "@/lib/state/notes-cache-doc";
 import { chatAvailability } from "@/features/chat/chat-availability";
-import { composeLabelIdsOf, offersKind, useAiIn, useNotesController, useSettings, useSettingsController, useUi, useUiController, type Destination } from "@/lib/store";
+import {
+  composeLabelIdsOf,
+  offersKind,
+  useAiIn,
+  useNotesController,
+  useSettings,
+  useSettingsController,
+  useUi,
+  useUiController,
+  type Destination,
+} from "@/lib/store";
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { useShellDialogs } from "./shell-dialogs";
 

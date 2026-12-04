@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTIFY_CHANNELS, channelConfiguredIn } from "@/lib/models/notify-channels";
 import { FakeApi } from "@/tests/fake-api";
-import { configuredNotifyChannels, DEFAULT_ACCENT, DEFAULT_PALETTE, editedLabel, formatClock, formatDate, isManaged, notifyConfigured, reminderLabel, resolveNoteColor, SettingsStore } from "./settings-store";
+import {
+  configuredNotifyChannels,
+  DEFAULT_ACCENT,
+  DEFAULT_PALETTE,
+  editedLabel,
+  formatClock,
+  formatDate,
+  isManaged,
+  notifyConfigured,
+  reminderLabel,
+  resolveNoteColor,
+  SettingsStore,
+} from "./settings-store";
 
 // Ported from `app/test/settings_store_test.dart`.
 
@@ -41,7 +53,13 @@ it("persists mutations to the server and round-trips them", async () => {
   settings.setBoardExitColumn("c1", "archive", true);
   settings.addPaletteColor("Mint", "#aaffcc", "#113322");
   await settleSave();
-  expect(api.settings).toMatchObject({ theme: "dark", accent: "#123ABC", grid_density: "compact", time_format: "12h", board_exit_columns: { c1: ["archive"] } });
+  expect(api.settings).toMatchObject({
+    theme: "dark",
+    accent: "#123ABC",
+    grid_density: "compact",
+    time_format: "12h",
+    board_exit_columns: { c1: ["archive"] },
+  });
 
   const reloaded = new SettingsStore(api);
   await reloaded.load();
@@ -157,7 +175,14 @@ it("never overwrites the user's own value for a managed key", async () => {
   await settings.load();
   settings.setThemeMode("dark");
   await settleSave();
-  expect(api.settings).toMatchObject({ llm_base_url: "http://user/v1", llm_api_key: "sk-user", llm_model: "user-model", smtp_host: "mail.mine", smtp_password: "pw", theme: "dark" });
+  expect(api.settings).toMatchObject({
+    llm_base_url: "http://user/v1",
+    llm_api_key: "sk-user",
+    llm_model: "user-model",
+    smtp_host: "mail.mine",
+    smtp_password: "pw",
+    theme: "dark",
+  });
 });
 
 it("counts a channel the server completes as configured", async () => {

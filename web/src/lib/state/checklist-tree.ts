@@ -6,8 +6,7 @@ import { MAX_ITEM_DEPTH, type ChecklistItem } from "@/lib/models/note";
 
 type Items = readonly ChecklistItem[];
 
-const withDepth = (item: ChecklistItem, depth: number): ChecklistItem =>
-  item.depth === depth ? item : { ...item, depth };
+const withDepth = (item: ChecklistItem, depth: number): ChecklistItem => (item.depth === depth ? item : { ...item, depth });
 
 const withDone = (item: ChecklistItem, done: boolean): ChecklistItem => (item.done === done ? item : { ...item, done });
 

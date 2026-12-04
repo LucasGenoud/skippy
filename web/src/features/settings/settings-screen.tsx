@@ -166,7 +166,12 @@ function NarrowIndex({ onOpen }: { onOpen: (page: SettingsPageId) => void }) {
   return (
     <ul className="flex flex-col gap-0.5">
       <li className="border-b border-hairline pb-2">
-        <IndexButton page="account" onOpen={onOpen} avatar={<UserAvatar name={name} src={src} size={36} fallback={name ? undefined : <User className="size-5" />} />} title={name || t.settingsAccount} />
+        <IndexButton
+          page="account"
+          onOpen={onOpen}
+          avatar={<UserAvatar name={name} src={src} size={36} fallback={name ? undefined : <User className="size-5" />} />}
+          title={name || t.settingsAccount}
+        />
       </li>
       {SETTINGS_PAGES.filter((p) => p.id !== "account").map((p) => (
         <li key={p.id} className="first-of-type:pt-2">
@@ -177,7 +182,17 @@ function NarrowIndex({ onOpen }: { onOpen: (page: SettingsPageId) => void }) {
   );
 }
 
-function IndexButton({ page, onOpen, title, avatar }: { page: SettingsPageId; onOpen: (page: SettingsPageId) => void; title: string; avatar?: React.ReactNode }) {
+function IndexButton({
+  page,
+  onOpen,
+  title,
+  avatar,
+}: {
+  page: SettingsPageId;
+  onOpen: (page: SettingsPageId) => void;
+  title: string;
+  avatar?: React.ReactNode;
+}) {
   const summary = usePageSummary(page);
   const Icon = PAGE_ICONS[page];
   return (

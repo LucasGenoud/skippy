@@ -74,20 +74,7 @@ export function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
   return { text, start: urlStart, end: urlStart + LINK_PLACEHOLDER.length };
 }
 
-export type MarkdownAction =
-  | "h1"
-  | "h2"
-  | "h3"
-  | "bold"
-  | "italic"
-  | "strike"
-  | "code"
-  | "codeBlock"
-  | "bullets"
-  | "task"
-  | "numbers"
-  | "quote"
-  | "link";
+export type MarkdownAction = "h1" | "h2" | "h3" | "bold" | "italic" | "strike" | "code" | "codeBlock" | "bullets" | "task" | "numbers" | "quote" | "link";
 
 export function applyMarkdownAction(edit: TextSelectionEdit, action: MarkdownAction): TextSelectionEdit {
   switch (action) {

@@ -143,7 +143,14 @@ function SavedPlaceDialog({ place, open, onOpenChange }: { place: SavedLocation 
     >
       <div className="flex flex-col gap-4">
         <Field label={t.paletteName} htmlFor="place-name" error={nameError}>
-          <Input id="place-name" autoFocus={place === null} value={name} placeholder={t.placeNameExample} aria-invalid={nameError !== null} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="place-name"
+            autoFocus={place === null}
+            value={name}
+            placeholder={t.placeNameExample}
+            aria-invalid={nameError !== null}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <div className="flex flex-col gap-1.5">
           <LocationMapPicker latitude={shown.point.latitude} longitude={shown.point.longitude} radiusMeters={shown.radius} onMoved={moved} />

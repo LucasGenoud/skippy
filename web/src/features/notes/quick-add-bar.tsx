@@ -307,7 +307,11 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
     if (!current || target === current.kind) {
       return;
     }
-    const converted = convertNoteKind(makeNote({ id: "", kind: current.kind, title: current.title, content: current.content, items: current.items }), target, newId);
+    const converted = convertNoteKind(
+      makeNote({ id: "", kind: current.kind, title: current.title, content: current.content, items: current.items }),
+      target,
+      newId,
+    );
     patch({ kind: target, content: converted.content, items: converted.items });
     setChecklistFocus(true);
     if (target !== "checklist") {
@@ -335,7 +339,14 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
         <div ref={inner} className="relative">
           <AnimatePresence initial={false} mode="popLayout">
             {draft ? (
-              <motion.div key="composer" className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={TRANSITION.base}>
+              <motion.div
+                key="composer"
+                className="relative"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0 } }}
+                transition={TRANSITION.base}
+              >
                 <div className="px-4 pt-2">
                   <div className="flex items-start gap-1">
                     <input
@@ -354,7 +365,12 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                       }}
                       className="min-w-0 flex-1 bg-transparent py-2 text-base font-semibold outline-none placeholder:text-on-surface-variant"
                     />
-                    <IconButton label={draft.pinned ? t.unpin : t.pin} size="sm" icon={<PinIcon pinned={draft.pinned} />} onClick={() => patch({ pinned: !draft.pinned })} />
+                    <IconButton
+                      label={draft.pinned ? t.unpin : t.pin}
+                      size="sm"
+                      icon={<PinIcon pinned={draft.pinned} />}
+                      onClick={() => patch({ pinned: !draft.pinned })}
+                    />
                   </div>
                   {/* Turning the draft into a checklist (or back) cross-fades the body in place. */}
                   <StateCrossFade stateKey={draft.kind === "checklist"}>
@@ -373,7 +389,13 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                   <PendingFiles files={draft.files} onRemove={(file) => patch({ files: draft.files.filter((f) => f !== file) })} />
                   <AnimatePresence initial={false}>
                     {draft.reminder || draft.place || draft.labelIds.length > 0 ? (
-                      <motion.div key="meta" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: TRANSITION.fast }} transition={TRANSITION.base}>
+                      <motion.div
+                        key="meta"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0, transition: TRANSITION.fast }}
+                        transition={TRANSITION.base}
+                      >
                         <MetaChips
                           draft={draft}
                           use24h={use24h}
@@ -442,7 +464,15 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                 </div>
               </motion.div>
             ) : (
-              <motion.div key="bar" className="relative flex cursor-text items-center gap-2 py-1 pr-1 pl-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0 } }} transition={TRANSITION.base} onClick={() => expand(barKind)}>
+              <motion.div
+                key="bar"
+                className="relative flex cursor-text items-center gap-2 py-1 pr-1 pl-3"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0, transition: { duration: 0 } }}
+                transition={TRANSITION.base}
+                onClick={() => expand(barKind)}
+              >
                 <AppLogo size={22} />
                 <span className="flex-1 text-base text-on-surface-variant">{t.takeANote}</span>
                 <span className="flex items-center" onClick={(event) => event.stopPropagation()}>
@@ -452,11 +482,25 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                   ))}
                   <AnimatePresence initial={false} mode="popLayout">
                     {uploading ? (
-                      <motion.span key="spin" className="inline-flex size-9 items-center justify-center" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={TRANSITION.fast}>
+                      <motion.span
+                        key="spin"
+                        className="inline-flex size-9 items-center justify-center"
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={TRANSITION.fast}
+                      >
                         <Spinner className="size-[18px]" />
                       </motion.span>
                     ) : (
-                      <motion.span key="image" className="inline-flex" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={TRANSITION.fast}>
+                      <motion.span
+                        key="image"
+                        className="inline-flex"
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={TRANSITION.fast}
+                      >
                         <IconButton label={t.newNoteWithImage} icon={<ImagePlus />} onClick={() => void quickImageNote()} />
                       </motion.span>
                     )}
@@ -494,10 +538,7 @@ function AutoGrowArea({
       aria-label={t.shareTargetNote}
       onChange={(event) => onChange(event.target.value)}
       className="placeholder:text-on-surface-variant"
-      boxClassName={cn(
-        "min-h-12 py-2",
-        monospace ? "font-mono text-sm leading-[1.4]" : "text-base leading-[1.4]",
-      )}
+      boxClassName={cn("min-h-12 py-2", monospace ? "font-mono text-sm leading-[1.4]" : "text-base leading-[1.4]")}
     />
   );
 }
@@ -522,7 +563,14 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
     <div className="flex flex-wrap gap-2 pt-2.5">
       <AnimatePresence initial={false}>
         {files.map((file, i) => (
-          <motion.div key={`${file.name}-${i}`} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={TRANSITION.fast} className="relative">
+          <motion.div
+            key={`${file.name}-${i}`}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={TRANSITION.fast}
+            className="relative"
+          >
             {file.type.startsWith("image/") ? (
               <>
                 <img src={urlFor(file)} alt={file.name} className="size-[72px] rounded-md object-cover" />
@@ -539,7 +587,12 @@ function PendingFiles({ files, onRemove }: { files: readonly File[]; onRemove: (
               <span className="inline-flex h-7 max-w-56 items-center gap-1.5 rounded-md border border-outline-variant pr-1 pl-2 text-xs">
                 <FileText aria-hidden className="size-4 shrink-0 text-on-surface-variant" />
                 <span className="truncate">{file.name}</span>
-                <button type="button" aria-label={t.removeThing(file.name)} onClick={() => onRemove(file)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <button
+                  type="button"
+                  aria-label={t.removeThing(file.name)}
+                  onClick={() => onRemove(file)}
+                  className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                >
                   <X aria-hidden className="size-3.5" />
                 </button>
               </span>
@@ -580,7 +633,12 @@ function MetaChips({
           <CalendarDays aria-hidden className="size-4 text-on-surface-variant" />
           {formatWhen(draft.reminder.at, { use24h })}
           {draft.reminder.repeat ? ` · ${REPEAT_LABELS[draft.reminder.repeat]}` : ""}
-          <button type="button" aria-label={t.removeReminder} onClick={onClearReminder} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button
+            type="button"
+            aria-label={t.removeReminder}
+            onClick={onClearReminder}
+            className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
@@ -589,7 +647,12 @@ function MetaChips({
         <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-on-surface/8 pr-1 pl-2 text-xs">
           <MapPin aria-hidden className="size-4 text-on-surface-variant" />
           {`${locationReminderLabel(draft.place)} · ${location.name}`}
-          <button type="button" aria-label={t.removeReminder} onClick={onClearPlace} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button
+            type="button"
+            aria-label={t.removeReminder}
+            onClick={onClearPlace}
+            className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
             <X aria-hidden className="size-3.5" />
           </button>
         </span>
@@ -598,7 +661,12 @@ function MetaChips({
         <span key={label.id} className="inline-flex h-7 items-center gap-1.5 rounded-md border pr-1 pl-2 text-xs" style={labelStyle(label.color)}>
           <LabelIcon iconKey={label.icon} aria-hidden className="size-3.5 text-(--label-tint)" />
           {label.name}
-          <button type="button" aria-label={t.removeThing(label.name)} onClick={() => onRemoveLabel(label.id)} className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <button
+            type="button"
+            aria-label={t.removeThing(label.name)}
+            onClick={() => onRemoveLabel(label.id)}
+            className="inline-flex size-5 items-center justify-center rounded-xs transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
             <X aria-hidden className="size-3.5" />
           </button>
         </span>

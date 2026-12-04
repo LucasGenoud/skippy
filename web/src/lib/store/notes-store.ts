@@ -798,8 +798,7 @@ export class NotesStore {
     if (typeof destination === "string") {
       return;
     }
-    const available =
-      "label" in destination ? this.labels.some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
+    const available = "label" in destination ? this.labels.some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
     if (!available) {
       this.ui.showDestination("notes");
       this.rememberWorkspaceView("notes");
@@ -1309,10 +1308,7 @@ export class NotesStore {
    * Debounced content autosave from the editor. `pace: "typing"` throttles the
    * notify so keystrokes never re-render the grid; discrete changes notify now.
    */
-  updateNoteContent(
-    id: string,
-    changes: { kind?: NoteKind; title?: string; content?: string; items?: readonly ChecklistItem[]; pace?: EditPace },
-  ): void {
+  updateNoteContent(id: string, changes: { kind?: NoteKind; title?: string; content?: string; items?: readonly ChecklistItem[]; pace?: EditPace }): void {
     const note = this.noteById(id);
     if (!note) {
       return;
@@ -1891,9 +1887,7 @@ export class NotesStore {
     };
     this.data = { ...this.data, labels: this.data.labels.map((l) => (l.id === id ? updated : l)).sort(byLabelPosition) };
     this.notify();
-    this.enqueue(
-      pendingOp("labelUpdate", id, { name, color: updated.color, icon: updated.icon, position: changes.position ?? null }),
-    );
+    this.enqueue(pendingOp("labelUpdate", id, { name, color: updated.color, icon: updated.icon, position: changes.position ?? null }));
   }
 
   /** Drag-reorder; [newIndex] is the final resting index. */
@@ -2165,7 +2159,14 @@ export class NotesStore {
     if (!view) {
       return;
     }
-    this.putSavedView({ ...view, position: positionAt(next.map((v) => v.position), newIndex, view.position) });
+    this.putSavedView({
+      ...view,
+      position: positionAt(
+        next.map((v) => v.position),
+        newIndex,
+        view.position,
+      ),
+    });
   }
 
   /** Create a workspace and switch to it, optimistically. */
@@ -2223,7 +2224,11 @@ export class NotesStore {
     if (!this.canDeleteWorkspace(id)) {
       return;
     }
-    const doomed = new Set(this.notesList().filter((n) => n.workspaceId === id).map((n) => n.id));
+    const doomed = new Set(
+      this.notesList()
+        .filter((n) => n.workspaceId === id)
+        .map((n) => n.id),
+    );
     for (const noteId of doomed) {
       const pending = this.saveDebounce.get(noteId);
       if (pending !== undefined) {
@@ -2391,7 +2396,11 @@ export class NotesStore {
    * A finished recording becomes an audio note. Shown as transcribing at once
    * when the server transcribes. Null (draft discarded) when the upload failed.
    */
-  async createAudioNote(body: UploadBody, mime: string, options: { labelIds?: readonly string[]; transcription?: "available" | "unavailable" } = {}): Promise<string | null> {
+  async createAudioNote(
+    body: UploadBody,
+    mime: string,
+    options: { labelIds?: readonly string[]; transcription?: "available" | "unavailable" } = {},
+  ): Promise<string | null> {
     const note = this.createDraft({ kind: "audio", labelIds: options.labelIds });
     if (options.transcription === "available") {
       this.replace({ ...note, transcriptStatus: "pending" });
@@ -2683,4 +2692,3 @@ function audioExtension(mime: string): string {
       return "audio";
   }
 }
-

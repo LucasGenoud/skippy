@@ -271,10 +271,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
   const depth = item.depth + depthPreview;
   return (
     <div ref={setSortableNode} style={sortableStyle} data-dragging-row={dragging || undefined} className={cn("relative", dragging && "z-20")}>
-      <div
-        style={{ paddingLeft: Math.max(0, depth) * INDENT_STEP }}
-        className="transition-[padding] duration-150 ease-standard"
-      >
+      <div style={{ paddingLeft: Math.max(0, depth) * INDENT_STEP }} className="transition-[padding] duration-150 ease-standard">
         <div
           data-row={item.id}
           className={cn(
@@ -360,12 +357,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
             </span>
           )}
           {suggestions && suggestions.length > 0 ? (
-            <Suggestions
-              suggestions={suggestions}
-              query={suggestionQuery}
-              active={activeSuggestion}
-              onPick={(text) => actions.pick(item.id, text)}
-            />
+            <Suggestions suggestions={suggestions} query={suggestionQuery} active={activeSuggestion} onPick={(text) => actions.pick(item.id, text)} />
           ) : null}
         </div>
       </div>

@@ -91,7 +91,11 @@ function runFrame(): void {
         fresh.map((element) => {
           record.reported.add(element);
           const height = heightOf(element.querySelector("[data-probe]")!.getAttribute("data-probe")!);
-          return { target: element, borderBoxSize: [{ inlineSize: 240, blockSize: height }], contentRect: { width: 240, height } } as unknown as ResizeObserverEntry;
+          return {
+            target: element,
+            borderBoxSize: [{ inlineSize: 240, blockSize: height }],
+            contentRect: { width: 240, height },
+          } as unknown as ResizeObserverEntry;
         }),
       );
     });
@@ -134,6 +138,8 @@ it("builds at most a few cards a frame while scrolling down", () => {
   }
   const worst = Math.max(...perFrame);
   const total = perFrame.reduce((a, b) => a + b, 0);
-  process.stdout.write(`[grid-perf] scroll ${FRAMES}x${STEP}px: ${total} cards built, at most ${worst} in one frame, ${perFrame.filter((n) => n > MARGIN_BATCH).length} frames over ${MARGIN_BATCH}\n`);
+  process.stdout.write(
+    `[grid-perf] scroll ${FRAMES}x${STEP}px: ${total} cards built, at most ${worst} in one frame, ${perFrame.filter((n) => n > MARGIN_BATCH).length} frames over ${MARGIN_BATCH}\n`,
+  );
   expect(worst).toBeLessThanOrEqual(MARGIN_BATCH);
 });

@@ -794,9 +794,7 @@ export function EditorBody({
   }
 
   const clip = audioClip(note);
-  const transcribe = !trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable
-    ? () => notes.retranscribe(noteId)
-    : undefined;
+  const transcribe = !trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable ? () => notes.retranscribe(noteId) : undefined;
   // In the first frame, as on the card it opens from: arriving after the morph reads as a second step.
   const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
@@ -1190,9 +1188,7 @@ export function EditorBody({
         ) : null}
       </AnimatePresence>
 
-      {shareMounted ? (
-        <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
-      ) : null}
+      {shareMounted ? <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
       <MoveNoteDialog noteId={noteId} targets={moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
       <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={(task) => void rewrite(task)} />
     </div>

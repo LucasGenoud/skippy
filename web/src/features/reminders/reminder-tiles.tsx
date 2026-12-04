@@ -2,7 +2,19 @@
 
 import { useState, type ReactNode } from "react";
 import { useDraggable } from "@dnd-kit/core";
-import { AlarmClock, Archive, BellOff, CalendarClock, Clock, EllipsisVertical, ListTodo, MapPin, MapPinOff, Navigation, Repeat } from "@/lib/theme/material-icons";
+import {
+  AlarmClock,
+  Archive,
+  BellOff,
+  CalendarClock,
+  Clock,
+  EllipsisVertical,
+  ListTodo,
+  MapPin,
+  MapPinOff,
+  Navigation,
+  Repeat,
+} from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
@@ -18,7 +30,15 @@ import { useT } from "@/lib/i18n";
 import { openNote } from "@/features/editor/lib/morph";
 import { noteDisplayTitle } from "@/lib/state/display-title";
 import { locationReminderLabel } from "@/lib/models/saved-location";
-import { REMINDER_SNOOZES, occurrenceKey, occurrenceTitle, placeName, snoozeAfter, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import {
+  REMINDER_SNOOZES,
+  occurrenceKey,
+  occurrenceTitle,
+  placeName,
+  snoozeAfter,
+  type PlaceReminder,
+  type ReminderOccurrence,
+} from "@/lib/state/reminder-agenda";
 import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { displayFill } from "@/lib/theme/palette";
@@ -87,7 +107,10 @@ function NoteBadge({ noteId, icon: Icon = AlarmClock }: { noteId: string; icon?:
   const stored = useSettings((s) => (note ? resolveNoteColor(s, note.color, brightness) : null));
   const fill = note && stored ? displayFill(note.color, stored, brightness) : stored;
   return (
-    <span className="grid size-8 place-items-center rounded-md border border-hairline bg-surface-container-highest text-on-surface-variant" style={fill ? { background: fill } : undefined}>
+    <span
+      className="grid size-8 place-items-center rounded-md border border-hairline bg-surface-container-highest text-on-surface-variant"
+      style={fill ? { background: fill } : undefined}
+    >
       <Icon className="size-4" />
     </span>
   );
@@ -118,7 +141,17 @@ function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
   );
 }
 
-export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: { reminder: ReminderOccurrence; now: Date; timeStyle?: ReminderTimeStyle; draggable: boolean }) {
+export function ReminderTile({
+  reminder,
+  now,
+  timeStyle = "clock",
+  draggable,
+}: {
+  reminder: ReminderOccurrence;
+  now: Date;
+  timeStyle?: ReminderTimeStyle;
+  draggable: boolean;
+}) {
   const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
@@ -172,7 +205,10 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
                 open(row);
               }
             }}
-            className={cn("line-clamp-2 rounded-xs text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", past ? "text-on-surface-variant" : "text-on-surface")}
+            className={cn(
+              "line-clamp-2 rounded-xs text-left text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              past ? "text-on-surface-variant" : "text-on-surface",
+            )}
           >
             {title}
           </button>
@@ -184,7 +220,15 @@ export function ReminderTile({ reminder, now, timeStyle = "clock", draggable }: 
             </span>
           ) : null}
         </span>
-        <span className={cn("shrink-0 text-sm font-medium tabular-nums", past ? "text-on-surface-variant" : "text-on-surface", past && reminder.repeat === null && "line-through")}>{time}</span>
+        <span
+          className={cn(
+            "shrink-0 text-sm font-medium tabular-nums",
+            past ? "text-on-surface-variant" : "text-on-surface",
+            past && reminder.repeat === null && "line-through",
+          )}
+        >
+          {time}
+        </span>
         <span className="relative z-[1]" onClick={(event) => event.stopPropagation()}>
           <TileMenu reminder={reminder} onEdit={() => setEditing(true)} onRemove={() => removeReminder(notes, reminder)} />
         </span>
@@ -269,7 +313,11 @@ function NoteReminderDialog({ noteId, title, open, onOpenChange }: { noteId: str
   const note = useNote(noteId);
   const places = useSettings((s) => s.savedLocations);
   const { reminder: place } = usePlaceReminder(noteId);
-  const value: ReminderValue | null = note?.reminderAt ? (note.reminderRepeat ? { at: note.reminderAt, repeat: note.reminderRepeat } : { at: note.reminderAt }) : null;
+  const value: ReminderValue | null = note?.reminderAt
+    ? note.reminderRepeat
+      ? { at: note.reminderAt, repeat: note.reminderRepeat }
+      : { at: note.reminderAt }
+    : null;
   const placeOptions: PlaceOptions = {
     places,
     place,

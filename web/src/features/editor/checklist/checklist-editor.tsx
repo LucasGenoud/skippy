@@ -577,57 +577,62 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
           modifiers={modifiers}
         >
           <div ref={listRef}>
-          <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
-            <AnimatePresence initial={false} custom={checkedShown}>
-              {visibleOrder.map((id) => {
-                const item = byId.get(id);
-                if (!item) {
-                  return null;
-                }
-                return (
-                  <motion.div
-                    key={id}
-                    layout={layoutMode}
-                    // Only a row crossing sections shares its layout, so a drag reorder never replays as a glide.
-                    layoutId={item.done || sections.wasChecked.has(id) ? shareId(id) : undefined}
-                    custom={checkedShown}
-                    variants={rowVariants(id, drag !== null)}
-                    initial={noEntrance.has(id) || sections.wasChecked.has(id) ? false : "enter"}
-                    animate="shown"
-                    exit="gone"
-                    transition={rowTransition}
-                  >
-                    <SortableRow id={id} disabled={readOnly || item.done}>
-                      {(sortable) =>
-                        row(item, {
-                          dragging: sortable.dragging,
-                          depthPreview: sortable.dragging ? (drag?.depthDelta ?? 0) : 0,
-                          handleProps: sortable.handle,
-                          setSortableNode: sortable.setNode,
-                          sortableStyle: sortable.style,
-                          carried:
-                            sortable.dragging && carried.length > 0 ? (
-                              <div className="rounded-b-md bg-surface-container-high shadow-raised">
-                                {carried.map((childId) => {
-                                  const child = byId.get(childId);
-                                  return child ? <div key={childId}>{row(child, { depthPreview: drag?.depthDelta ?? 0 })}</div> : null;
-                                })}
-                              </div>
-                            ) : undefined,
-                        })
-                      }
-                    </SortableRow>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </SortableContext>
+            <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
+              <AnimatePresence initial={false} custom={checkedShown}>
+                {visibleOrder.map((id) => {
+                  const item = byId.get(id);
+                  if (!item) {
+                    return null;
+                  }
+                  return (
+                    <motion.div
+                      key={id}
+                      layout={layoutMode}
+                      // Only a row crossing sections shares its layout, so a drag reorder never replays as a glide.
+                      layoutId={item.done || sections.wasChecked.has(id) ? shareId(id) : undefined}
+                      custom={checkedShown}
+                      variants={rowVariants(id, drag !== null)}
+                      initial={noEntrance.has(id) || sections.wasChecked.has(id) ? false : "enter"}
+                      animate="shown"
+                      exit="gone"
+                      transition={rowTransition}
+                    >
+                      <SortableRow id={id} disabled={readOnly || item.done}>
+                        {(sortable) =>
+                          row(item, {
+                            dragging: sortable.dragging,
+                            depthPreview: sortable.dragging ? (drag?.depthDelta ?? 0) : 0,
+                            handleProps: sortable.handle,
+                            setSortableNode: sortable.setNode,
+                            sortableStyle: sortable.style,
+                            carried:
+                              sortable.dragging && carried.length > 0 ? (
+                                <div className="rounded-b-md bg-surface-container-high shadow-raised">
+                                  {carried.map((childId) => {
+                                    const child = byId.get(childId);
+                                    return child ? <div key={childId}>{row(child, { depthPreview: drag?.depthDelta ?? 0 })}</div> : null;
+                                  })}
+                                </div>
+                              ) : undefined,
+                          })
+                        }
+                      </SortableRow>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </SortableContext>
           </div>
         </DndContext>
 
         {readOnly ? null : (
           // Glides down for a row added above it instead of jumping a row's height.
-          <motion.div layout={layoutMode} transition={rowTransition} style={{ paddingLeft: composerDepth * INDENT_STEP }} className="transition-[padding] duration-150 ease-standard">
+          <motion.div
+            layout={layoutMode}
+            transition={rowTransition}
+            style={{ paddingLeft: composerDepth * INDENT_STEP }}
+            className="transition-[padding] duration-150 ease-standard"
+          >
             <div className="group/row relative flex min-h-11 items-start rounded-md focus-within:bg-primary/[0.035]">
               <span className="w-6 shrink-0" />
               <ComposerLeading

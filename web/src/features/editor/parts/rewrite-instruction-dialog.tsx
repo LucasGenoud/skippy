@@ -16,7 +16,15 @@ import { freeTextRewriteTask, type NoteRewriteTask } from "@/lib/models/note";
 /** The server refuses a longer instruction. */
 const MAX_INSTRUCTION_CHARS = 4000;
 
-export function RewriteInstructionDialog({ open, onOpenChange, onRewrite }: { open: boolean; onOpenChange(open: boolean): void; onRewrite(task: NoteRewriteTask): void }) {
+export function RewriteInstructionDialog({
+  open,
+  onOpenChange,
+  onRewrite,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  onRewrite(task: NoteRewriteTask): void;
+}) {
   const t = useT();
   const [instruction, setInstruction] = useState("");
   const submit = (): void => {

@@ -131,7 +131,11 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
     done();
     const first = homeless[0];
     if (first) {
-      dialogs.open({ type: "restorePicker", noteIds: homeless.filter((n) => n.workspaceId === first.workspaceId).map((n) => n.id), workspaceId: first.workspaceId });
+      dialogs.open({
+        type: "restorePicker",
+        noteIds: homeless.filter((n) => n.workspaceId === first.workspaceId).map((n) => n.id),
+        workspaceId: first.workspaceId,
+      });
     }
   };
 
@@ -153,7 +157,12 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   const overflow: { key: string; icon: ReactNode; label: string; run(): void }[] = [];
 
   if (board) {
-    const item = { key: "stage", icon: <Columns3 />, label: t.moveToColumn, run: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds: ids })) };
+    const item = {
+      key: "stage",
+      icon: <Columns3 />,
+      label: t.moveToColumn,
+      run: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds: ids })),
+    };
     if (variant === "wide") {
       actions.push({ key: item.key, node: <IconButton label={t.moveSelectedToColumn} icon={item.icon} disabled={none} onClick={item.run} /> });
     } else {
@@ -173,8 +182,18 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
     const share = { key: "share", icon: <UserPlus />, label: t.share, run: () => dialogs.open({ type: "bulkShare", noteIds: ids }) };
     const color = { key: "color", icon: <Palette />, label: t.changeColor, run: () => dialogs.open({ type: "bulkColor", noteIds: ids }) };
     const pin = { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? t.pinNotes : t.unpinNotes, run: setPinned };
-    const collection = { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })) };
-    const workspace = { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })) };
+    const collection = {
+      key: "collection",
+      icon: <FolderInput />,
+      label: t.moveToCollection,
+      run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })),
+    };
+    const workspace = {
+      key: "workspace",
+      icon: <ArrowRightLeft />,
+      label: t.moveToWorkspace,
+      run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })),
+    };
     if (variant === "wide") {
       actions.push({ key: share.key, node: <IconButton label={t.shareSelected} icon={share.icon} disabled={none} onClick={share.run} /> });
       actions.push({ key: "color", node: <IconButton label={t.colorSelected} icon={color.icon} disabled={none} onClick={color.run} /> });
@@ -305,4 +324,3 @@ function DropIn({ index, count, children }: { index: number; count: number; chil
     </motion.span>
   );
 }
-

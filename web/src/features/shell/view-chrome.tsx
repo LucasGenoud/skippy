@@ -41,7 +41,9 @@ export function ViewHeader() {
   const selection = useViewSelection();
   const titled = useTitledBar();
   const views = useSavedViews();
-  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [selection.labelId]);
+  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [
+    selection.labelId,
+  ]);
   const reduced = useReducedMotion();
 
   let header: { key: string; title?: string; subtitle?: string; trailing?: React.ReactNode } | null = null;

@@ -51,7 +51,11 @@ export function TrackerEditor({ tracker, today, onChange }: { tracker: Tracker; 
         ))}
       </ToggleGroup>
       <CrossFade stateKey={tracker.style}>
-        {tracker.style === "count" ? <CountView tracker={tracker} today={today} onChange={onChange} /> : <HabitView tracker={tracker} today={today} onChange={onChange} />}
+        {tracker.style === "count" ? (
+          <CountView tracker={tracker} today={today} onChange={onChange} />
+        ) : (
+          <HabitView tracker={tracker} today={today} onChange={onChange} />
+        )}
       </CrossFade>
     </div>
   );
@@ -79,7 +83,19 @@ function CountView({ tracker, today, onChange }: { tracker: Tracker; today: Date
 }
 
 /** The tally's two buttons: the accent fill for adding, the quiet tray for taking one off. */
-function BigButton({ label, size, disabled, onClick, icon }: { label: string; size: "small" | "large"; disabled: boolean; onClick(): void; icon: React.ReactNode }) {
+function BigButton({
+  label,
+  size,
+  disabled,
+  onClick,
+  icon,
+}: {
+  label: string;
+  size: "small" | "large";
+  disabled: boolean;
+  onClick(): void;
+  icon: React.ReactNode;
+}) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -90,7 +106,9 @@ function BigButton({ label, size, disabled, onClick, icon }: { label: string; si
           onClick={onClick}
           className={cn(
             "inline-flex items-center justify-center rounded-xl outline-none transition-[opacity,background-color,scale] duration-150 ease-standard focus-visible:ring-[3px] focus-visible:ring-ring/50 active:scale-95 disabled:opacity-40",
-            size === "large" ? "size-18 bg-primary-container text-on-primary-container hover:bg-primary-container/90 [&_svg]:size-8" : "size-13 bg-toolbar-tray text-on-surface hover:bg-hover [&_svg]:size-6",
+            size === "large"
+              ? "size-18 bg-primary-container text-on-primary-container hover:bg-primary-container/90 [&_svg]:size-8"
+              : "size-13 bg-toolbar-tray text-on-surface hover:bg-hover [&_svg]:size-6",
           )}
         >
           {icon}
@@ -130,7 +148,11 @@ function HabitView({ tracker, today, onChange }: { tracker: Tracker; today: Date
   const pageVariants: Variants = {
     enter: (ahead: boolean) => ({ x: reduced ? 0 : ahead ? MONTH_SLIDE : `-${MONTH_SLIDE}`, opacity: 0 }),
     shown: { x: 0, opacity: 1, transition: { duration: reduced ? 0 : DURATION.base / MS, ease: [...EASE.emphasized] } },
-    gone: (ahead: boolean) => ({ x: reduced ? 0 : ahead ? `-${MONTH_SLIDE}` : MONTH_SLIDE, opacity: 0, transition: { duration: reduced ? 0 : DURATION.base / MS, ease: [...EASE.accelerate] } }),
+    gone: (ahead: boolean) => ({
+      x: reduced ? 0 : ahead ? `-${MONTH_SLIDE}` : MONTH_SLIDE,
+      opacity: 0,
+      transition: { duration: reduced ? 0 : DURATION.base / MS, ease: [...EASE.accelerate] },
+    }),
   };
   return (
     <div className="flex flex-col">
@@ -146,7 +168,11 @@ function HabitView({ tracker, today, onChange }: { tracker: Tracker; today: Date
       </div>
       <div className="mt-4 flex items-center">
         <IconButton label={t.previousMonth} icon={<ChevronLeft />} onClick={() => shift(-1)} />
-        <RollingText value={month} label={`${names.months[month.getMonth()] ?? ""} ${month.getFullYear()}`} className="flex-1 text-center text-sm font-semibold" />
+        <RollingText
+          value={month}
+          label={`${names.months[month.getMonth()] ?? ""} ${month.getFullYear()}`}
+          className="flex-1 text-center text-sm font-semibold"
+        />
         <IconButton label={t.nextMonth} icon={<ChevronRight />} disabled={atCurrentMonth} onClick={() => shift(1)} />
       </div>
       <div className="grid grid-cols-7">
@@ -167,7 +193,14 @@ function HabitView({ tracker, today, onChange }: { tracker: Tracker; today: Date
             animate="shown"
             exit="gone"
           >
-            <HabitMonth month={month} weekStart={weekStart} tracker={tracker} today={today} locale={locale} onToggle={onChange ? (day) => onChange(tracker.toggle(day)) : null} />
+            <HabitMonth
+              month={month}
+              weekStart={weekStart}
+              tracker={tracker}
+              today={today}
+              locale={locale}
+              onToggle={onChange ? (day) => onChange(tracker.toggle(day)) : null}
+            />
           </motion.div>
         </AnimatePresence>
       </div>

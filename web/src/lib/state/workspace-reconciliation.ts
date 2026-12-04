@@ -9,9 +9,7 @@ export interface WorkspaceDeparture {
 }
 
 export function reconcileWorkspaceDeparture(notes: readonly Note[], labels: readonly Label[], workspaceId: string, userId: string): WorkspaceDeparture {
-  const directlySharedIds = new Set(
-    notes.filter((n) => n.workspaceId === workspaceId && n.collaborators.some((c) => c.id === userId)).map((n) => n.id),
-  );
+  const directlySharedIds = new Set(notes.filter((n) => n.workspaceId === workspaceId && n.collaborators.some((c) => c.id === userId)).map((n) => n.id));
   const leaving = new Set(labels.filter((l) => l.workspaceId === workspaceId).map((l) => l.id));
   const reconciled: Note[] = [];
   for (const note of notes) {

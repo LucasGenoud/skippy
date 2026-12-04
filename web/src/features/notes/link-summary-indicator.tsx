@@ -35,10 +35,5 @@ export function LinkSummaryIndicator({ compact = false, onCancel }: { compact?: 
 
 /** An accent ring spinning, the one progress glyph the notes feature uses. */
 export function Spinner({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn("inline-block shrink-0 animate-spin rounded-full border-2 border-primary/25 border-t-primary", className)}
-    />
-  );
+  return <span aria-hidden className={cn("inline-block shrink-0 animate-spin rounded-full border-2 border-primary/25 border-t-primary", className)} />;
 }

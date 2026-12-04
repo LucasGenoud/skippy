@@ -156,11 +156,14 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     }
   }, [exists, loading, closing, onClose, presence.covered]);
 
-  useLayoutEffect(() => () => {
-    revealSource.current?.();
-    morph.current?.stop();
-    springBack.current?.stop();
-  }, []);
+  useLayoutEffect(
+    () => () => {
+      revealSource.current?.();
+      morph.current?.stop();
+      springBack.current?.stop();
+    },
+    [],
+  );
 
   useLayoutEffect(() => {
     let frame: number | undefined;
@@ -210,7 +213,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     }
     const visibility = origin.element.style.visibility;
     origin.element.style.visibility = "hidden";
-    revealSource.current = () => { origin.element.style.visibility = visibility; };
+    revealSource.current = () => {
+      origin.element.style.visibility = visibility;
+    };
     const run = morphSurface(el, layer, target, origin, { box: target, radius }, origin, "open", scrimEl);
     morph.current = run;
     void run.done.then(() => {
@@ -244,7 +249,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     const target = el.getBoundingClientRect();
     const run = morphSurface(el, layer, target, { box: old, radius: previous }, { box: target, radius }, null, "resize");
     morph.current = run;
-    void run.done.then(() => { morph.current = null; });
+    void run.done.then(() => {
+      morph.current = null;
+    });
   }, [expanded, radius]);
 
   const closeMorph = async (): Promise<void> => {
@@ -279,7 +286,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
       revealSource.current?.();
       const visibility = destination.element.style.visibility;
       destination.element.style.visibility = "hidden";
-      revealSource.current = () => { destination.element.style.visibility = visibility; };
+      revealSource.current = () => {
+        destination.element.style.visibility = visibility;
+      };
     }
     restoreFocus.current = destination.focused?.isConnected ? destination.focused : destination.element;
     const run = morphSurface(el, layer, target, from, destination, destination, "close");
@@ -338,7 +347,7 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     const y = info.offset.y;
     const progress = Math.min(1, Math.hypot(x, y) / gesture.current.width);
     const scale = 1 - (1 - MIN_DRAG_SCALE) * progress;
-    el.style.transform = `translate(${x + (1 - scale) * gesture.current.width / 2}px, ${y + (1 - scale) * gesture.current.height / 2}px) scale(${scale})`;
+    el.style.transform = `translate(${x + ((1 - scale) * gesture.current.width) / 2}px, ${y + ((1 - scale) * gesture.current.height) / 2}px) scale(${scale})`;
     el.style.borderRadius = `${20 * Math.min(1, progress * 4)}px`;
     if (scrim.current) {
       scrim.current.style.opacity = String(1 - progress);
@@ -350,8 +359,10 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
     if (!el || !gesture.current) {
       return;
     }
-    if (event.type !== "pointercancel" && (info.velocity.x >= EDGE_DISMISS_VELOCITY ||
-        (info.offset.x >= EDGE_DISMISS_DISTANCE && info.velocity.x > -EDGE_DISMISS_VELOCITY))) {
+    if (
+      event.type !== "pointercancel" &&
+      (info.velocity.x >= EDGE_DISMISS_VELOCITY || (info.offset.x >= EDGE_DISMISS_DISTANCE && info.velocity.x > -EDGE_DISMISS_VELOCITY))
+    ) {
       requestClose();
       return;
     }
@@ -391,8 +402,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
             }}
             onCloseAutoFocus={(event) => {
               const origin = source.current;
-              const target = [restoreFocus.current, origin?.focused, origin?.element, previousFocus.current]
-                .find((element) => element?.isConnected && !element.closest("[inert]"));
+              const target = [restoreFocus.current, origin?.focused, origin?.element, previousFocus.current].find(
+                (element) => element?.isConnected && !element.closest("[inert]"),
+              );
               if (target) {
                 event.preventDefault();
                 target.focus({ preventScroll: true });
@@ -434,9 +446,9 @@ export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): voi
                 onToggleFullScreen={toggleExpanded}
                 onClose={requestClose}
                 handleRef={body}
-                edgeGesture={!wide ? (
-                  <motion.div aria-hidden className="absolute inset-y-0 left-0 z-10 w-6 touch-pan-y" onPan={moveEdge} onPanEnd={endEdge} />
-                ) : null}
+                edgeGesture={
+                  !wide ? <motion.div aria-hidden className="absolute inset-y-0 left-0 z-10 w-6 touch-pan-y" onPan={moveEdge} onPanEnd={endEdge} /> : null
+                }
               />
             </div>
           </DialogPrimitive.Content>

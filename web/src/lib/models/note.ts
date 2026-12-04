@@ -112,14 +112,12 @@ export const DEFAULT_REWRITE_TASKS: readonly NoteRewriteTask[] = [
   {
     id: "concise",
     name: "Make concise",
-    prompt:
-      "Clean up this note and make it concise. Preserve every important fact, intent, and task; do not add new information.",
+    prompt: "Clean up this note and make it concise. Preserve every important fact, intent, and task; do not add new information.",
   },
   {
     id: "grammar",
     name: "Fix grammar",
-    prompt:
-      "Fix grammar, spelling, punctuation, and syntax only. Do not summarize, rephrase for style, add information, remove information, or change tone.",
+    prompt: "Fix grammar, spelling, punctuation, and syntax only. Do not summarize, rephrase for style, add information, remove information, or change tone.",
   },
 ];
 
@@ -455,12 +453,7 @@ export function audioClip(note: Note): Attachment | null {
 
 /** Whether the note has no user-authored content. */
 export function isNoteEmpty(note: Note): boolean {
-  return (
-    note.title.trim() === "" &&
-    note.content.trim() === "" &&
-    note.items.every((i) => i.text.trim() === "") &&
-    note.attachments.length === 0
-  );
+  return note.title.trim() === "" && note.content.trim() === "" && note.items.every((i) => i.text.trim() === "") && note.attachments.length === 0;
 }
 
 /** Its own reminder, or one of its items'. */

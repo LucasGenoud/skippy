@@ -72,7 +72,12 @@ export const CardMosaic = memo(function CardMosaic({
     <div role="img" aria-label={t.imagesCount(images.length)} className={cn("@container w-full overflow-hidden", className)} style={style}>
       <div className={cn("relative w-full", TILE_MOTION)} style={{ height: frame.height }}>
         {leaving.map(({ image, box }) => (
-          <div key={`gone-${image.id}`} aria-hidden className="pointer-events-none absolute opacity-0 transition-opacity duration-150 ease-standard" style={box}>
+          <div
+            key={`gone-${image.id}`}
+            aria-hidden
+            className="pointer-events-none absolute opacity-0 transition-opacity duration-150 ease-standard"
+            style={box}
+          >
             <NoteImage attachment={image} url={urlFor(image)} fill alignment="center" />
           </div>
         ))}
@@ -81,11 +86,7 @@ export const CardMosaic = memo(function CardMosaic({
           const last = i === shown.length - 1;
           const count = last ? hidden : 0;
           return (
-            <div
-              key={image.id}
-              className={cn("absolute overflow-hidden", TILE_MOTION, !firstIds.has(image.id) && "starting:opacity-0")}
-              style={box}
-            >
+            <div key={image.id} className={cn("absolute overflow-hidden", TILE_MOTION, !firstIds.has(image.id) && "starting:opacity-0")} style={box}>
               <NoteImage
                 attachment={image}
                 url={urlFor(image)}
@@ -102,9 +103,7 @@ export const CardMosaic = memo(function CardMosaic({
                   count > 0 ? "opacity-100" : "opacity-0",
                 )}
               >
-                {last ? (
-                  <RollingText value={count} label={count > 0 ? `+${count}` : ""} className="text-base font-semibold text-white tabular-nums" />
-                ) : null}
+                {last ? <RollingText value={count} label={count > 0 ? `+${count}` : ""} className="text-base font-semibold text-white tabular-nums" /> : null}
                 {count > 0 ? <span className="sr-only">{t.moreCount(count)}</span> : null}
               </div>
             </div>

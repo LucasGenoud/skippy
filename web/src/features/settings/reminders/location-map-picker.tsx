@@ -141,7 +141,12 @@ export function LocationMapPicker({
       }
       for (let tx = Math.floor(left / MAP_TILE_SIZE); tx <= Math.floor((left + width) / MAP_TILE_SIZE); tx++) {
         const wrapped = ((tx % tiles) + tiles) % tiles;
-        visible.push({ key: `${zoom}/${tx}/${ty}`, x: tx * MAP_TILE_SIZE - left, y: ty * MAP_TILE_SIZE - top, url: `${TILE_URL}/${zoom}/${wrapped}/${ty}.png` });
+        visible.push({
+          key: `${zoom}/${tx}/${ty}`,
+          x: tx * MAP_TILE_SIZE - left,
+          y: ty * MAP_TILE_SIZE - top,
+          url: `${TILE_URL}/${zoom}/${wrapped}/${ty}.png`,
+        });
       }
     }
   }
@@ -181,10 +186,25 @@ export function LocationMapPicker({
         style={{ width: circle, height: circle }}
       />
       {/* The pin's tip is what sits on the spot, so it rides above the centre. */}
-      <MapPinFilled aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 size-9 -translate-x-1/2 -translate-y-full text-primary drop-shadow-[0_0_2px_rgba(0,0,0,0.4)]" />
+      <MapPinFilled
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-1/2 size-9 -translate-x-1/2 -translate-y-full text-primary drop-shadow-[0_0_2px_rgba(0,0,0,0.4)]"
+      />
       <div className="absolute top-2 right-2 flex flex-col gap-1.5">
-        <IconButton label={t.mapZoomIn} size="sm" icon={<Plus />} onClick={() => setZoom((z) => clampZoom(z + 1))} className="rounded-full bg-surface/90 text-on-surface shadow-card hover:bg-surface" />
-        <IconButton label={t.mapZoomOut} size="sm" icon={<Minus />} onClick={() => setZoom((z) => clampZoom(z - 1))} className="rounded-full bg-surface/90 text-on-surface shadow-card hover:bg-surface" />
+        <IconButton
+          label={t.mapZoomIn}
+          size="sm"
+          icon={<Plus />}
+          onClick={() => setZoom((z) => clampZoom(z + 1))}
+          className="rounded-full bg-surface/90 text-on-surface shadow-card hover:bg-surface"
+        />
+        <IconButton
+          label={t.mapZoomOut}
+          size="sm"
+          icon={<Minus />}
+          onClick={() => setZoom((z) => clampZoom(z - 1))}
+          className="rounded-full bg-surface/90 text-on-surface shadow-card hover:bg-surface"
+        />
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-surface/72 px-2 py-0.5 text-right text-2xs text-on-surface-variant">{ATTRIBUTION}</div>
     </div>

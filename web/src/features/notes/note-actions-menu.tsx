@@ -187,7 +187,20 @@ export function NoteContextMenu({
   );
 }
 
-function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose, onConvert, onRewrite, onFind, onArchive, onShare, variant }: NoteActionsMenuProps & { variant: "dropdown" | "context" }) {
+function NoteMenu({
+  noteId,
+  surface,
+  placement,
+  children,
+  onOpenChange,
+  onClose,
+  onConvert,
+  onRewrite,
+  onFind,
+  onArchive,
+  onShare,
+  variant,
+}: NoteActionsMenuProps & { variant: "dropdown" | "context" }) {
   const t = useT();
   const notes = useNotesController();
   const note = useNote(noteId);
@@ -211,7 +224,6 @@ function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose,
   const queue = (action: () => void): void => {
     afterClose.current = action;
   };
-
 
   const trash = (): void => {
     trashNote(notes, note.id);
@@ -254,24 +266,25 @@ function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose,
   const collectionLive = collections.some((c) => c.id === note.collectionId);
   const boardShortcut = placement === "board" || editor;
   const filedOnBoard = collections.some((c) => c.id === note.collectionId && c.layout === "board");
-  const columnMenu = can.canMoveToStage && (boardShortcut || filedOnBoard) ? (
-    <M.Sub>
-      <M.SubTrigger>
-        <Kanban />
-        <MenuLabel label={t.moveToColumn} hint={hint(t.moveStageHint)} />
-      </M.SubTrigger>
-      <M.SubContent>
-        <M.RadioGroup value={note.stageId ?? ""} onValueChange={(value) => notes.setNoteStage(note.id, value === "" ? null : value)}>
-          {stages.map((stage) => (
-            <M.RadioItem key={stage.id} value={stage.id}>
-              <span className="truncate">{stage.name}</span>
-            </M.RadioItem>
-          ))}
-          <M.RadioItem value="">{t.unassigned}</M.RadioItem>
-        </M.RadioGroup>
-      </M.SubContent>
-    </M.Sub>
-  ) : null;
+  const columnMenu =
+    can.canMoveToStage && (boardShortcut || filedOnBoard) ? (
+      <M.Sub>
+        <M.SubTrigger>
+          <Kanban />
+          <MenuLabel label={t.moveToColumn} hint={hint(t.moveStageHint)} />
+        </M.SubTrigger>
+        <M.SubContent>
+          <M.RadioGroup value={note.stageId ?? ""} onValueChange={(value) => notes.setNoteStage(note.id, value === "" ? null : value)}>
+            {stages.map((stage) => (
+              <M.RadioItem key={stage.id} value={stage.id}>
+                <span className="truncate">{stage.name}</span>
+              </M.RadioItem>
+            ))}
+            <M.RadioItem value="">{t.unassigned}</M.RadioItem>
+          </M.RadioGroup>
+        </M.SubContent>
+      </M.Sub>
+    ) : null;
   const convertTargets = KIND_TARGETS.filter((target) => target.kind !== note.kind);
 
   const trigger = children ?? (
@@ -295,221 +308,221 @@ function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose,
 
   const rows = (
     <>
-          {note.trashed ? (
+      {note.trashed ? (
+        <>
+          {collectionLive || collections.length === 0 ? (
+            <M.Item onSelect={() => restore()}>
+              <RotateCcw />
+              <MenuLabel label={t.restore} hint={t.restoreHint} />
+            </M.Item>
+          ) : (
+            <M.Sub>
+              <M.SubTrigger>
+                <RotateCcw />
+                <MenuLabel label={t.restoreTo} hint={t.restoreToHint} />
+              </M.SubTrigger>
+              <M.SubContent>
+                {collections.map((c) => (
+                  <M.Item key={c.id} onSelect={() => restore(c.id)}>
+                    {c.icon ? <LabelIcon iconKey={c.icon} /> : <Folder />}
+                    <span className="truncate">{c.name}</span>
+                  </M.Item>
+                ))}
+              </M.SubContent>
+            </M.Sub>
+          )}
+          {can.canCopy ? (
+            <M.Item onSelect={() => void copyNoteText(note)}>
+              <Copy />
+              <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
+            </M.Item>
+          ) : null}
+          {can.canShowHistory ? (
+            <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
+              <History />
+              <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
+            </M.Item>
+          ) : null}
+          {can.isOwner ? (
             <>
-              {collectionLive || collections.length === 0 ? (
-                <M.Item onSelect={() => restore()}>
-                  <RotateCcw />
-                  <MenuLabel label={t.restore} hint={t.restoreHint} />
-                </M.Item>
-              ) : (
+              <M.Separator />
+              <M.Item variant="destructive" onSelect={() => queue(() => setDialog("deleteForever"))}>
+                <X />
+                <MenuLabel label={t.deleteForever} hint={t.cannotBeUndone} tone="destructive" />
+              </M.Item>
+            </>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {rewriteTasks.length > 0 || (editor && convertTargets.length > 0) || (editor && can.canSetGridSpan) ? (
+            <>
+              {rewriteTasks.length > 0 ? (
                 <M.Sub>
-                  <M.SubTrigger>
-                    <RotateCcw />
-                    <MenuLabel label={t.restoreTo} hint={t.restoreToHint} />
+                  <M.SubTrigger disabled={rewriting}>
+                    <WandSparkles />
+                    <MenuLabel label={editor ? t.rewriteWithAi : t.aiEdit} hint={rewriting ? t.working : undefined} />
                   </M.SubTrigger>
                   <M.SubContent>
-                    {collections.map((c) => (
-                      <M.Item key={c.id} onSelect={() => restore(c.id)}>
-                        {c.icon ? <LabelIcon iconKey={c.icon} /> : <Folder />}
-                        <span className="truncate">{c.name}</span>
+                    {rewriteTasks.map((task) => (
+                      <M.Item key={task.id} disabled={rewriting} onSelect={() => rewrite(task)}>
+                        <WandSparkles />
+                        <span className="truncate">{task.name}</span>
+                      </M.Item>
+                    ))}
+                    {editor ? null : (
+                      <M.Item disabled={rewriting} onSelect={() => queue(() => setDialog("rewrite"))}>
+                        <NotebookPen />
+                        <span className="truncate">{t.rewriteCustom}</span>
+                      </M.Item>
+                    )}
+                  </M.SubContent>
+                </M.Sub>
+              ) : null}
+              {editor && convertTargets.length > 0 ? (
+                <M.Sub>
+                  <M.SubTrigger>
+                    <Repeat />
+                    <MenuLabel label={t.turnInto} />
+                  </M.SubTrigger>
+                  <M.SubContent>
+                    {convertTargets.map(({ kind, label, icon: Icon }) => (
+                      <M.Item key={kind} onSelect={() => convert(kind)}>
+                        <Icon />
+                        {label(t)}
                       </M.Item>
                     ))}
                   </M.SubContent>
                 </M.Sub>
-              )}
-              {can.canCopy ? (
-                <M.Item onSelect={() => void copyNoteText(note)}>
-                  <Copy />
-                  <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
-                </M.Item>
               ) : null}
-              {can.canShowHistory ? (
-                <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
-                  <History />
-                  <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
-                </M.Item>
+              {editor && can.canSetGridSpan ? (
+                <M.Sub>
+                  <M.SubTrigger>
+                    <Columns3 />
+                    <MenuLabel label={t.cardWidth} hint={note.gridSpan === 1 ? t.cardWidthStandard : t.columnsCount(note.gridSpan)} />
+                  </M.SubTrigger>
+                  <M.SubContent>
+                    <M.RadioGroup value={String(note.gridSpan)} onValueChange={(value) => notes.setGridSpan(note.id, Number(value))}>
+                      {GRID_SPANS.map((span) => (
+                        <M.RadioItem key={span} value={String(span)}>
+                          {span === 1 ? t.cardWidthStandard : t.columnsCount(span)}
+                        </M.RadioItem>
+                      ))}
+                    </M.RadioGroup>
+                  </M.SubContent>
+                </M.Sub>
               ) : null}
-              {can.isOwner ? (
-                <>
-                  <M.Separator />
-                  <M.Item variant="destructive" onSelect={() => queue(() => setDialog("deleteForever"))}>
-                    <X />
-                    <MenuLabel label={t.deleteForever} hint={t.cannotBeUndone} tone="destructive" />
-                  </M.Item>
-                </>
-              ) : null}
+              <M.Separator />
             </>
-          ) : (
+          ) : null}
+
+          {editor && onFind ? (
+            <M.Item onSelect={() => queue(onFind)}>
+              <Search />
+              <MenuLabel label={t.findInNote} hint={t.findInNoteHint} />
+            </M.Item>
+          ) : null}
+          {editor ? (
+            <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
+              <Copy />
+              <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
+            </M.Item>
+          ) : null}
+          {editor && onArchive ? (
+            <M.Item onSelect={onArchive}>
+              {note.archived ? <ArchiveRestore /> : <Archive />}
+              <MenuLabel label={note.archived ? t.unarchive : t.archive} hint={note.archived ? t.unarchiveHint : t.archiveHint} />
+            </M.Item>
+          ) : null}
+          {can.canEdit ? (
+            <M.Item onSelect={() => queue(onShare ?? share)}>
+              <UserPlus />
+              <MenuLabel label={editor ? t.collaborators : t.share} hint={hint(t.shareHint)} />
+            </M.Item>
+          ) : null}
+          {editor ? null : (
             <>
-              {rewriteTasks.length > 0 || (editor && convertTargets.length > 0) || (editor && can.canSetGridSpan) ? (
-                <>
-                  {rewriteTasks.length > 0 ? (
-                    <M.Sub>
-                      <M.SubTrigger disabled={rewriting}>
-                        <WandSparkles />
-                        <MenuLabel label={editor ? t.rewriteWithAi : t.aiEdit} hint={rewriting ? t.working : undefined} />
-                      </M.SubTrigger>
-                      <M.SubContent>
-                        {rewriteTasks.map((task) => (
-                          <M.Item key={task.id} disabled={rewriting} onSelect={() => rewrite(task)}>
-                            <WandSparkles />
-                            <span className="truncate">{task.name}</span>
-                          </M.Item>
-                        ))}
-                        {editor ? null : (
-                          <M.Item disabled={rewriting} onSelect={() => queue(() => setDialog("rewrite"))}>
-                            <NotebookPen />
-                            <span className="truncate">{t.rewriteCustom}</span>
-                          </M.Item>
-                        )}
-                      </M.SubContent>
-                    </M.Sub>
-                  ) : null}
-                  {editor && convertTargets.length > 0 ? (
-                    <M.Sub>
-                      <M.SubTrigger>
-                        <Repeat />
-                        <MenuLabel label={t.turnInto} />
-                      </M.SubTrigger>
-                      <M.SubContent>
-                        {convertTargets.map(({ kind, label, icon: Icon }) => (
-                          <M.Item key={kind} onSelect={() => convert(kind)}>
-                            <Icon />
-                            {label(t)}
-                          </M.Item>
-                        ))}
-                      </M.SubContent>
-                    </M.Sub>
-                  ) : null}
-                  {editor && can.canSetGridSpan ? (
-                    <M.Sub>
-                      <M.SubTrigger>
-                        <Columns3 />
-                        <MenuLabel label={t.cardWidth} hint={note.gridSpan === 1 ? t.cardWidthStandard : t.columnsCount(note.gridSpan)} />
-                      </M.SubTrigger>
-                      <M.SubContent>
-                        <M.RadioGroup value={String(note.gridSpan)} onValueChange={(value) => notes.setGridSpan(note.id, Number(value))}>
-                          {GRID_SPANS.map((span) => (
-                            <M.RadioItem key={span} value={String(span)}>
-                              {span === 1 ? t.cardWidthStandard : t.columnsCount(span)}
-                            </M.RadioItem>
-                          ))}
-                        </M.RadioGroup>
-                      </M.SubContent>
-                    </M.Sub>
-                  ) : null}
-                  <M.Separator />
-                </>
-              ) : null}
-
-              {editor && onFind ? (
-                <M.Item onSelect={() => queue(onFind)}>
-                  <Search />
-                  <MenuLabel label={t.findInNote} hint={t.findInNoteHint} />
-                </M.Item>
-              ) : null}
-              {editor ? (
-                <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
-                  <Copy />
-                  <MenuLabel label={t.copyToClipboard} hint={t.copyAsPlainText} />
-                </M.Item>
-              ) : null}
-              {editor && onArchive ? (
-                <M.Item onSelect={onArchive}>
-                  {note.archived ? <ArchiveRestore /> : <Archive />}
-                  <MenuLabel label={note.archived ? t.unarchive : t.archive} hint={note.archived ? t.unarchiveHint : t.archiveHint} />
-                </M.Item>
-              ) : null}
-              {can.canEdit ? (
-                <M.Item onSelect={() => queue(onShare ?? share)}>
-                  <UserPlus />
-                  <MenuLabel label={editor ? t.collaborators : t.share} hint={hint(t.shareHint)} />
-                </M.Item>
-              ) : null}
-              {editor ? null : (
-                <>
-                  <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
-                    <Copy />
-                    <MenuLabel label={t.copyToClipboard} />
-                  </M.Item>
-                  <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
-                    <CopyPlus />
-                    <MenuLabel label={t.duplicate} />
-                  </M.Item>
-                </>
-              )}
-
-              {boardShortcut ? columnMenu : null}
-
-              {can.canMoveToCollection && collections.length > 0 ? (
-                <M.Sub>
-                  <M.SubTrigger>
-                    <Folder />
-                    <MenuLabel label={t.moveToCollection} hint={hint(t.moveCollectionHint)} />
-                  </M.SubTrigger>
-                  <M.SubContent>
-                    <M.RadioGroup
-                      value={note.collectionId ?? ""}
-                      onValueChange={(value) => {
-                        if (value !== note.collectionId) {
-                          notes.moveToCollection(note.id, value);
-                        }
-                      }}
-                    >
-                      {collections.map((c) => (
-                        <M.RadioItem key={c.id} value={c.id}>
-                          <span className="truncate">{c.name}</span>
-                        </M.RadioItem>
-                      ))}
-                    </M.RadioGroup>
-                    {!boardShortcut ? columnMenu : null}
-                  </M.SubContent>
-                </M.Sub>
-              ) : null}
-
-              {can.canMoveToWorkspace ? (
-                <M.Sub>
-                  <M.SubTrigger>
-                    <FolderInput />
-                    <MenuLabel label={t.moveToWorkspace} hint={hint(t.moveWorkspaceHint)} />
-                  </M.SubTrigger>
-                  <M.SubContent>
-                    <M.RadioGroup value={note.workspaceId} onValueChange={moveToWorkspace}>
-                      {workspaces.map((w) => (
-                        <M.RadioItem key={w.id} value={w.id}>
-                          <span className="truncate">{w.name}</span>
-                        </M.RadioItem>
-                      ))}
-                    </M.RadioGroup>
-                  </M.SubContent>
-                </M.Sub>
-              ) : null}
-
-              {editor && can.canShowHistory ? (
-                <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
-                  <History />
-                  <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
-                </M.Item>
-              ) : null}
-              {editor ? (
-                <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
-                  <CopyPlus />
-                  <MenuLabel label={t.duplicate} hint={t.duplicateHint} />
-                </M.Item>
-              ) : null}
-
-              {editor ? <M.Separator /> : null}
-              <M.Item variant={can.canTrash ? "destructive" : "default"} disabled={!can.canTrash} onSelect={trash}>
-                <Trash2 />
-                <MenuLabel
-                  label={can.canTrash ? (editor ? t.delete : t.moveToTrashCap) : t.onlyOwnerCanDelete}
-                  hint={can.canTrash ? hint(t.moveToTrash) : undefined}
-                  tone={can.canTrash ? "destructive" : "default"}
-                />
+              <M.Item disabled={!can.canCopy} onSelect={() => void copyNoteText(note)}>
+                <Copy />
+                <MenuLabel label={t.copyToClipboard} />
+              </M.Item>
+              <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
+                <CopyPlus />
+                <MenuLabel label={t.duplicate} />
               </M.Item>
             </>
           )}
+
+          {boardShortcut ? columnMenu : null}
+
+          {can.canMoveToCollection && collections.length > 0 ? (
+            <M.Sub>
+              <M.SubTrigger>
+                <Folder />
+                <MenuLabel label={t.moveToCollection} hint={hint(t.moveCollectionHint)} />
+              </M.SubTrigger>
+              <M.SubContent>
+                <M.RadioGroup
+                  value={note.collectionId ?? ""}
+                  onValueChange={(value) => {
+                    if (value !== note.collectionId) {
+                      notes.moveToCollection(note.id, value);
+                    }
+                  }}
+                >
+                  {collections.map((c) => (
+                    <M.RadioItem key={c.id} value={c.id}>
+                      <span className="truncate">{c.name}</span>
+                    </M.RadioItem>
+                  ))}
+                </M.RadioGroup>
+                {!boardShortcut ? columnMenu : null}
+              </M.SubContent>
+            </M.Sub>
+          ) : null}
+
+          {can.canMoveToWorkspace ? (
+            <M.Sub>
+              <M.SubTrigger>
+                <FolderInput />
+                <MenuLabel label={t.moveToWorkspace} hint={hint(t.moveWorkspaceHint)} />
+              </M.SubTrigger>
+              <M.SubContent>
+                <M.RadioGroup value={note.workspaceId} onValueChange={moveToWorkspace}>
+                  {workspaces.map((w) => (
+                    <M.RadioItem key={w.id} value={w.id}>
+                      <span className="truncate">{w.name}</span>
+                    </M.RadioItem>
+                  ))}
+                </M.RadioGroup>
+              </M.SubContent>
+            </M.Sub>
+          ) : null}
+
+          {editor && can.canShowHistory ? (
+            <M.Item onSelect={() => navigate({ name: "history", noteId: note.id })}>
+              <History />
+              <MenuLabel label={t.versionHistory} hint={t.versionHistoryHint} />
+            </M.Item>
+          ) : null}
+          {editor ? (
+            <M.Item disabled={!can.canDuplicate} onSelect={() => duplicateNote(notes, note.id)}>
+              <CopyPlus />
+              <MenuLabel label={t.duplicate} hint={t.duplicateHint} />
+            </M.Item>
+          ) : null}
+
+          {editor ? <M.Separator /> : null}
+          <M.Item variant={can.canTrash ? "destructive" : "default"} disabled={!can.canTrash} onSelect={trash}>
+            <Trash2 />
+            <MenuLabel
+              label={can.canTrash ? (editor ? t.delete : t.moveToTrashCap) : t.onlyOwnerCanDelete}
+              hint={can.canTrash ? hint(t.moveToTrash) : undefined}
+              tone={can.canTrash ? "destructive" : "default"}
+            />
+          </M.Item>
+        </>
+      )}
     </>
   );
 
@@ -518,7 +531,12 @@ function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose,
       {variant === "dropdown" ? (
         <DropdownMenu modal={false} onOpenChange={onOpenChange}>
           <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-max min-w-72 max-w-[26rem]" onClick={(event) => event.stopPropagation()} onCloseAutoFocus={runAfterClose}>
+          <DropdownMenuContent
+            align="end"
+            className="w-max min-w-72 max-w-[26rem]"
+            onClick={(event) => event.stopPropagation()}
+            onCloseAutoFocus={runAfterClose}
+          >
             {rows}
           </DropdownMenuContent>
         </DropdownMenu>
@@ -528,7 +546,11 @@ function NoteMenu({ noteId, surface, placement, children, onOpenChange, onClose,
         </ContextMenuContent>
       )}
 
-      <RewriteInstructionDialog open={dialog === "rewrite"} onOpenChange={(open) => !open && setDialog(null)} onRewrite={(task) => void rewriteWithAi(notes, note.id, task)} />
+      <RewriteInstructionDialog
+        open={dialog === "rewrite"}
+        onOpenChange={(open) => !open && setDialog(null)}
+        onRewrite={(task) => void rewriteWithAi(notes, note.id, task)}
+      />
 
       {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
 

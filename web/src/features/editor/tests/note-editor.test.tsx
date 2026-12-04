@@ -157,7 +157,9 @@ describe("NoteEditor", () => {
     open("c");
     const milk = (screen.getAllByLabelText("List item") as HTMLTextAreaElement[]).find((r) => r.value === "Milk") as HTMLTextAreaElement;
     fireEvent.keyDown(milk, { key: "Enter" });
-    const empty = (screen.getAllByLabelText("List item") as HTMLTextAreaElement[]).find((r) => r.value === "" && r.placeholder !== "List item") as HTMLTextAreaElement;
+    const empty = (screen.getAllByLabelText("List item") as HTMLTextAreaElement[]).find(
+      (r) => r.value === "" && r.placeholder !== "List item",
+    ) as HTMLTextAreaElement;
     fireEvent.keyDown(empty, { key: "Backspace" });
     expect(session.notes.noteById("c")?.items.map((i) => i.text)).toEqual(["Milk", "Eggs"]);
   });

@@ -117,13 +117,17 @@ export function ChatScreen() {
                 {blocked ? (
                   <Unavailable availability={availability} role={role} workspaceId={scopeId} />
                 ) : (
-                  <p className="mt-4 max-w-sm text-sm text-on-surface-variant">
-                    {t.chatIntro}
-                  </p>
+                  <p className="mt-4 max-w-sm text-sm text-on-surface-variant">{t.chatIntro}</p>
                 )}
               </motion.div>
             ) : (
-              <motion.div key="log" role="log" aria-live="polite" aria-label={t.chatConversation} exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}>
+              <motion.div
+                key="log"
+                role="log"
+                aria-live="polite"
+                aria-label={t.chatConversation}
+                exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}
+              >
                 {turns.map((turn) => (
                   <ChatBubble key={turn.id} turn={turn} onUndo={(id) => void conversation.undo(id)} />
                 ))}

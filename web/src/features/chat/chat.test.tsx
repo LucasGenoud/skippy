@@ -104,7 +104,10 @@ describe("ChatConversation", () => {
 
   it("keeps a failed half-answer on screen but out of the history", async () => {
     const api = new FakeApi();
-    api.chatScript = [{ type: "delta", text: "Partial" }, { type: "error", message: "model timeout" }];
+    api.chatScript = [
+      { type: "delta", text: "Partial" },
+      { type: "error", message: "model timeout" },
+    ];
     const { conversation } = conversationWith(api);
     conversation.send("q", NO_SCOPE);
     await settle();
@@ -200,7 +203,15 @@ describe("composer keys", () => {
   });
 
   it("says in the hint when turns are read-only", () => {
-    const props = { value: "", onChange: () => undefined, onSend: () => undefined, onStop: () => undefined, busy: false, disabled: false, inputRef: createRef<HTMLTextAreaElement>() };
+    const props = {
+      value: "",
+      onChange: () => undefined,
+      onSend: () => undefined,
+      onStop: () => undefined,
+      busy: false,
+      disabled: false,
+      inputRef: createRef<HTMLTextAreaElement>(),
+    };
     const view = render(<ChatComposer {...props} readOnly={false} />);
     expect(screen.getByLabelText("Message").getAttribute("placeholder")).toBe("Ask about your notes…");
     view.rerender(<ChatComposer {...props} readOnly />);

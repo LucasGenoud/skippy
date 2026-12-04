@@ -70,13 +70,7 @@ export const BoardCard = memo(function BoardCard({
       exit="gone"
       transition={transitionFor(TRANSITION.base, reduced)}
     >
-      <div
-        ref={setNodeRef}
-        style={style}
-        data-board-card={noteId}
-        {...longPress}
-        className="relative touch-manipulation"
-      >
+      <div ref={setNodeRef} style={style} data-board-card={noteId} {...longPress} className="relative touch-manipulation">
         <div className={cn("transition-opacity duration-150 ease-standard", isDragging ? "opacity-0" : dimmed && "opacity-40")}>
           <NoteCard noteId={noteId} variant="board" dragHandleProps={handle} />
         </div>

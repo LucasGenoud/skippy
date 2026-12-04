@@ -97,9 +97,7 @@ const COMPONENTS: Components = {
   pre: ({ node }) => {
     const code = (node as HastNode | undefined)?.children?.find((c) => c.tagName === "code");
     const classes = code?.properties?.className;
-    const language = (Array.isArray(classes) ? classes.map(String) : [])
-      .find((c) => c.startsWith("language-"))
-      ?.slice("language-".length);
+    const language = (Array.isArray(classes) ? classes.map(String) : []).find((c) => c.startsWith("language-"))?.slice("language-".length);
     // A fence always ends in a newline the reader never typed.
     return <PreBlock source={textOf(code).replace(/\n$/, "")} language={language ?? ""} />;
   },
@@ -193,7 +191,9 @@ function InlineNoteImage({ attachment, url, alt }: { attachment: Attachment; url
     return <ImageOff role="img" aria-label={t.imageWord} className="my-1 inline-block size-6 text-on-surface-variant" />;
   }
   // The box takes the picture's shape as soon as it is known; until then a placeholder holds its place.
-  const box = aspect ? { aspectRatio: aspect, width: `min(100%, ${Math.round(INLINE_MAX_HEIGHT * aspect)}px)` } : { height: INLINE_PLACEHOLDER_HEIGHT, width: "100%" };
+  const box = aspect
+    ? { aspectRatio: aspect, width: `min(100%, ${Math.round(INLINE_MAX_HEIGHT * aspect)}px)` }
+    : { height: INLINE_PLACEHOLDER_HEIGHT, width: "100%" };
   return (
     <span className="my-1 block overflow-hidden rounded-md bg-on-surface/6 transition-[height,width] duration-240 ease-standard" style={box}>
       <img

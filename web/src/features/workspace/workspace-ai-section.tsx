@@ -50,7 +50,13 @@ export function WorkspaceAiSection({ workspace, isOwner }: { workspace: Workspac
   return (
     <>
       {isOwner ? (
-        <SwitchRow icon={Sparkles} title={t.aiInThisWorkspace} subtitle={aiStatus(providerReady, true, ownerName)} checked={switches.enabled} onCheckedChange={(v) => set({ ...switches, enabled: v })} />
+        <SwitchRow
+          icon={Sparkles}
+          title={t.aiInThisWorkspace}
+          subtitle={aiStatus(providerReady, true, ownerName)}
+          checked={switches.enabled}
+          onCheckedChange={(v) => set({ ...switches, enabled: v })}
+        />
       ) : (
         <StateRow icon={Sparkles} title={t.aiInThisWorkspace} subtitle={aiStatus(providerReady, false, ownerName)} on={switches.enabled} />
       )}

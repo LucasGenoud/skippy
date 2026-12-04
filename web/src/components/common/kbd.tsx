@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { cn } from "cn"
+import type { ReactNode } from "react";
+import { cn } from "cn";
 
 /** A keyboard shortcut hint: `<Kbd>⌘</Kbd><Kbd>K</Kbd>`, or one `<Kbd>/</Kbd>`. */
 export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
@@ -12,5 +12,5 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
     >
       {children}
     </kbd>
-  )
+  );
 }

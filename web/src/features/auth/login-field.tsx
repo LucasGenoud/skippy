@@ -61,15 +61,7 @@ export const LoginField = forwardRef<HTMLInputElement, LoginFieldProps>(function
 /** The show/hide toggle a password field carries. */
 export function RevealPasswordButton({ shown, onToggle }: { shown: boolean; onToggle(): void }) {
   const t = useT();
-  return (
-    <IconButton
-      type="button"
-      size="sm"
-      label={shown ? t.hidePassword : t.showPassword}
-      icon={shown ? <EyeOff /> : <Eye />}
-      onClick={onToggle}
-    />
-  );
+  return <IconButton type="button" size="sm" label={shown ? t.hidePassword : t.showPassword} icon={shown ? <EyeOff /> : <Eye />} onClick={onToggle} />;
 }
 
 /** Password visibility shared by the fields of one form. */

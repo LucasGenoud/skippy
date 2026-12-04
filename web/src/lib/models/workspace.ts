@@ -162,13 +162,7 @@ export function aiSwitchesToJson(s: AiSwitches): JsonObject {
 }
 
 export function aiSwitchesEqual(a: AiSwitches, b: AiSwitches): boolean {
-  return (
-    a.enabled === b.enabled &&
-    a.labeling === b.labeling &&
-    a.chat === b.chat &&
-    a.writing === b.writing &&
-    a.assistantAccess === b.assistantAccess
-  );
+  return a.enabled === b.enabled && a.labeling === b.labeling && a.chat === b.chat && a.writing === b.writing && a.assistantAccess === b.assistantAccess;
 }
 
 /**

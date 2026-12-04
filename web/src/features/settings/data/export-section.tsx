@@ -156,14 +156,7 @@ export function ExportSection() {
 
   return (
     <>
-      <SettingsRow
-        icon={Package}
-        title={t.backupCreate}
-        subtitle={t.backupCreateHint}
-        disabled={busy}
-        onClick={() => void createBackup()}
-        trailing={null}
-      />
+      <SettingsRow icon={Package} title={t.backupCreate} subtitle={t.backupCreateHint} disabled={busy} onClick={() => void createBackup()} trailing={null} />
       <SettingsRow
         icon={ArchiveRestore}
         title={t.restoreBackup}
@@ -172,14 +165,7 @@ export function ExportSection() {
         onClick={() => void chooseBackup()}
         trailing={null}
       />
-      <SettingsRow
-        icon={Inbox}
-        title={t.keepImport}
-        subtitle={t.keepImportHint}
-        disabled={busy}
-        onClick={() => void chooseKeep()}
-        trailing={null}
-      />
+      <SettingsRow icon={Inbox} title={t.keepImport} subtitle={t.keepImportHint} disabled={busy} onClick={() => void chooseKeep()} trailing={null} />
       <SettingsRow icon={Download} title={t.exportNotes} subtitle={t.exportNotesHint} disabled={busy || count === 0} />
       <div className="flex flex-wrap gap-2 pb-1 pl-12">
         {EXPORT_FORMATS.map((f) => (

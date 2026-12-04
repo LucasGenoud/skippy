@@ -243,17 +243,7 @@ const MIN_BAR = 6;
  * (`audio_waveform.dart`). The fill is clipped, so it sweeps rather than
  * flipping bar by bar.
  */
-function AudioWaveform({
-  position,
-  duration,
-  onSeek,
-  height,
-}: {
-  position: number;
-  duration: number;
-  onSeek?: (seconds: number) => void;
-  height: number;
-}) {
+function AudioWaveform({ position, duration, onSeek, height }: { position: number; duration: number; onSeek?: (seconds: number) => void; height: number }) {
   const t = useT();
   const ref = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -355,10 +345,7 @@ function AudioWaveform({
       }}
     >
       {row("text-on-surface/14")}
-      <div
-        className="absolute inset-0 text-primary"
-        style={{ clipPath: `inset(0 ${100 - progress * 100}% 0 0)` }}
-      >
+      <div className="absolute inset-0 text-primary" style={{ clipPath: `inset(0 ${100 - progress * 100}% 0 0)` }}>
         {row("")}
       </div>
       <span

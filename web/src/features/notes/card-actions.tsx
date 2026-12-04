@@ -25,7 +25,15 @@ import { pickFiles, useBrightness } from "./platform";
  * colour, labels, reminder, image, archive, and the menu. The card reserves
  * its slot at all times, so revealing it never moves anything.
  */
-export const CardActions = memo(function CardActions({ note, placement, onOverlayChange }: { note: Note; placement: "board" | "collection"; onOverlayChange: (open: boolean) => void }) {
+export const CardActions = memo(function CardActions({
+  note,
+  placement,
+  onOverlayChange,
+}: {
+  note: Note;
+  placement: "board" | "collection";
+  onOverlayChange: (open: boolean) => void;
+}) {
   const t = useT();
   const notes = useNotesController();
   const palette = useSettings((s) => s.palette);
@@ -59,7 +67,13 @@ export const CardActions = memo(function CardActions({ note, placement, onOverla
 
   return (
     <TooltipProvider>
-      <div className="flex h-full items-center justify-evenly border-t border-outline-variant/55 pt-1.5" onClick={stop} onPointerDown={stop} onMouseDown={stop} onTouchStart={stop}>
+      <div
+        className="flex h-full items-center justify-evenly border-t border-outline-variant/55 pt-1.5"
+        onClick={stop}
+        onPointerDown={stop}
+        onMouseDown={stop}
+        onTouchStart={stop}
+      >
         <Popover open={colorOpen} onOpenChange={overlay(setColorOpen)}>
           <PopoverTrigger asChild>
             <IconButton label={t.noteColor} size="sm" icon={<Palette />} />

@@ -606,7 +606,16 @@ export class FakeApi implements Api {
       }
       // Checkpoint the current state, then roll content back, as the server does.
       this.versions.set(noteId, [
-        { id: `chk-${list.length}`, noteId, kind: note.kind, title: note.title, content: note.content, items: note.items, editedBy: null, createdAt: new Date() },
+        {
+          id: `chk-${list.length}`,
+          noteId,
+          kind: note.kind,
+          title: note.title,
+          content: note.content,
+          items: note.items,
+          editedBy: null,
+          createdAt: new Date(),
+        },
         ...list,
       ]);
       const restored = { ...note, kind: v.kind, title: v.title, content: v.content, items: v.items, updatedAt: new Date() };
@@ -767,7 +776,11 @@ export class FakeApi implements Api {
     return this.run("fetchStages", () => [...this.stages.values()].sort((a, b) => a.position - b.position));
   }
 
-  createStage(id: string, name: string, options: { workspaceId: string; collectionId?: string | null; color?: string | null; position?: number | null }): Promise<void> {
+  createStage(
+    id: string,
+    name: string,
+    options: { workspaceId: string; collectionId?: string | null; color?: string | null; position?: number | null },
+  ): Promise<void> {
     return this.run(`createStage:${name}`, () => {
       this.stages.set(id, {
         id,
@@ -1020,4 +1033,3 @@ export class FakeApi implements Api {
     return note;
   }
 }
-

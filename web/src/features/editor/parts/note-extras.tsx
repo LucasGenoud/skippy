@@ -27,8 +27,7 @@ export function linkPreviewUrls(text: string): string[] {
   return [...new Set(findUrls(text).map((m) => m.url))].slice(0, MAX_LINK_PREVIEWS);
 }
 
-const CHIP =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border text-xs font-medium transition-colors duration-150 ease-standard";
+const CHIP = "inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border text-xs font-medium transition-colors duration-150 ease-standard";
 
 function ChipRemove({ label, onRemove }: { label: string; onRemove(): void }) {
   return (

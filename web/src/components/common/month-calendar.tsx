@@ -1,73 +1,72 @@
-"use client"
+"use client";
 
-import { useState, type ReactNode } from "react"
-import { ChevronLeft, ChevronRight } from "@/lib/theme/material-icons"
-import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Transition } from "motion/react"
-import { cn } from "cn"
+import { useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight } from "@/lib/theme/material-icons";
+import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Transition } from "motion/react";
+import { cn } from "cn";
 
-import { Button } from "@/components/ui/button"
-import { calendarNames, useT, type Messages } from "@/lib/i18n"
-import { DURATION, EASE, transitionFor } from "@/lib/theme/motion"
+import { Button } from "@/components/ui/button";
+import { calendarNames, useT, type Messages } from "@/lib/i18n";
+import { DURATION, EASE, transitionFor } from "@/lib/theme/motion";
 
-import { IconButton } from "./icon-button"
-import { RollingText } from "./roll-switcher"
+import { IconButton } from "./icon-button";
+import { RollingText } from "./roll-switcher";
 
 // A month of days, each marked with how many things fall on it
 // (`widgets/month_calendar.dart`), shared by Reminders and the journal.
 
 /** Always six weeks, so paging between months never changes the height. */
-const WEEKS_SHOWN = 6
-const DAYS_PER_WEEK = 7
-const CELL_HEIGHT = 48
+const WEEKS_SHOWN = 6;
+const DAYS_PER_WEEK = 7;
+const CELL_HEIGHT = 48;
 
 /** More marks than this on one day still show this many dots. */
-const MAX_DOTS = 3
+const MAX_DOTS = 3;
 
 /** A horizontal drag this far, or this fast (px/s), turns the page. */
-const SWIPE_DISTANCE = 48
-const SWIPE_VELOCITY = 400
-
+const SWIPE_DISTANCE = 48;
+const SWIPE_VELOCITY = 400;
 
 /** The page turn: both months slide together, SLOW on the emphasized curve (`PageView.animateToPage`). */
-const PAGE_TURN: Transition = { duration: DURATION.slow / 1000, ease: [...EASE.emphasized] }
+const PAGE_TURN: Transition = { duration: DURATION.slow / 1000, ease: [...EASE.emphasized] };
 
 /** Whether the calendar draws its own month title, Today button and arrows. */
-export type CalendarHeader = "shown" | "hidden"
+export type CalendarHeader = "shown" | "hidden";
 
 /** How a day before today draws its marks: faded (reminders) or plain (a journal). */
-export type PastMarks = "faded" | "plain"
+export type PastMarks = "faded" | "plain";
 
 /** Local midnight, as the key `counts` returns. */
 export function dayKey(day: Date): number {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime()
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
 }
 
-const monthOf = (t: Date): Date => new Date(t.getFullYear(), t.getMonth(), 1)
-const addMonths = (month: Date, n: number): Date => new Date(month.getFullYear(), month.getMonth() + n, 1)
-const sameMonth = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth()
+const monthOf = (t: Date): Date => new Date(t.getFullYear(), t.getMonth(), 1);
+const addMonths = (month: Date, n: number): Date => new Date(month.getFullYear(), month.getMonth() + n, 1);
+const sameMonth = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 
 interface Strings {
-  today: string
-  previousMonth: string
-  nextMonth: string
+  today: string;
+  previousMonth: string;
+  nextMonth: string;
   /** January first. */
-  monthNames: readonly string[]
+  monthNames: readonly string[];
   /** Sunday first, like Date.getDay(). */
-  weekdayInitials: readonly string[]
+  weekdayInitials: readonly string[];
 }
 
 /** The shown language's words, which `strings` may override. */
 function defaultStrings(t: Messages): Strings {
-  const names = calendarNames(t)
+  const names = calendarNames(t);
   // calendarNames lists weekdays Monday first; Date.getDay() starts on Sunday.
-  const mondayFirst = names.weekdaysShort.map((day) => day.charAt(0).toUpperCase())
+  const mondayFirst = names.weekdaysShort.map((day) => day.charAt(0).toUpperCase());
   return {
     today: t.today,
     previousMonth: t.previousMonth,
     nextMonth: t.nextMonth,
     monthNames: names.months,
     weekdayInitials: [...mondayFirst.slice(-1), ...mondayFirst.slice(0, -1)],
-  }
+  };
 }
 
 /**
@@ -92,73 +91,73 @@ export function MonthCalendar({
   strings,
   className,
 }: {
-  now: Date
-  selectedDay: Date | null
+  now: Date;
+  selectedDay: Date | null;
   /** The month to show, for a caller that keeps its own. */
-  month?: Date
-  onDaySelected: (day: Date) => void
-  onMonthChanged?: (month: Date) => void
+  month?: Date;
+  onDaySelected: (day: Date) => void;
+  onMonthChanged?: (month: Date) => void;
   /** Marks per day from `start` (inclusive) to `end` (exclusive), keyed by dayKey. */
-  counts: (start: Date, end: Date) => ReadonlyMap<number, number>
+  counts: (start: Date, end: Date) => ReadonlyMap<number, number>;
   /** How a day's marks are read out: "3 reminders". */
-  describe: (count: number) => string
+  describe: (count: number) => string;
   /** A day as the settings format it, for its accessible name. */
-  formatDay: (day: Date) => string
+  formatDay: (day: Date) => string;
   /** The week's first day, 0 for Sunday as in Date.getDay(). */
-  weekStart?: number
-  pastMarks?: PastMarks
-  header?: CalendarHeader
+  weekStart?: number;
+  pastMarks?: PastMarks;
+  header?: CalendarHeader;
   /** Wraps a day's cell, e.g. in a drop target; `cell(true)` tints it as a landing spot. */
-  wrapDay?: (day: Date, cell: (highlighted: boolean) => ReactNode) => ReactNode
-  strings?: Partial<Strings>
-  className?: string
+  wrapDay?: (day: Date, cell: (highlighted: boolean) => ReactNode) => ReactNode;
+  strings?: Partial<Strings>;
+  className?: string;
 }) {
-  const t = useT()
-  const text = { ...defaultStrings(t), ...strings }
-  const reduced = useReducedMotion()
-  const [shown, setShown] = useState(() => monthOf(drivenMonth ?? selectedDay ?? now))
-  const [direction, setDirection] = useState<1 | -1>(1)
-  const [followedMonth, setFollowedMonth] = useState(drivenMonth?.getTime())
-  const [followedDay, setFollowedDay] = useState(selectedDay?.getTime())
+  const t = useT();
+  const text = { ...defaultStrings(t), ...strings };
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(() => monthOf(drivenMonth ?? selectedDay ?? now));
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [followedMonth, setFollowedMonth] = useState(drivenMonth?.getTime());
+  const [followedDay, setFollowedDay] = useState(selectedDay?.getTime());
 
   const turnTo = (next: Date): void => {
-    const target = monthOf(next)
+    const target = monthOf(next);
     if (sameMonth(target, shown)) {
-      return
+      return;
     }
-    setDirection(target.getTime() > shown.getTime() ? 1 : -1)
-    setShown(target)
-  }
+    setDirection(target.getTime() > shown.getTime() ? 1 : -1);
+    setShown(target);
+  };
 
   // Follow a month the caller drives, or a selection made elsewhere (the Today
   // button, a day in the next month's leading row), to its month.
   if (drivenMonth && drivenMonth.getTime() !== followedMonth) {
-    setFollowedMonth(drivenMonth.getTime())
-    turnTo(drivenMonth)
+    setFollowedMonth(drivenMonth.getTime());
+    turnTo(drivenMonth);
   } else if (selectedDay && selectedDay.getTime() !== followedDay) {
-    setFollowedDay(selectedDay.getTime())
-    turnTo(selectedDay)
+    setFollowedDay(selectedDay.getTime());
+    turnTo(selectedDay);
   }
 
   const page = (step: 1 | -1): void => {
-    const next = addMonths(shown, step)
-    turnTo(next)
-    onMonthChanged?.(next)
-  }
+    const next = addMonths(shown, step);
+    turnTo(next);
+    onMonthChanged?.(next);
+  };
 
-  const today = new Date(dayKey(now))
-  const showingToday = sameMonth(today, shown) && selectedDay !== null && dayKey(selectedDay) === today.getTime()
+  const today = new Date(dayKey(now));
+  const showingToday = sameMonth(today, shown) && selectedDay !== null && dayKey(selectedDay) === today.getTime();
   const onPanEnd = (_: PointerEvent, info: PanInfo): void => {
-    const { offset, velocity } = info
+    const { offset, velocity } = info;
     if (Math.abs(offset.x) < Math.abs(offset.y)) {
-      return
+      return;
     }
     if (offset.x <= -SWIPE_DISTANCE || velocity.x <= -SWIPE_VELOCITY) {
-      page(1)
+      page(1);
     } else if (offset.x >= SWIPE_DISTANCE || velocity.x >= SWIPE_VELOCITY) {
-      page(-1)
+      page(-1);
     }
-  }
+  };
 
   return (
     <div className={cn("flex flex-col", className)}>
@@ -174,8 +173,8 @@ export function MonthCalendar({
             size="sm"
             disabled={showingToday}
             onClick={() => {
-              onDaySelected(today)
-              turnTo(today)
+              onDaySelected(today);
+              turnTo(today);
             }}
             // Fades out rather than greying out: there is nothing to go back to.
             className="transition-opacity duration-150 ease-standard disabled:opacity-0"
@@ -195,11 +194,7 @@ export function MonthCalendar({
         ))}
       </div>
 
-      <motion.div
-        className="relative grid touch-pan-y overflow-hidden"
-        style={{ height: CELL_HEIGHT * WEEKS_SHOWN }}
-        onPanEnd={onPanEnd}
-      >
+      <motion.div className="relative grid touch-pan-y overflow-hidden" style={{ height: CELL_HEIGHT * WEEKS_SHOWN }} onPanEnd={onPanEnd}>
         <AnimatePresence initial={false} custom={direction}>
           <motion.div
             key={shown.getTime()}
@@ -231,7 +226,7 @@ export function MonthCalendar({
         </AnimatePresence>
       </motion.div>
     </div>
-  )
+  );
 }
 
 function MonthGrid({
@@ -246,30 +241,30 @@ function MonthGrid({
   onDaySelected,
   wrapDay,
 }: {
-  month: Date
-  today: Date
-  selectedDay: Date | null
-  weekStart: number
-  pastMarks: PastMarks
-  counts: (start: Date, end: Date) => ReadonlyMap<number, number>
-  describe: (count: number) => string
-  formatDay: (day: Date) => string
-  onDaySelected: (day: Date) => void
-  wrapDay?: (day: Date, cell: (highlighted: boolean) => ReactNode) => ReactNode
+  month: Date;
+  today: Date;
+  selectedDay: Date | null;
+  weekStart: number;
+  pastMarks: PastMarks;
+  counts: (start: Date, end: Date) => ReadonlyMap<number, number>;
+  describe: (count: number) => string;
+  formatDay: (day: Date) => string;
+  onDaySelected: (day: Date) => void;
+  wrapDay?: (day: Date, cell: (highlighted: boolean) => ReactNode) => ReactNode;
 }) {
   // Back up from the 1st to the week's first day: the grid opens on the tail
   // of the previous month and closes on the head of the next one.
-  const lead = (month.getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK
-  const start = new Date(month.getFullYear(), month.getMonth(), 1 - lead)
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WEEKS_SHOWN * DAYS_PER_WEEK)
-  const byDay = counts(start, end)
-  const selected = selectedDay ? dayKey(selectedDay) : null
+  const lead = (month.getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
+  const start = new Date(month.getFullYear(), month.getMonth(), 1 - lead);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WEEKS_SHOWN * DAYS_PER_WEEK);
+  const byDay = counts(start, end);
+  const selected = selectedDay ? dayKey(selectedDay) : null;
 
   return (
     <div className="grid grid-cols-7" style={{ gridAutoRows: CELL_HEIGHT }}>
       {Array.from({ length: WEEKS_SHOWN * DAYS_PER_WEEK }, (_, i) => {
-        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
-        const key = day.getTime()
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const key = day.getTime();
         const cell = (highlighted: boolean): ReactNode => (
           <DayCell
             day={day}
@@ -282,11 +277,15 @@ function MonthGrid({
             label={`${formatDay(day)}, ${describe(byDay.get(key) ?? 0)}`}
             onSelect={() => onDaySelected(day)}
           />
-        )
-        return <div key={key} className="min-w-0">{wrapDay ? wrapDay(day, cell) : cell(false)}</div>
+        );
+        return (
+          <div key={key} className="min-w-0">
+            {wrapDay ? wrapDay(day, cell) : cell(false)}
+          </div>
+        );
       })}
     </div>
-  )
+  );
 }
 
 function DayCell({
@@ -300,30 +299,30 @@ function DayCell({
   label,
   onSelect,
 }: {
-  day: Date
-  inMonth: boolean
-  isToday: boolean
-  isSelected: boolean
-  fadeMarks: boolean
-  isDropTarget: boolean
-  count: number
-  label: string
-  onSelect: () => void
+  day: Date;
+  inMonth: boolean;
+  isToday: boolean;
+  isSelected: boolean;
+  fadeMarks: boolean;
+  isDropTarget: boolean;
+  count: number;
+  label: string;
+  onSelect: () => void;
 }) {
-  let number = "text-on-surface"
+  let number = "text-on-surface";
   if (isSelected) {
-    number = "font-semibold text-on-primary-container"
+    number = "font-semibold text-on-primary-container";
   } else if (isToday) {
-    number = "font-semibold text-primary"
+    number = "font-semibold text-primary";
   } else if (!inMonth) {
-    number = "text-on-surface-variant/50"
+    number = "text-on-surface-variant/50";
   }
 
-  let fill = "bg-primary-container/0"
+  let fill = "bg-primary-container/0";
   if (isSelected) {
-    fill = "bg-primary-container"
+    fill = "bg-primary-container";
   } else if (isDropTarget) {
-    fill = "bg-primary-container/40"
+    fill = "bg-primary-container/40";
   }
 
   return (
@@ -354,13 +353,10 @@ function DayCell({
           // Marks grow in as the day fills rather than appearing.
           <span
             key={i}
-            className={cn(
-              "size-[5px] animate-in rounded-full duration-150 ease-pop zoom-in-0",
-              fadeMarks ? "bg-on-surface-variant/50" : "bg-primary",
-            )}
+            className={cn("size-[5px] animate-in rounded-full duration-150 ease-pop zoom-in-0", fadeMarks ? "bg-on-surface-variant/50" : "bg-primary")}
           />
         ))}
       </span>
     </button>
-  )
+  );
 }

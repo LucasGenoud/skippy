@@ -5,7 +5,16 @@ import { Copy, Globe, GlobeLock, LayoutGrid, LinkIcon, RefreshCw, StickyNote, Ta
 import { IconButton } from "@/components/common/icon-button";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useT } from "@/lib/i18n";
 import { publicShareUrl, shareTargetNoun, type ShareLink, type ShareTarget } from "@/lib/models";
 import { formatDate, useApi, useSettings } from "@/lib/store";
@@ -63,12 +72,7 @@ export function PublicLinksSection() {
         ) : links.length === 0 ? (
           <SettingsRow icon={Globe} title={t.publicLinks} subtitle={t.publicLinksNone} trailing={refreshButton} />
         ) : (
-          <SettingsRow
-            icon={Globe}
-            title={t.publicLinks}
-            subtitle={t.publicLinksLive(links.length)}
-            trailing={refreshButton}
-          />
+          <SettingsRow icon={Globe} title={t.publicLinks} subtitle={t.publicLinksLive(links.length)} trailing={refreshButton} />
         )}
       </CrossFade>
       <RevocableList items={links} keyOf={(l) => l.token}>

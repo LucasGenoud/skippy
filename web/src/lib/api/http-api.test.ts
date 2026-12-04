@@ -91,7 +91,14 @@ describe("requests", () => {
 
   it("writes the create body with filing, timestamps only on request", async () => {
     const { api, calls } = apiWith(() => respond(200, { id: "n1" }));
-    const note = makeNote({ id: "n1", workspaceId: "w", labelIds: ["l"], stageId: "s", stagePosition: 5, itemReminders: { i: { itemId: "i", at: new Date(Date.UTC(2030, 0, 1)), repeat: null } } });
+    const note = makeNote({
+      id: "n1",
+      workspaceId: "w",
+      labelIds: ["l"],
+      stageId: "s",
+      stagePosition: 5,
+      itemReminders: { i: { itemId: "i", at: new Date(Date.UTC(2030, 0, 1)), repeat: null } },
+    });
     await api.createNote(note);
     const body = JSON.parse(String(calls[0]?.init.body)) as Record<string, unknown>;
     expect(body).toMatchObject({ id: "n1", workspace_id: "w", label_ids: ["l"], stage_id: "s", stage_position: 5 });

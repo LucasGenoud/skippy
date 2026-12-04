@@ -99,5 +99,12 @@ function WorkspaceAiLink() {
   const s = workspace.ai.switches;
   const on = [s.labeling && t.aiFeatureLabeling, s.chat && t.aiFeatureChat, s.writing && t.aiFeatureEditing].filter((x): x is string => typeof x === "string");
   const state = !s.enabled || on.length === 0 ? t.settingsAiOffHere : t.settingsAiOn(on.join(", "));
-  return <SettingsRow icon={Layers} title={t.settingsAiIn(workspace.name)} subtitle={state} onClick={() => navigate({ name: "workspaceSettings", workspaceId: workspace.id })} />;
+  return (
+    <SettingsRow
+      icon={Layers}
+      title={t.settingsAiIn(workspace.name)}
+      subtitle={state}
+      onClick={() => navigate({ name: "workspaceSettings", workspaceId: workspace.id })}
+    />
+  );
 }

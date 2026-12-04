@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type ChecklistItem } from "@/lib/models/note";
 
-import { cardClickIntent, checklistPreview, linkPreviewUrls, MAX_CHECKLIST_PREVIEW_ITEMS, rangeSelection, rewriteFailureSentence, sharedByLabel, swipeCommitDistance, swipeOpacity, swipeOutcome, titleHasMarkdown } from "./card-rules";
+import {
+  cardClickIntent,
+  checklistPreview,
+  linkPreviewUrls,
+  MAX_CHECKLIST_PREVIEW_ITEMS,
+  rangeSelection,
+  rewriteFailureSentence,
+  sharedByLabel,
+  swipeCommitDistance,
+  swipeOpacity,
+  swipeOutcome,
+  titleHasMarkdown,
+} from "./card-rules";
 import { cardTags } from "./card-tags";
 import { highlightCode } from "./code-highlight";
 import { gridMetrics, mergeDuringDrag, orderAtPoint, packMasonry } from "./masonry-layout";
@@ -147,7 +159,11 @@ describe("card rules", () => {
 describe("highlightCode", () => {
   it("always concatenates back to the source", () => {
     const source = 'fn main() {\n  // hi\n  let x = "a\\"b" + 42;\n  Thing::new(x)\n}';
-    expect(highlightCode(source, "rust").map((t) => t.text).join("")).toBe(source);
+    expect(
+      highlightCode(source, "rust")
+        .map((t) => t.text)
+        .join(""),
+    ).toBe(source);
   });
 
   it("colours keywords, strings, numbers, comments, calls and types", () => {

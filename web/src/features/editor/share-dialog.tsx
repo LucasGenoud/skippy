@@ -55,9 +55,7 @@ export function ShareDialog({ noteId, open, onOpenChange }: { noteId: string; op
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
-          {open ? <ShareBody noteId={noteId} onClose={() => onOpenChange(false)} onPublicLink={() => setLinkOpen(true)} /> : null}
-        </DialogContent>
+        <DialogContent>{open ? <ShareBody noteId={noteId} onClose={() => onOpenChange(false)} onPublicLink={() => setLinkOpen(true)} /> : null}</DialogContent>
       </Dialog>
       <PublicLinkDialog noteId={noteId} open={linkOpen} onOpenChange={setLinkOpen} />
     </>
@@ -134,14 +132,7 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
               tone={self ? "accent" : "wash"}
               name={self ? t.nameYou(person.name) : person.name}
               action={
-                canAct ? (
-                  <IconButton
-                    size="sm"
-                    label={self ? t.leaveNote : t.remove}
-                    icon={self ? <LogOut /> : <X />}
-                    onClick={() => remove(person)}
-                  />
-                ) : null
+                canAct ? <IconButton size="sm" label={self ? t.leaveNote : t.remove} icon={self ? <LogOut /> : <X />} onClick={() => remove(person)} /> : null
               }
             />
           );

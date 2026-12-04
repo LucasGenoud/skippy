@@ -370,12 +370,19 @@ export class AuthStore {
   }
 
   signIn(email: string, password: string): Promise<boolean> {
-    return this.authenticate(() => this.api.login(email, password), () => "existing");
+    return this.authenticate(
+      () => this.api.login(email, password),
+      () => "existing",
+    );
   }
 
   /** [options.starter] `"demo"` also gives the new account the demo workspace. */
   registerAccount(name: string, email: string, password: string, options: { starter?: StarterContent } = {}): Promise<boolean> {
-    return this.authenticate(() => this.api.register(name, email, password), () => "justCreated", { starter: options.starter });
+    return this.authenticate(
+      () => this.api.register(name, email, password),
+      () => "justCreated",
+      { starter: options.starter },
+    );
   }
 
   // -- single sign-on -----------------------------------------------------------

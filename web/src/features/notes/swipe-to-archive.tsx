@@ -176,7 +176,11 @@ function SwipeLayer({ enabled, archived, onArchive, onActive, children }: Omit<S
       }}
     >
       {swiped ? (
-        <motion.div aria-hidden className="absolute inset-0 overflow-hidden rounded-md bg-secondary-container" style={{ opacity: leaving ? opacity : panelOpacity }}>
+        <motion.div
+          aria-hidden
+          className="absolute inset-0 overflow-hidden rounded-md bg-secondary-container"
+          style={{ opacity: leaving ? opacity : panelOpacity }}
+        >
           <motion.div className="absolute inset-0 bg-primary-container" style={{ opacity: warmth }} />
           <div className={cn("absolute flex items-center justify-center", toTrailing ? "left-0" : "right-0")} style={{ top, width: CHIP + 12, height: CHIP }}>
             <motion.span className="relative inline-flex text-on-primary-container" style={{ scale: iconScale }}>

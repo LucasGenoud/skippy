@@ -26,19 +26,19 @@ function clock(ms: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function RecordingSheet({
-  open,
-  onOpenChange,
-  onRecorded,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  onRecorded(clip: RecordedClip): void;
-}) {
+export function RecordingSheet({ open, onOpenChange, onRecorded }: { open: boolean; onOpenChange(open: boolean): void; onRecorded(clip: RecordedClip): void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="sm:max-w-[420px]">
-        {open ? <Recording onCancel={() => onOpenChange(false)} onDone={(clip) => { onOpenChange(false); onRecorded(clip); }} /> : null}
+        {open ? (
+          <Recording
+            onCancel={() => onOpenChange(false)}
+            onDone={(clip) => {
+              onOpenChange(false);
+              onRecorded(clip);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -154,7 +154,11 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
       </div>
       <div aria-hidden className="flex h-12 items-center justify-center gap-[3px]">
         {levels.map((l, i) => (
-          <span key={i} className="w-[3px] rounded-xs bg-primary/75 transition-[height] duration-150 ease-standard" style={{ height: Math.min(46, Math.max(4, 4 + l * 42)) }} />
+          <span
+            key={i}
+            className="w-[3px] rounded-xs bg-primary/75 transition-[height] duration-150 ease-standard"
+            style={{ height: Math.min(46, Math.max(4, 4 + l * 42)) }}
+          />
         ))}
       </div>
       <p className="pt-3 text-2xl font-semibold text-on-surface-variant tabular-nums" aria-live="off">

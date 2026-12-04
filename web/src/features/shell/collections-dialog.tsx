@@ -100,7 +100,10 @@ function CollectionsSplit({ open, onOpenChange }: { open: boolean; onOpenChange(
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[min(620px,85dvh)] w-[820px] max-w-[calc(100vw-2rem)] flex-row gap-0 overflow-hidden p-0 sm:max-w-[calc(100vw-2rem)]" showCloseButton={false}>
+      <DialogContent
+        className="flex h-[min(620px,85dvh)] w-[820px] max-w-[calc(100vw-2rem)] flex-row gap-0 overflow-hidden p-0 sm:max-w-[calc(100vw-2rem)]"
+        showCloseButton={false}
+      >
         <DialogTitle className="sr-only">{t.manageCollections}</DialogTitle>
         <DialogDescription className="sr-only">{t.sharedWithWorkspace}</DialogDescription>
         <div className="flex w-[260px] shrink-0 flex-col border-r border-hairline">

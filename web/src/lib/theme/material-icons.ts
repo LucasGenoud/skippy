@@ -5,11 +5,22 @@ export type { LucideIcon, LucideProps } from "lucide-react";
 
 /** Render the same glyph as Flutter while keeping the app's SVG icon API. */
 export function materialIcon(name: keyof typeof MATERIAL_CODEPOINTS) {
-  return createLucideIcon(name.replaceAll("_", "-"), [["text", {
-    x: "0", y: "24", fontSize: "24", fontFamily: "Skippy Material Icons",
-    fontWeight: "400", fill: "currentColor", stroke: "none", "aria-hidden": "true",
-    children: String.fromCodePoint(MATERIAL_CODEPOINTS[name]),
-  }]]);
+  return createLucideIcon(name.replaceAll("_", "-"), [
+    [
+      "text",
+      {
+        x: "0",
+        y: "24",
+        fontSize: "24",
+        fontFamily: "Skippy Material Icons",
+        fontWeight: "400",
+        fill: "currentColor",
+        stroke: "none",
+        "aria-hidden": "true",
+        children: String.fromCodePoint(MATERIAL_CODEPOINTS[name]),
+      },
+    ],
+  ]);
 }
 
 export const AlarmClock = materialIcon("alarm_outlined");

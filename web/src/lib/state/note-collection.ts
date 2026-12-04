@@ -134,10 +134,7 @@ function isInView(note: Note, selection: ViewSelection, currentUserId: string | 
   const defers = view === "notes" || view === "board" || view === "label" || view === "smart";
   if (defers && override !== null) {
     // Collaborators never see a trashed note, so an override cannot reveal one.
-    const passesState =
-      override === "trashed"
-        ? note.trashed && (isNoteOwnedBy(note, currentUserId) || workspaceMember)
-        : note.archived && !note.trashed;
+    const passesState = override === "trashed" ? note.trashed && (isNoteOwnedBy(note, currentUserId) || workspaceMember) : note.archived && !note.trashed;
     if (!passesState) {
       return false;
     }

@@ -108,7 +108,14 @@ export function SearchField({
                 <LoaderCircle className="size-[18px] animate-spin-pulse text-primary" />
               </motion.span>
             ) : (
-              <motion.span key="toggle" className="flex [grid-area:1/1]" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
+              <motion.span
+                key="toggle"
+                className="flex [grid-area:1/1]"
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.6 }}
+                transition={fade}
+              >
                 <IconButton
                   size="sm"
                   label={ranking ? t.semanticOn : t.searchByMeaning}
@@ -157,15 +164,13 @@ export function SearchField({
     >
       {variant === "wide" ? <Search aria-hidden className="ml-3 size-4 shrink-0 text-on-surface-variant" /> : <span className="shrink-0 pl-1">{leading}</span>}
       <div className="relative mx-2 min-w-0 flex-1 self-stretch">
-        <div ref={backdrop} aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-sm whitespace-pre text-transparent">
+        <div
+          ref={backdrop}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-sm whitespace-pre text-transparent"
+        >
           {querySegments(query).map((seg, i) => (
-            <span
-              key={i}
-              className={cn(
-                seg.kind === "filter" && "rounded-xs bg-secondary-container",
-                seg.kind === "excluded" && "rounded-xs bg-excluded",
-              )}
-            >
+            <span key={i} className={cn(seg.kind === "filter" && "rounded-xs bg-secondary-container", seg.kind === "excluded" && "rounded-xs bg-excluded")}>
               {seg.text}
             </span>
           ))}
@@ -189,11 +194,25 @@ export function SearchField({
       <span className="inline-grid shrink-0 pr-1">
         <AnimatePresence initial={false} mode="popLayout">
           {showSearchControls ? (
-            <motion.span key="search" className="[grid-area:1/1] flex items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            <motion.span
+              key="search"
+              className="[grid-area:1/1] flex items-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
               {controls}
             </motion.span>
           ) : (
-            <motion.span key="idle" className="[grid-area:1/1] flex items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            <motion.span
+              key="idle"
+              className="[grid-area:1/1] flex items-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
               {idleControls}
             </motion.span>
           )}

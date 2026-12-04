@@ -127,7 +127,9 @@ describe("CollectionSettingsDialog", () => {
 describe("CollectionPane", () => {
   it("creates a drafted collection and hands its id back", () => {
     const onCreated = vi.fn();
-    render(withSession(<CollectionPane workspaceId="w-default" collection={null} onCreated={onCreated} onDeleted={() => undefined} onDone={() => undefined} />));
+    render(
+      withSession(<CollectionPane workspaceId="w-default" collection={null} onCreated={onCreated} onDeleted={() => undefined} onDone={() => undefined} />),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     expect(screen.getByText("Enter a collection name")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ideas" } });
@@ -138,7 +140,11 @@ describe("CollectionPane", () => {
 
   it("saves an existing collection as it is edited, keeping the last edit on close", () => {
     const general = session.notes.workspaceById("w-default")!.collections[0]!;
-    const view = render(withSession(<CollectionPane workspaceId="w-default" collection={general} onCreated={() => undefined} onDeleted={() => undefined} onDone={() => undefined} />));
+    const view = render(
+      withSession(
+        <CollectionPane workspaceId="w-default" collection={general} onCreated={() => undefined} onDeleted={() => undefined} onDone={() => undefined} />,
+      ),
+    );
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Everything" } });
     fireEvent.click(screen.getByRole("radio", { name: /List/ }));
     // Nothing yet: the save waits for the typing to pause.
@@ -147,4 +153,3 @@ describe("CollectionPane", () => {
     expect(session.notes.workspaceById("w-default")!.collections[0]).toMatchObject({ name: "Everything", layout: "list" });
   });
 });
-

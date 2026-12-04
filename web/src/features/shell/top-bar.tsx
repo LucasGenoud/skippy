@@ -37,7 +37,11 @@ export function TopBar({ onMenu }: { onMenu(): void }) {
         <div className="relative flex items-center px-3" style={{ height: TOP_BAR_PX }}>
           <AnimatePresence initial={false} mode="popLayout">
             {selecting ? (
-              <motion.div key="selecting" className="flex h-full min-w-0 flex-1 items-center" exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}>
+              <motion.div
+                key="selecting"
+                className="flex h-full min-w-0 flex-1 items-center"
+                exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}
+              >
                 <SelectionBar variant={variant} />
               </motion.div>
             ) : (
@@ -45,7 +49,10 @@ export function TopBar({ onMenu }: { onMenu(): void }) {
                 key="browsing"
                 className="flex h-full min-w-0 flex-1 items-center"
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1, transition: reduced ? { duration: 0 } : { duration: (DURATION.base * 0.6) / 1000, delay: (DURATION.base * 0.4) / 1000, ease: EASE.standard } }}
+                animate={{
+                  opacity: 1,
+                  transition: reduced ? { duration: 0 } : { duration: (DURATION.base * 0.6) / 1000, delay: (DURATION.base * 0.4) / 1000, ease: EASE.standard },
+                }}
                 exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}
               >
                 {titled ? <WideBar onMenu={onMenu} /> : <CompactBar onMenu={onMenu} />}
@@ -63,12 +70,18 @@ function useViewTitle(): string {
   const selection = useViewSelection();
   const collection = useActiveCollection();
   const views = useSavedViews();
-  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [selection.labelId]);
-  return viewTitle(selection, {
-    collection: collection?.name ?? null,
-    label,
-    smartView: views.find((v) => v.id === selection.savedViewId)?.name ?? null,
-  }, t);
+  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [
+    selection.labelId,
+  ]);
+  return viewTitle(
+    selection,
+    {
+      collection: collection?.name ?? null,
+      label,
+      smartView: views.find((v) => v.id === selection.savedViewId)?.name ?? null,
+    },
+    t,
+  );
 }
 
 /** The brand mark beside the view's name on the wide bar. */
@@ -95,7 +108,13 @@ function WideBar({ onMenu }: { onMenu(): void }) {
       <div className="ml-2 flex shrink-0 items-center gap-0.5">
         <AnimatePresence initial={false}>
           {chat ? (
-            <motion.span key="chat" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={transitionFor(TRANSITION.fast, reduced)}>
+            <motion.span
+              key="chat"
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.6 }}
+              transition={transitionFor(TRANSITION.fast, reduced)}
+            >
               <IconButton label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
             </motion.span>
           ) : null}
@@ -126,7 +145,14 @@ function CompactBar({ onMenu }: { onMenu(): void }) {
           <span className="flex items-center gap-0.5 pr-0.5">
             <AnimatePresence initial={false}>
               {chat ? (
-                <motion.span key="chat" className="inline-flex" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={transitionFor(TRANSITION.fast, reduced)}>
+                <motion.span
+                  key="chat"
+                  className="inline-flex"
+                  initial={{ opacity: 0, scale: 0.6 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.6 }}
+                  transition={transitionFor(TRANSITION.fast, reduced)}
+                >
                   <IconButton size="sm" label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
                 </motion.span>
               ) : null}

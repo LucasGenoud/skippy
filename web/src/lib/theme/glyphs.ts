@@ -8,17 +8,7 @@
 import { materialIcon, type LucideIcon } from "./material-icons";
 
 /** What an icon is for, to browse the set by (`GlyphCategory`). */
-export type GlyphCategory =
-  | "essentials"
-  | "work"
-  | "life"
-  | "food"
-  | "travel"
-  | "health"
-  | "money"
-  | "nature"
-  | "hobbies"
-  | "tech";
+export type GlyphCategory = "essentials" | "work" | "life" | "food" | "travel" | "health" | "money" | "nature" | "hobbies" | "tech";
 
 /** The categories in browsing order, with their English name and icon. */
 export const GLYPH_CATEGORIES: readonly { id: GlyphCategory; label: string; icon: LucideIcon }[] = [
@@ -44,8 +34,18 @@ export interface Glyph {
   readonly keywords: string;
 }
 
-const g = (key: string, outline: Parameters<typeof materialIcon>[0], fill: Parameters<typeof materialIcon>[0], category: GlyphCategory, keywords: string): Glyph => ({
-  key, category, keywords, icon: materialIcon(outline), filled: materialIcon(fill),
+const g = (
+  key: string,
+  outline: Parameters<typeof materialIcon>[0],
+  fill: Parameters<typeof materialIcon>[0],
+  category: GlyphCategory,
+  keywords: string,
+): Glyph => ({
+  key,
+  category,
+  keywords,
+  icon: materialIcon(outline),
+  filled: materialIcon(fill),
 });
 
 /** The whole set, in Flutter's order. */

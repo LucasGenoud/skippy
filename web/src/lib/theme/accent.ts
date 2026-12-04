@@ -42,8 +42,21 @@ export const ACCENT_PRESETS: readonly { hex: string; name: string }[] = [
 
 /** The wider board in the custom-accent dialog. */
 export const ACCENT_BOARD: readonly string[] = [
-  "#FBBC04", "#F9AB00", "#FF7043", "#EA4335", "#D81B60", "#9334E6", "#7C4DFF", "#3F51B5",
-  "#1A73E8", "#039BE5", "#00897B", "#188038", "#7CB342", "#8D6E63", "#5F6368",
+  "#FBBC04",
+  "#F9AB00",
+  "#FF7043",
+  "#EA4335",
+  "#D81B60",
+  "#9334E6",
+  "#7C4DFF",
+  "#3F51B5",
+  "#1A73E8",
+  "#039BE5",
+  "#00897B",
+  "#188038",
+  "#7CB342",
+  "#8D6E63",
+  "#5F6368",
 ];
 
 const WHITE: Rgb = [255, 255, 255];
@@ -187,8 +200,7 @@ export function themeColors(accentHex: string, brightness: Brightness): ThemeCol
   const light = brightness === "light";
   const seedHsl = rgbToHsl(seed);
   const tint = seedHsl.s < MIN_TINTABLE_SATURATION ? 0 : NEUTRAL_TINT[brightness];
-  const neutral = (name: NeutralRole): Rgb =>
-    withLightness({ h: seedHsl.h, s: tint, l: 0 }, NEUTRAL_LIGHTNESS[name][light ? 0 : 1]);
+  const neutral = (name: NeutralRole): Rgb => withLightness({ h: seedHsl.h, s: tint, l: 0 }, NEUTRAL_LIGHTNESS[name][light ? 0 : 1]);
 
   const surface = neutral("surface");
   const roles = schemeRoles(seed, brightness);
@@ -257,9 +269,7 @@ function cssBlur(flutterRadius: number): number {
 }
 
 function shadowCss(layers: readonly ShadowLayer[], brightness: Brightness): string {
-  return layers
-    .map((l) => `0 ${l.y}px ${cssBlur(l.blur)}px ${l.spread}px ${rgbaHex(SHADOW_INK, l.alpha[brightness])}`)
-    .join(", ");
+  return layers.map((l) => `0 ${l.y}px ${cssBlur(l.blur)}px ${l.spread}px ${rgbaHex(SHADOW_INK, l.alpha[brightness])}`).join(", ");
 }
 
 // Barely there at rest (the card's edge does the work), a soft lift on hover.
@@ -272,10 +282,7 @@ const RAISED: readonly ShadowLayer[] = [
   { y: 1, blur: 3, spread: -1, alpha: { light: 0.06, dark: 0.32 } },
 ];
 // Dialogs float over a scrim, so they take the raised pair plus a long drop.
-const DIALOG: readonly ShadowLayer[] = [
-  ...RAISED,
-  { y: 20, blur: 40, spread: -12, alpha: { light: 0.18, dark: 0.5 } },
-];
+const DIALOG: readonly ShadowLayer[] = [...RAISED, { y: 20, blur: 40, spread: -12, alpha: { light: 0.18, dark: 0.5 } }];
 
 // Syntax colours for code blocks (`codeSyntaxColors`), fixed per brightness.
 const SYNTAX = {

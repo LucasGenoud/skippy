@@ -78,14 +78,7 @@ function ActiveView() {
   return (
     <div className={fills ? "relative h-full" : "relative"}>
       <AnimatePresence initial={false} mode="popLayout">
-        <motion.div
-          key={kind}
-          className={fills ? "h-full" : undefined}
-          variants={swap}
-          initial="enter"
-          animate="shown"
-          exit="leave"
-        >
+        <motion.div key={kind} className={fills ? "h-full" : undefined} variants={swap} initial="enter" animate="shown" exit="leave">
           <FrozenOnExit className={fills ? "h-full" : undefined}>{body}</FrozenOnExit>
         </motion.div>
       </AnimatePresence>
@@ -139,20 +132,18 @@ function RouteOutlet({ route }: { route: Route }) {
   const parents = route.name === "note" || route.name === "history" ? routeParents() : [];
   const page = pageFor(parents.find((parent) => parent.name === "chat") ?? route);
   const overlay = overlayFor(route);
-  const parentOverlays = parents.flatMap((parent) => {
-    const item = overlayFor(parent);
-    return item && item.key !== overlay?.key ? [item] : [];
-  }).filter((item, index, items) => items.findIndex((other) => other.key === item.key) === index);
+  const parentOverlays = parents
+    .flatMap((parent) => {
+      const item = overlayFor(parent);
+      return item && item.key !== overlay?.key ? [item] : [];
+    })
+    .filter((item, index, items) => items.findIndex((other) => other.key === item.key) === index);
   const pageOpen = page !== null;
   const [covered, setCovered] = useCovered(pageOpen);
   const rememberFocus = useHomeFocusReturn(pageOpen);
   return (
     <>
-      <div
-        inert={pageOpen || undefined}
-        style={covered ? { visibility: "hidden" } : undefined}
-        onFocus={rememberFocus}
-      >
+      <div inert={pageOpen || undefined} style={covered ? { visibility: "hidden" } : undefined} onFocus={rememberFocus}>
         <AppShell>
           <ActiveView />
         </AppShell>

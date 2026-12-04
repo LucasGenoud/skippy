@@ -71,7 +71,12 @@ export default function WorkspaceStatsScreen({ workspaceId }: { workspaceId: str
   const sections: { title?: string; body: ReactNode }[] = [
     { body: <Overview stats={stats} /> },
     ...(stats.byKind.length > 0
-      ? [{ title: t.statsContent, body: <Breakdown slices={stats.byKind.map((s, i) => ({ label: KIND_LABELS[s.value](t), count: s.count, color: seriesColor(i) }))} /> }]
+      ? [
+          {
+            title: t.statsContent,
+            body: <Breakdown slices={stats.byKind.map((s, i) => ({ label: KIND_LABELS[s.value](t), count: s.count, color: seriesColor(i) }))} />,
+          },
+        ]
       : []),
     ...(stats.checklistItems > 0 ? [{ title: t.statsChecklists, body: <Checklists stats={stats} /> }] : []),
     { title: t.statsActivity, body: <Activity stats={stats} /> },
@@ -93,7 +98,17 @@ export default function WorkspaceStatsScreen({ workspaceId }: { workspaceId: str
         ]
       : []),
     ...(stats.byAuthor.length > 0
-      ? [{ title: t.people, body: <Breakdown countLabel={t.statsNotesWritten} slices={stats.byAuthor.map((s, i) => ({ label: s.value.name, count: s.count, color: seriesColor(i) }))} /> }]
+      ? [
+          {
+            title: t.people,
+            body: (
+              <Breakdown
+                countLabel={t.statsNotesWritten}
+                slices={stats.byAuthor.map((s, i) => ({ label: s.value.name, count: s.count, color: seriesColor(i) }))}
+              />
+            ),
+          },
+        ]
       : []),
     ...(stats.attachmentCount > 0 ? [{ title: t.attachments, body: <Attachments stats={stats} /> }] : []),
   ];
@@ -127,15 +142,11 @@ function Checklists({ stats }: { stats: WorkspaceStats }) {
   return (
     <div className="flex flex-col gap-2 px-3">
       <div className="flex items-baseline gap-2">
-        <span className="flex-1 text-sm text-on-surface">
-          {t.statsItemsTicked(stats.checklistDone, stats.checklistItems)}
-        </span>
+        <span className="flex-1 text-sm text-on-surface">{t.statsItemsTicked(stats.checklistDone, stats.checklistItems)}</span>
         <span className="text-base font-semibold text-primary tabular-nums">{Math.round(progress * 100)}%</span>
       </div>
       <Progress aria-label={t.statsItemsTicked(stats.checklistDone, stats.checklistItems)} value={progress * 100} className="h-2" />
-      <span className="text-xs text-on-surface-variant">
-        {stats.completedLists === 0 ? t.statsNoListFinished : t.statsListsFinished(stats.completedLists)}
-      </span>
+      <span className="text-xs text-on-surface-variant">{stats.completedLists === 0 ? t.statsNoListFinished : t.statsListsFinished(stats.completedLists)}</span>
     </div>
   );
 }

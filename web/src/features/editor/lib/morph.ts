@@ -44,8 +44,17 @@ export function openNote(id: string, element: HTMLElement): void {
     const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
     const focused = document.activeElement;
     const cardId = element.hasAttribute("data-card-focus") ? id : undefined;
-    pending = { id, source: { element, box: rect, face: cardId ? snapshot(element) : null, radius, cardId,
-      focused: focused instanceof HTMLElement && element.contains(focused) ? focused : undefined } };
+    pending = {
+      id,
+      source: {
+        element,
+        box: rect,
+        face: cardId ? snapshot(element) : null,
+        radius,
+        cardId,
+        focused: focused instanceof HTMLElement && element.contains(focused) ? focused : undefined,
+      },
+    };
   }
   navigate({ name: "note", noteId: id });
 }
@@ -60,9 +69,11 @@ export function returningSource(source: NoteSource | null): NoteSource | null {
   if (!source) {
     return null;
   }
-  const element = source.element.isConnected ? source.element : source.cardId
-    ? document.querySelector<HTMLElement>(`[data-card-focus="${CSS.escape(source.cardId)}"]`)
-    : null;
+  const element = source.element.isConnected
+    ? source.element
+    : source.cardId
+      ? document.querySelector<HTMLElement>(`[data-card-focus="${CSS.escape(source.cardId)}"]`)
+      : null;
   if (!element) {
     return null;
   }
@@ -123,8 +134,12 @@ export function morphSurface(
     const share = closing ? 1 - elapsed : elapsed;
     const editorAlpha = direction === "resize" ? 1 : fade(share, 0.34, 0.82);
     Object.assign(layer.style, {
-      display: "block", left: `${box.left}px`, top: `${box.top}px`,
-      width: `${box.width}px`, height: `${box.height}px`, borderRadius: `${radius}px`,
+      display: "block",
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      borderRadius: `${radius}px`,
     });
     if (child) {
       child.style.opacity = String(1 - fade(share, 0.18, 0.65));
@@ -143,7 +158,9 @@ export function morphSurface(
 
   paint(0);
   const animation = animate(0, 1, {
-    duration: duration / 1000, ease: "linear", onUpdate: paint,
+    duration: duration / 1000,
+    ease: "linear",
+    onUpdate: paint,
   });
   const reset = (): void => {
     layer.style.display = "none";

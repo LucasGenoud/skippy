@@ -81,8 +81,7 @@ function nthRepeat(first: Date, repeat: ReminderRepeat, n: number): Date {
     const lastDay = new Date(year, monthOfYear + 1, 0).getDate();
     return new Date(year, monthOfYear, Math.min(first.getDate(), lastDay), first.getHours(), first.getMinutes());
   };
-  const addDays = (days: number): Date =>
-    new Date(first.getFullYear(), first.getMonth(), first.getDate() + days, first.getHours(), first.getMinutes());
+  const addDays = (days: number): Date => new Date(first.getFullYear(), first.getMonth(), first.getDate() + days, first.getHours(), first.getMinutes());
   switch (repeat) {
     case "daily":
       return addDays(n);
@@ -202,9 +201,7 @@ function snoozeLabel(snooze: ReminderSnooze): string {
 }
 
 /** `label` is in the shown language. */
-export const REMINDER_SNOOZES: readonly { readonly id: ReminderSnooze; readonly label: string }[] = (
-  ["hour", "tomorrow", "nextWeek"] as const
-).map((id) => ({
+export const REMINDER_SNOOZES: readonly { readonly id: ReminderSnooze; readonly label: string }[] = (["hour", "tomorrow", "nextWeek"] as const).map((id) => ({
   id,
   get label() {
     return snoozeLabel(id);

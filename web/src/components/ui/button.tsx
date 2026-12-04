@@ -1,7 +1,7 @@
-import * as React from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { cn } from "cn"
-import { Slot } from "radix-ui"
+import * as React from "react";
+import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
+import { Slot } from "radix-ui";
 
 // Desktop-style buttons: an 8px rounded rectangle, no ripple. Hover and press
 // lay a quiet veil of the text colour over the control's own fill. The
@@ -14,8 +14,7 @@ const buttonVariants = cva(
       variant: {
         default:
           "bg-primary-container text-on-primary-container shadow-card hover:bg-[color-mix(in_srgb,var(--primary-container),var(--on-primary-container)_8%)] active:bg-[color-mix(in_srgb,var(--primary-container),var(--on-primary-container)_14%)]",
-        destructive:
-          "bg-error text-on-error shadow-card hover:bg-error/90 active:bg-error/85 focus-visible:ring-destructive/30",
+        destructive: "bg-error text-on-error shadow-card hover:bg-error/90 active:bg-error/85 focus-visible:ring-destructive/30",
         outline:
           "border border-outline-variant bg-surface text-on-surface shadow-card hover:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_6%)] active:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_10%)]",
         secondary:
@@ -38,8 +37,8 @@ const buttonVariants = cva(
       variant: "default",
       size: "default",
     },
-  }
-)
+  },
+);
 
 function Button({
   className,
@@ -49,19 +48,11 @@ function Button({
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
+    asChild?: boolean;
   }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const Comp = asChild ? Slot.Root : "button";
 
-  return (
-    <Comp
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  )
+  return <Comp data-slot="button" data-variant={variant} data-size={size} className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 }
 
-export { Button, buttonVariants }
+export { Button, buttonVariants };

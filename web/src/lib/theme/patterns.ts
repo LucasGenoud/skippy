@@ -10,9 +10,26 @@ import type { CSSProperties } from "react";
 import { MOTIF_GLYPHS, type GlyphNode } from "./motif-glyphs";
 
 export type NotePatternId =
-  | "none" | "dots" | "grid" | "lines" | "diagonal" | "checks"
-  | "airplanes" | "cars" | "notes" | "ideas" | "hearts" | "stars" | "coffee"
-  | "leaves" | "weather" | "music" | "paws" | "space" | "sea" | "food";
+  | "none"
+  | "dots"
+  | "grid"
+  | "lines"
+  | "diagonal"
+  | "checks"
+  | "airplanes"
+  | "cars"
+  | "notes"
+  | "ideas"
+  | "hearts"
+  | "stars"
+  | "coffee"
+  | "leaves"
+  | "weather"
+  | "music"
+  | "paws"
+  | "space"
+  | "sea"
+  | "food";
 
 /** Every pattern in picker order, with its label. Wire value is the id. */
 export const NOTE_PATTERNS: readonly { id: NotePatternId; label: string }[] = [

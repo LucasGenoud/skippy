@@ -159,7 +159,7 @@ interface RouteHistory {
 
 /** Pages the current note or history was opened over, oldest first. */
 export function routeParents(): Route[] {
-  const state = typeof window === "undefined" ? null : window.history.state as RouteHistory | null;
+  const state = typeof window === "undefined" ? null : (window.history.state as RouteHistory | null);
   return Array.isArray(state?.parents) ? state.parents.map(parseRoute) : [];
 }
 

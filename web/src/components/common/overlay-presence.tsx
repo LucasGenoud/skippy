@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from "react"
+import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } from "react";
 
 // Lets a routed overlay (the note editor, its history) play its exit after
 // the route has already moved on, e.g. when the browser's back button closes
@@ -16,30 +16,30 @@ import { createContext, useContext, useLayoutEffect, useMemo, type ReactNode } f
 
 export interface OverlayPresence {
   /** False once the route has left this overlay: play the exit now. */
-  readonly present: boolean
+  readonly present: boolean;
   /** A child route covers this overlay, which keeps its editor state. */
-  readonly covered: boolean
+  readonly covered: boolean;
   /**
    * Call once the exit has finished (or at once, when the overlay already
    * played its exit before asking the route to close it). Ignored while
    * `present` is true. Idempotent.
    */
-  safeToRemove(): void
+  safeToRemove(): void;
 }
 
 /** What the outlet hands each overlay slot. */
 export interface OverlayPresenceSlot extends OverlayPresence {
   /** Marks the overlay as one that will call `safeToRemove`; returns the undo. */
-  register(): () => void
+  register(): () => void;
 }
 
-const OverlayPresenceContext = createContext<OverlayPresenceSlot | null>(null)
+const OverlayPresenceContext = createContext<OverlayPresenceSlot | null>(null);
 
-const ALWAYS_PRESENT: OverlayPresence = { present: true, covered: false, safeToRemove: () => {} }
+const ALWAYS_PRESENT: OverlayPresence = { present: true, covered: false, safeToRemove: () => {} };
 
 /** The slot's provider, used by the route outlet. */
 export function OverlayPresenceProvider({ value, children }: { value: OverlayPresenceSlot; children: ReactNode }) {
-  return <OverlayPresenceContext.Provider value={value}>{children}</OverlayPresenceContext.Provider>
+  return <OverlayPresenceContext.Provider value={value}>{children}</OverlayPresenceContext.Provider>;
 }
 
 /**
@@ -48,15 +48,15 @@ export function OverlayPresenceProvider({ value, children }: { value: OverlayPre
  * present.
  */
 export function useOverlayPresence(): OverlayPresence {
-  const slot = useContext(OverlayPresenceContext)
-  const register = slot?.register
+  const slot = useContext(OverlayPresenceContext);
+  const register = slot?.register;
 
   // Layout effect: registered before the outlet's own effect can see the
   // route leave in the same commit.
-  useLayoutEffect(() => register?.(), [register])
+  useLayoutEffect(() => register?.(), [register]);
 
-  const present = slot?.present ?? true
-  const covered = slot?.covered ?? false
-  const safeToRemove = slot?.safeToRemove
-  return useMemo(() => (safeToRemove ? { present, covered, safeToRemove } : ALWAYS_PRESENT), [present, covered, safeToRemove])
+  const present = slot?.present ?? true;
+  const covered = slot?.covered ?? false;
+  const safeToRemove = slot?.safeToRemove;
+  return useMemo(() => (safeToRemove ? { present, covered, safeToRemove } : ALWAYS_PRESENT), [present, covered, safeToRemove]);
 }

@@ -111,7 +111,11 @@ function DuplicateForm({ workspaceId, open, onOpenChange }: DuplicateWorkspaceDi
           <FormSectionLabel>{t.include}</FormSectionLabel>
           <RadioGroup value={content} onValueChange={(v) => setContent(v as WorkspaceCopyContent)} disabled={busy} className="gap-1">
             {CONTENT_OPTIONS.map((o) => (
-              <label key={o.value} htmlFor={`${ids}-${o.value}`} className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors duration-150 ease-standard hover:bg-hover">
+              <label
+                key={o.value}
+                htmlFor={`${ids}-${o.value}`}
+                className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-2 transition-colors duration-150 ease-standard hover:bg-hover"
+              >
                 <RadioGroupItem id={`${ids}-${o.value}`} value={o.value} className="mt-0.5" />
                 <span className="flex flex-col">
                   <span className="text-sm text-on-surface">{o.title(t)}</span>

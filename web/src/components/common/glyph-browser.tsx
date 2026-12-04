@@ -1,33 +1,33 @@
-"use client"
+"use client";
 
-import { useRef, useState, type ReactNode, type RefObject } from "react"
-import { LayoutGrid, Search, SearchX, X, type LucideIcon } from "@/lib/theme/material-icons"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { cn } from "cn"
+import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { LayoutGrid, Search, SearchX, X, type LucideIcon } from "@/lib/theme/material-icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { cn } from "cn";
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { GLYPH_CATEGORIES, GLYPHS, glyphMatches, glyphName, type Glyph, type GlyphCategory } from "@/lib/theme/glyphs"
-import { labelColor } from "@/lib/theme/label-style"
-import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GLYPH_CATEGORIES, GLYPHS, glyphMatches, glyphName, type Glyph, type GlyphCategory } from "@/lib/theme/glyphs";
+import { labelColor } from "@/lib/theme/label-style";
+import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 
-import { SectionLabel } from "./section-label"
+import { SectionLabel } from "./section-label";
 
 /** The interface text of the glyph picker and browser, English by default. */
 export interface GlyphStrings {
-  color: string
-  icon: string
-  customHex: string
-  defaultIcon: string
-  allIcons: string
-  chooseIcon: string
-  iconsCount: (count: number) => string
-  searchIcons: string
-  clear: string
-  all: string
-  noIconsMatch: (query: string) => string
+  color: string;
+  icon: string;
+  customHex: string;
+  defaultIcon: string;
+  allIcons: string;
+  chooseIcon: string;
+  iconsCount: (count: number) => string;
+  searchIcons: string;
+  clear: string;
+  all: string;
+  noIconsMatch: (query: string) => string;
   /** A category's name; English names come from GLYPH_CATEGORIES. */
-  category: (id: GlyphCategory) => string
+  category: (id: GlyphCategory) => string;
 }
 
 export const GLYPH_STRINGS: GlyphStrings = {
@@ -43,10 +43,10 @@ export const GLYPH_STRINGS: GlyphStrings = {
   all: "All",
   noIconsMatch: (query) => `No icons match "${query}"`,
   category: (id) => GLYPH_CATEGORIES.find((c) => c.id === id)?.label ?? id,
-}
+};
 
 /** Phones keep the icons in view until someone asks to type. */
-const FINE_POINTER = "(pointer: fine)"
+const FINE_POINTER = "(pointer: fine)";
 
 /**
  * One icon to pick (`_GlyphCell`): a square with a quiet edge that, chosen,
@@ -61,12 +61,12 @@ export function GlyphCell({
   tint,
   onSelect,
 }: {
-  icon: LucideIcon
-  name: string
-  selected: boolean
+  icon: LucideIcon;
+  name: string;
+  selected: boolean;
   /** A CSS colour: the label's hex, or a token such as var(--on-surface-variant). */
-  tint: string
-  onSelect: () => void
+  tint: string;
+  onSelect: () => void;
 }) {
   return (
     <Tooltip delayDuration={DURATION.slow}>
@@ -89,7 +89,7 @@ export function GlyphCell({
       </TooltipTrigger>
       <TooltipContent>{name}</TooltipContent>
     </Tooltip>
-  )
+  );
 }
 
 /**
@@ -115,45 +115,45 @@ export function GlyphBrowser({
   onPick,
   strings,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  selected: string | null
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  selected: string | null;
   /** "#RRGGBB" the selected cell takes; null uses the muted text colour. */
-  tint: string | null
-  onPick: (key: string) => void
-  strings?: Partial<GlyphStrings>
+  tint: string | null;
+  onPick: (key: string) => void;
+  strings?: Partial<GlyphStrings>;
 }) {
-  const text = { ...GLYPH_STRINGS, ...strings }
-  const search = useRef<HTMLInputElement>(null)
-  const [query, setQuery] = useState("")
+  const text = { ...GLYPH_STRINGS, ...strings };
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
   // Null browses every category at once.
-  const [category, setCategory] = useState<GlyphCategory | null>(null)
-  const color = labelColor(tint) ?? "var(--on-surface-variant)"
-  const trimmed = query.trim()
+  const [category, setCategory] = useState<GlyphCategory | null>(null);
+  const color = labelColor(tint) ?? "var(--on-surface-variant)";
+  const trimmed = query.trim();
 
   // Choosing a category browses it; a leftover search would hide it.
   const choose = (next: GlyphCategory | null): void => {
-    setCategory(next)
-    setQuery("")
-  }
-  const shownCategory = trimmed ? undefined : category
+    setCategory(next);
+    setQuery("");
+  };
+  const shownCategory = trimmed ? undefined : category;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next)
+        onOpenChange(next);
         if (!next) {
-          setQuery("")
-          setCategory(null)
+          setQuery("");
+          setCategory(null);
         }
       }}
     >
       <DialogContent
         onOpenAutoFocus={(event) => {
-          event.preventDefault()
+          event.preventDefault();
           if (window.matchMedia(FINE_POINTER).matches) {
-            search.current?.focus()
+            search.current?.focus();
           }
         }}
         className="flex h-[min(560px,80dvh)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px] max-sm:top-auto max-sm:h-[75dvh] max-sm:rounded-t-xl max-sm:pt-0"
@@ -179,19 +179,12 @@ export function GlyphBrowser({
                 <CategoryChip key={c.id} label={text.category(c.id)} selected={shownCategory === c.id} onSelect={() => choose(c.id)} />
               ))}
             </div>
-            <Results
-              query={trimmed}
-              category={category}
-              selected={selected}
-              tint={color}
-              onPick={onPick}
-              text={text}
-            />
+            <Results query={trimmed} category={category} selected={selected} tint={color} onPick={onPick} text={text} />
           </div>
         </div>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
 
 /** The grid under the search, cross-fading over FAST when what it shows changes. */
@@ -203,19 +196,19 @@ function Results({
   onPick,
   text,
 }: {
-  query: string
-  category: GlyphCategory | null
-  selected: string | null
-  tint: string
-  onPick: (key: string) => void
-  text: GlyphStrings
+  query: string;
+  category: GlyphCategory | null;
+  selected: string | null;
+  tint: string;
+  onPick: (key: string) => void;
+  text: GlyphStrings;
 }) {
-  const reduced = useReducedMotion()
-  let key: string
-  let body: ReactNode
+  const reduced = useReducedMotion();
+  let key: string;
+  let body: ReactNode;
   if (query) {
-    const found = GLYPHS.filter((glyph) => glyphMatches(glyph, query))
-    key = found.length ? "search" : `none-${query}`
+    const found = GLYPHS.filter((glyph) => glyphMatches(glyph, query));
+    key = found.length ? "search" : `none-${query}`;
     body = found.length ? (
       <Grid glyphs={found} selected={selected} tint={tint} onPick={onPick} />
     ) : (
@@ -223,16 +216,16 @@ function Results({
         <SearchX aria-hidden className="size-8" />
         {text.noIconsMatch(query)}
       </div>
-    )
+    );
   } else {
-    key = category ?? "all"
-    const categories = category ? GLYPH_CATEGORIES.filter((c) => c.id === category) : GLYPH_CATEGORIES
+    key = category ?? "all";
+    const categories = category ? GLYPH_CATEGORIES.filter((c) => c.id === category) : GLYPH_CATEGORIES;
     body = categories.map((c) => (
       <section key={c.id}>
         {category === null ? <SectionLabel className="px-1 pt-3 pb-2">{text.category(c.id)}</SectionLabel> : null}
         <Grid glyphs={GLYPHS.filter((glyph) => glyph.category === c.id)} selected={selected} tint={tint} onPick={onPick} />
       </section>
-    ))
+    ));
   }
 
   return (
@@ -250,20 +243,10 @@ function Results({
         </motion.div>
       </AnimatePresence>
     </div>
-  )
+  );
 }
 
-function Grid({
-  glyphs,
-  selected,
-  tint,
-  onPick,
-}: {
-  glyphs: readonly Glyph[]
-  selected: string | null
-  tint: string
-  onPick: (key: string) => void
-}) {
+function Grid({ glyphs, selected, tint, onPick }: { glyphs: readonly Glyph[]; selected: string | null; tint: string; onPick: (key: string) => void }) {
   return (
     <div role="radiogroup" className="grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] gap-2">
       {glyphs.map((glyph) => (
@@ -277,7 +260,7 @@ function Grid({
         />
       ))}
     </div>
-  )
+  );
 }
 
 function SearchField({
@@ -287,11 +270,11 @@ function SearchField({
   placeholder,
   clearLabel,
 }: {
-  inputRef: RefObject<HTMLInputElement | null>
-  value: string
-  onChange: (value: string) => void
-  placeholder: string
-  clearLabel: string
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+  clearLabel: string;
 }) {
   return (
     <div className="relative">
@@ -309,8 +292,8 @@ function SearchField({
           type="button"
           aria-label={clearLabel}
           onClick={() => {
-            onChange("")
-            inputRef.current?.focus()
+            onChange("");
+            inputRef.current?.focus();
           }}
           className="absolute top-1/2 right-1 inline-flex size-7 -translate-y-1/2 animate-in items-center justify-center rounded-md text-on-surface-variant duration-150 ease-pop zoom-in-0 hover:bg-hover active:bg-pressed"
         >
@@ -318,7 +301,7 @@ function SearchField({
         </button>
       ) : null}
     </div>
-  )
+  );
 }
 
 /** The wide browser's category rows: the accent wash fades in under the chosen one. */
@@ -333,10 +316,13 @@ function CategoryRow({ icon: Icon, label, selected, onSelect }: { icon: LucideIc
         selected ? "bg-secondary-container text-on-secondary-container" : "text-on-surface hover:bg-hover active:bg-pressed",
       )}
     >
-      <Icon aria-hidden className={cn("size-5 shrink-0 transition-colors duration-150 ease-standard", selected ? "text-on-secondary-container" : "text-on-surface-variant")} />
+      <Icon
+        aria-hidden
+        className={cn("size-5 shrink-0 transition-colors duration-150 ease-standard", selected ? "text-on-secondary-container" : "text-on-surface-variant")}
+      />
       <span className="truncate">{label}</span>
     </button>
-  )
+  );
 }
 
 /** A phone's category chip: outlined, or filled with the accent wash once chosen. */
@@ -355,5 +341,5 @@ function CategoryChip({ label, selected, onSelect }: { label: string; selected: 
     >
       {label}
     </button>
-  )
+  );
 }

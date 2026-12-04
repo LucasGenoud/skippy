@@ -77,7 +77,6 @@ it("commits measured card heights before the next paint, through one observer", 
   expect(grid.style.height).toBe(`${300 * 2 + SPACING}px`);
 });
 
-
 it.each([false, true])("starts cards below their slots only when motion is enabled (reduced motion: %s)", (reduced) => {
   reducedMotion.mockReturnValue(reduced);
   const { getByText } = render(

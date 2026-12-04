@@ -21,7 +21,15 @@ beforeEach(async () => {
   vi.useFakeTimers();
   navigate.mockReset();
   api = new FakeApi();
-  api.seedNote({ id: "n1", title: "Groceries", kind: "checklist", items: [{ id: "i1", text: "milk", done: false, depth: 0 }, { id: "i2", text: "eggs", done: false, depth: 1 }] });
+  api.seedNote({
+    id: "n1",
+    title: "Groceries",
+    kind: "checklist",
+    items: [
+      { id: "i1", text: "milk", done: false, depth: 0 },
+      { id: "i2", text: "eggs", done: false, depth: 1 },
+    ],
+  });
   api.seedNote({ id: "n2", title: "Plain", content: "see https://example.com" });
   session = new Session({ api, userId: "u-me", cache: new MemoryKeyValueStore(), accountOrigin: "existing", restoredSession: false, offlineGraceMs: 20 });
   await session.notes.load();

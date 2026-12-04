@@ -188,8 +188,7 @@ const emphasizedCurve = cubicBezier(...EASE.emphasized);
 
 // Flutter derives the entering view's opacity from its eased progress, not
 // from time: hidden until the rise is 35% done, then fading in with the rest.
-const viewEnterOpacity = (x: number): number =>
-  Math.min(1, Math.max(0, (emphasizedCurve(x) - VIEW_ENTER_DELAY) / (1 - VIEW_ENTER_DELAY)));
+const viewEnterOpacity = (x: number): number => Math.min(1, Math.max(0, (emphasizedCurve(x) - VIEW_ENTER_DELAY) / (1 - VIEW_ENTER_DELAY)));
 
 const VIEW_SWAP = {
   enter: { opacity: 0, y: VIEW_SHIFT_PX },

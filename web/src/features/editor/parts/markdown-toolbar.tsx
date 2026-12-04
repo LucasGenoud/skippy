@@ -50,7 +50,11 @@ export function MarkdownToolbar({ onAction }: { onAction(action: MarkdownAction)
   return (
     <TooltipProvider>
       <div className="flex px-3 pt-1 pb-2">
-        <div role="toolbar" aria-label={t.formatting} className="flex max-w-full items-center overflow-x-auto rounded-lg bg-toolbar-tray p-1 [scrollbar-width:none]">
+        <div
+          role="toolbar"
+          aria-label={t.formatting}
+          className="flex max-w-full items-center overflow-x-auto rounded-lg bg-toolbar-tray p-1 [scrollbar-width:none]"
+        >
           {GROUPS.map((group, i) => (
             <Fragment key={i}>
               {i > 0 ? <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-hairline" /> : null}

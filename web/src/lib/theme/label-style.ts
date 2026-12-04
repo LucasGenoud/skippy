@@ -13,9 +13,7 @@ import { GLYPHS, glyphFor } from "./glyphs";
 export const DEFAULT_LABEL_ICON: LucideIcon = Tag;
 
 /** Every glyph's icon by key, in picker order (`kLabelIcons`). See glyphs.ts. */
-export const LABEL_ICONS: Readonly<Record<string, LucideIcon>> = Object.fromEntries(
-  GLYPHS.map((glyph) => [glyph.key, glyph.icon]),
-);
+export const LABEL_ICONS: Readonly<Record<string, LucideIcon>> = Object.fromEntries(GLYPHS.map((glyph) => [glyph.key, glyph.icon]));
 
 /** A label's icon for its key, or the default glyph. */
 export function labelIconFor(key: string | null | undefined, filled = false): LucideIcon {

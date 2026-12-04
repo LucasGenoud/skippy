@@ -29,9 +29,7 @@ export function NoteLinkPicker({
   return (
     <div className="border-t border-hairline bg-surface-container-high" role="listbox" aria-label={t.chooseNote}>
       {notes.length === 0 ? (
-        <p className="px-4 py-3.5 text-sm text-on-surface-variant">
-          {query.trim() === "" ? t.noNotesToLink : t.noNotesMatch(query.trim())}
-        </p>
+        <p className="px-4 py-3.5 text-sm text-on-surface-variant">{query.trim() === "" ? t.noNotesToLink : t.noNotesMatch(query.trim())}</p>
       ) : (
         <ul className="max-h-[220px] overflow-y-auto py-1">
           {notes.map((note, i) => (

@@ -81,7 +81,13 @@ export function WorkspaceSettingsScreen({ workspaceId }: { workspaceId: string }
       </SettingsSection>
       <SettingsSection title={t.collections}>
         {workspace.collections.map((c) => (
-          <SettingsRow key={c.id} leading={<CollectionIcon collection={c} />} title={c.name} subtitle={layoutLabel(c.layout, t)} onClick={() => collection.show({ id: c.id })} />
+          <SettingsRow
+            key={c.id}
+            leading={<CollectionIcon collection={c} />}
+            title={c.name}
+            subtitle={layoutLabel(c.layout, t)}
+            onClick={() => collection.show({ id: c.id })}
+          />
         ))}
         <SettingsRow icon={Plus} title={t.newCollection} trailing={null} onClick={() => collection.show({})} />
         <SettingsRow icon={Copy} title={t.duplicateWorkspace} subtitle={t.duplicateWorkspaceHint} trailing={null} onClick={() => duplicate.show(true)} />

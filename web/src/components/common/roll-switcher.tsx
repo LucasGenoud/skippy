@@ -1,13 +1,13 @@
-"use client"
+"use client";
 
-import { useState, type ReactNode } from "react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { cn } from "cn"
+import { useState, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { cn } from "cn";
 
-import { ROLL_PANE_PX, rollVariants, type RollCustom, type RollDirection } from "@/lib/theme/motion"
+import { ROLL_PANE_PX, rollVariants, type RollCustom, type RollDirection } from "@/lib/theme/motion";
 
 /** Each half of a text roll travels this share of the font size, so it clears the mask. */
-const TEXT_TRAVEL_EM = 0.6
+const TEXT_TRAVEL_EM = 0.6;
 
 /**
  * Swaps its content by rolling it vertically rather than fading it in place
@@ -29,52 +29,44 @@ export function RollSwitcher({
   className,
   children,
 }: {
-  stateKey: string | number
-  direction: RollDirection
+  stateKey: string | number;
+  direction: RollDirection;
   /** How far each half travels: px, or a number of em as `"0.6em"`. */
-  travel?: RollCustom["travel"]
-  clip?: "none" | "clip"
-  className?: string
-  children: ReactNode
+  travel?: RollCustom["travel"];
+  clip?: "none" | "clip";
+  className?: string;
+  children: ReactNode;
 }) {
-  const reduced = useReducedMotion()
-  const variants = rollVariants(reduced)
-  const custom: RollCustom = { direction, travel }
+  const reduced = useReducedMotion();
+  const variants = rollVariants(reduced);
+  const custom: RollCustom = { direction, travel };
   return (
     <div className={cn("grid", clip === "clip" && "overflow-hidden", className)}>
       <AnimatePresence initial={false} custom={custom}>
-        <motion.div
-          key={stateKey}
-          custom={custom}
-          variants={variants}
-          initial="enter"
-          animate="shown"
-          exit="leave"
-          className="col-start-1 row-start-1 min-w-0"
-        >
+        <motion.div key={stateKey} custom={custom} variants={variants} initial="enter" animate="shown" exit="leave" className="col-start-1 row-start-1 min-w-0">
           {children}
         </motion.div>
       </AnimatePresence>
     </div>
-  )
+  );
 }
 
-type Ordered = number | string | Date
+type Ordered = number | string | Date;
 
 function compare(a: Ordered, b: Ordered): number {
-  const x = a instanceof Date ? a.getTime() : a
-  const y = b instanceof Date ? b.getTime() : b
+  const x = a instanceof Date ? a.getTime() : a;
+  const y = b instanceof Date ? b.getTime() : b;
   if (x === y) {
-    return 0
+    return 0;
   }
-  return x > y ? 1 : -1
+  return x > y ? 1 : -1;
 }
 
 function keyOf(value: Ordered | undefined, label: string): string | number {
   if (value === undefined) {
-    return label
+    return label;
   }
-  return value instanceof Date ? value.getTime() : value
+  return value instanceof Date ? value.getTime() : value;
 }
 
 /**
@@ -83,24 +75,14 @@ function keyOf(value: Ordered | undefined, label: string): string | number {
  * as it shrinks, and the same value never rolls; without one it rolls
  * `direction` whenever the label changes. Truncates with an ellipsis.
  */
-export function RollingText({
-  label,
-  value,
-  direction = "up",
-  className,
-}: {
-  label: string
-  value?: Ordered
-  direction?: RollDirection
-  className?: string
-}) {
-  const [previous, setPrevious] = useState(value)
-  const [ordered, setOrdered] = useState<RollDirection>("up")
+export function RollingText({ label, value, direction = "up", className }: { label: string; value?: Ordered; direction?: RollDirection; className?: string }) {
+  const [previous, setPrevious] = useState(value);
+  const [ordered, setOrdered] = useState<RollDirection>("up");
   if (value !== undefined && previous !== undefined && compare(value, previous) !== 0) {
-    setOrdered(compare(value, previous) > 0 ? "up" : "down")
-    setPrevious(value)
+    setOrdered(compare(value, previous) > 0 ? "up" : "down");
+    setPrevious(value);
   } else if (value !== previous) {
-    setPrevious(value)
+    setPrevious(value);
   }
 
   return (
@@ -113,5 +95,5 @@ export function RollingText({
     >
       <span className="block truncate">{label}</span>
     </RollSwitcher>
-  )
+  );
 }

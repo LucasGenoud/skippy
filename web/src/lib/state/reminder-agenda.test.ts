@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type ChecklistItem, type Note } from "@/lib/models/note";
-import { agendaFor, dayOf, movedToDay, occurrenceKey, occurrencesBetween, placeName, placeReminders, remindersByDay, scheduledReminders, snoozeAfter } from "./reminder-agenda";
+import {
+  agendaFor,
+  dayOf,
+  movedToDay,
+  occurrenceKey,
+  occurrencesBetween,
+  placeName,
+  placeReminders,
+  remindersByDay,
+  scheduledReminders,
+  snoozeAfter,
+} from "./reminder-agenda";
 
 // Ported from `app/test/reminder_agenda_test.dart`.
 

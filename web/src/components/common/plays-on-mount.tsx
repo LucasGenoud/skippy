@@ -1,7 +1,7 @@
-"use client"
+"use client";
 
-import type { ReactNode } from "react"
-import { PresenceContext } from "motion/react"
+import type { ReactNode } from "react";
+import { PresenceContext } from "motion/react";
 
 /**
  * Lets the motion inside play its entrance when it mounts. An
@@ -11,5 +11,5 @@ import { PresenceContext } from "motion/react"
  * it began.
  */
 export function PlaysOnMount({ children }: { children: ReactNode }) {
-  return <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>
+  return <PresenceContext.Provider value={null}>{children}</PresenceContext.Provider>;
 }

@@ -3,7 +3,14 @@ import { L10n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/errors";
 import { makeNote, type ChecklistItem, type ItemReminder, type Label, type Note, type Stage, type UserRef } from "@/lib/models/note";
 import { aiSwitchesEqual, DEFAULT_AI_SWITCHES, generalCollection, type Workspace } from "@/lib/models/workspace";
-import { BackupRestoreError, workspaceAttachmentCount, type BackupNote, type BackupProgress, type BackupRestoreResult, type BackupWorkspace } from "@/lib/util/backup";
+import {
+  BackupRestoreError,
+  workspaceAttachmentCount,
+  type BackupNote,
+  type BackupProgress,
+  type BackupRestoreResult,
+  type BackupWorkspace,
+} from "@/lib/util/backup";
 import { newId } from "@/lib/util/id";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
 import { remapInlineImages } from "./inline-images";
@@ -121,8 +128,7 @@ export class BulkImporter {
         stages: tally.stages,
       };
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.serverMessage : error instanceof BackupRestoreError ? error.message : L10n.current.restoreIncomplete;
+      const message = error instanceof ApiError ? error.serverMessage : error instanceof BackupRestoreError ? error.message : L10n.current.restoreIncomplete;
       throw new BackupRestoreError(`${message}. Some owned workspace data may already have been replaced`, tally.notes);
     }
   }
@@ -142,13 +148,7 @@ export class BulkImporter {
    * Recreate [backup]'s collections, views, labels, stages and notes in
    * [targetId]. [noteIds] maps each backup note id to its new one.
    */
-  private async fillWorkspace(
-    backup: BackupWorkspace,
-    targetId: string,
-    noteIds: Record<string, string>,
-    tally: Tally,
-    step: () => void,
-  ): Promise<void> {
+  private async fillWorkspace(backup: BackupWorkspace, targetId: string, noteIds: Record<string, string>, tally: Tally, step: () => void): Promise<void> {
     await this.restoreSettings(backup, targetId);
     const collectionMap = await this.restoreCollections(backup, targetId);
     const firstCollection = Object.values(collectionMap)[0] ?? null;
@@ -324,9 +324,7 @@ export class BulkImporter {
     },
   ): Promise<KeepImportResult> {
     // Oldest first, each ahead of the last, so the most recent ends up in front.
-    const notes = archive.notes
-      .filter((n) => options.trash === "include" || !n.trashed)
-      .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+    const notes = archive.notes.filter((n) => options.trash === "include" || !n.trashed).sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
     const total = notes.reduce((n, note) => n + 1 + note.attachments.length, 0);
     const labelIds = new Map(options.existingLabels.map((l) => [l.name.toLowerCase(), l.id]));
     let position = options.frontPosition;

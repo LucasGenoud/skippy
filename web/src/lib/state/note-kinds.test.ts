@@ -6,7 +6,15 @@ import { Tracker } from "./tracker";
 // Ported from `app/test/drawing_test.dart` and `tracker_test.dart`.
 
 describe("drawing", () => {
-  const line: Stroke = { color: 0xe5484d, width: 8, points: [{ x: 10, y: 20 }, { x: 110, y: 20 }, { x: 110, y: 220 }] };
+  const line: Stroke = {
+    color: 0xe5484d,
+    width: 8,
+    points: [
+      { x: 10, y: 20 },
+      { x: 110, y: 20 },
+      { x: 110, y: 220 },
+    ],
+  };
   const dot: Stroke = { color: null, width: 4, points: [{ x: 500, y: 500 }] };
 
   it("survives encoding, as whole units with deltas", () => {
@@ -39,10 +47,7 @@ describe("drawing", () => {
   });
 
   it("simplifies a stroke to its corners", () => {
-    const samples = [
-      ...Array.from({ length: 101 }, (_, x) => ({ x, y: 0 })),
-      ...Array.from({ length: 100 }, (_, i) => ({ x: 100, y: i + 1 })),
-    ];
+    const samples = [...Array.from({ length: 101 }, (_, x) => ({ x, y: 0 })), ...Array.from({ length: 100 }, (_, i) => ({ x: 100, y: i + 1 }))];
     expect(simplifyStroke(samples)).toEqual([
       { x: 0, y: 0 },
       { x: 100, y: 0 },
@@ -97,12 +102,18 @@ describe("tracker", () => {
     t = t.toggle(today);
     expect(t.streak(today)).toBe(3);
     expect(Tracker.empty.toggle(daysAgo(2)).streak(today)).toBe(0);
-    const across = Tracker.empty.toggle(new Date(2026, 11, 1)).toggle(new Date(2026, 10, 30)).toggle(new Date(2026, 10, 29));
+    const across = Tracker.empty
+      .toggle(new Date(2026, 11, 1))
+      .toggle(new Date(2026, 10, 30))
+      .toggle(new Date(2026, 10, 29));
     expect(across.streak(new Date(2026, 11, 1))).toBe(3);
   });
 
   it("counts days in a month and sums itself up", () => {
-    const t = Tracker.empty.toggle(new Date(2026, 10, 1)).toggle(new Date(2026, 10, 30)).toggle(new Date(2026, 11, 1));
+    const t = Tracker.empty
+      .toggle(new Date(2026, 10, 1))
+      .toggle(new Date(2026, 10, 30))
+      .toggle(new Date(2026, 11, 1));
     expect(t.daysInMonth(today)).toBe(2);
     expect(Tracker.empty.add(today, 2).add(daysAgo(5), 3).summary(today)).toBe("5 in all, 2 today");
     expect(Tracker.empty.toggle(today).withStyle("habit").summary(today)).toBe("1 day streak, 1 day this month");

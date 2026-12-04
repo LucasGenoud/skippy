@@ -326,7 +326,14 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
               <div data-morph-exclude className="absolute right-2 left-2" style={{ bottom: 4 + previewInset, height: FOOTER_HEIGHT }}>
                 <AnimatePresence initial={false}>
                   {desktopActions && actionsVisible ? (
-                    <motion.div key="actions" className="h-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast}>
+                    <motion.div
+                      key="actions"
+                      className="h-full"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={TRANSITION.fast}
+                    >
                       <CardActions note={note} placement={variant === "board" ? "board" : "collection"} onOverlayChange={setOverlayOpen} />
                     </motion.div>
                   ) : null}
@@ -334,9 +341,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
               </div>
             ) : null}
 
-            {actionsSlot && labels.length > 0 ? (
-              <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} />
-            ) : null}
+            {actionsSlot && labels.length > 0 ? <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} /> : null}
           </article>
 
           {!touch ? (
@@ -353,9 +358,18 @@ function CollectionMarker({ tag }: { tag: CardTag }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span data-morph-exclude className="absolute top-1.5 right-[38px] inline-flex size-7 items-center justify-center rounded-md bg-surface/75" aria-label={tag.name}>
+        <span
+          data-morph-exclude
+          className="absolute top-1.5 right-[38px] inline-flex size-7 items-center justify-center rounded-md bg-surface/75"
+          aria-label={tag.name}
+        >
           {tag.icon ? (
-            <LabelIcon iconKey={tag.icon} aria-hidden className={cn("size-[15px]", !tag.color && "text-on-surface-variant")} style={tag.color ? { color: tag.color } : undefined} />
+            <LabelIcon
+              iconKey={tag.icon}
+              aria-hidden
+              className={cn("size-[15px]", !tag.color && "text-on-surface-variant")}
+              style={tag.color ? { color: tag.color } : undefined}
+            />
           ) : (
             <Folder aria-hidden className={cn("size-[15px]", !tag.color && "text-on-surface-variant")} style={tag.color ? { color: tag.color } : undefined} />
           )}

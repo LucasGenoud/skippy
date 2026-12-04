@@ -19,7 +19,10 @@ export function LlmConfigDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const settings = useSettingsController();
   const lock = <Lock aria-label={t.setByServer} className="size-3.5 text-on-surface-variant" />;
   const managed = useSettings((s) => s.managed);
-  const initial = useSettings((s) => ({ url: s.llmBaseUrl, key: s.llmApiKey, model: s.llmModel }), (a, b) => a.url === b.url && a.key === b.key && a.model === b.model);
+  const initial = useSettings(
+    (s) => ({ url: s.llmBaseUrl, key: s.llmApiKey, model: s.llmModel }),
+    (a, b) => a.url === b.url && a.key === b.key && a.model === b.model,
+  );
   const [url, setUrl] = useState(initial.url);
   const [key, setKey] = useState(initial.key);
   const [model, setModel] = useState(initial.model);
@@ -58,12 +61,7 @@ export function LlmConfigDialog({ open, onOpenChange }: { open: boolean; onOpenC
       }
     >
       <div className="flex flex-col gap-4">
-        <Field
-          label={t.llmServerUrl}
-          htmlFor="llm-url"
-          trailing={urlLocked ? lock : null}
-          helper={urlLocked ? t.setByServer : t.llmServerUrlHint}
-        >
+        <Field label={t.llmServerUrl} htmlFor="llm-url" trailing={urlLocked ? lock : null} helper={urlLocked ? t.setByServer : t.llmServerUrlHint}>
           <Input id="llm-url" autoFocus value={url} disabled={urlLocked} placeholder="http://localhost:11434/v1" onChange={(e) => setUrl(e.target.value)} />
         </Field>
         <Field label={t.llmApiKey} htmlFor="llm-key" trailing={keyLocked ? lock : null} helper={keyLocked ? t.setByServer : t.llmApiKeyHint}>

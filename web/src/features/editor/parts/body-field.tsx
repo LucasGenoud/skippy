@@ -76,10 +76,7 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
 
   const finding = findQuery.trim() !== "";
   const matches = useMemo(() => findMatches(text, findQuery), [text, findQuery]);
-  const segments = useMemo(
-    () => bodySegments(text, { markdown, matches, current: currentMatch }),
-    [text, markdown, matches, currentMatch],
-  );
+  const segments = useMemo(() => bodySegments(text, { markdown, matches, current: currentMatch }), [text, markdown, matches, currentMatch]);
 
   // Bring the match navigated to into view.
   useEffect(() => {
@@ -182,7 +179,8 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
         return;
       }
       const previous: TextValue = { text: el.value, selectionStart: el.selectionStart, selectionEnd: el.selectionEnd };
-      const typed = event.inputType === "insertLineBreak" || event.inputType === "insertParagraph" ? "\n" : event.inputType === "insertText" ? event.data : null;
+      const typed =
+        event.inputType === "insertLineBreak" || event.inputType === "insertParagraph" ? "\n" : event.inputType === "insertText" ? event.data : null;
       if (typed === null || typed.length !== 1) {
         return;
       }

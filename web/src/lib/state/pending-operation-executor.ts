@@ -131,4 +131,3 @@ export class PendingOperationExecutor {
     this.serverUpdatedAt.set(id, noteServerStamp(updated));
   }
 }
-

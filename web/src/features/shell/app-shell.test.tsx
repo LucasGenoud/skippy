@@ -143,9 +143,7 @@ it("shares owned notes and retries only the remaining notes after a failure", as
   api.seedNote({ id: "shared", title: "Shared", owner: { id: "other", name: "Other" }, position: 3 });
   await session.notes.refresh();
   const add = api.addCollaborator.bind(api);
-  const collaborate = vi.spyOn(api, "addCollaborator")
-    .mockImplementationOnce(add)
-    .mockRejectedValueOnce(new ApiError(403, '{"error":"Sharing denied"}'));
+  const collaborate = vi.spyOn(api, "addCollaborator").mockImplementationOnce(add).mockRejectedValueOnce(new ApiError(403, '{"error":"Sharing denied"}'));
   renderShell();
   act(() => {
     session.ui.setSelected("a", true);
@@ -260,9 +258,7 @@ it("shows every month in the timeline, ordered by creation date", async () => {
   expect(monthBar.textContent).toContain(now.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
   vi.spyOn(phonePast!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 90, 390, 100));
   fireEvent.scroll(scroll);
-  expect(monthBar.textContent).toContain(
-    previous.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-  );
+  expect(monthBar.textContent).toContain(previous.toLocaleDateString("en-US", { month: "long", year: "numeric" }));
 });
 
 it("builds a smart view with the search filter chips", async () => {

@@ -31,14 +31,27 @@ export function PaletteSection() {
       <Hint>{t.settingsNoteColorsHint}</Hint>
       <ul className="flex flex-col gap-0.5">
         {palette.map((entry) => (
-          <li key={entry.key} className="group flex min-h-12 items-center gap-3 rounded-md px-3 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover">
-            <button type="button" onClick={() => editor.show(entry)} className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md">
+          <li
+            key={entry.key}
+            className="group flex min-h-12 items-center gap-3 rounded-md px-3 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover"
+          >
+            <button
+              type="button"
+              onClick={() => editor.show(entry)}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md"
+            >
               <ShadeChip color={entry.light} shade="light" />
               <ShadeChip color={entry.dark} shade="dark" />
               <span className="truncate text-sm text-on-surface">{paletteLabel(entry)}</span>
             </button>
             <IconButton size="sm" label={t.paletteEditColor} icon={<Pencil />} onClick={() => editor.show(entry)} />
-            <IconButton size="sm" label={t.paletteRemoveColor} icon={<Trash2 />} disabled={palette.length <= 1} onClick={() => settings.removePaletteColor(entry.key)} />
+            <IconButton
+              size="sm"
+              label={t.paletteRemoveColor}
+              icon={<Trash2 />}
+              disabled={palette.length <= 1}
+              onClick={() => settings.removePaletteColor(entry.key)}
+            />
           </li>
         ))}
       </ul>
@@ -62,7 +75,11 @@ export function PaletteSection() {
 function ShadeChip({ color, shade }: { color: string; shade: "light" | "dark" }) {
   const Icon = shade === "light" ? Sun : Moon;
   return (
-    <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-outline-variant" style={{ background: color }}>
+    <span
+      aria-hidden
+      className="inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-outline-variant"
+      style={{ background: color }}
+    >
       <Icon className="size-3.5 text-black/35" />
     </span>
   );
@@ -119,7 +136,11 @@ function ShadeEditor({ label, color, swatches, onChange }: { label: string; colo
     <div className="flex flex-col gap-2">
       <FormSectionLabel>{label}</FormSectionLabel>
       <div className="flex items-center gap-3">
-        <span aria-hidden className="size-9 shrink-0 rounded-md border border-outline-variant transition-colors duration-150 ease-standard" style={{ background: color }} />
+        <span
+          aria-hidden
+          className="size-9 shrink-0 rounded-md border border-outline-variant transition-colors duration-150 ease-standard"
+          style={{ background: color }}
+        />
         <Input
           aria-label={`${label} (${t.customHex})`}
           className="w-32 font-mono text-xs"

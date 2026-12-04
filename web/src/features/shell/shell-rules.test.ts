@@ -181,8 +181,7 @@ describe("view rules", () => {
 });
 
 describe("browser files", () => {
-  const transfer = (files: File[], types: string[] = ["Files"]): DataTransfer =>
-    ({ types, files, items: [] }) as unknown as DataTransfer;
+  const transfer = (files: File[], types: string[] = ["Files"]): DataTransfer => ({ types, files, items: [] }) as unknown as DataTransfer;
 
   it("recognises a file drag", () => {
     expect(dragHasFiles(transfer([]))).toBe(true);
@@ -192,7 +191,13 @@ describe("browser files", () => {
 
   it("falls back to clipboard items", () => {
     const file = new File(["x"], "a.png", { type: "image/png" });
-    const data = { files: [], items: [{ kind: "string", getAsFile: () => null }, { kind: "file", getAsFile: () => file }] } as unknown as DataTransfer;
+    const data = {
+      files: [],
+      items: [
+        { kind: "string", getAsFile: () => null },
+        { kind: "file", getAsFile: () => file },
+      ],
+    } as unknown as DataTransfer;
     expect(clipboardHandles(data)).toEqual([file]);
   });
 

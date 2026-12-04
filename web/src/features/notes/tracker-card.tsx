@@ -73,7 +73,10 @@ export const TrackerCard = memo(function TrackerCard({
             return (
               <span
                 key={back}
-                className={cn("size-2.5 rounded-full transition-colors duration-150 ease-standard", tracker.on(day) > 0 ? "bg-primary-container" : "bg-hairline")}
+                className={cn(
+                  "size-2.5 rounded-full transition-colors duration-150 ease-standard",
+                  tracker.on(day) > 0 ? "bg-primary-container" : "bg-hairline",
+                )}
               />
             );
           })}

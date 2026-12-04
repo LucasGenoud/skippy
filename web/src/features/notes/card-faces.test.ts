@@ -35,7 +35,15 @@ describe("drawing preview", () => {
   });
 
   it("smooths a stroke through the midpoints between samples", () => {
-    const d = strokePath({ color: null, width: 4, points: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }] });
+    const d = strokePath({
+      color: null,
+      width: 4,
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+    });
     expect(d).toBe("M0 0Q10 0 10 5L10 10");
     expect(strokePath({ color: null, width: 4, points: [] })).toBe("");
   });
@@ -111,7 +119,16 @@ describe("journal rules", () => {
   });
 
   it("shows only the picked day, and says when a month is empty", () => {
-    const picked = timelinePlan({ notes, by: "created", month: new Date(2026, 11, 1), selectedDay: new Date(2026, 11, 1), now, searching: false, panes: "two", canCompose: true });
+    const picked = timelinePlan({
+      notes,
+      by: "created",
+      month: new Date(2026, 11, 1),
+      selectedDay: new Date(2026, 11, 1),
+      now,
+      searching: false,
+      panes: "two",
+      canCompose: true,
+    });
     expect(picked.writesToday).toBe(false);
     expect(picked.days.map((d) => d.notes.map((n) => n.id))).toEqual([["b"]]);
     expect(picked.lookBackAt).toBeNull();

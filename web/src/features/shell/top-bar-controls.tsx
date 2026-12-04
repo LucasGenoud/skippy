@@ -1,7 +1,23 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowUpDown, AutoBrightness, CircleAlert, CloudCheck, CloudOff, LogOut, Moon, RoundedCloudCheck, RoundedCloudOff, RoundedError, RoundedSync, Settings, Share, Sun, type LucideIcon } from "@/lib/theme/material-icons";
+import {
+  ArrowUpDown,
+  AutoBrightness,
+  CircleAlert,
+  CloudCheck,
+  CloudOff,
+  LogOut,
+  Moon,
+  RoundedCloudCheck,
+  RoundedCloudOff,
+  RoundedError,
+  RoundedSync,
+  Settings,
+  Share,
+  Sun,
+  type LucideIcon,
+} from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
@@ -101,7 +117,9 @@ export function SortMenu() {
             </button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>{t.sortBy}: {sortLabel(sort, t)}</TooltipContent>
+        <TooltipContent>
+          {t.sortBy}: {sortLabel(sort, t)}
+        </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>{t.sortBy}</DropdownMenuLabel>
@@ -145,9 +163,7 @@ function useViewLink(): PublicLinkTarget | null {
 function useShareView(): { share: (() => void) | null; dialog: ReactNode } {
   const link = useViewLink();
   const [target, setTarget] = useState<PublicLinkTarget | null>(null);
-  const dialog = target ? (
-    <ViewLinkDialog target={target} open onOpenChange={(open) => !open && setTarget(null)} />
-  ) : null;
+  const dialog = target ? <ViewLinkDialog target={target} open onOpenChange={(open) => !open && setTarget(null)} /> : null;
   return { share: link ? () => setTarget(link) : null, dialog };
 }
 
@@ -158,21 +174,21 @@ export function ShareViewButton() {
   const reduced = useReducedMotion();
   return (
     <>
-        <AnimatePresence initial={false}>
-          {share ? (
-            <motion.span
-              key="share-view"
-              className="inline-flex"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.6 }}
-              transition={transitionFor(TRANSITION.fast, reduced)}
-            >
-              <IconButton label={t.shareThisView} icon={<Share />} onClick={share} />
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-        {dialog}
+      <AnimatePresence initial={false}>
+        {share ? (
+          <motion.span
+            key="share-view"
+            className="inline-flex"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            transition={transitionFor(TRANSITION.fast, reduced)}
+          >
+            <IconButton label={t.shareThisView} icon={<Share />} onClick={share} />
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
+      {dialog}
     </>
   );
 }
@@ -238,62 +254,62 @@ export function UserMenu({ variant }: { variant: "wide" | "compact" }) {
 
   return (
     <>
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={accountLabel(name, facts, t)}
-        className="inline-flex size-12 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <span className="relative inline-flex">
-          <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
-          <SyncBadge status={status} />
-        </span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
-        <div className="flex items-center gap-3 px-2.5 py-2">
-          <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold text-on-surface">{name}</span>
-            <span className="truncate text-2xs text-on-surface-variant">{user?.email ?? activeUrl}</span>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={accountLabel(name, facts, t)}
+          className="inline-flex size-12 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          <span className="relative inline-flex">
+            <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
+            <SyncBadge status={status} />
           </span>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => dialogs.open({ type: "sync" })}>
-          {trouble ? <CircleAlert className="text-error!" /> : status === "offline" ? <CloudOff /> : <CloudCheck />}
-          <MenuLabel label={syncLabel} hint={!trouble && pending > 0 ? t.pendingChanges(pending) : undefined} />
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => navigate({ name: "settings", page: null })}>
-          <Settings />
-          <MenuLabel label={t.settings} hint={t.settingsMenuHint} />
-        </DropdownMenuItem>
-        {variant === "compact" ? (
-          <>
-            {share ? (
-              <DropdownMenuItem onSelect={share}>
-                <Share />
-                <MenuLabel label={t.shareThisView} hint={t.asPublicLink} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <div className="flex items-center gap-3 px-2.5 py-2">
+            <UserAvatar name={name} src={avatar} size={36} tone="accent" className="font-semibold" />
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate text-sm font-semibold text-on-surface">{name}</span>
+              <span className="truncate text-2xs text-on-surface-variant">{user?.email ?? activeUrl}</span>
+            </span>
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => dialogs.open({ type: "sync" })}>
+            {trouble ? <CircleAlert className="text-error!" /> : status === "offline" ? <CloudOff /> : <CloudCheck />}
+            <MenuLabel label={syncLabel} hint={!trouble && pending > 0 ? t.pendingChanges(pending) : undefined} />
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => navigate({ name: "settings", page: null })}>
+            <Settings />
+            <MenuLabel label={t.settings} hint={t.settingsMenuHint} />
+          </DropdownMenuItem>
+          {variant === "compact" ? (
+            <>
+              {share ? (
+                <DropdownMenuItem onSelect={share}>
+                  <Share />
+                  <MenuLabel label={t.shareThisView} hint={t.asPublicLink} />
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem onSelect={() => settings.cycleThemeMode()}>
+                <theme.icon />
+                <MenuLabel label={t.themeIs(theme.label(t))} />
               </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuItem onSelect={() => settings.cycleThemeMode()}>
-              <theme.icon />
-              <MenuLabel label={t.themeIs(theme.label(t))} />
-            </DropdownMenuItem>
-            {collectionId !== null ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t.sortBy}</DropdownMenuLabel>
-                <SortItems collectionId={collectionId} sort={sort} onPick={(m) => ui.setSortOverride(collectionId, m)} />
-              </>
-            ) : null}
-          </>
-        ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => auth.signOut()}>
-          <LogOut />
-          {t.signOut}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-    {dialog}
+              {collectionId !== null ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>{t.sortBy}</DropdownMenuLabel>
+                  <SortItems collectionId={collectionId} sort={sort} onPick={(m) => ui.setSortOverride(collectionId, m)} />
+                </>
+              ) : null}
+            </>
+          ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => auth.signOut()}>
+            <LogOut />
+            {t.signOut}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {dialog}
     </>
   );
 }

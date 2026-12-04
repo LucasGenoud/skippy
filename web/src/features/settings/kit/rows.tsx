@@ -132,7 +132,19 @@ export function SwitchRow({
 }
 
 /** A read-only on/off for someone who cannot change the switch. */
-export function StateRow({ icon, title, subtitle, on, inset }: { icon?: LucideIcon; title: ReactNode; subtitle?: ReactNode; on: boolean; inset?: SettingsRowProps["inset"] }) {
+export function StateRow({
+  icon,
+  title,
+  subtitle,
+  on,
+  inset,
+}: {
+  icon?: LucideIcon;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  on: boolean;
+  inset?: SettingsRowProps["inset"];
+}) {
   const t = useT();
   return (
     <SettingsRow

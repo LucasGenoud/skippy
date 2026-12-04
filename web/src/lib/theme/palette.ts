@@ -83,11 +83,7 @@ export function paletteEntryFromJson(json: unknown): PaletteEntry | null {
  * A note colour key's fill, or null for the plain surface. Keys missing from
  * the user's palette still resolve from the defaults; unknown keys are plain.
  */
-export function noteColor(
-  key: string | null | undefined,
-  brightness: Brightness,
-  palette: readonly PaletteEntry[] = DEFAULT_PALETTE,
-): string | null {
+export function noteColor(key: string | null | undefined, brightness: Brightness, palette: readonly PaletteEntry[] = DEFAULT_PALETTE): string | null {
   if (!key || key === DEFAULT_NOTE_COLOR) {
     return null;
   }
@@ -99,10 +95,6 @@ export function noteColor(
 }
 
 /** The CSS background for a note: its fill, or the surface token. */
-export function noteBackground(
-  key: string | null | undefined,
-  brightness: Brightness,
-  palette: readonly PaletteEntry[] = DEFAULT_PALETTE,
-): string {
+export function noteBackground(key: string | null | undefined, brightness: Brightness, palette: readonly PaletteEntry[] = DEFAULT_PALETTE): string {
   return noteColor(key, brightness, palette) ?? "var(--surface)";
 }

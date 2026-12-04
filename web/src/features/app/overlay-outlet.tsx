@@ -29,8 +29,9 @@ interface OutletState {
 }
 
 function routeTo(state: OutletState, entries: readonly OverlayEntry[], key: string): OutletState {
-  const leaving = state.items.filter((item) => !entries.some((entry) => entry.key === item.key))
-    .map((item) => item.present ? { ...item, present: false } : item);
+  const leaving = state.items
+    .filter((item) => !entries.some((entry) => entry.key === item.key))
+    .map((item) => (item.present ? { ...item, present: false } : item));
   let nextId = state.nextId;
   const active = entries.map((entry): Item => {
     const existing = state.items.find((item) => item.present && item.key === entry.key);
@@ -69,7 +70,19 @@ export function OverlayOutlet({ entry, parents = [] }: { entry: OverlayEntry | n
 
 const STAY = (): void => {};
 
-function PresenceSlot({ id, present, covered, onRemove, children }: { id: number; present: boolean; covered: boolean; onRemove(id: number): void; children: ReactNode }) {
+function PresenceSlot({
+  id,
+  present,
+  covered,
+  onRemove,
+  children,
+}: {
+  id: number;
+  present: boolean;
+  covered: boolean;
+  onRemove(id: number): void;
+  children: ReactNode;
+}) {
   const registered = useRef(0);
   const released = useRef(false);
 
@@ -103,6 +116,9 @@ function PresenceSlot({ id, present, covered, onRemove, children }: { id: number
 
   // Only the slot's leaving render hands out the real release, so an
   // overlay cannot remove itself while its route is still current.
-  const value = useMemo<OverlayPresenceSlot>(() => ({ present, covered, safeToRemove: present ? STAY : release, register }), [present, covered, release, register]);
+  const value = useMemo<OverlayPresenceSlot>(
+    () => ({ present, covered, safeToRemove: present ? STAY : release, register }),
+    [present, covered, release, register],
+  );
   return <OverlayPresenceProvider value={value}>{children}</OverlayPresenceProvider>;
 }

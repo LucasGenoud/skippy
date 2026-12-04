@@ -128,7 +128,11 @@ export function AiAccessSection() {
           <DenseRow
             icon={token.scope === "write" ? <NotebookPen aria-hidden /> : <Eye aria-hidden />}
             title={token.name}
-            meta={tokenMeta(token, (d) => formatDate(d, dateFormat), (id) => workspaces.find((w) => w.id === id)?.name ?? null)}
+            meta={tokenMeta(
+              token,
+              (d) => formatDate(d, dateFormat),
+              (id) => workspaces.find((w) => w.id === id)?.name ?? null,
+            )}
             state={revokingId === token.id ? "pending" : "idle"}
             actions={
               <IconButton
@@ -144,7 +148,13 @@ export function AiAccessSection() {
           />
         )}
       </RevocableList>
-      <NewTokenDialog key={creator.key} workspaces={workspaces} open={creator.open} onOpenChange={creator.onOpenChange} onCreate={(name, scope, workspaceId) => void create(name, scope, workspaceId)} />
+      <NewTokenDialog
+        key={creator.key}
+        workspaces={workspaces}
+        open={creator.open}
+        onOpenChange={creator.onOpenChange}
+        onCreate={(name, scope, workspaceId) => void create(name, scope, workspaceId)}
+      />
       {created ? <TokenCreatedDialog created={created} baseUrl={api.baseUrl} open={createdOpen} onOpenChange={setCreatedOpen} /> : null}
       <AlertDialog open={revokeOpen} onOpenChange={setRevokeOpen}>
         <AlertDialogContent>
@@ -209,11 +219,24 @@ function NewTokenDialog({
     >
       <div className="flex flex-col gap-4">
         <Field label={t.paletteName} htmlFor="token-name" helper={`${name.length}/${MAX_TOKEN_NAME_LENGTH}`}>
-          <Input id="token-name" autoFocus maxLength={MAX_TOKEN_NAME_LENGTH} placeholder={t.tokenNameExample} value={name} onChange={(e) => setName(e.target.value)} />
+          <Input
+            id="token-name"
+            autoFocus
+            maxLength={MAX_TOKEN_NAME_LENGTH}
+            placeholder={t.tokenNameExample}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </Field>
         <div className="flex flex-col gap-2">
           <FormSectionLabel>{t.tokenWhatItMayDo}</FormSectionLabel>
-          <Segmented label={t.tokenWhatItMayDo} value={scope} onChange={setScope} options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))} className="w-full" />
+          <Segmented
+            label={t.tokenWhatItMayDo}
+            value={scope}
+            onChange={setScope}
+            options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))}
+            className="w-full"
+          />
         </div>
         {/* One workspace leaves nothing to choose. */}
         {workspaces.length > 1 ? (
@@ -240,11 +263,26 @@ function NewTokenDialog({
 }
 
 /** The secret, shown this once, with what to paste where. Only Done closes it. */
-function TokenCreatedDialog({ created, baseUrl, open, onOpenChange }: { created: CreatedApiToken; baseUrl: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+function TokenCreatedDialog({
+  created,
+  baseUrl,
+  open,
+  onOpenChange,
+}: {
+  created: CreatedApiToken;
+  baseUrl: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()} className="sm:max-w-[520px]">
+      <DialogContent
+        showCloseButton={false}
+        onInteractOutside={(e) => e.preventDefault()}
+        onEscapeKeyDown={(e) => e.preventDefault()}
+        className="sm:max-w-[520px]"
+      >
         <DialogHeader>
           <DialogTitle>{t.tokenCreated}</DialogTitle>
           <DialogDescription className="text-error">{t.tokenCopyNow}</DialogDescription>

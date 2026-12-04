@@ -383,50 +383,47 @@ export function Masonry({
   // guessed heights, with cards overlapping, never reaches the screen.
   const cardIds = useRef(new WeakMap<Element, string>());
   const observer = useRef<ResizeObserver | null>(null);
-  const onCardsResized = useCallback(
-    (entries: ResizeObserverEntry[]) => {
-      const current = heightsRef.current;
-      const changed = new Map<string, number>();
-      for (const entry of entries) {
-        const id = cardIds.current.get(entry.target);
-        const box = entry.borderBoxSize?.[0];
-        const size = { width: box ? box.inlineSize : entry.contentRect.width, height: box ? box.blockSize : entry.contentRect.height };
-        if (id === undefined || size.height <= 0) {
-          continue;
-        }
-        knownHeights.set(id, size);
-        if (current.get(id) !== size.height) {
-          changed.set(id, size.height);
-        }
+  const onCardsResized = useCallback((entries: ResizeObserverEntry[]) => {
+    const current = heightsRef.current;
+    const changed = new Map<string, number>();
+    for (const entry of entries) {
+      const id = cardIds.current.get(entry.target);
+      const box = entry.borderBoxSize?.[0];
+      const size = { width: box ? box.inlineSize : entry.contentRect.width, height: box ? box.blockSize : entry.contentRect.height };
+      if (id === undefined || size.height <= 0) {
+        continue;
       }
-      if (changed.size === 0) {
-        return;
+      knownHeights.set(id, size);
+      if (current.get(id) !== size.height) {
+        changed.set(id, size.height);
       }
+    }
+    if (changed.size === 0) {
+      return;
+    }
 
-      // A first measurement corrects a guess rather than moving a card: while
-      // the grid opens, and for cards built ahead of the scroll, which nobody
-      // has seen. Gliding those would start a spring on every card below
-      // them, every frame of a scroll. A card arriving in a grid already
-      // shown is a move: its neighbours glide out of its way.
-      const firstOnly = [...changed.keys()].every((id) => !current.has(id) && !arrivingRef.current.has(id));
-      const snapOpening = (firstOnly || ([...changed.keys()].some((id) => !current.has(id)) && openingRef.current)) && !draggingRef.current;
-      const next = new Map(current);
-      for (const [id, height] of changed) {
-        next.set(id, height);
-      }
-      heightsRef.current = next;
-      flushSync(() => {
-        if (snapOpening) {
-          setMeasureSnap(true);
-        }
-        setMeasured(next);
-      });
+    // A first measurement corrects a guess rather than moving a card: while
+    // the grid opens, and for cards built ahead of the scroll, which nobody
+    // has seen. Gliding those would start a spring on every card below
+    // them, every frame of a scroll. A card arriving in a grid already
+    // shown is a move: its neighbours glide out of its way.
+    const firstOnly = [...changed.keys()].every((id) => !current.has(id) && !arrivingRef.current.has(id));
+    const snapOpening = (firstOnly || ([...changed.keys()].some((id) => !current.has(id)) && openingRef.current)) && !draggingRef.current;
+    const next = new Map(current);
+    for (const [id, height] of changed) {
+      next.set(id, height);
+    }
+    heightsRef.current = next;
+    flushSync(() => {
       if (snapOpening) {
-        requestAnimationFrame(() => requestAnimationFrame(() => setMeasureSnap(false)));
+        setMeasureSnap(true);
       }
-    },
-    [],
-  );
+      setMeasured(next);
+    });
+    if (snapOpening) {
+      requestAnimationFrame(() => requestAnimationFrame(() => setMeasureSnap(false)));
+    }
+  }, []);
   // Each card unobserves itself on unmount, so the observer needs no teardown
   // of its own: one with nothing left to watch is collected with the grid.
   const observeCard = useCallback(
@@ -481,7 +478,6 @@ export function Masonry({
       { x: point.x - rect.left, y: point.y - rect.top },
     );
   };
-
 
   const applyPending = (): void => {
     cancelPending();
@@ -576,7 +572,8 @@ export function Masonry({
       }
     }
 
-    const keep = event !== null && changedOrder.current && !accepted && canReorder && sameMembers(active.startOrder, final) && !sameOrder(active.startOrder, final);
+    const keep =
+      event !== null && changedOrder.current && !accepted && canReorder && sameMembers(active.startOrder, final) && !sameOrder(active.startOrder, final);
     setDragging(null);
     if (keep) {
       onReorder([...final]);
@@ -608,7 +605,14 @@ export function Masonry({
   const tiles = raised ? [...rendered.filter((id) => id !== raised), raised] : rendered;
 
   return (
-    <DndContext sensors={sensors} onDragStart={onDragStart} onDragMove={onDragMove} onDragEnd={finishDrag} onDragCancel={() => finishDrag(null)} autoScroll={{ threshold: { x: 0, y: 0.15 } }}>
+    <DndContext
+      sensors={sensors}
+      onDragStart={onDragStart}
+      onDragMove={onDragMove}
+      onDragEnd={finishDrag}
+      onDragCancel={() => finishDrag(null)}
+      autoScroll={{ threshold: { x: 0, y: 0.15 } }}
+    >
       <div
         ref={containerRef}
         className={cn("relative", !snap && !reduced && "transition-[height] duration-240 ease-emphasized")}
@@ -668,7 +672,9 @@ export function Masonry({
           >
             {renderCard(activeId)}
             {dragLabel ? (
-              <span className="absolute right-2 bottom-2 rounded-md bg-primary-container px-2.5 py-1.5 text-sm font-medium text-on-primary-container shadow-card">{dragLabel}</span>
+              <span className="absolute right-2 bottom-2 rounded-md bg-primary-container px-2.5 py-1.5 text-sm font-medium text-on-primary-container shadow-card">
+                {dragLabel}
+              </span>
             ) : null}
           </motion.div>
         ) : null}

@@ -38,7 +38,7 @@ export function pixelToPoint(p: { x: number; y: number }, zoom: number): MapPoin
   const y = Math.min(Math.max(p.y, 0), world);
   const n = Math.PI - (2 * Math.PI * y) / world;
   // (p.x / world) * 360 is the longitude plus 180, taken round the globe.
-  const longitude = ((((p.x / world) * 360) % 360) + 360) % 360 - 180;
+  const longitude = (((((p.x / world) * 360) % 360) + 360) % 360) - 180;
   return { latitude: (Math.atan(Math.sinh(n)) * 180) / Math.PI, longitude };
 }
 

@@ -105,7 +105,9 @@ function VersionCard({
           {stamp}
           {author ? <span className="font-normal text-on-surface-variant">{`  ·  ${author}`}</span> : null}
         </p>
-        {current ? <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">{t.historyCurrent}</span> : null}
+        {current ? (
+          <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">{t.historyCurrent}</span>
+        ) : null}
       </header>
       {children}
       {onRestore || restoring ? (
@@ -180,8 +182,6 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
     };
   }, [notes, noteId]);
 
-
-
   const restore = async (version: NoteVersion): Promise<void> => {
     setRestoringId(version.id);
     try {
@@ -195,8 +195,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   };
 
   const canRestore = note !== null && !note.trashed;
-  const authorOf = (version: NoteVersion): string | null =>
-    version.editedBy === null || version.editedBy.id === userId ? null : version.editedBy.name;
+  const authorOf = (version: NoteVersion): string | null => (version.editedBy === null || version.editedBy.id === userId ? null : version.editedBy.name);
 
   let body;
   if (load.state === "loading") {
@@ -221,9 +220,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
             <VersionPreview kind={note.kind} title={note.title} content={note.content} items={note.items} />
           </VersionCard>
         ) : null}
-        {load.versions.length === 0 ? (
-          <p className="py-8 text-center text-sm whitespace-pre-line text-on-surface-variant">{t.historyEmpty}</p>
-        ) : null}
+        {load.versions.length === 0 ? <p className="py-8 text-center text-sm whitespace-pre-line text-on-surface-variant">{t.historyEmpty}</p> : null}
         {load.versions.map((version, index) => (
           <StaggeredEntrance key={version.id} index={index + 1}>
             <VersionCard
@@ -259,7 +256,9 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
           >
             <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
               <IconButton label={t.back} icon={<ArrowLeft />} onClick={close} />
-              <DialogPrimitive.Title asChild><h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1></DialogPrimitive.Title>
+              <DialogPrimitive.Title asChild>
+                <h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1>
+              </DialogPrimitive.Title>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
@@ -280,11 +279,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>{t.historyRestoreTitle}</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {confirm
-                      ? t.historyRestoreBody(stamp(confirm.createdAt))
-                      : null}
-                  </AlertDialogDescription>
+                  <AlertDialogDescription>{confirm ? t.historyRestoreBody(stamp(confirm.createdAt)) : null}</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>{t.cancel}</AlertDialogCancel>

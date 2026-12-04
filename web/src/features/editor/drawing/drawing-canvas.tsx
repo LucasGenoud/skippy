@@ -152,7 +152,13 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
                 />
               ))}
               <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-hairline" />
-              <IconButton label={t.eraser} active={tool === "eraser"} className="shrink-0 rounded-sm [&_svg]:size-5" icon={<Eraser />} onClick={() => setTool("eraser")} />
+              <IconButton
+                label={t.eraser}
+                active={tool === "eraser"}
+                className="shrink-0 rounded-sm [&_svg]:size-5"
+                icon={<Eraser />}
+                onClick={() => setTool("eraser")}
+              />
               <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-hairline" />
               <IconButton
                 label={t.ink}
@@ -195,7 +201,14 @@ export function DrawingCanvas({ drawing, onChange }: { drawing: Drawing; onChang
       >
         {/* Padding in percent of the width keeps the sheet's shape without measuring it, and animates as it grows. */}
         <div aria-hidden className="transition-[padding] duration-240 ease-standard" style={{ paddingBottom: `${(height / DRAWING_WIDTH) * 100}%` }} />
-        <svg viewBox={`0 0 ${DRAWING_WIDTH} ${height}`} preserveAspectRatio="xMinYMin slice" className="absolute inset-0 size-full" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          viewBox={`0 0 ${DRAWING_WIDTH} ${height}`}
+          preserveAspectRatio="xMinYMin slice"
+          className="absolute inset-0 size-full"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <Strokes strokes={shown.strokes} />
           <path ref={live} stroke={color === null ? "currentColor" : rgbHex(color)} strokeWidth={width} />
         </svg>

@@ -19,7 +19,15 @@ export interface TestStore {
 
 export function testStore(
   api: FakeApi,
-  options: { cache?: KeyValueStore; cacheNamespace?: string; migrateLegacyCache?: boolean; accountOrigin?: AccountOrigin; starterContent?: StarterContent; onRemoteChange?: () => void; userId?: string } = {},
+  options: {
+    cache?: KeyValueStore;
+    cacheNamespace?: string;
+    migrateLegacyCache?: boolean;
+    accountOrigin?: AccountOrigin;
+    starterContent?: StarterContent;
+    onRemoteChange?: () => void;
+    userId?: string;
+  } = {},
 ): TestStore {
   const ui = new UiController();
   const cache = options.cache ?? new MemoryKeyValueStore();

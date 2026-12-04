@@ -48,13 +48,7 @@ export function stageNameError(name: string, stages: readonly Stage[], editingId
 /** The dot that stands for a column in lists: a stage's whole identity. */
 export function StageDot({ color, className }: { color: string | null; className?: string }) {
   const hex = normalizeHex(color);
-  return (
-    <span
-      aria-hidden
-      className={className ?? "inline-block size-3 shrink-0 rounded-xs"}
-      style={{ background: hex ?? "var(--on-surface-variant)" }}
-    />
-  );
+  return <span aria-hidden className={className ?? "inline-block size-3 shrink-0 rounded-xs"} style={{ background: hex ?? "var(--on-surface-variant)" }} />;
 }
 
 /** Create ([stageId] null) or edit one column. */
@@ -238,7 +232,10 @@ function StageManager() {
           { id: "trash", label: t.trash, icon: Trash2 },
         ] as const
       ).map(({ id, label, icon: Icon }) => (
-        <label key={id} className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed">
+        <label
+          key={id}
+          className="flex min-h-12 cursor-pointer items-center gap-3 rounded-md px-2 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed"
+        >
           <Icon className="size-4 text-on-surface-variant" />
           <span className="grid flex-1">
             <span className="text-sm text-on-surface">{label}</span>
@@ -271,13 +268,7 @@ function StageRow({ stage, index, onEdit, onDelete }: { stage: Stage; index: num
   const enter = transitionFor({ ...TRANSITION.base, delay: Math.min(index * STAGGER_S, STAGGER_MAX_S) }, reduced);
 
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={enter}
-      className="overflow-hidden"
-    >
+    <motion.li initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} transition={enter} className="overflow-hidden">
       <div
         ref={setNodeRef}
         style={style}
@@ -296,7 +287,11 @@ function StageRow({ stage, index, onEdit, onDelete }: { stage: Stage; index: num
         >
           <GripVertical className="size-4" />
         </button>
-        <button type="button" onClick={onEdit} className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left text-sm text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-md px-1 text-left text-sm text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
           <StageDot color={stage.color} />
           <span className="truncate">{stage.name}</span>
         </button>

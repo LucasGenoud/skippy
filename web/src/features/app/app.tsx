@@ -32,12 +32,7 @@ function GateFade({ state, children }: { state: GateState; children: ReactNode }
     setShown({ state, switched: true });
   }
   return (
-    <motion.div
-      key={state}
-      initial={shown.switched ? { opacity: 0 } : false}
-      animate={{ opacity: 1 }}
-      transition={transitionFor(TRANSITION.slow, reduced)}
-    >
+    <motion.div key={state} initial={shown.switched ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={transitionFor(TRANSITION.slow, reduced)}>
       {children}
     </motion.div>
   );

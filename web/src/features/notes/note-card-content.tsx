@@ -90,8 +90,10 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
     empty;
   const hasProgress = checklist !== null && checklist.visible.length > 0;
   const placeReminder = usePlaceReminder(note.id);
-  const placeLabel = placeReminder.reminder && placeReminder.location ? `${locationReminderLabel(placeReminder.reminder)} · ${placeReminder.location.name}` : null;
-  const hasFooter = hasProgress || note.reminderAt !== null || placeLabel !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
+  const placeLabel =
+    placeReminder.reminder && placeReminder.location ? `${locationReminderLabel(placeReminder.reminder)} · ${placeReminder.location.name}` : null;
+  const hasFooter =
+    hasProgress || note.reminderAt !== null || placeLabel !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
   const tailPad = hasPreviews ? "pb-3" : reserveActions ? "pb-1" : "pb-4";
   const hasBody = note.content !== "" || (checklist?.rows.length ?? 0) > 0;
   // The face the card was built with shows at once; only a change fades in.
@@ -114,7 +116,10 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
     <div className="flex flex-col">
       {hasTextBlock ? (
         // A note turning into a bookmark, or back, fades its new face in while the card's height follows.
-        <div key={bookmark ? "bookmark" : "note"} className={cn(face.changed && "transition-opacity duration-150 ease-standard starting:opacity-0 motion-reduce:transition-none")}>
+        <div
+          key={bookmark ? "bookmark" : "note"}
+          className={cn(face.changed && "transition-opacity duration-150 ease-standard starting:opacity-0 motion-reduce:transition-none")}
+        >
           {bookmark ? (
             <div className={cn(hasFooter ? "pb-0" : reserveActions ? "pb-1" : "pb-4")}>
               <BookmarkCard url={bookmark.url} noteTitle={note.title} body={bookmark.body} />
@@ -172,7 +177,10 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
             </span>
           ) : null}
           {files.slice(0, filesShown).map((file) => (
-            <span key={file.id} className="inline-flex h-6 max-w-[140px] items-center gap-1 rounded-md bg-on-surface/8 px-2 text-2xs font-medium text-on-surface-variant">
+            <span
+              key={file.id}
+              className="inline-flex h-6 max-w-[140px] items-center gap-1 rounded-md bg-on-surface/8 px-2 text-2xs font-medium text-on-surface-variant"
+            >
               <Paperclip aria-hidden className="size-[13px] shrink-0" />
               <span className="truncate">{file.filename || t.fileWord}</span>
             </span>
@@ -334,15 +342,17 @@ function CardChecklistRow({ item, canToggle, onCheck }: { item: ChecklistItem; c
         <svg
           viewBox="0 0 16 16"
           aria-hidden
-          className={cn(
-            "size-3 transition-transform duration-150",
-            done ? "scale-100 ease-pop" : "scale-0 ease-accelerate",
-          )}
+          className={cn("size-3 transition-transform duration-150", done ? "scale-100 ease-pop" : "scale-0 ease-accelerate")}
         >
           <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <span className={cn("line-clamp-2 min-w-0 flex-1 text-sm leading-[1.35] transition-colors duration-150 ease-standard", done && "text-on-surface-variant line-through")}>
+      <span
+        className={cn(
+          "line-clamp-2 min-w-0 flex-1 text-sm leading-[1.35] transition-colors duration-150 ease-standard",
+          done && "text-on-surface-variant line-through",
+        )}
+      >
         {item.text}
       </span>
     </div>

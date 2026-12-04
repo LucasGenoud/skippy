@@ -107,10 +107,14 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     moveFocus(target, keep);
   };
 
-  const summary = showTimeline ? t.journalWritten(notes.length) : journalSummary(notes, by, month, now, {
-    written: t.journalWritten, edited: t.journalEdited, streak: t.journalStreak,
-  });
-  const allDays = useMemo(() => showTimeline ? journalDays(notes, by) : [], [notes, showTimeline, by]);
+  const summary = showTimeline
+    ? t.journalWritten(notes.length)
+    : journalSummary(notes, by, month, now, {
+        written: t.journalWritten,
+        edited: t.journalEdited,
+        streak: t.journalStreak,
+      });
+  const allDays = useMemo(() => (showTimeline ? journalDays(notes, by) : []), [notes, showTimeline, by]);
   const calendarMonth = showTimeline ? timelineMonth : month;
   const calendarDay = showTimeline ? timelineDay : selectedDay;
 
@@ -159,9 +163,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     const target = monthOf(date);
     setTimelineMonth(target);
     setTimelineDay(day);
-    const index = allDays.findIndex((entry) => day
-      ? entry.day.getTime() === day.getTime()
-      : monthOf(entry.day).getTime() === target.getTime());
+    const index = allDays.findIndex((entry) => (day ? entry.day.getTime() === day.getTime() : monthOf(entry.day).getTime() === target.getTime()));
     const row = timelineDays.current?.children[index];
     const scroll = shellScroll?.current;
     if (row && scroll) {
@@ -213,9 +215,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
         ) : null}
       </AnimatePresence>
       {plan.lookBackAt === "before" ? <OnThisDay notes={plan.lookBack} by={by} day={dayOf(now)} now={now} /> : null}
-      {plan.emptyMonth ? (
-        <EmptyMonth notes={notes} by={by} month={month} now={now} searching={searching} monthName={monthName} onJump={showMonth} />
-      ) : null}
+      {plan.emptyMonth ? <EmptyMonth notes={notes} by={by} month={month} now={now} searching={searching} monthName={monthName} onJump={showMonth} /> : null}
       {plan.days.map((day) => (
         <DaySection
           key={day.day.getTime()}
@@ -232,16 +232,20 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   );
 
   const header = (
-    <PageHeader subtitle={summary} subtitleRoll={roll} trailing={
-      <div className="inline-flex rounded-lg border border-outline-variant p-1">
-        <Button variant={showTimeline ? "ghost" : "secondary"} size="sm" aria-pressed={!showTimeline} onClick={() => changeMode(false)}>
-          {t.layoutCalendar}
-        </Button>
-        <Button variant={showTimeline ? "secondary" : "ghost"} size="sm" aria-pressed={showTimeline} onClick={() => changeMode(true)}>
-          {t.journalTimeline}
-        </Button>
-      </div>
-    } />
+    <PageHeader
+      subtitle={summary}
+      subtitleRoll={roll}
+      trailing={
+        <div className="inline-flex rounded-lg border border-outline-variant p-1">
+          <Button variant={showTimeline ? "ghost" : "secondary"} size="sm" aria-pressed={!showTimeline} onClick={() => changeMode(false)}>
+            {t.layoutCalendar}
+          </Button>
+          <Button variant={showTimeline ? "secondary" : "ghost"} size="sm" aria-pressed={showTimeline} onClick={() => changeMode(true)}>
+            {t.journalTimeline}
+          </Button>
+        </div>
+      }
+    />
   );
 
   const allDates = showTimeline ? (
@@ -276,9 +280,11 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
             {!showTimeline && <OnThisDay notes={searching ? [] : onThisDay(notes, by, lookBackDay)} by={by} day={lookBackDay} now={now} />}
           </div>
           <div className="min-w-0 flex-1" style={{ maxWidth: TIMELINE_MAX_WIDTH }}>
-            {allDates ?? <RollSwitcher stateKey={timelineKey} direction={roll}>
-              {timeline}
-            </RollSwitcher>}
+            {allDates ?? (
+              <RollSwitcher stateKey={timelineKey} direction={roll}>
+                {timeline}
+              </RollSwitcher>
+            )}
           </div>
         </div>
       </div>
@@ -303,9 +309,11 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
         <Reveal>{calendarOpen ? <div className={cn("pt-1", showTimeline && "max-h-[50dvh] overflow-y-auto")}>{calendar("hidden")}</div> : null}</Reveal>
       </div>
       {/* A new month or day trades the whole timeline at once rather than folding each day away. */}
-      {allDates ?? <RollSwitcher stateKey={timelineKey} direction={roll}>
-        {timeline}
-      </RollSwitcher>}
+      {allDates ?? (
+        <RollSwitcher stateKey={timelineKey} direction={roll}>
+          {timeline}
+        </RollSwitcher>
+      )}
     </div>
   );
 }
@@ -339,7 +347,10 @@ function MonthBar({
         className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-2 py-2 text-left transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <RollingText value={month} label={label} className="min-w-0 text-base font-semibold" />
-        <ChevronDown aria-hidden className={cn("size-5 shrink-0 text-on-surface-variant transition-transform duration-240 ease-emphasized", open && "rotate-180")} />
+        <ChevronDown
+          aria-hidden
+          className={cn("size-5 shrink-0 text-on-surface-variant transition-transform duration-240 ease-emphasized", open && "rotate-180")}
+        />
       </button>
       <IconButton
         label={t.today}

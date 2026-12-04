@@ -101,7 +101,9 @@ export function AppearancePage() {
           icon={Clock}
           title={t.settingsTimeFormat}
           subtitle={t.settingsTimeNow(formatClock(now, use24h))}
-          trailing={<Segmented label={t.settingsTimeFormat} value={use24h ? "24" : "12"} onChange={(v) => settings.setUse24hTime(v === "24")} options={CLOCK_OPTIONS} />}
+          trailing={
+            <Segmented label={t.settingsTimeFormat} value={use24h ? "24" : "12"} onChange={(v) => settings.setUse24hTime(v === "24")} options={CLOCK_OPTIONS} />
+          }
         />
       </SettingsSection>
     </>

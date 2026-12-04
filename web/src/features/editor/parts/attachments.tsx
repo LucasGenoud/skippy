@@ -101,12 +101,26 @@ export function AttachmentTiles({
           </motion.div>
         ) : null}
         {files.map((a) => (
-          <motion.div key={a.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={transition} className="overflow-hidden">
+          <motion.div
+            key={a.id}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={transition}
+            className="overflow-hidden"
+          >
             <FileTile attachment={a} url={urlOf(a)} onRemove={onRemove ? () => onRemove(a) : null} />
           </motion.div>
         ))}
         {pendingFiles.map((u) => (
-          <motion.div key={u.key} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={transition} className="overflow-hidden">
+          <motion.div
+            key={u.key}
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={transition}
+            className="overflow-hidden"
+          >
             <UploadingFile upload={u} />
           </motion.div>
         ))}
@@ -149,8 +163,19 @@ const ImageTile = memo(function ImageTile({
     showAppSnack(copied ? t.imageCopied : t.imageCopyFailed, { icon: copied ? Copy : CircleAlert, kind: copied ? "normal" : "danger" });
   };
   return (
-    <div className={cn("group relative overflow-hidden rounded-md bg-surface-container-highest transition-[aspect-ratio] duration-240 ease-standard", box.className)} style={box.style}>
-      <button type="button" className="absolute inset-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset" aria-label={t.viewThing(name)} onClick={onOpen}>
+    <div
+      className={cn(
+        "group relative overflow-hidden rounded-md bg-surface-container-highest transition-[aspect-ratio] duration-240 ease-standard",
+        box.className,
+      )}
+      style={box.style}
+    >
+      <button
+        type="button"
+        className="absolute inset-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        aria-label={t.viewThing(name)}
+        onClick={onOpen}
+      >
         {broken ? (
           <span className="flex size-full items-center justify-center text-on-surface-variant">
             <ImageOff aria-hidden className="size-6" />
@@ -174,7 +199,9 @@ const ImageTile = memo(function ImageTile({
         )}
       </button>
       <div className="absolute top-2 right-2 flex overflow-hidden rounded-md bg-black/55 opacity-100 transition-opacity duration-150 ease-standard sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
-        {canCopyImages() && !isSvg(attachment.mime, attachment.filename) ? <IconButton size="sm" label={t.copyImage} icon={<Copy />} className={OVERLAY_BUTTON} onClick={() => void copy()} /> : null}
+        {canCopyImages() && !isSvg(attachment.mime, attachment.filename) ? (
+          <IconButton size="sm" label={t.copyImage} icon={<Copy />} className={OVERLAY_BUTTON} onClick={() => void copy()} />
+        ) : null}
         <IconButton size="sm" label={t.downloadImage} icon={<Download />} className={OVERLAY_BUTTON} onClick={() => void downloadUrl(url, name)} />
         {onRemove ? <IconButton size="sm" label={t.removeImage} icon={<X />} className={OVERLAY_BUTTON} onClick={onRemove} /> : null}
       </div>
@@ -191,7 +218,11 @@ function UploadingImage({ upload, single }: { upload: PendingUpload; single: boo
         // eslint-disable-next-line @next/next/no-img-element
         <img src={upload.previewUrl} alt="" className="absolute inset-0 size-full object-cover opacity-50" />
       ) : null}
-      <span role="status" aria-label={t.uploading(formatBytes(upload.size))} className="absolute size-7 animate-spin-pulse rounded-full border-[2.5px] border-white/40 border-t-primary" />
+      <span
+        role="status"
+        aria-label={t.uploading(formatBytes(upload.size))}
+        className="absolute size-7 animate-spin-pulse rounded-full border-[2.5px] border-white/40 border-t-primary"
+      />
     </div>
   );
 }
@@ -205,7 +236,11 @@ function UploadingFile({ upload }: { upload: PendingUpload }) {
         <span className="block truncate text-sm text-on-surface-variant">{upload.name || t.fileWord}</span>
         <span className="block text-2xs text-on-surface-variant">{t.uploading(formatBytes(upload.size))}</span>
       </span>
-      <span role="status" aria-label={t.uploading(formatBytes(upload.size))} className="size-4 animate-spin-pulse rounded-full border-2 border-on-surface-variant/30 border-t-primary" />
+      <span
+        role="status"
+        aria-label={t.uploading(formatBytes(upload.size))}
+        className="size-4 animate-spin-pulse rounded-full border-2 border-on-surface-variant/30 border-t-primary"
+      />
     </div>
   );
 }

@@ -171,15 +171,25 @@ export function usePlaceReminders(): PlaceReminder[] {
 
 /** Ids of every note in the open workspace that carries a reminder. */
 export function useReminderNoteIds(): readonly string[] {
-  return useNav((notes, ui) => remindersOf(notes, ui).map((o) => o.note.id).filter((id, i, all) => all.indexOf(id) === i), idsEqual);
+  return useNav(
+    (notes, ui) =>
+      remindersOf(notes, ui)
+        .map((o) => o.note.id)
+        .filter((id, i, all) => all.indexOf(id) === i),
+    idsEqual,
+  );
 }
 
 /** Whether the note has any reminder (for a card's bell). */
 export function useHasReminder(id: string): boolean {
-  return useNotesSelector((s) => {
-    const note = s.notes[id];
-    return note ? hasReminder(note) : false;
-  }, Object.is, [id]);
+  return useNotesSelector(
+    (s) => {
+      const note = s.notes[id];
+      return note ? hasReminder(note) : false;
+    },
+    Object.is,
+    [id],
+  );
 }
 
 /** The note's personal place reminder, and the place it watches. */
@@ -238,11 +248,7 @@ export function useCollections(): readonly NoteCollection[] {
  * whatever collection it is limited to (label management).
  */
 export function useLabels(workspaceId?: string | null): readonly Label[] {
-  return useNav(
-    (notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)),
-    listIdentityEqual,
-    [workspaceId],
-  );
+  return useNav((notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)), listIdentityEqual, [workspaceId]);
 }
 
 /** Labels note [id] may carry where it is filed (the label picker). */

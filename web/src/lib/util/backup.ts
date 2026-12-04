@@ -419,11 +419,7 @@ export async function parseBackupArchive(bytes: Uint8Array): Promise<BackupBundl
       if (!note.trashed && note.collectionId !== null && !collectionIds.has(note.collectionId)) {
         fail("Note belongs to a missing collection");
       }
-      if (
-        note.stageId !== null &&
-        note.collectionId !== null &&
-        parsed.stages.some((s) => s.id === note.stageId && s.collectionId !== note.collectionId)
-      ) {
+      if (note.stageId !== null && note.collectionId !== null && parsed.stages.some((s) => s.id === note.stageId && s.collectionId !== note.collectionId)) {
         fail("Board column belongs to a different collection");
       }
     }
@@ -655,4 +651,3 @@ function readCollections(raw: unknown, workspaceId: string, legacyLayout: string
     return c;
   });
 }
-

@@ -1,8 +1,8 @@
-import type { ReactNode } from "react"
+import type { ReactNode } from "react";
 
-import type { RollDirection } from "@/lib/theme/motion"
+import type { RollDirection } from "@/lib/theme/motion";
 
-import { RollingText } from "./roll-switcher"
+import { RollingText } from "./roll-switcher";
 
 /**
  * The title block a destination opens with: Reminders, Archive, Trash
@@ -23,10 +23,10 @@ export function PageHeader({
   subtitleRoll = "up",
   trailing,
 }: {
-  title?: string
-  subtitle?: string
-  subtitleRoll?: RollDirection
-  trailing?: ReactNode
+  title?: string;
+  subtitle?: string;
+  subtitleRoll?: RollDirection;
+  trailing?: ReactNode;
 }) {
   return (
     <header className="flex items-center gap-3 pt-4 pb-1 pl-2">
@@ -42,5 +42,5 @@ export function PageHeader({
       </div>
       {trailing}
     </header>
-  )
+  );
 }

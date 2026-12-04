@@ -55,10 +55,17 @@ export function GlyphBadge({
   return (
     <span
       aria-hidden
-      className={cn("inline-flex shrink-0 items-center justify-center rounded-md border transition-colors duration-150 ease-standard", size === "sm" ? "size-6" : "size-7")}
+      className={cn(
+        "inline-flex shrink-0 items-center justify-center rounded-md border transition-colors duration-150 ease-standard",
+        size === "sm" ? "size-6" : "size-7",
+      )}
       style={labelStyle(color)}
     >
-      {icon || !Fallback ? <LabelIcon iconKey={icon} className={cn(iconClass, "text-(--label-tint)")} /> : <Fallback className={cn(iconClass, "text-(--label-tint)")} />}
+      {icon || !Fallback ? (
+        <LabelIcon iconKey={icon} className={cn(iconClass, "text-(--label-tint)")} />
+      ) : (
+        <Fallback className={cn(iconClass, "text-(--label-tint)")} />
+      )}
     </span>
   );
 }
@@ -92,7 +99,11 @@ export function ManageRow({
       )}
     >
       {grip}
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-1.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-1.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
         {leading}
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm text-on-surface">{title}</span>

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type Note, type Stage } from "@/lib/models/note";
-import { boardHasNoStages, boardPositionForInsertion, boardPositionForReorder, buildBoard, columnTitle, hiddenCount, UNASSIGNED_PREVIEW_LIMIT } from "./board-layout";
+import {
+  boardHasNoStages,
+  boardPositionForInsertion,
+  boardPositionForReorder,
+  buildBoard,
+  columnTitle,
+  hiddenCount,
+  UNASSIGNED_PREVIEW_LIMIT,
+} from "./board-layout";
 
 // Ported from `app/test/board_test.dart`.
 
@@ -32,7 +40,12 @@ describe("buildBoard", () => {
 
   it("drops archived and trashed notes; unknown stages read as unassigned", () => {
     const board = buildBoard({
-      notes: [note("live", { stageId: "s" }), note("arch", { stageId: "s", archived: true }), note("bin", { stageId: "s", trashed: true }), note("orphan", { stageId: "gone" })],
+      notes: [
+        note("live", { stageId: "s" }),
+        note("arch", { stageId: "s", archived: true }),
+        note("bin", { stageId: "s", trashed: true }),
+        note("orphan", { stageId: "gone" }),
+      ],
       stages: [stage("s", 1)],
     });
     expect(ids(board.columns[1]?.notes ?? [])).toEqual(["live"]);
@@ -54,7 +67,10 @@ describe("buildBoard", () => {
     const column = capped.columns[0];
     expect(column?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT);
     expect(column && hiddenCount(column)).toBe(5);
-    expect(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] && hiddenCount(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] as never)).toBe(0);
+    expect(
+      buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] &&
+        hiddenCount(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] as never),
+    ).toBe(0);
     const staged = many.map((n) => ({ ...n, stageId: "s" }));
     expect(buildBoard({ notes: staged, stages: [stage("s", 1)] }).columns[1]?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT + 5);
     expect(boardHasNoStages(capped)).toBe(true);

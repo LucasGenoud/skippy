@@ -66,14 +66,12 @@ export function findUrls(text: string): UrlMatch[] {
 
 /** One run of text: plain, a search match, or a link. */
 export type LinkedSegment =
-  | { readonly kind: "text"; readonly text: string; readonly match: boolean }
-  | { readonly kind: "link"; readonly text: string; readonly url: string };
+  { readonly kind: "text"; readonly text: string; readonly match: boolean } | { readonly kind: "link"; readonly text: string; readonly url: string };
 
 /** [text] split into links and plain runs, plain runs tinted by [query]. */
 export function linkedSegments(text: string, query: string): LinkedSegment[] {
   const urls = findUrls(text);
-  const plain = (t: string): LinkedSegment[] =>
-    highlightSegments(t, query).map((s) => ({ kind: "text", text: s.text, match: s.match }));
+  const plain = (t: string): LinkedSegment[] => highlightSegments(t, query).map((s) => ({ kind: "text", text: s.text, match: s.match }));
   if (urls.length === 0) {
     return plain(text);
   }

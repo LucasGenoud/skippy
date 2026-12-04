@@ -15,7 +15,10 @@ import { chipHint, chipState, chipText, filterGroups } from "./search-rules";
 export function SearchFilterChips({ query, onChange }: { query: string; onChange(query: string): void }) {
   const t = useT();
   const labels = useLabels();
-  const groups = filterGroups(labels.map((label) => label.name), t);
+  const groups = filterGroups(
+    labels.map((label) => label.name),
+    t,
+  );
   return (
     <div className="flex flex-col gap-4 py-1">
       {groups.map((group) => (

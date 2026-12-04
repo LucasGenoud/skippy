@@ -56,7 +56,10 @@ describe("demo workspace", () => {
   });
 
   it("is added to a new account that asked for it, and opened", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => jpeg()));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => jpeg()),
+    );
     const api = new FakeApi();
     const { store, ui } = testStore(api, { accountOrigin: "justCreated", starterContent: "demo" });
     await store.load();

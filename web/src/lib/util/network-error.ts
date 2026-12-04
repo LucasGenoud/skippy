@@ -34,12 +34,7 @@ export function describeConnectionFailure(error: unknown, baseUrl: string): stri
   if (error instanceof TimeoutError || mentions("timeout") || mentions("aborterror")) {
     return l10n.netTimeout(host);
   }
-  if (
-    mentions("failed host lookup") ||
-    mentions("nodename nor servname") ||
-    mentions("name or service not known") ||
-    mentions("no address associated")
-  ) {
+  if (mentions("failed host lookup") || mentions("nodename nor servname") || mentions("name or service not known") || mentions("no address associated")) {
     return l10n.netLookup(host);
   }
   if (mentions("connection refused")) {

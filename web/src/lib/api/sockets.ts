@@ -35,12 +35,7 @@ function closeQuietly(socket: WebSocket | null): void {
  * frame received calls [listener]. One reconnect timer at a time: a failed
  * connection signals more than once, and each must not schedule its own retry.
  */
-export function connectChangeEvents(options: {
-  url: () => string;
-  token: () => string | null;
-  listener: () => void;
-  factory: WebSocketFactory;
-}): Unsubscribe {
+export function connectChangeEvents(options: { url: () => string; token: () => string | null; listener: () => void; factory: WebSocketFactory }): Unsubscribe {
   let closed = false;
   let attempt = 0;
   let socket: WebSocket | null = null;

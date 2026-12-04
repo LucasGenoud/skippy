@@ -1,7 +1,17 @@
 import { generalCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
 import { hasReminder, labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
-import { filterNotes, scopeContains, scopeContainsWorkspace, selectNotes, sortModeFrom, type NoteSections, type SortMode, type ViewSelection, type WorkspaceScope } from "@/lib/state/note-collection";
+import {
+  filterNotes,
+  scopeContains,
+  scopeContainsWorkspace,
+  selectNotes,
+  sortModeFrom,
+  type NoteSections,
+  type SortMode,
+  type ViewSelection,
+  type WorkspaceScope,
+} from "@/lib/state/note-collection";
 import { scheduledReminders, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { filtersOnly, parseSearchQuery, queryMatches, queryText, searchContext } from "@/lib/util/search-query";
 import type { NotesState } from "./notes-store";
@@ -138,7 +148,9 @@ export function displayNotesOf(notes: NotesState): Note[] {
 /** Whether semantic ranking applies to the current view. */
 export function semanticActiveOf(notes: NotesState, ui: UiState, rankingWanted: boolean): boolean {
   const view = viewSelectionOf(notes, ui).view;
-  return rankingWanted && ui.semantic.available && queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" && (view === "notes" || view === "board");
+  return (
+    rankingWanted && ui.semantic.available && queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" && (view === "notes" || view === "board")
+  );
 }
 
 /** The grid's sections for the current navigation state. */
@@ -251,7 +263,9 @@ export function occurrencesEqual(a: readonly ReminderOccurrence[], b: readonly R
     a.length === b.length &&
     a.every((x, i) => {
       const y = b[i];
-      return y !== undefined && x.note === y.note && x.item === y.item && x.at.getTime() === y.at.getTime() && x.repeat === y.repeat && x.projected === y.projected;
+      return (
+        y !== undefined && x.note === y.note && x.item === y.item && x.at.getTime() === y.at.getTime() && x.repeat === y.repeat && x.projected === y.projected
+      );
     })
   );
 }

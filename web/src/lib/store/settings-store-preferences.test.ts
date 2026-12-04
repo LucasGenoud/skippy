@@ -61,7 +61,13 @@ describe("new settings", () => {
     });
     const reloaded = new SettingsStore(api);
     await reloaded.load();
-    expect(reloaded.state).toMatchObject({ language: "french", defaultNoteKind: "checklist", hiddenNoteKinds: ["drawing"], transcribeAudio: false, chatReadOnly: true });
+    expect(reloaded.state).toMatchObject({
+      language: "french",
+      defaultNoteKind: "checklist",
+      hiddenNoteKinds: ["drawing"],
+      transcribeAudio: false,
+      chatReadOnly: true,
+    });
     reloaded.dispose();
   });
 

@@ -117,7 +117,14 @@ function DeleteWorkspaceDialog({
         >
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant">
             {t.typeToConfirmBefore}
-            <Button type="button" variant="secondary" size="xs" className="max-w-full" onClick={() => void copyText(workspace.name)} title={t.copyWorkspaceName}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="xs"
+              className="max-w-full"
+              onClick={() => void copyText(workspace.name)}
+              title={t.copyWorkspaceName}
+            >
               <Copy aria-hidden />
               <span className="truncate">{workspace.name}</span>
             </Button>

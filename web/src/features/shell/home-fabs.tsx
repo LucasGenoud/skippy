@@ -59,7 +59,9 @@ const KINDS: readonly KindEntry[] = [
 
 /** The kinds [menu] unfolds under these settings, top to bottom. */
 export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">, menu: NewNoteMenu): readonly FabKind[] {
-  return KINDS.filter((k) => (menu === "everyKind" || !k.inPlace) && (k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs))).map((k) => k.kind);
+  return KINDS.filter((k) => (menu === "everyKind" || !k.inPlace) && (k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs))).map(
+    (k) => k.kind,
+  );
 }
 
 export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
@@ -138,8 +140,16 @@ export function HomeFabs({ menu = "everyKind" }: { menu?: NewNoteMenu }) {
                   onClick={(event) => pick(entry.kind, event.currentTarget)}
                   className="pointer-events-auto inline-flex h-12 items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 text-sm font-semibold text-on-surface shadow-raised outline-none transition-colors duration-150 ease-standard hover:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_6%)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0, transition: { duration: DURATION.base / 1000, ease: EASE.emphasized, delay: reduced ? 0 : fromButton * STAGGER_S } }}
-                  exit={{ opacity: 0, y: reduced ? 0 : 12, transition: { duration: DURATION.fast / 1000, ease: EASE.standard, delay: reduced ? 0 : i * STAGGER_S * 0.5 } }}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    transition: { duration: DURATION.base / 1000, ease: EASE.emphasized, delay: reduced ? 0 : fromButton * STAGGER_S },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    y: reduced ? 0 : 12,
+                    transition: { duration: DURATION.fast / 1000, ease: EASE.standard, delay: reduced ? 0 : i * STAGGER_S * 0.5 },
+                  }}
                 >
                   <entry.icon aria-hidden className="size-[18px] text-on-surface-variant" />
                   {entry.label(t)}

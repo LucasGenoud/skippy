@@ -82,11 +82,7 @@ function linkedParts(
   return out;
 }
 
-function segmentNode(
-  segment: ReturnType<typeof linkedSegments>[number],
-  variant: "card" | "editor",
-  key: number,
-): ReactNode {
+function segmentNode(segment: ReturnType<typeof linkedSegments>[number], variant: "card" | "editor", key: number): ReactNode {
   if (segment.kind === "text") {
     return segment.match ? (
       <mark key={key} className={MATCH_CLASS}>

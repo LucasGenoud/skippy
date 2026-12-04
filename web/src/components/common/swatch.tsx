@@ -1,9 +1,9 @@
-import type { ReactNode } from "react"
-import { cn } from "cn"
+import type { ReactNode } from "react";
+import { cn } from "cn";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-const SIZES = { sm: "size-8", md: "size-10", lg: "size-12" } as const
+const SIZES = { sm: "size-8", md: "size-10", lg: "size-12" } as const;
 
 /**
  * One choosable tile in a colour or pattern row: a 6px square with a hairline
@@ -21,18 +21,18 @@ export function Swatch({
   children,
   className,
 }: {
-  label: string
-  selected: boolean
-  onSelect: () => void
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
   /** CSS background; null draws the surface. */
-  fill?: string | null
-  size?: keyof typeof SIZES
+  fill?: string | null;
+  size?: keyof typeof SIZES;
   /** "strong" rings in the text colour, for fills the accent may match. */
-  ring?: "primary" | "strong"
-  children?: ReactNode
-  className?: string
+  ring?: "primary" | "strong";
+  children?: ReactNode;
+  className?: string;
 }) {
-  const ringColor = ring === "strong" ? "var(--on-surface)" : "var(--primary)"
+  const ringColor = ring === "strong" ? "var(--on-surface)" : "var(--primary)";
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -57,7 +57,7 @@ export function Swatch({
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
-  )
+  );
 }
 
 /** The check a selected swatch shows, popping in with a small overshoot. */
@@ -76,5 +76,5 @@ export function SwatchCheck({ className, color }: { className?: string; color?: 
     >
       <path d="M20 6 9 17l-5-5" />
     </svg>
-  )
+  );
 }

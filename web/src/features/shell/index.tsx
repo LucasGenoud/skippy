@@ -102,7 +102,10 @@ function ShellFrame({ children }: { children: ReactNode }) {
               style={{ width: sidebarOpen ? SIDEBAR_OPEN_PX : SIDEBAR_RAIL_PX }}
             >
               <ScrollArea className="h-full" style={{ width: SIDEBAR_OPEN_PX }}>
-                <div style={{ width: sidebarOpen ? SIDEBAR_OPEN_PX : SIDEBAR_RAIL_PX }} className="transition-[width] duration-240 ease-emphasized motion-reduce:transition-none">
+                <div
+                  style={{ width: sidebarOpen ? SIDEBAR_OPEN_PX : SIDEBAR_RAIL_PX }}
+                  className="transition-[width] duration-240 ease-emphasized motion-reduce:transition-none"
+                >
                   <SidebarContent compact={!sidebarOpen} placement="docked" />
                 </div>
               </ScrollArea>

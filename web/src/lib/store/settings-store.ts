@@ -325,14 +325,12 @@ export const transcribesAudio = (s: SettingsState): boolean => s.audioTranscript
 /** Whether the new-note buttons and shortcuts offer [kind]. */
 export const offersKind = (s: SettingsState, kind: NoteKind): boolean => !s.hiddenNoteKinds.includes(kind);
 
-export const savedLocationById = (s: SettingsState, id: string | null | undefined): SavedLocation | null =>
-  s.savedLocations.find((l) => l.id === id) ?? null;
+export const savedLocationById = (s: SettingsState, id: string | null | undefined): SavedLocation | null => s.savedLocations.find((l) => l.id === id) ?? null;
 export const locationReminderForNote = (s: SettingsState, noteId: string | null | undefined): LocationReminder | null =>
   s.locationReminders.find((r) => r.noteId === noteId) ?? null;
 
 /** Sunday (0) where the month is written first, else Monday (1), as `Date.getDay()` counts. */
-export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 =>
-  s.dateFormat === "monthFirst" || s.dateFormat === "numericUS" ? 0 : 1;
+export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 => (s.dateFormat === "monthFirst" || s.dateFormat === "numericUS" ? 0 : 1);
 
 /** Resolved fill for a note colour key in [scheme], soft stock fills applied; null means the plain surface. */
 export function resolveNoteColor(s: SettingsState, key: string, scheme: "light" | "dark"): string | null {
@@ -517,9 +515,7 @@ export class SettingsStore {
     }
     const trimmed = (key: string): string => (typeof json[key] === "string" ? (json[key] as string).trim() : "");
     const rawTasks = json.llm_rewrite_tasks;
-    const llmRewriteTasks = Array.isArray(rawTasks)
-      ? rawTasks.map(parseRewriteTask).filter((t): t is NoteRewriteTask => t !== null)
-      : DEFAULT_REWRITE_TASKS;
+    const llmRewriteTasks = Array.isArray(rawTasks) ? rawTasks.map(parseRewriteTask).filter((t): t is NoteRewriteTask => t !== null) : DEFAULT_REWRITE_TASKS;
     const notifyValues: Record<string, string> = {};
     for (const key of NOTIFY_FIELD_KEYS) {
       notifyValues[key] = trimmed(key);
@@ -535,8 +531,7 @@ export class SettingsStore {
     const summary = json.link_summary_length;
     const hiddenNoteKinds = NOTE_KINDS.filter((k) => k !== "text" && asArray(json.hidden_note_kinds).includes(k));
     const wantedKind = NOTE_KINDS.find((k) => k === json.default_note_kind);
-    const defaultNoteKind: NoteKind =
-      wantedKind === undefined || wantedKind === "audio" || hiddenNoteKinds.includes(wantedKind) ? "text" : wantedKind;
+    const defaultNoteKind: NoteKind = wantedKind === undefined || wantedKind === "audio" || hiddenNoteKinds.includes(wantedKind) ? "text" : wantedKind;
     const savedLocations = asArray(json.saved_locations)
       .map(parseSavedLocation)
       .filter((l): l is SavedLocation => l !== null);

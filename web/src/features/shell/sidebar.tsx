@@ -2,7 +2,20 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Archive, Bell, Bookmark, FilledBookmark, FilledFolder, FilledPencil, FilledTag, Folder, Pencil, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
+import {
+  Archive,
+  Bell,
+  Bookmark,
+  FilledBookmark,
+  FilledFolder,
+  FilledPencil,
+  FilledTag,
+  Folder,
+  Pencil,
+  Tag,
+  Trash2,
+  type LucideIcon,
+} from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { SectionLabel } from "@/components/common/section-label";
 import { Separator } from "@/components/ui/separator";
@@ -295,7 +308,15 @@ export function nextWash(was: Wash | null, row: { top: number; height: number } 
  * one, and a section losing its selection fades its wash where it stands.
  * Rows are found by `data-row-key` after layout.
  */
-function WashSection({ selected, rows, children }: { selected: string | null; /** The section's row keys, in order: a change moves the wash. */ rows: string; children: ReactNode }) {
+function WashSection({
+  selected,
+  rows,
+  children,
+}: {
+  selected: string | null;
+  /** The section's row keys, in order: a change moves the wash. */ rows: string;
+  children: ReactNode;
+}) {
   const root = useRef<HTMLElement | null>(null);
   const [wash, setWash] = useState<Wash | null>(null);
   const reduced = useReducedMotion();
@@ -331,7 +352,10 @@ function WashSection({ selected, rows, children }: { selected: string | null; /*
 
 function SectionHeader({ label, compact }: { label: string; compact: boolean }) {
   return (
-    <div aria-hidden={compact || undefined} className={cn("flex h-7 items-center px-7 transition-opacity duration-250 ease-standard", compact ? "opacity-0" : "opacity-100")}>
+    <div
+      aria-hidden={compact || undefined}
+      className={cn("flex h-7 items-center px-7 transition-opacity duration-250 ease-standard", compact ? "opacity-0" : "opacity-100")}
+    >
       <SectionLabel className="truncate px-0">{label}</SectionLabel>
     </div>
   );

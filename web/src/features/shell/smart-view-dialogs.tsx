@@ -40,7 +40,12 @@ export function SmartViewsDialog({ open, onOpenChange }: { open: boolean; onOpen
           <SortableRows
             items={views}
             idOf={(v) => v.id}
-            onMove={(id, index) => notes.reorderSavedViews(views.findIndex((v) => v.id === id), index)}
+            onMove={(id, index) =>
+              notes.reorderSavedViews(
+                views.findIndex((v) => v.id === id),
+                index,
+              )
+            }
             entrance="staggered"
           >
             {(view, handle) => (
@@ -103,7 +108,8 @@ export function SavedViewDialog({
   const creating = savedViewId === null;
 
   // The workspace switched, or the view was deleted on another device.
-  const gone = (): boolean => setup.workspaceId === null || notes.activeWorkspaceId !== setup.workspaceId || (!creating && notes.savedViewById(savedViewId) === null);
+  const gone = (): boolean =>
+    setup.workspaceId === null || notes.activeWorkspaceId !== setup.workspaceId || (!creating && notes.savedViewById(savedViewId) === null);
 
   const save = (event: FormEvent): void => {
     event.preventDefault();
@@ -188,10 +194,15 @@ export function SavedViewDialog({
               <SlidersHorizontal />
               {t.searchFilters}
             </Button>
-            {showFilters ? <SearchFilterChips query={query} onChange={(next) => {
-              setQuery(next);
-              setQueryError(null);
-            }} /> : null}
+            {showFilters ? (
+              <SearchFilterChips
+                query={query}
+                onChange={(next) => {
+                  setQuery(next);
+                  setQueryError(null);
+                }}
+              />
+            ) : null}
           </div>
           <GlyphPicker color={color} onColorChange={setColor} icon={icon} onIconChange={setIcon} defaultIcon={Bookmark} customHex="hidden" />
           <DialogFooter className="items-center">

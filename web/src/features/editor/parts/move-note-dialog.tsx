@@ -65,9 +65,20 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
   if (target === "stage") {
     rows = (
       <>
-        <Destination leading={<Dot color={null} />} label={t.unassigned} selected={note.stageId === null} onPick={done(() => store.setNoteStage(note.id, null))} />
+        <Destination
+          leading={<Dot color={null} />}
+          label={t.unassigned}
+          selected={note.stageId === null}
+          onPick={done(() => store.setNoteStage(note.id, null))}
+        />
         {stages.map((stage) => (
-          <Destination key={stage.id} leading={<Dot color={stage.color} />} label={stage.name} selected={note.stageId === stage.id} onPick={done(() => store.setNoteStage(note.id, stage.id))} />
+          <Destination
+            key={stage.id}
+            leading={<Dot color={stage.color} />}
+            label={stage.name}
+            selected={note.stageId === stage.id}
+            onPick={done(() => store.setNoteStage(note.id, stage.id))}
+          />
         ))}
       </>
     );
@@ -76,7 +87,13 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
     rows = collections.map((c) => (
       <Destination
         key={c.id}
-        leading={c.icon ? <LabelIcon iconKey={c.icon} style={{ color: normalizeHex(c.color) ?? undefined }} /> : <Folder style={{ color: normalizeHex(c.color) ?? undefined }} />}
+        leading={
+          c.icon ? (
+            <LabelIcon iconKey={c.icon} style={{ color: normalizeHex(c.color) ?? undefined }} />
+          ) : (
+            <Folder style={{ color: normalizeHex(c.color) ?? undefined }} />
+          )
+        }
         label={c.name}
         selected={note.collectionId === c.id}
         onPick={done(() => store.moveToCollection(note.id, c.id))}
@@ -103,7 +120,14 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
       {tabbed ? (
         <div role="tablist" className="flex flex-wrap gap-2">
           {targets.map((tab) => (
-            <Button key={tab} role="tab" aria-selected={tab === target} variant={tab === target ? "secondary" : "outline"} size="sm" onClick={() => setTarget(tab)}>
+            <Button
+              key={tab}
+              role="tab"
+              aria-selected={tab === target}
+              variant={tab === target ? "secondary" : "outline"}
+              size="sm"
+              onClick={() => setTarget(tab)}
+            >
               {tabLabel[tab]}
             </Button>
           ))}
@@ -123,9 +147,30 @@ function Dot({ color }: { color: string | null }) {
   return <span className={cn("size-4 rounded-full", hex === null && "bg-on-surface-variant")} style={hex ? { background: hex } : undefined} />;
 }
 
-function Destination({ leading, label, subtitle, selected, onPick }: { leading: ReactNode; label: string; subtitle?: string; selected: boolean; onPick(): void }) {
+function Destination({
+  leading,
+  label,
+  subtitle,
+  selected,
+  onPick,
+}: {
+  leading: ReactNode;
+  label: string;
+  subtitle?: string;
+  selected: boolean;
+  onPick(): void;
+}) {
   return (
-    <button type="button" aria-current={selected || undefined} onClick={onPick} className={cn(menuItem, "mb-row w-full py-2 text-left hover:bg-hover focus-visible:bg-hover", selected && "bg-secondary-container text-on-secondary-container")}>
+    <button
+      type="button"
+      aria-current={selected || undefined}
+      onClick={onPick}
+      className={cn(
+        menuItem,
+        "mb-row w-full py-2 text-left hover:bg-hover focus-visible:bg-hover",
+        selected && "bg-secondary-container text-on-secondary-container",
+      )}
+    >
       <span className="flex size-5 items-center justify-center">{leading}</span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate">{label}</span>

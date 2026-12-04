@@ -1,13 +1,13 @@
-"use client"
+"use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { Check, CircleAlert, CloudOff, LoaderCircle, type LucideIcon } from "@/lib/theme/material-icons"
-import { cn } from "cn"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Check, CircleAlert, CloudOff, LoaderCircle, type LucideIcon } from "@/lib/theme/material-icons";
+import { cn } from "cn";
 
-import { CrossFade } from "./reveal"
-import { RollingCount } from "./rolling-count"
+import { CrossFade } from "./reveal";
+import { RollingCount } from "./rolling-count";
 
-export type SyncState = "synced" | "syncing" | "connecting" | "offline" | "error"
+export type SyncState = "synced" | "syncing" | "connecting" | "offline" | "error";
 
 const DESCRIBE: Record<SyncState, { label: string; icon: LucideIcon | null }> = {
   synced: { label: "Synced", icon: Check },
@@ -15,7 +15,7 @@ const DESCRIBE: Record<SyncState, { label: string; icon: LucideIcon | null }> = 
   connecting: { label: "Connecting", icon: null },
   offline: { label: "Offline", icon: CloudOff },
   error: { label: "Not synced", icon: CircleAlert },
-}
+};
 
 /**
  * A small floating surface that says whether every edit has reached the
@@ -23,9 +23,9 @@ const DESCRIBE: Record<SyncState, { label: string; icon: LucideIcon | null }> = 
  * label while saving or failed. Spinner while work is in flight.
  */
 export function SyncPill({ state, count = 0, className }: { state: SyncState; count?: number; className?: string }) {
-  const { label, icon: Icon } = DESCRIBE[state]
-  const failed = state === "error"
-  const showCount = count > 0 && (state === "syncing" || failed || state === "offline")
+  const { label, icon: Icon } = DESCRIBE[state];
+  const failed = state === "error";
+  const showCount = count > 0 && (state === "syncing" || failed || state === "offline");
   return (
     <div
       role="status"
@@ -47,7 +47,7 @@ export function SyncPill({ state, count = 0, className }: { state: SyncState; co
         </CrossFade>
       </TweenWidth>
     </div>
-  )
+  );
 }
 
 /**
@@ -57,20 +57,20 @@ export function SyncPill({ state, count = 0, className }: { state: SyncState; co
  * as it is.
  */
 function TweenWidth({ children }: { children: ReactNode }) {
-  const inner = useRef<HTMLSpanElement>(null)
-  const [width, setWidth] = useState<number | null>(null)
+  const inner = useRef<HTMLSpanElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
 
   useLayoutEffect(() => {
-    const el = inner.current
+    const el = inner.current;
     if (!el || typeof ResizeObserver === "undefined") {
-      return
+      return;
     }
-    const measure = (): void => setWidth(el.getBoundingClientRect().width)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
+    const measure = (): void => setWidth(el.getBoundingClientRect().width);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <span
@@ -81,5 +81,5 @@ function TweenWidth({ children }: { children: ReactNode }) {
         {children}
       </span>
     </span>
-  )
+  );
 }

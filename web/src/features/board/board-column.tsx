@@ -102,10 +102,24 @@ export function BoardColumnView(props: BoardColumnProps) {
     >
       {/* The tint sits behind the trough, the ring above it, so the stage
           rule reaches the edges whether or not a card is hovering. */}
-      <div aria-hidden className={cn("pointer-events-none absolute inset-0 rounded-md bg-primary/8 transition-opacity duration-150 ease-standard", highlighted ? "opacity-100" : "opacity-0")} />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 rounded-md bg-primary/8 transition-opacity duration-150 ease-standard",
+          highlighted ? "opacity-100" : "opacity-0",
+        )}
+      />
       <AnimatePresence initial={false}>
         {collapsed ? (
-          <motion.div key="collapsed" className="absolute inset-y-0 left-0" style={{ width: COLLAPSED_WIDTH }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+          <motion.div
+            key="collapsed"
+            className="absolute inset-y-0 left-0"
+            style={{ width: COLLAPSED_WIDTH }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
             <CollapsedRail column={column} onExpand={props.onToggleCollapsed} />
           </motion.div>
         ) : (
@@ -123,7 +137,13 @@ export function BoardColumnView(props: BoardColumnProps) {
           </motion.div>
         )}
       </AnimatePresence>
-      <div aria-hidden className={cn("pointer-events-none absolute inset-0 rounded-md ring-2 ring-primary ring-inset transition-opacity duration-150 ease-standard", highlighted ? "opacity-100" : "opacity-0")} />
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 rounded-md ring-2 ring-primary ring-inset transition-opacity duration-150 ease-standard",
+          highlighted ? "opacity-100" : "opacity-0",
+        )}
+      />
     </motion.section>
   );
 }
@@ -247,7 +267,9 @@ function SelectColumnButton({ column, selection, onToggle }: { column: ColumnIds
           aria-label={all ? t.deselectAllIn(title) : t.selectAllIn(title)}
           className={cn(
             "inline-flex h-7.5 shrink-0 items-center rounded-md border px-2 text-xs font-semibold whitespace-nowrap outline-none transition-colors duration-150 ease-standard focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            all ? "border-primary-container bg-primary-container text-on-primary-container" : "border-outline-variant bg-surface text-on-surface hover:bg-hover",
+            all
+              ? "border-primary-container bg-primary-container text-on-primary-container"
+              : "border-outline-variant bg-surface text-on-surface hover:bg-hover",
           )}
         >
           <RollingText label={all ? t.allCountClear(count) : t.selectCount(count)} />
@@ -283,13 +305,23 @@ function ColumnHeader(props: BoardColumnProps) {
       <h2
         ref={handle?.ref as Ref<HTMLHeadingElement> | undefined}
         {...handle?.props}
-        className={cn("min-w-0 flex-1 truncate rounded-xs pl-1 text-sm font-semibold text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", handle && "cursor-grab touch-none active:cursor-grabbing")}
+        className={cn(
+          "min-w-0 flex-1 truncate rounded-xs pl-1 text-sm font-semibold text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          handle && "cursor-grab touch-none active:cursor-grabbing",
+        )}
       >
         {title}
       </h2>
       <AnimatePresence initial={false} mode="popLayout">
         {offersSelect && onToggleSelection ? (
-          <motion.span key="select" className="ml-1 inline-flex" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={swap}>
+          <motion.span
+            key="select"
+            className="ml-1 inline-flex"
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={swap}
+          >
             <SelectColumnButton column={column} selection={selection} onToggle={onToggleSelection} />
           </motion.span>
         ) : (

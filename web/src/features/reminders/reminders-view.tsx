@@ -309,7 +309,13 @@ function Agenda({
                 <>
                   <AnimatePresence initial={false}>
                     {showEarlier ? (
-                      <motion.span key="clear" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transitionFor(TRANSITION.fast, reduced)}>
+                      <motion.span
+                        key="clear"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={transitionFor(TRANSITION.fast, reduced)}
+                      >
                         <Button variant="ghost" size="sm" onClick={() => clearReminders(notes, earlier)}>
                           {t.clearAll}
                         </Button>
@@ -354,7 +360,19 @@ function Agenda({
 }
 
 /** The reminders on one picked day, forecast repeats included. */
-function DaySection({ day, now, scheduled, draggable, onClose }: { day: Date; now: Date; scheduled: readonly ReminderOccurrence[]; draggable: boolean; onClose?: () => void }) {
+function DaySection({
+  day,
+  now,
+  scheduled,
+  draggable,
+  onClose,
+}: {
+  day: Date;
+  now: Date;
+  scheduled: readonly ReminderOccurrence[];
+  draggable: boolean;
+  onClose?: () => void;
+}) {
   const t = useT();
   const reminders = occurrencesBetween(scheduled, day, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
   return (

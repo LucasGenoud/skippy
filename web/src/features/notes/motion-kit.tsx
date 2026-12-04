@@ -112,7 +112,17 @@ export function useFollowHeight(box: RefObject<HTMLElement | null>, content: Ref
  * fades out while the new fades in, both on the same spot, neither travelling.
  * The slot is as tall as the taller of the two while they overlap.
  */
-export function StateCrossFade({ stateKey, children, className, fast = true }: { stateKey: string | number | boolean; children: ReactNode; className?: string; fast?: boolean }) {
+export function StateCrossFade({
+  stateKey,
+  children,
+  className,
+  fast = true,
+}: {
+  stateKey: string | number | boolean;
+  children: ReactNode;
+  className?: string;
+  fast?: boolean;
+}) {
   const reduced = useReducedMotion();
   const transition = transitionFor(fast ? TRANSITION.fast : TRANSITION.base, reduced);
   return (

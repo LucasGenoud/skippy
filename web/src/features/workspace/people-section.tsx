@@ -114,7 +114,12 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
               tone="member"
               action={
                 isOwner || self ? (
-                  <IconButton size="sm" label={self ? t.leaveWorkspace : t.removeThing(member.name)} icon={self ? <LogOut /> : <X />} onClick={() => remove(member.id)} />
+                  <IconButton
+                    size="sm"
+                    label={self ? t.leaveWorkspace : t.removeThing(member.name)}
+                    icon={self ? <LogOut /> : <X />}
+                    onClick={() => remove(member.id)}
+                  />
                 ) : undefined
               }
             />
@@ -152,9 +157,7 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
           <AnimatedFormError message={error} className="pt-2" />
         </div>
       ) : null}
-      <Hint className="pt-3">
-        {isOwner ? t.membersHint : t.membersHintNotOwner}
-      </Hint>
+      <Hint className="pt-3">{isOwner ? t.membersHint : t.membersHintNotOwner}</Hint>
     </>
   );
 }

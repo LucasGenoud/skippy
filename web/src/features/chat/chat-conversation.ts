@@ -51,7 +51,6 @@ export interface ConversationDeps {
 /** Deltas are painted at most this often, so a fast stream re-renders the markdown a few times a second rather than per token. */
 const FLUSH_MS = 40;
 
-
 export class ChatConversation {
   readonly store: StoreApi<ConversationState>;
   private stream: ChatStream | null = null;
@@ -83,9 +82,7 @@ export class ChatConversation {
     }
     // Every completed turn before this one; a failed or stopped half-answer
     // stays out so it does not poison the next turn.
-    const history: ChatMessage[] = this.state.turns
-      .filter((t) => t.status === "done" && t.text !== "")
-      .map((t) => ({ role: t.role, content: t.text }));
+    const history: ChatMessage[] = this.state.turns.filter((t) => t.status === "done" && t.text !== "").map((t) => ({ role: t.role, content: t.text }));
     const user = this.turn("user", text, "done");
     const reply = this.turn("assistant", "", "streaming");
     this.store.setState({ turns: [...this.state.turns, user, reply] });

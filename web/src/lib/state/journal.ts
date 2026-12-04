@@ -25,10 +25,12 @@ const newestFirst = (by: JournalDate) => (a: Note, b: Note) => journalTime(b, by
 
 /** Days with notes, newest first, with optional inclusive start and exclusive end. */
 export function journalDays(notes: Iterable<Note>, by: JournalDate, from?: Date, to?: Date): JournalDay[] {
-  const inRange = [...notes].filter((note) => {
-    const at = journalTime(note, by).getTime();
-    return (from === undefined || at >= from.getTime()) && (to === undefined || at < to.getTime());
-  }).sort(newestFirst(by));
+  const inRange = [...notes]
+    .filter((note) => {
+      const at = journalTime(note, by).getTime();
+      return (from === undefined || at >= from.getTime()) && (to === undefined || at < to.getTime());
+    })
+    .sort(newestFirst(by));
   const days: { day: Date; notes: Note[] }[] = [];
   for (const note of inRange) {
     const day = dayOf(journalTime(note, by));

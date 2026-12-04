@@ -64,7 +64,12 @@ function GridPreview({ density, width }: { density: GridDensity; width: GridWidt
   const { columns, widthFraction } = gridPreviewShape(density, width);
   return (
     <div aria-hidden className="flex h-[88px] justify-center overflow-hidden rounded-md border border-outline-variant bg-surface-container-highest/40 py-2.5">
-      <motion.div className="relative h-full" initial={false} animate={{ width: `${widthFraction * 100}%` }} transition={transitionFor(TRANSITION.base, reduced)}>
+      <motion.div
+        className="relative h-full"
+        initial={false}
+        animate={{ width: `${widthFraction * 100}%` }}
+        transition={transitionFor(TRANSITION.base, reduced)}
+      >
         <AnimatePresence initial={false}>
           <motion.div
             key={columns}

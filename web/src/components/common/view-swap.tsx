@@ -1,12 +1,12 @@
-"use client"
+"use client";
 
-import { useRef, type ReactNode } from "react"
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react"
-import { cn } from "cn"
+import { useRef, type ReactNode } from "react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
+import { cn } from "cn";
 
-import { viewSwapVariants } from "@/lib/theme/motion"
+import { viewSwapVariants } from "@/lib/theme/motion";
 
-const CARD_ENTRANCE = { opacity: 1, y: 0, transition: { duration: 0 } }
+const CARD_ENTRANCE = { opacity: 1, y: 0, transition: { duration: 0 } };
 
 /**
  * Swaps one view of notes for another (`ViewSwap`): when `viewKey` changes,
@@ -30,29 +30,22 @@ export function ViewSwap({
   children,
   entrance = "view",
 }: {
-  viewKey: string | number
-  className?: string
-  children: ReactNode
-  entrance?: "view" | "cards"
+  viewKey: string | number;
+  className?: string;
+  children: ReactNode;
+  entrance?: "view" | "cards";
 }) {
-  const view = viewSwapVariants(useReducedMotion())
-  const variants = entrance === "cards" ? { ...view, enter: CARD_ENTRANCE, shown: CARD_ENTRANCE } : view
+  const view = viewSwapVariants(useReducedMotion());
+  const variants = entrance === "cards" ? { ...view, enter: CARD_ENTRANCE, shown: CARD_ENTRANCE } : view;
   return (
     <div className={cn("grid overflow-clip", className)}>
       <AnimatePresence initial={false}>
-        <motion.div
-          key={viewKey}
-          variants={variants}
-          initial="enter"
-          animate="shown"
-          exit="leave"
-          className="col-start-1 row-start-1 min-h-0 min-w-0"
-        >
+        <motion.div key={viewKey} variants={variants} initial="enter" animate="shown" exit="leave" className="col-start-1 row-start-1 min-h-0 min-w-0">
           <FrozenOnExit>{children}</FrozenOnExit>
         </motion.div>
       </AnimatePresence>
     </div>
-  )
+  );
 }
 
 /**
@@ -61,18 +54,18 @@ export function ViewSwap({
  * before React commits anything.
  */
 function FrozenOnExit({ children }: { children: ReactNode }) {
-  const present = useIsPresent()
-  const ref = useRef<HTMLDivElement>(null)
-  const frozen = useRef<string | null>(null)
+  const present = useIsPresent();
+  const ref = useRef<HTMLDivElement>(null);
+  const frozen = useRef<string | null>(null);
   if (present) {
     return (
       <div ref={ref} className="h-full">
         {children}
       </div>
-    )
+    );
   }
 
-  frozen.current ??= ref.current?.innerHTML ?? ""
+  frozen.current ??= ref.current?.innerHTML ?? "";
   // eslint-disable-next-line react-hooks/refs -- the copy taken above, not live state.
-  return <div ref={ref} className="pointer-events-none h-full" inert aria-hidden dangerouslySetInnerHTML={{ __html: frozen.current }} />
+  return <div ref={ref} className="pointer-events-none h-full" inert aria-hidden dangerouslySetInnerHTML={{ __html: frozen.current }} />;
 }

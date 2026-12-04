@@ -52,9 +52,7 @@ function pad(value: number): string {
 function stampedFileName(prefix: string, mime: string, at?: Date): string {
   const ext = extensionFromMime(mime);
   const t = at ?? new Date();
-  const stamp =
-    `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}` +
-    `-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
+  const stamp = `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}` + `-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
   return `${prefix}-${stamp}${ext === null ? "" : `.${ext}`}`;
 }
 

@@ -301,7 +301,11 @@ describe("item reminders", () => {
     ui.store.setState({ destination: "reminders" });
     expect(grid(store, ui).map((n) => n.id)).toEqual(["item-only", "later"]);
     ui.store.setState({ destination: "notes" });
-    expect(grid(store, ui, "has:reminder").map((n) => n.id).sort()).toEqual(["item-only", "later"]);
+    expect(
+      grid(store, ui, "has:reminder")
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(["item-only", "later"]);
   });
 });
 
@@ -620,7 +624,10 @@ describe("offline persistence", () => {
 
   it("refuses an ambiguous legacy cache on a fresh login, claims it on a restored one", async () => {
     const cache = new MemoryKeyValueStore();
-    await cache.write("u-me", { notes: [noteToJson(api.seedNote({ id: "legacy", title: "legacy" }))], queue: [{ kind: "patch", id: "legacy", data: { color: "teal" } }] });
+    await cache.write("u-me", {
+      notes: [noteToJson(api.seedNote({ id: "legacy", title: "legacy" }))],
+      queue: [{ kind: "patch", id: "legacy", data: { color: "teal" } }],
+    });
     api.notes.clear();
     const { store: fresh } = testStore(api, { cache, cacheNamespace: "http://server.test" });
     await fresh.load();

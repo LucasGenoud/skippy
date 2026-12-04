@@ -23,7 +23,15 @@ export function RemindersPage() {
   const configured = useSettings(notifyConfigured);
   const enabled = useSettings((s) => s.reminderNotificationsEnabled);
   const dialog = useDialog();
-  const summary = channels.length === 0 ? t.notifyNotConfigured(orList(NOTIFY_CHANNELS.map((c) => c.label), t)) : channels.join(" + ");
+  const summary =
+    channels.length === 0
+      ? t.notifyNotConfigured(
+          orList(
+            NOTIFY_CHANNELS.map((c) => c.label),
+            t,
+          ),
+        )
+      : channels.join(" + ");
 
   return (
     <>

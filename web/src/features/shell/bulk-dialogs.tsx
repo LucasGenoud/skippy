@@ -90,7 +90,9 @@ export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps &
       onSubmit={() => void share()}
       footer={
         <>
-          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>{t.cancel}</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
+            {t.cancel}
+          </Button>
           <Button disabled={busy || owned.length === 0 || !address} onClick={() => void share()}>
             <UserPlus />
             {t.share}
@@ -100,10 +102,18 @@ export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps &
     >
       {skipped > 0 && <p className="mb-3 text-sm text-on-surface-variant">{t.sharedNotesExcluded(skipped)}</p>}
       <Field label={t.addPersonByEmail} htmlFor={inputId}>
-        <Input ref={input} id={inputId} type="email" required value={email} disabled={busy || owned.length === 0} onChange={(event) => {
-          setEmail(event.target.value);
-          setError(null);
-        }} />
+        <Input
+          ref={input}
+          id={inputId}
+          type="email"
+          required
+          value={email}
+          disabled={busy || owned.length === 0}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setError(null);
+          }}
+        />
       </Field>
       {error && shared && shared.size > 0 && <p className="pt-2 text-sm text-on-surface-variant">{t.notesShared(shared.size)}</p>}
       <AnimatedFormError message={error} />
@@ -118,8 +128,14 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
   const selected = useNotes(noteIds);
   const palette = useSettings((s) => s.palette);
   const brightness = useBrightness();
-  const color = commonValue(selected.map((n) => n.color), "default");
-  const pattern = commonValue<NotePatternId>(selected.map((n) => n.pattern as NotePatternId), "none" as NotePatternId);
+  const color = commonValue(
+    selected.map((n) => n.color),
+    "default",
+  );
+  const pattern = commonValue<NotePatternId>(
+    selected.map((n) => n.pattern as NotePatternId),
+    "none" as NotePatternId,
+  );
 
   return (
     <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.noteBackground}>
@@ -137,7 +153,15 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
   );
 }
 
-function CollectionChoices({ collections, selectedId, onPick }: { collections: readonly NoteCollection[]; selectedId: string | null; onPick(id: string): void }) {
+function CollectionChoices({
+  collections,
+  selectedId,
+  onPick,
+}: {
+  collections: readonly NoteCollection[];
+  selectedId: string | null;
+  onPick(id: string): void;
+}) {
   const t = useT();
   if (collections.length === 0) {
     return <p className="py-6 text-center text-sm text-on-surface-variant">{t.createCollectionFirst}</p>;
@@ -158,7 +182,19 @@ function CollectionChoices({ collections, selectedId, onPick }: { collections: r
   );
 }
 
-function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boolean; onPick(): void; leading: React.ReactNode; title: string; subtitle?: string }) {
+function PickRow({
+  selected,
+  onPick,
+  leading,
+  title,
+  subtitle,
+}: {
+  selected: boolean;
+  onPick(): void;
+  leading: React.ReactNode;
+  title: string;
+  subtitle?: string;
+}) {
   return (
     <button
       type="button"
@@ -178,7 +214,10 @@ function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boo
       {/* The check pops in rather than appearing in one frame. */}
       <Check
         aria-hidden
-        className={cn("size-4 shrink-0 text-primary transition-[opacity,scale] duration-150", selected ? "scale-100 opacity-100 ease-back" : "scale-50 opacity-0 ease-standard")}
+        className={cn(
+          "size-4 shrink-0 text-primary transition-[opacity,scale] duration-150",
+          selected ? "scale-100 opacity-100 ease-back" : "scale-50 opacity-0 ease-standard",
+        )}
       />
     </button>
   );
@@ -191,7 +230,10 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
   const selected = useNotes(noteIds);
   const workspace = useWorkspace(notes.activeWorkspaceId);
   const collections = workspace?.collections ?? [];
-  const current = commonValue<string | null>(selected.map((n) => n.collectionId), null);
+  const current = commonValue<string | null>(
+    selected.map((n) => n.collectionId),
+    null,
+  );
 
   const pick = (collectionId: string): void => {
     for (const note of selected) {
@@ -236,7 +278,10 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspaces = useWorkspaces();
-  const current = commonValue<string | null>(selected.map((n) => n.workspaceId), null);
+  const current = commonValue<string | null>(
+    selected.map((n) => n.workspaceId),
+    null,
+  );
 
   const pick = (workspaceId: string): void => {
     let dropped = 0;

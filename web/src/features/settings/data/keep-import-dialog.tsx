@@ -77,9 +77,7 @@ export default function KeepImportDialog({
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <p className="text-sm text-on-surface">{t.keepWillAdd(t.notesCount(kept), t.filesCount(files))}</p>
-          {archive.missingFiles > 0 ? (
-            <p className="text-sm text-on-surface-variant">{t.keepMissingFiles(archive.missingFiles)}</p>
-          ) : null}
+          {archive.missingFiles > 0 ? <p className="text-sm text-on-surface-variant">{t.keepMissingFiles(archive.missingFiles)}</p> : null}
         </div>
         <Field label={t.workspace} htmlFor="keep-workspace">
           <Select
@@ -116,12 +114,7 @@ export default function KeepImportDialog({
           </Select>
         </Field>
         {trashed > 0 ? (
-          <CheckRow
-            title={t.keepAlsoTrash(trashed)}
-            subtitle={t.keepAlsoTrashHint}
-            checked={includeTrash}
-            onCheckedChange={setIncludeTrash}
-          />
+          <CheckRow title={t.keepAlsoTrash(trashed)} subtitle={t.keepAlsoTrashHint} checked={includeTrash} onCheckedChange={setIncludeTrash} />
         ) : null}
       </div>
     </FormDialog>

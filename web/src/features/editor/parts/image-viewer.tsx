@@ -104,7 +104,9 @@ function Pages({ images, initial, urlOf }: { images: readonly Attachment[]; init
           </span>
         ) : null}
         <span className="flex-1" />
-        {canCopyImages() && !isSvg(current.mime, current.filename) ? <IconButton label={t.copyImage} icon={<Copy />} className={ON_DARK} onClick={() => void copy()} /> : null}
+        {canCopyImages() && !isSvg(current.mime, current.filename) ? (
+          <IconButton label={t.copyImage} icon={<Copy />} className={ON_DARK} onClick={() => void copy()} />
+        ) : null}
         <IconButton label={t.downloadImage} icon={<Download />} className={ON_DARK} onClick={() => void downloadUrl(url, name)} />
         <DialogPrimitive.Close asChild>
           <IconButton label={t.closeImage} icon={<X />} className={ON_DARK} />
@@ -127,7 +129,14 @@ function Pages({ images, initial, urlOf }: { images: readonly Attachment[]; init
         </AnimatePresence>
         {several ? (
           <>
-            <IconButton label={t.previousImage} icon={<ChevronLeft />} size="lg" disabled={shown === 0} className={cn("absolute top-1/2 left-2 -translate-y-1/2 bg-black/40", ON_DARK)} onClick={() => step(-1)} />
+            <IconButton
+              label={t.previousImage}
+              icon={<ChevronLeft />}
+              size="lg"
+              disabled={shown === 0}
+              className={cn("absolute top-1/2 left-2 -translate-y-1/2 bg-black/40", ON_DARK)}
+              onClick={() => step(-1)}
+            />
             <IconButton
               label={t.nextImage}
               icon={<ChevronRight />}
@@ -202,7 +211,7 @@ function Picture({ url, name, onPage }: { url: string; name: string; onPage?(ste
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-      zoom(Math.exp(-event.deltaY * unit / 300), { x: event.clientX, y: event.clientY });
+      zoom(Math.exp((-event.deltaY * unit) / 300), { x: event.clientX, y: event.clientY });
     };
     box.addEventListener("wheel", onWheel, { passive: false });
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => update(current.current)) : null;
@@ -252,7 +261,7 @@ function Picture({ url, name, onPage }: { url: string; name: string; onPage?(ste
     }
     const x = event.clientX - start.start.x;
     const y = event.clientY - start.start.y;
-    const velocity = Math.abs(x) * MS / Math.max(1, event.timeStamp - start.at);
+    const velocity = (Math.abs(x) * MS) / Math.max(1, event.timeStamp - start.at);
     if (Math.abs(x) > Math.abs(y) && (Math.abs(x) > event.currentTarget.clientWidth * SWIPE_SHARE || velocity > SWIPE_VELOCITY)) {
       onPage(x < 0 ? 1 : -1);
     }
@@ -262,10 +271,16 @@ function Picture({ url, name, onPage }: { url: string; name: string; onPage?(ste
     <div
       ref={viewport}
       tabIndex={0}
-      className={cn("flex size-full touch-none items-center justify-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-white/60",
-        view.scale > 1 && "cursor-grab active:cursor-grabbing")}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
-      onDoubleClick={(event) => view.scale > 1 ? update(FIT) : zoom(2, { x: event.clientX, y: event.clientY })}
+      className={cn(
+        "flex size-full touch-none items-center justify-center overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-white/60",
+        view.scale > 1 && "cursor-grab active:cursor-grabbing",
+      )}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
+      onDoubleClick={(event) => (view.scale > 1 ? update(FIT) : zoom(2, { x: event.clientX, y: event.clientY }))}
       onKeyDown={(event) => {
         const rect = event.currentTarget.getBoundingClientRect();
         const center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
@@ -281,7 +296,9 @@ function Picture({ url, name, onPage }: { url: string; name: string; onPage?(ste
         event.preventDefault();
       }}
     >
-      {broken ? <ImageOff aria-hidden className="size-10 text-white" /> : (
+      {broken ? (
+        <ImageOff aria-hidden className="size-10 text-white" />
+      ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           ref={image}

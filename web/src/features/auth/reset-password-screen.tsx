@@ -42,47 +42,42 @@ export function ResetPasswordScreen({ token, api }: { token: string; /** For tes
   return (
     <AuthFrame>
       <AutoHeight>
-      <motion.div
-        key={phase.name}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={transitionFor(TRANSITION.base, reduced)}
-      >
-        {phase.name === "form" ? (
-          <ResetForm
-            token={token}
-            api={api ?? getPublicApi()}
-            onChanged={(email) => setPhase({ name: "done", email })}
-            onExpired={() => setPhase({ name: "expired" })}
-            onBack={() => toSignIn(null)}
-          />
-        ) : phase.name === "done" ? (
-          <Outcome
-            icon={<CircleCheck aria-hidden className="size-10 text-primary" strokeWidth={1.5} />}
-            title={t.resetUpdated}
-            // Naming the address says which account this was, on a page reached without signing in.
-            body={t.resetUpdatedHint(phase.email)}
-            action={
-              <Button size="lg" className="w-full" autoFocus onClick={() => toSignIn(phase.email)}>
-                <LogIn />
-                {t.signIn}
-              </Button>
-            }
-          />
-        ) : (
-          <Outcome
-            icon={<Link2Off aria-hidden className="size-10 text-on-surface-variant" strokeWidth={1.5} />}
-            title={t.resetExpired}
-            body={t.resetExpiredHint}
-            action={
-              <Button size="lg" variant="outline" className="w-full" autoFocus onClick={() => toSignIn(null)}>
-                <LogIn />
-                {t.resetBackToSignIn}
-              </Button>
-            }
-          />
-        )}
-      </motion.div>
+        <motion.div key={phase.name} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={transitionFor(TRANSITION.base, reduced)}>
+          {phase.name === "form" ? (
+            <ResetForm
+              token={token}
+              api={api ?? getPublicApi()}
+              onChanged={(email) => setPhase({ name: "done", email })}
+              onExpired={() => setPhase({ name: "expired" })}
+              onBack={() => toSignIn(null)}
+            />
+          ) : phase.name === "done" ? (
+            <Outcome
+              icon={<CircleCheck aria-hidden className="size-10 text-primary" strokeWidth={1.5} />}
+              title={t.resetUpdated}
+              // Naming the address says which account this was, on a page reached without signing in.
+              body={t.resetUpdatedHint(phase.email)}
+              action={
+                <Button size="lg" className="w-full" autoFocus onClick={() => toSignIn(phase.email)}>
+                  <LogIn />
+                  {t.signIn}
+                </Button>
+              }
+            />
+          ) : (
+            <Outcome
+              icon={<Link2Off aria-hidden className="size-10 text-on-surface-variant" strokeWidth={1.5} />}
+              title={t.resetExpired}
+              body={t.resetExpiredHint}
+              action={
+                <Button size="lg" variant="outline" className="w-full" autoFocus onClick={() => toSignIn(null)}>
+                  <LogIn />
+                  {t.resetBackToSignIn}
+                </Button>
+              }
+            />
+          )}
+        </motion.div>
       </AutoHeight>
     </AuthFrame>
   );

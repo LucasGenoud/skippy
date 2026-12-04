@@ -316,8 +316,7 @@ class DemoBuilder {
         kind: "markdown",
         title: "Dinners this week",
         content:
-          `- **Thursday**: ${noteLinkToken(PASTA_ID, "Pasta al limone")}\n` +
-          `- **Saturday**: ${noteLinkToken(SHAKSHUKA_ID, "Shakshuka")}, friends over`,
+          `- **Thursday**: ${noteLinkToken(PASTA_ID, "Pasta al limone")}\n` + `- **Saturday**: ${noteLinkToken(SHAKSHUKA_ID, "Shakshuka")}, friends over`,
         labels: [HOME],
       }),
       this.note({
@@ -530,7 +529,14 @@ function gardenSketch(): string {
   for (let a = 0; a < 360; a += 45) {
     strokes.push({ color: sun, width: 8, points: [offset(sunCentre, a, 95), offset(sunCentre, a, 125)] });
   }
-  strokes.push({ color: null, width: 6, points: [{ x: 60, y: 690 }, { x: 940, y: 690 }] });
+  strokes.push({
+    color: null,
+    width: 6,
+    points: [
+      { x: 60, y: 690 },
+      { x: 940, y: 690 },
+    ],
+  });
 
   const top = 560;
   petals.forEach((petal, i) => {
@@ -547,8 +553,24 @@ function gardenSketch(): string {
           { x: x - 80, y: top },
         ],
       },
-      { color: leaf, width: 7, points: [{ x, y: top }, { x: x + 6, y: 420 }, { x, y: 330 }] },
-      { color: leaf, width: 7, points: [{ x: x + 4, y: 470 }, { x: x + 50, y: 430 }, { x: x + 70, y: 440 }] },
+      {
+        color: leaf,
+        width: 7,
+        points: [
+          { x, y: top },
+          { x: x + 6, y: 420 },
+          { x, y: 330 },
+        ],
+      },
+      {
+        color: leaf,
+        width: 7,
+        points: [
+          { x: x + 4, y: 470 },
+          { x: x + 50, y: 430 },
+          { x: x + 70, y: 440 },
+        ],
+      },
     );
     const head = { x, y: 300 };
     for (let a = 0; a < 360; a += 60) {

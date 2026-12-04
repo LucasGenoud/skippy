@@ -51,11 +51,7 @@ function LabelList({ noteIds }: { noteIds: string[] }) {
   const labels = noteIds.length === 1 ? noteLabels : collectionLabels;
   const reduced = useReducedMotion();
   const [query, setQuery] = useState("");
-  const notes = useNotesSelector(
-    (s) => noteIds.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined),
-    notesEqual,
-    [noteIds.join("|")],
-  );
+  const notes = useNotesSelector((s) => noteIds.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [noteIds.join("|")]);
   // Names are unique across the workspace, so a label limited to another
   // collection still blocks creating its namesake here.
   const workspaceLabels = useLabels(notes[0]?.workspaceId ?? null);

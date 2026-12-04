@@ -176,11 +176,7 @@ export interface Api {
     options: { workspaceId: string; collectionId?: string | null; color?: string | null; icon?: string | null; position?: number | null },
   ): Promise<void>;
   /** No [scope] keeps the label's scope; `{ collectionId: null }` widens it to the workspace. */
-  updateLabel(
-    id: string,
-    name: string,
-    options?: { color?: string | null; icon?: string | null; position?: number | null; scope?: LabelScope },
-  ): Promise<void>;
+  updateLabel(id: string, name: string, options?: { color?: string | null; icon?: string | null; position?: number | null; scope?: LabelScope }): Promise<void>;
   deleteLabel(id: string): Promise<void>;
 
   // stages (board columns), parallel to labels on purpose

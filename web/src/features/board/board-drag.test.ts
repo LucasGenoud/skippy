@@ -36,12 +36,21 @@ describe("planCardDrop", () => {
   });
 
   it("writes nothing when the order did not change", () => {
-    expect(planCardDrop({ moved: b, draggedIds: ["b"], targetStageId: "s1", shownIds: ["a", "b", "c"], before: [a, b, c], noteById: lookup(a, b, c) })).toEqual([]);
+    expect(planCardDrop({ moved: b, draggedIds: ["b"], targetStageId: "s1", shownIds: ["a", "b", "c"], before: [a, b, c], noteById: lookup(a, b, c) })).toEqual(
+      [],
+    );
   });
 
   it("lands a card from another column in the slot it was shown in", () => {
     const x = card("x", null, 500);
-    const writes = planCardDrop({ moved: x, draggedIds: ["x"], targetStageId: "s1", shownIds: ["a", "x", "b", "c"], before: [a, b, c], noteById: lookup(a, b, c, x) });
+    const writes = planCardDrop({
+      moved: x,
+      draggedIds: ["x"],
+      targetStageId: "s1",
+      shownIds: ["a", "x", "b", "c"],
+      before: [a, b, c],
+      noteById: lookup(a, b, c, x),
+    });
     expect(writes).toEqual([{ noteId: "x", stageId: "s1", position: 1500 }]);
   });
 
@@ -49,7 +58,14 @@ describe("planCardDrop", () => {
     const x = card("x", null, 500);
     const y = card("y", "s2", 100);
     const already = card("z", "s1", 4000);
-    const writes = planCardDrop({ moved: x, draggedIds: ["x", "y", "z"], targetStageId: "s1", shownIds: ["x", "a"], before: [a], noteById: lookup(a, x, y, already) });
+    const writes = planCardDrop({
+      moved: x,
+      draggedIds: ["x", "y", "z"],
+      targetStageId: "s1",
+      shownIds: ["x", "a"],
+      before: [a],
+      noteById: lookup(a, x, y, already),
+    });
     expect(writes.map((w) => [w.noteId, w.stageId])).toEqual([
       ["x", "s1"],
       ["y", "s1"],
@@ -67,7 +83,14 @@ describe("planCardDrop", () => {
   it("orders a pinned card among pinned peers only", () => {
     const pinned = card("p", "s1", 100, { pinned: true });
     const x = card("x", null, 0, { pinned: true });
-    const writes = planCardDrop({ moved: x, draggedIds: ["x"], targetStageId: "s1", shownIds: ["p", "a", "x", "b"], before: [pinned, a, b], noteById: lookup(pinned, a, b, x) });
+    const writes = planCardDrop({
+      moved: x,
+      draggedIds: ["x"],
+      targetStageId: "s1",
+      shownIds: ["p", "a", "x", "b"],
+      before: [pinned, a, b],
+      noteById: lookup(pinned, a, b, x),
+    });
     // Only `p` is a peer, so the card goes after it.
     expect(writes[0]?.position).toBeGreaterThan(100);
   });

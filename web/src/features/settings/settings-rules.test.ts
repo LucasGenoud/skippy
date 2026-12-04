@@ -105,7 +105,13 @@ describe("wording", () => {
     expect(tokenMeta({ ...token, scope: "read", lastUsedAt: new Date(0) }, () => "1 Jan")).toBe("Read only · last used 1 Jan");
     // A token limited to one workspace names it, or says so when it is not one of yours.
     const limited = { ...token, workspaceId: "w2" };
-    expect(tokenMeta(limited, () => "x", (id) => (id === "w2" ? "Family" : null))).toBe("Read and add · Only Family · never used");
+    expect(
+      tokenMeta(
+        limited,
+        () => "x",
+        (id) => (id === "w2" ? "Family" : null),
+      ),
+    ).toBe("Read and add · Only Family · never used");
     expect(tokenMeta(limited, () => "x")).toBe("Read and add · Only one workspace · never used");
   });
 

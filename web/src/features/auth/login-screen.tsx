@@ -65,7 +65,12 @@ function useServerProbe(): ServerOffer {
   if (probe === null || probe.url !== activeUrl) {
     return { reachability: "checking", passwordReset: false, ssoName: null, passwordLogin: true };
   }
-  return { reachability: probe.reachable ? "reachable" : "unreachable", passwordReset: probe.passwordReset, ssoName: probe.ssoName, passwordLogin: probe.passwordLogin };
+  return {
+    reachability: probe.reachable ? "reachable" : "unreachable",
+    passwordReset: probe.passwordReset,
+    ssoName: probe.ssoName,
+    passwordLogin: probe.passwordLogin,
+  };
 }
 
 export function LoginScreen() {

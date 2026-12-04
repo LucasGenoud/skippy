@@ -132,7 +132,13 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
     rows.push(
       props.moveTargets.length === 1
         ? { key: "move", icon: MOVE_ICONS[onlyTarget], label: t.moveToTarget(onlyTarget), hint: moveHint[onlyTarget], run: () => onMove(onlyTarget) }
-        : { key: "move", icon: <FolderInput />, label: t.moveToEllipsis, hint: props.moveTargets.map((m) => targetLabel[m]).join(", "), run: () => onMove(onlyTarget) },
+        : {
+            key: "move",
+            icon: <FolderInput />,
+            label: t.moveToEllipsis,
+            hint: props.moveTargets.map((m) => targetLabel[m]).join(", "),
+            run: () => onMove(onlyTarget),
+          },
     );
   }
   if (props.onHistory) {
@@ -235,7 +241,12 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
   );
 
   const trigger = (
-    <IconButton label={t.noteActions} disabled={empty} icon={props.rewriting ? <Spinner className="size-5" /> : <EllipsisVertical />} onClick={wide ? undefined : () => setOpen(true)} />
+    <IconButton
+      label={t.noteActions}
+      disabled={empty}
+      icon={props.rewriting ? <Spinner className="size-5" /> : <EllipsisVertical />}
+      onClick={wide ? undefined : () => setOpen(true)}
+    />
   );
 
   if (!wide) {

@@ -1,12 +1,12 @@
-"use client"
+"use client";
 
-import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 // Toasts are a raised surface card with an outline, not the dark inverse bar:
 // a toast lands over the canvas and over white cards alike, so the shadow
 // alone cannot be trusted to draw its edge. One is on screen at a time; see
 // showAppSnack in components/common/snack.ts.
-const TOAST_GAP = 16
+const TOAST_GAP = 16;
 
 const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
   return (
@@ -28,15 +28,14 @@ const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
           description: "text-xs text-on-surface-variant",
           actionButton:
             "order-2 h-8 shrink-0 rounded-md px-2.5 text-sm font-semibold text-primary transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-          cancelButton:
-            "order-2 h-8 shrink-0 rounded-md px-2.5 text-sm text-on-surface-variant transition-colors duration-150 ease-standard hover:bg-hover",
+          cancelButton: "order-2 h-8 shrink-0 rounded-md px-2.5 text-sm text-on-surface-variant transition-colors duration-150 ease-standard hover:bg-hover",
           closeButton:
             "order-3 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard hover:bg-hover hover:text-on-surface [&_svg]:size-4",
         },
       }}
       {...props}
     />
-  )
-}
+  );
+};
 
-export { Toaster }
+export { Toaster };

@@ -43,7 +43,12 @@ function useCachedSnapshot<R>(states: () => readonly unknown[], compute: () => R
  * Subscribe to [store] through [selector]. [deps] are the selector's inputs
  * besides the state (an id, an option).
  */
-export function useStoreSelector<S, R>(store: Readable<S>, selector: (state: S) => R, isEqual: (a: R, b: R) => boolean = Object.is, deps: readonly unknown[] = []): R {
+export function useStoreSelector<S, R>(
+  store: Readable<S>,
+  selector: (state: S) => R,
+  isEqual: (a: R, b: R) => boolean = Object.is,
+  deps: readonly unknown[] = [],
+): R {
   const subscribe = useCallback((onChange: () => void) => store.subscribe(onChange), [store]);
   const getSnapshot = useCachedSnapshot(
     () => [store.getState()],

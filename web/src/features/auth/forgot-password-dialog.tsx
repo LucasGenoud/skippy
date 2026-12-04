@@ -74,9 +74,7 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
         <DialogTitle>
           <CrossFade stateKey={sentTo === null}>{sentTo === null ? t.resetPassword : t.resetCheckEmail}</CrossFade>
         </DialogTitle>
-        <DialogDescription className={sentTo === null ? undefined : "sr-only"}>
-          {t.resetIntro}
-        </DialogDescription>
+        <DialogDescription className={sentTo === null ? undefined : "sr-only"}>{t.resetIntro}</DialogDescription>
       </DialogHeader>
 
       <Reveal>

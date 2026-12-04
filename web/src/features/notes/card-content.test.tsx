@@ -50,7 +50,8 @@ it("shows a rejected audio playback and clears the error on retry", async () => 
   await session.notes.refresh();
   const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
-  const play = vi.spyOn(HTMLMediaElement.prototype, "play")
+  const play = vi
+    .spyOn(HTMLMediaElement.prototype, "play")
     .mockRejectedValueOnce(new Error("Recording unavailable"))
     .mockImplementation(async function (this: HTMLMediaElement) {
       this.dispatchEvent(new Event("play"));

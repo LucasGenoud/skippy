@@ -113,11 +113,7 @@ function ReindexProgress({ progress }: { progress: { done: number; total: number
   return (
     <div className="flex flex-col gap-1.5 pt-3 pr-2">
       {value === null ? <Progress aria-label={t.embedRunning} className="animate-pulse" value={8} /> : <Progress aria-label={t.embedRunning} value={value} />}
-      {progress ? (
-        <span className="text-xs text-on-surface-variant tabular-nums">
-          {t.embedProgress(progress.done, progress.total)}
-        </span>
-      ) : null}
+      {progress ? <span className="text-xs text-on-surface-variant tabular-nums">{t.embedProgress(progress.done, progress.total)}</span> : null}
     </div>
   );
 }

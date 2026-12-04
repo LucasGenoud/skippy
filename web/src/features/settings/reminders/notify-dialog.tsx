@@ -52,7 +52,14 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       onSubmit={save}
       footer={
         <div className="flex w-full flex-col gap-3">
-          <ProbeRow testing={testing} result={result} onTest={anyConfigured ? () => void test() : undefined} icon={BellRing} label={t.notifySendTest} successText={t.notifyTestSent} />
+          <ProbeRow
+            testing={testing}
+            result={result}
+            onTest={anyConfigured ? () => void test() : undefined}
+            icon={BellRing}
+            label={t.notifySendTest}
+            successText={t.notifyTestSent}
+          />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
               {t.cancel}
@@ -70,7 +77,13 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <p className="text-xs text-on-surface-variant">{channel.blurb}</p>
             </div>
             {channel.fields.map((field) => (
-              <NotifyFieldControl key={field.key} field={field} value={values[field.key] ?? ""} locked={field.key in managed} onChange={(v) => set(field.key, v)} />
+              <NotifyFieldControl
+                key={field.key}
+                field={field}
+                value={values[field.key] ?? ""}
+                locked={field.key in managed}
+                onChange={(v) => set(field.key, v)}
+              />
             ))}
           </section>
         ))}

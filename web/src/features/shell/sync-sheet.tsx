@@ -69,9 +69,7 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
               <Separator className="bg-hairline" />
               <div>
                 <p className="text-sm font-medium text-on-surface">{label === "" ? t.untitledNote : label}</p>
-                <p className="text-xs text-on-surface-variant">
-                  {conflict ? t.syncConflictHint : issue.message}
-                </p>
+                <p className="text-xs text-on-surface-variant">{conflict ? t.syncConflictHint : issue.message}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {copyText ? (

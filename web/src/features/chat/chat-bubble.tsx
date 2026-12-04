@@ -70,7 +70,9 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
         ) : (
           <NoteMarkdown source={turn.text} variant="editor" />
         )}
-        <Reveal>{turn.status === "error" && turn.text !== "" ? <p className="pt-1.5 text-xs text-error">{t.chatInterrupted(turn.error ?? "")}</p> : null}</Reveal>
+        <Reveal>
+          {turn.status === "error" && turn.text !== "" ? <p className="pt-1.5 text-xs text-error">{t.chatInterrupted(turn.error ?? "")}</p> : null}
+        </Reveal>
         <Reveal>{turn.status === "stopped" ? <p className="pt-1.5 text-xs text-on-surface-variant">{t.chatStopped}</p> : null}</Reveal>
       </div>
 
@@ -86,13 +88,7 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
               <Button variant="ghost" size="xs" disabled={turn.write.undoState !== "idle"} onClick={() => onUndo(turn.id)}>
                 <CrossFade stateKey={turn.write.undoState}>
                   <span className="inline-flex items-center gap-1">
-                    {turn.write.undoState === "undoing" ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : turn.write.undoState === "undone" ? (
-                      <Check />
-                    ) : (
-                      <Undo2 />
-                    )}
+                    {turn.write.undoState === "undoing" ? <LoaderCircle className="animate-spin" /> : turn.write.undoState === "undone" ? <Check /> : <Undo2 />}
                     {turn.write.undoState === "undone" ? t.undone : t.undo}
                   </span>
                 </CrossFade>

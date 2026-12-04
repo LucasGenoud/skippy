@@ -3,13 +3,7 @@
 import { Check, ChevronDown, Plus, Settings, Users } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { MenuLabel } from "@/components/common/menu-label";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { isWorkspaceOwnedBy, isWorkspaceShared } from "@/lib/models/workspace";
 import { useT } from "@/lib/i18n";
@@ -59,9 +53,14 @@ export function WorkspaceMenu({ compact, beforeAction }: { compact: boolean; bef
       <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary-container text-sm font-semibold text-on-secondary-container">
         {workspaceInitial(name)}
       </span>
-      <span className={cn("min-w-0 truncate text-sm font-semibold text-on-surface transition-opacity duration-150 ease-standard", compact && "sr-only")}>{name}</span>
+      <span className={cn("min-w-0 truncate text-sm font-semibold text-on-surface transition-opacity duration-150 ease-standard", compact && "sr-only")}>
+        {name}
+      </span>
       {compact ? null : (
-        <ChevronDown aria-hidden className="-ml-1 size-4 shrink-0 text-on-surface-variant transition-transform duration-240 ease-emphasized group-data-[state=open]/ws:rotate-180" />
+        <ChevronDown
+          aria-hidden
+          className="-ml-1 size-4 shrink-0 text-on-surface-variant transition-transform duration-240 ease-emphasized group-data-[state=open]/ws:rotate-180"
+        />
       )}
     </DropdownMenuTrigger>
   );

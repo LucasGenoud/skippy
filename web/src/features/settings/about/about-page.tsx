@@ -23,11 +23,7 @@ export function AboutPage() {
       </SettingsSection>
       <SettingsSection title={t.settingsThisServer}>
         <SettingsRow icon={ScanSearch} title={t.settingsSemanticSearch} subtitle={search ? t.settingsFindsByMeaning : NOT_SET_UP} />
-        <SettingsRow
-          icon={Mic}
-          title={t.settingsVoiceTranscription}
-          subtitle={audio ? t.settingsWhisperTranscribes : t.settingsNoTranscription}
-        />
+        <SettingsRow icon={Mic} title={t.settingsVoiceTranscription} subtitle={audio ? t.settingsWhisperTranscribes : t.settingsNoTranscription} />
         <SettingsRow icon={ImageUp} title={t.settingsTextInImages} subtitle={ocr ? t.settingsTextInImagesHint : NOT_SET_UP} />
       </SettingsSection>
       <SettingsSection>

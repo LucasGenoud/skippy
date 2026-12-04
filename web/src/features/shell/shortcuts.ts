@@ -92,7 +92,10 @@ export function modifierName(platform: string): "Cmd" | "Ctrl" {
 }
 
 /** The rows of the shortcut reference (`shortcut_help.dart`). */
-export function shortcutSections(mod: string, t: Messages = L10n.current): readonly { title: string; rows: readonly { keys: readonly string[]; description: string }[] }[] {
+export function shortcutSections(
+  mod: string,
+  t: Messages = L10n.current,
+): readonly { title: string; rows: readonly { keys: readonly string[]; description: string }[] }[] {
   return [
     {
       title: t.shortcutsNotesScreen,
