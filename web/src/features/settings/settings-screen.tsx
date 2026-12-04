@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ChevronRight, User } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
+import { WashSection } from "@/features/shell/sidebar-row";
 import { CrossFade } from "@/components/common/reveal";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { useT } from "@/lib/i18n";
@@ -81,7 +82,7 @@ export function SettingsScreen({ page }: { page?: SettingsPageId }) {
       </header>
       {wide ? (
         <div className="flex min-h-0 flex-1">
-          <nav aria-label={t.settings} className="w-[300px] shrink-0 overflow-y-auto border-r border-hairline px-3 py-2">
+          <nav aria-label={t.settings} className="w-[300px] shrink-0 overflow-y-auto border-r border-hairline py-2">
             <WideIndex selected={layout.page} onOpen={open} />
           </nav>
           {layout.page ? (
@@ -217,31 +218,44 @@ function IndexButton({
   );
 }
 
-/** The wide index: names only, since the page itself is open beside it. */
+/**
+ * The wide index: names only, since the page itself is open beside it. The
+ * open page is marked by the sidebar's sliding wash, so choosing a page moves
+ * the highlight the way choosing a collection does.
+ */
 function WideIndex({ selected, onOpen }: { selected: SettingsPageId | null; onOpen: (page: SettingsPageId) => void }) {
   useT(); // the page names follow the language
   return (
-    <ul className="flex flex-col gap-0.5">
-      {SETTINGS_PAGES.map((p) => {
-        const Icon = PAGE_ICONS[p.id];
-        const active = p.id === selected;
-        return (
-          <li key={p.id}>
-            <button
-              type="button"
-              aria-current={active ? "page" : undefined}
-              onClick={() => onOpen(p.id)}
-              className={cn(
-                "flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                active ? "bg-secondary-container text-on-secondary-container" : "text-on-surface hover:bg-hover active:bg-pressed",
-              )}
-            >
-              <Icon aria-hidden className={cn("size-[18px] shrink-0", active ? "text-on-secondary-container" : "text-on-surface-variant")} />
-              {p.title}
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <WashSection selected={selected} rows={SETTINGS_PAGES.map((p) => p.id).join(",")}>
+      <ul className="flex flex-col gap-0.5">
+        {SETTINGS_PAGES.map((p) => {
+          const Icon = PAGE_ICONS[p.id];
+          const active = p.id === selected;
+          return (
+            <li key={p.id}>
+              <button
+                type="button"
+                data-row-key={p.id}
+                aria-current={active ? "page" : undefined}
+                onClick={() => onOpen(p.id)}
+                className={cn(
+                  "relative mx-3 flex h-10 w-[calc(100%-1.5rem)] items-center gap-3 rounded-sm px-3 text-left text-sm transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  active ? "font-medium text-on-secondary-container" : "text-on-surface hover:bg-hover active:bg-pressed",
+                )}
+              >
+                <Icon
+                  aria-hidden
+                  className={cn(
+                    "size-[18px] shrink-0 transition-colors duration-150 ease-standard",
+                    active ? "text-on-secondary-container" : "text-on-surface-variant",
+                  )}
+                />
+                {p.title}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </WashSection>
   );
 }

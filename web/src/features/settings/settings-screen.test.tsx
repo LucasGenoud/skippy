@@ -67,6 +67,15 @@ it("keeps the index beside the page on a wide window, Account first", async () =
   expect(screen.getByRole("button", { name: "About" }).getAttribute("aria-current")).toBe("page");
 });
 
+it("marks the open page with one wash, as the sidebar marks a collection", async () => {
+  wide = true;
+  mount();
+  const washes = () => document.querySelectorAll("[data-sidebar-selection]");
+  expect(washes()).toHaveLength(1);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "About" })));
+  expect(washes()).toHaveLength(1);
+});
+
 function signInAs(hasPassword: boolean) {
   auth.store.setState({ status: "signedIn", user: { ...api.account, hasPassword } });
 }

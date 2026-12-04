@@ -104,12 +104,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
             children: [
-              for (final page in SettingsPage.values)
-                _IndexRow(
-                  page: page,
-                  selected: page == _selected,
-                  onTap: () => setState(() => _selected = page),
-                ),
+              _WideIndex(
+                selected: _selected,
+                onOpen: (page) => setState(() => _selected = page),
+              ),
             ],
           ),
         ),
@@ -165,14 +163,114 @@ class _AccountRow extends StatelessWidget {
   }
 }
 
-/// A page in the wide index. The selection fill fades in rather than
-/// snapping, like the app sidebar's.
+/// Where the wide index's selection wash sits, and how it got there.
+typedef _Wash = ({double top, double height, bool slides});
+
+/// The wide index. The open page is marked like a collection in the sidebar:
+/// one wash under the rows, sliding from the old row to the new one rather
+/// than a fill per row. Rows are found by key after layout.
+class _WideIndex extends StatefulWidget {
+  final SettingsPage selected;
+  final ValueChanged<SettingsPage> onOpen;
+
+  const _WideIndex({required this.selected, required this.onOpen});
+
+  @override
+  State<_WideIndex> createState() => _WideIndexState();
+}
+
+class _WideIndexState extends State<_WideIndex> {
+  final _stackKey = GlobalKey();
+  final _rowKeys = {for (final page in SettingsPage.values) page: GlobalKey()};
+  _Wash? _wash;
+
+  /// After this frame's layout, puts the wash under the selected row.
+  void _placeWash() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+
+      final stack = _stackKey.currentContext?.findRenderObject();
+      final row = _rowKeys[widget.selected]?.currentContext?.findRenderObject();
+      if (stack is! RenderBox || row is! RenderBox || !row.attached) {
+        return;
+      }
+
+      final top = row.localToGlobal(Offset.zero, ancestor: stack).dy;
+      final height = row.size.height;
+      final was = _wash;
+      if (was != null && was.top == top && was.height == height) {
+        return;
+      }
+      // Slide from where it was; the first placement lands.
+      setState(() => _wash = (top: top, height: height, slides: was != null));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _placeWash();
+    final wash = _wash;
+    return Stack(
+      key: _stackKey,
+      children: [
+        if (wash != null) _SlidingWash(wash: wash),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final page in SettingsPage.values)
+              _IndexRow(
+                rowKey: _rowKeys[page]!,
+                page: page,
+                selected: page == widget.selected,
+                onTap: () => widget.onOpen(page),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The wide index's selection, as the sidebar's `_SlidingHighlight` draws it.
+class _SlidingWash extends StatelessWidget {
+  final _Wash wash;
+
+  const _SlidingWash({required this.wash});
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    return AnimatedPositioned(
+      duration: wash.slides && !reduced ? Motion.base : Duration.zero,
+      curve: Motion.emphasized,
+      left: 0,
+      right: 0,
+      top: wash.top,
+      height: wash.height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.secondaryContainer,
+            borderRadius: kSmallBorderRadius,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A page in the wide index. Its key finds it for the wash; the selection is
+/// drawn under it, not by it.
 class _IndexRow extends StatelessWidget {
+  final GlobalKey rowKey;
   final SettingsPage page;
   final bool selected;
   final VoidCallback onTap;
 
   const _IndexRow({
+    required this.rowKey,
     required this.page,
     required this.selected,
     required this.onTap,
@@ -181,24 +279,24 @@ class _IndexRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final target = selected ? 1.0 : 0.0;
+    // Its own transparent Material, so hover ink paints over the wash.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: kRowGap),
-      child: TweenAnimationBuilder<double>(
-        // begin == end, so a row that starts selected doesn't fade in.
-        tween: Tween<double>(begin: target, end: target),
-        duration: Motion.fast,
-        curve: Motion.standard,
-        builder: (context, t, child) => Material(
-          color: Color.lerp(Colors.transparent, scheme.secondaryContainer, t),
-          borderRadius: kBorderRadius,
-          clipBehavior: Clip.antiAlias,
-          child: child,
-        ),
+      child: Material(
+        key: rowKey,
+        type: MaterialType.transparency,
         // No summary: the page itself is open beside the index.
         child: ListTile(
+          shape: const RoundedRectangleBorder(borderRadius: kSmallBorderRadius),
+          selected: selected,
+          selectedColor: scheme.onSecondaryContainer,
           leading: Icon(page.icon),
-          title: Text(page.title),
+          title: Text(
+            page.title,
+            style: TextStyle(
+              fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+            ),
+          ),
           onTap: onTap,
         ),
       ),
