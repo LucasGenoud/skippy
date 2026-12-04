@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
@@ -48,6 +48,32 @@ describe("stageNameError", () => {
 });
 
 describe("BoardView", () => {
+  it.each(["archive", "trash"] as const)("removes the dragged card after it is dropped on %s", async (exit) => {
+    api.seedNote({ id: "n1", title: "File this card", collectionId: COLLECTION });
+    api.seedNote({ id: "n2", title: "Keep on board", collectionId: COLLECTION });
+    session.settings.setBoardExitColumn(COLLECTION, exit, true);
+    const { container } = await renderWith(<BoardView />);
+    const card = container.querySelector('[data-board-card="n1"]')!;
+    const target = screen.getByText(exit === "archive" ? "Archive" : "Trash");
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 100, 300, 80));
+    vi.spyOn(target, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 10, 80, 30));
+
+    fireEvent.mouseDown(within(card as HTMLElement).getByText("File this card"), { button: 0, clientX: 50, clientY: 130 });
+    fireEvent.mouseMove(document, { clientX: 50, clientY: 110 });
+    fireEvent.mouseMove(document, { clientX: 50, clientY: 20 });
+    expect(screen.getAllByText("File this card")).toHaveLength(2);
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 50, clientY: 20 });
+      fireEvent.click(target);
+    });
+
+    expect(session.notes.noteById("n1")?.[exit === "archive" ? "archived" : "trashed"]).toBe(true);
+    expect(screen.queryByText("File this card")).toBeNull();
+    expect(screen.getByText("Keep on board")).toBeTruthy();
+    const icon = target.querySelector("span")!;
+    await waitFor(() => expect(icon.style.transform).toMatch(/scale\(0\./));
+  });
+
   it("invites setting up a board that has no columns", async () => {
     api.seedNote({ id: "n1", title: "Loose", collectionId: COLLECTION });
     await renderWith(<BoardView />);

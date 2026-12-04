@@ -187,6 +187,9 @@ class AnimatedMasonry extends StatefulWidget {
   /// after the hold keeps the existing reorder behavior.
   final ValueChanged<String>? onStationaryLongPress;
 
+  /// Cards whose drop already provided the visual feedback for leaving.
+  final Set<String> skipDepartureIds;
+
   /// The page-level scroll controller, used for edge auto-scroll while
   /// dragging.
   final ScrollController? scrollController;
@@ -221,6 +224,7 @@ class AnimatedMasonry extends StatefulWidget {
     this.dragFeedbackLabel,
     this.onReorder,
     this.onStationaryLongPress,
+    this.skipDepartureIds = const {},
     this.scrollController,
     this.incomingIndex,
     this.heights,
@@ -711,6 +715,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     for (final note in oldWidget.notes) {
       final slot = slots[note.id];
       if (incoming.contains(note.id) ||
+          widget.skipDepartureIds.contains(note.id) ||
           slot == null ||
           !_visibleIds.contains(note.id)) {
         continue;

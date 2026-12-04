@@ -49,6 +49,7 @@ class BoardColumnView extends StatefulWidget {
 
   /// Whether cards in this column can be picked up.
   final bool dragEnabled;
+  final Set<String> skipDepartureIds;
 
   /// Selection state, owned by the home screen so the top bar's action row
   /// works over the board exactly as it does over the grid.
@@ -70,6 +71,7 @@ class BoardColumnView extends StatefulWidget {
     this.onShowAll,
     this.showHeader = true,
     this.dragEnabled = true,
+    this.skipDepartureIds = const {},
     this.selectionMode = false,
     this.selectedIds = const {},
     this.onSelectionChanged,
@@ -337,6 +339,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             columns: 1,
             spacing: 8,
             dragEnabled: widget.dragEnabled,
+            skipDepartureIds: widget.skipDepartureIds,
             draggableIds: widget.selectionMode ? widget.selectedIds : null,
             dragFeedbackLabel:
                 widget.selectionMode && widget.selectedIds.length > 1

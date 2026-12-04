@@ -81,6 +81,7 @@ class _BoardViewState extends State<BoardView> {
   /// zones drive while a card is being carried.
   final _boardController = ScrollController();
   final _collapsedStageIds = <String?>{};
+  final _filedByDrop = <String>{};
   int _page = 0;
 
   @override
@@ -176,10 +177,13 @@ class _BoardViewState extends State<BoardView> {
     });
   }
 
-  void _dropOnAction(String noteId, bool trash) {
-    if (!_canDropOnAction(noteId, trash)) return;
+  bool _dropOnAction(String noteId, bool trash) {
+    if (!_canDropOnAction(noteId, trash)) return false;
     final store = context.read<NotesStore>();
-    for (final id in _draggedIds(noteId)) {
+    final ids = _draggedIds(noteId);
+    _filedByDrop.addAll(ids);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _filedByDrop.clear());
+    for (final id in ids) {
       if (trash) {
         store.moveToTrash(id);
       } else {
@@ -189,6 +193,7 @@ class _BoardViewState extends State<BoardView> {
     if (widget.selectedIds.contains(noteId)) {
       widget.onSelectionFiled?.call();
     }
+    return true;
   }
 
   Widget _buildColumns(
@@ -249,6 +254,7 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
+                  skipDepartureIds: _filedByDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,
@@ -327,6 +333,7 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
+                  skipDepartureIds: _filedByDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,
@@ -391,11 +398,11 @@ class _AddColumnTile extends StatelessWidget {
 
 /// Board exits are drop targets, not stages: archiving or trashing a card
 /// keeps its stage so restoring it puts it back in the same column.
-class _BoardActionTarget extends StatelessWidget {
+class _BoardActionTarget extends StatefulWidget {
   final bool trash;
   final bool compact;
   final bool Function(String noteId) onWillDrop;
-  final ValueChanged<String> onDrop;
+  final bool Function(String noteId) onDrop;
 
   const _BoardActionTarget({
     required this.trash,
@@ -405,13 +412,62 @@ class _BoardActionTarget extends StatelessWidget {
   });
 
   @override
+  State<_BoardActionTarget> createState() => _BoardActionTargetState();
+}
+
+class _BoardActionTargetState extends State<_BoardActionTarget>
+    with SingleTickerProviderStateMixin {
+  late final _confirmation = AnimationController(
+    vsync: this,
+    duration: Motion.base,
+  );
+  late final _scale = _confirmation.drive(
+    TweenSequence([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 0.78,
+        ).chain(CurveTween(curve: Motion.standard)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.78,
+          end: 1.0,
+        ).chain(CurveTween(curve: Motion.standard)),
+        weight: 65,
+      ),
+    ]),
+  );
+
+  @override
+  void dispose() {
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    final trash = widget.trash;
+    final compact = widget.compact;
     final scheme = Theme.of(context).colorScheme;
     final title = trash ? L10n.current.trash : L10n.current.archive;
-    final icon = trash ? Icons.delete_outline : Icons.archive_outlined;
+    final icon = ScaleTransition(
+      scale: _scale,
+      child: Icon(
+        trash ? Icons.delete_outline : Icons.archive_outlined,
+        size: compact ? 16 : 32,
+        color: compact ? null : scheme.onSurfaceVariant,
+      ),
+    );
     return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => onWillDrop(details.data),
-      onAcceptWithDetails: (details) => onDrop(details.data),
+      onWillAcceptWithDetails: (details) => widget.onWillDrop(details.data),
+      onAcceptWithDetails: (details) {
+        if (widget.onDrop(details.data) && !reduced) {
+          _confirmation.forward(from: 0);
+        }
+      },
       builder: (context, candidate, _) {
         final active = candidate.isNotEmpty;
         // Trash lights up red: the drop is destructive, and the same cue the
@@ -421,7 +477,7 @@ class _BoardActionTarget extends StatelessWidget {
             : scheme.primaryContainer;
         final activeBorder = trash ? scheme.error : scheme.primary;
         return AnimatedContainer(
-          duration: Motion.fast,
+          duration: reduced ? Duration.zero : Motion.fast,
           curve: Motion.standard,
           height: compact ? 32 : null,
           padding: compact
@@ -437,7 +493,7 @@ class _BoardActionTarget extends StatelessWidget {
           child: compact
               ? Row(
                   children: [
-                    Icon(icon, size: 16),
+                    icon,
                     const SizedBox(width: kSpaceInline),
                     Text(title),
                   ],
@@ -445,7 +501,7 @@ class _BoardActionTarget extends StatelessWidget {
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 32, color: scheme.onSurfaceVariant),
+                    icon,
                     const SizedBox(height: kSpaceMd),
                     Text(title, style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: kSpaceXs),
@@ -546,7 +602,7 @@ class _StageStrip extends StatefulWidget {
   /// A card was carried up from the page below and dropped on a chip.
   final void Function(String noteId, BoardColumn column)? onDrop;
   final bool Function(String noteId, bool trash) onWillDropAction;
-  final void Function(String noteId, bool trash) onDropAction;
+  final bool Function(String noteId, bool trash) onDropAction;
   final List<bool> actions;
 
   const _StageStrip({

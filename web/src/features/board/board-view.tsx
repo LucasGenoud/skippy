@@ -24,7 +24,7 @@ import {
 import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Archive, Plus, SquareKanban, Trash2 } from "@/lib/theme/material-icons";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
 import { EmptyState } from "@/components/common/empty-state";
@@ -217,11 +217,21 @@ function BoardDnd(props: BoardDndProps) {
   const [drag, setDrag] = useState<DragState>(null);
   const [overrides, setOverrides] = useState<DragColumns | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
+  const [filedByDrop, setFiledByDrop] = useState(false);
   const overridesRef = useRef<DragColumns | null>(null);
   const startColumns = useRef<readonly ColumnIds[]>(columns);
   // Read by collision detection, which runs before the state update renders.
   const fromKeyRef = useRef<string | null>(null);
   const pagerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!filedByDrop) {
+      return;
+    }
+    // Keep both animations disabled through the drop render.
+    const frame = requestAnimationFrame(() => setFiledByDrop(false));
+    return () => cancelAnimationFrame(frame);
+  }, [filedByDrop]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }),
@@ -354,6 +364,8 @@ function BoardDnd(props: BoardDndProps) {
       if (!canDropOnExit(ids.map((id) => notes.noteById(id)), exit, (id) => notes.canTrash(id))) {
         return;
       }
+      // The dragged preview ends at the exit, and the original can leave immediately.
+      setFiledByDrop(true);
       for (const id of ids) {
         if (exit === "trash") {
           notes.moveToTrash(id);
@@ -363,6 +375,10 @@ function BoardDnd(props: BoardDndProps) {
       }
       if (selected.has(activeId)) {
         ui.clearSelection();
+      }
+      const confirmDrop: unknown = over.data.current?.confirmDrop;
+      if (typeof confirmDrop === "function") {
+        confirmDrop();
       }
       return;
     }
@@ -409,7 +425,7 @@ function BoardDnd(props: BoardDndProps) {
     finish();
   };
 
-  const dropAnimation: DropAnimation | null = reduced
+  const dropAnimation: DropAnimation | null = reduced || filedByDrop
     ? null
     : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } }) };
 
@@ -417,6 +433,7 @@ function BoardDnd(props: BoardDndProps) {
   const shared = {
     dragEnabled,
     dragging: cardDrag !== null,
+    filedByDrop,
     dimmedIds,
     selectionMode: selectedIds.length > 0,
     onEditStage: props.onEditStage,
@@ -638,11 +655,23 @@ const EXIT_COPY: Record<BoardExitKind, { title: (t: Messages) => string; icon: t
 function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; draggedIds: readonly string[] | null; variant: "large" | "compact" }) {
   const t = useT();
   const notes = useNotesController();
-  const { setNodeRef, isOver } = useDroppable({ id: exitId(exit), data: { type: "exit" } });
+  const reduced = useReducedMotion();
+  const [iconScope, animate] = useAnimate<HTMLSpanElement>();
+  const confirmDrop = (): void => {
+    if (!reduced && iconScope.current) {
+      void animate(iconScope.current, { scale: [1, 0.78, 1] }, { ...TRANSITION.base, ease: [...EASE.standard], times: [0, 0.35, 1] });
+    }
+  };
+  const { setNodeRef, isOver } = useDroppable({ id: exitId(exit), data: { type: "exit", confirmDrop } });
   const allowed = draggedIds !== null && canDropOnExit(draggedIds.map((id) => notes.noteById(id)), exit, (id) => notes.canTrash(id));
   const active = isOver && allowed;
   const { icon: Icon } = EXIT_COPY[exit];
   const title = EXIT_COPY[exit].title(t);
+  const icon = (
+    <span ref={iconScope} className={variant === "large" ? "mb-2" : undefined}>
+      <Icon className={variant === "large" ? "size-8" : "size-4"} strokeWidth={variant === "large" ? 1.5 : undefined} />
+    </span>
+  );
   // Trash lights up red: the drop is destructive.
   const tone = exit === "trash" ? "border-error bg-error-container text-on-error-container" : "border-primary bg-primary-container text-on-primary-container";
 
@@ -652,7 +681,7 @@ function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; dragge
         ref={setNodeRef}
         className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors duration-150 ease-standard", active ? tone : "border-trough-border bg-trough text-on-surface-variant")}
       >
-        <Icon className="size-4" />
+        {icon}
         {title}
       </div>
     );
@@ -665,7 +694,7 @@ function ExitTarget({ exit, draggedIds, variant }: { exit: BoardExitKind; dragge
         active ? tone : "border-trough-border bg-trough text-on-surface-variant",
       )}
     >
-      <Icon className="mb-2 size-8" strokeWidth={1.5} />
+      {icon}
       <span className="text-sm font-semibold text-on-surface">{title}</span>
       <span className="text-xs">{t.dropNotesHere}</span>
     </div>

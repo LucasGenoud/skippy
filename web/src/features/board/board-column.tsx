@@ -67,6 +67,7 @@ export interface BoardColumnProps {
   readonly dragEnabled: boolean;
   readonly dragging: boolean;
   readonly dimmedIds: ReadonlySet<string>;
+  readonly filedByDrop: boolean;
   /** A card from another column hovers this one. */
   readonly highlighted: boolean;
   readonly collapsed: boolean;
@@ -172,7 +173,7 @@ function Trough(props: BoardColumnProps) {
         <SortableContext id={column.key} items={column.ids as string[]} strategy={verticalListSortingStrategy}>
           <LayoutGroup id={column.key}>
             <div className="flex flex-col gap-2">
-              <AnimatePresence initial={false} custom={dragging}>
+              <AnimatePresence initial={false} custom={dragging || props.filedByDrop}>
                 {column.ids.map((id) => (
                   <BoardCard key={id} noteId={id} dragEnabled={dragEnabled} dragging={dragging} dimmed={dimmedIds.has(id)} />
                 ))}

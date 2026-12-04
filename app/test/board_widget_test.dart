@@ -101,6 +101,7 @@ void main() {
     await setViewport(tester, const Size(1800, 900));
     api.notes['archive-me'] = serverNote('archive-me', title: 'Archive me');
     api.notes['trash-me'] = serverNote('trash-me', title: 'Trash me');
+    api.notes['stay'] = serverNote('stay', title: 'Keep on board');
     await store.load();
     await tester.pumpWidget(boardApp(store));
     await tester.pumpAndSettle();
@@ -125,7 +126,21 @@ void main() {
       await gesture.moveTo(tester.getCenter(find.text(target)));
       await tester.pump();
       await gesture.up();
+      await tester.pump();
+      expect(find.text(card), findsNothing);
+      final iconScale = find.ancestor(
+        of: find.byIcon(
+          target == 'Archive' ? Icons.archive_outlined : Icons.delete_outline,
+        ),
+        matching: find.byType(ScaleTransition),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        tester.widget<ScaleTransition>(iconScale).scale.value,
+        lessThan(1),
+      );
       await tester.pumpAndSettle();
+      expect(tester.widget<ScaleTransition>(iconScale).scale.value, 1);
     }
 
     expect(store.noteById('archive-me')!.archived, isTrue);
