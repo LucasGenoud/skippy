@@ -1,14 +1,14 @@
 import { dequal } from "dequal";
 import type { Label, Note } from "@/lib/models/note";
 
+import { byPosition } from "./sparse-position";
+
 // Keeps the previous instance of each record a refetch returned unchanged, so
 // identity-based selectors skip what did not change (`snapshot_reuse.dart`).
 
-export const byPosition = <T extends { position: number }>(a: T, b: T): number => a.position - b.position;
-
 /** Sidebar order: position, then name for labels that share one. */
 export function byLabelPosition(a: Label, b: Label): number {
-  const p = a.position - b.position;
+  const p = byPosition(a, b);
   if (p !== 0) {
     return p;
   }

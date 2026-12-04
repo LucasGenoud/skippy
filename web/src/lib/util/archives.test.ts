@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNote, makeWorkspace, type Label, type Note } from "@/lib/models";
 import { FakeApi } from "@/tests/fake-api";
 import { testStore } from "@/tests/helpers";
-import { BackupFormatError, backupFilename, createBackupArchive, parseBackupArchive } from "./backup";
+import { BackupFormatError, parseBackupArchive } from "./backup/read";
+import { backupFilename, createBackupArchive } from "./backup/write";
 import { ImportFormatError, parseKeepArchive } from "./keep-import";
 import { exportFilename, exportNotes, noteToPlainText } from "./note-export";
 

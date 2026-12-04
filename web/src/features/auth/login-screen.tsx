@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { BadgeCheck, KeyRound, LockKeyhole, LogIn, Mail, UserPlus } from "@/lib/theme/material-icons";
+import { BadgeCheck, KeyRound, LogIn, Mail, UserPlus } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { useAuth, useAuthController } from "@/lib/store/hooks";
 import { AuthFrame, ButtonSpinner } from "./auth-frame";
 import { ForgotPasswordDialog } from "./forgot-password-dialog";
 import { firstInvalidField, nextOnEnter, validateLogin, type FieldErrors, type LoginField as Field, type LoginMode } from "./form-rules";
-import { LoginField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
+import { LoginField, PasswordField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
 import { ServerPicker, type Reachability } from "./server-picker";
 
 // Sign in or create an account (`screens/login_screen.dart`), on whichever
@@ -261,11 +261,10 @@ export function LoginScreen() {
             />
 
             <div className="mt-4">
-              <LoginField
+              <PasswordField
                 ref={passwordRef}
                 label={t.accountPassword}
-                icon={LockKeyhole}
-                type={visibility.shown ? "text" : "password"}
+                shown={visibility.shown}
                 autoComplete={creating ? "new-password" : "current-password"}
                 value={password}
                 error={errors.password}
@@ -294,11 +293,10 @@ export function LoginScreen() {
             <Reveal>
               {creating ? (
                 <div className="pt-4">
-                  <LoginField
+                  <PasswordField
                     ref={confirmRef}
                     label={t.confirmPassword}
-                    icon={LockKeyhole}
-                    type={visibility.shown ? "text" : "password"}
+                    shown={visibility.shown}
                     autoComplete="new-password"
                     value={confirm}
                     error={errors.confirm}

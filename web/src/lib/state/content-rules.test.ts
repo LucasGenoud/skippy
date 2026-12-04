@@ -2,7 +2,16 @@ import { describe, expect, it } from "vitest";
 import { makeNote, type Attachment, type NoteKind } from "@/lib/models";
 import { bookmarkOf } from "./bookmark";
 import { rankSuggestions } from "./checklist-suggestions";
-import { attachmentIdFromSrc, inlineImageIds, inlineImageToken, mosaicImages, placeAsParagraph, plainInlineImages, remapInlineImages } from "./inline-images";
+import {
+  attachmentIdFromSrc,
+  inlineImageIds,
+  inlineImageToken,
+  looseAttachments,
+  mosaicImages,
+  placeAsParagraph,
+  plainInlineImages,
+  remapInlineImages,
+} from "./inline-images";
 import { continueMarkdownList, taskCount, toggleTask, wrapMarkdownSelection, type TextValue } from "./markdown-editing";
 
 // Ported from `app/test/bookmark_test.dart`, `inline_images_test.dart`,
@@ -69,7 +78,8 @@ describe("inline images", () => {
     const placed = image(id);
     const loose = image("loose", "image/jpeg");
     const file = image("file", "application/pdf");
-    const content = inlineImageToken(id);
+    const content = `${inlineImageToken(id)} ${inlineImageToken(file.id)}`;
+    expect(looseAttachments("markdown", content, [placed, loose, file])).toEqual([loose, file]);
     expect(mosaicImages("markdown", content, [placed, loose, file])).toEqual([loose]);
     expect(mosaicImages("text", content, [placed, loose, file])).toEqual([placed, loose]);
   });

@@ -1,6 +1,6 @@
 import type { NoteKind, NotePattern, ReminderRepeat, ItemReminder } from "@/lib/models/note";
 import { DEFAULT_AI_SWITCHES, type NoteCollection } from "@/lib/models/workspace";
-import type { BackupAttachment, BackupChecklistItem, BackupNote, BackupWorkspace } from "@/lib/util/backup";
+import type { BackupAttachment, BackupChecklistItem, BackupNote, BackupWorkspace } from "@/lib/util/backup/model";
 import { Drawing, type Point, type Stroke } from "./drawing";
 import { noteLinkToken } from "./note-links";
 import { POSITION_GAP } from "./sparse-position";

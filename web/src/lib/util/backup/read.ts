@@ -1,46 +1,37 @@
 import JSZip from "jszip";
 import {
-  aiSwitchesToJson,
-  collectionToJson,
   DEFAULT_AI_SWITCHES,
   generalCollection,
   parseAiSwitches,
   parseCollection,
   parseSavedView,
-  savedViewToJson,
-  type AiSwitches,
   type NoteCollection,
   type SavedView,
-  type Workspace,
 } from "@/lib/models/workspace";
 import {
-  itemReminderToJson,
+  MAX_ITEM_DEPTH,
+  NOTE_KINDS,
   noteKindFromWire,
   notePatternFromWire,
-  orderedItemReminders,
   parseItemReminder,
   reminderRepeatFromWire,
-  type Attachment,
   type ItemReminder,
-  type Label,
-  type Note,
-  type NoteKind,
-  type NotePattern,
-  type ReminderRepeat,
-  type Stage,
 } from "@/lib/models/note";
 import { L10n } from "@/lib/i18n";
-import { MAX_ITEM_DEPTH, NOTE_KINDS } from "@/lib/models/note";
-import { asObject } from "./json";
-import { MAX_UPLOAD_BYTES } from "./mime";
+import { asObject } from "../json";
+import { MAX_UPLOAD_BYTES } from "../mime";
+import { BACKUP_FORMAT, BACKUP_VERSION, MANIFEST, MAX_BACKUP_ARCHIVE_BYTES } from "./format";
+import {
+  workspaceAttachmentCount,
+  type BackupAttachment,
+  type BackupBundle,
+  type BackupLabel,
+  type BackupNote,
+  type BackupStage,
+  type BackupWorkspace,
+} from "./model";
 
-// A portable zip of owned workspaces: `backup.json` plus every attachment.
-// Writes version 3; reads 1, 2 and 3. Ported from `util/backup.dart`, every
-// validation rule included.
-
-const BACKUP_FORMAT = "skippy-backup";
-const BACKUP_VERSION = 3;
-export const MAX_BACKUP_ARCHIVE_BYTES = 512 * 1024 * 1024;
+// Read all supported manifest versions before passing validated data to restore.
 const MAX_MANIFEST_BYTES = 8 * 1024 * 1024;
 const MAX_WORKSPACES = 1000;
 const MAX_NOTES = 10_000;
@@ -49,114 +40,6 @@ const MAX_STAGES = 2000;
 const MAX_ATTACHMENTS = 10_000;
 const MAX_COLLECTIONS = 1000;
 const MAX_SMART_VIEWS = 2000;
-const MANIFEST = "backup.json";
-
-export type AttachmentReader = (attachment: Attachment) => Promise<Uint8Array>;
-export type BackupProgress = (completed: number, total: number) => void;
-
-export interface BackupLabel {
-  readonly id: string;
-  readonly name: string;
-  readonly color: string | null;
-  readonly icon: string | null;
-  readonly position: number;
-  /**
-   * The collection the label is limited to, or null for every collection.
-   * Absent in backups written before labels could be limited.
-   */
-  readonly collectionId?: string | null;
-}
-
-export interface BackupStage {
-  readonly collectionId: string | null;
-  readonly id: string;
-  readonly name: string;
-  readonly color: string | null;
-  readonly position: number;
-}
-
-export interface BackupChecklistItem {
-  readonly id: string;
-  readonly text: string;
-  readonly done: boolean;
-  /** Nesting level; absent (0) in backups written before subtasks existed. */
-  readonly depth?: number;
-}
-
-export interface BackupAttachment {
-  /**
-   * The attachment's id when backed up, so a restore can point pictures
-   * placed in the text at the re-uploaded file. Empty in older backups.
-   */
-  readonly id?: string;
-  readonly filename: string;
-  readonly mime: string;
-  readonly bytes: Uint8Array;
-}
-
-export interface BackupNote {
-  readonly collectionId: string | null;
-  readonly id: string;
-  readonly kind: NoteKind;
-  readonly title: string;
-  readonly content: string;
-  readonly items: readonly BackupChecklistItem[];
-  readonly color: string;
-  readonly pattern: NotePattern;
-  readonly pinned: boolean;
-  readonly archived: boolean;
-  readonly trashed: boolean;
-  readonly position: number;
-  readonly gridSpan: number;
-  readonly stageId: string | null;
-  readonly stagePosition: number;
-  readonly reminderAt: Date | null;
-  readonly reminderRepeat: ReminderRepeat | null;
-  readonly itemReminders: readonly ItemReminder[];
-  readonly createdAt: Date;
-  readonly updatedAt: Date;
-  readonly labelIds: readonly string[];
-  readonly attachments: readonly BackupAttachment[];
-}
-
-export interface BackupWorkspace {
-  readonly collections: readonly NoteCollection[];
-  readonly savedViews: readonly SavedView[];
-  readonly id: string;
-  readonly name: string;
-  readonly isDefault: boolean;
-  readonly notesEnabled: boolean;
-  readonly boardEnabled: boolean;
-  /** A backup from before switches reads as everything on. */
-  readonly aiSwitches: AiSwitches;
-  readonly labels: readonly BackupLabel[];
-  readonly stages: readonly BackupStage[];
-  readonly notes: readonly BackupNote[];
-}
-
-export interface BackupBundle {
-  readonly workspaces: readonly BackupWorkspace[];
-}
-
-export const workspaceAttachmentCount = (w: BackupWorkspace): number => w.notes.reduce((n, note) => n + note.attachments.length, 0);
-export interface BackupRestoreResult {
-  readonly workspaces: number;
-  readonly notes: number;
-  readonly attachments: number;
-  readonly labels: number;
-  readonly stages: number;
-}
-
-/** A restore or import that could not complete; the message is for the user. */
-export class BackupRestoreError extends Error {
-  constructor(
-    message: string,
-    readonly restoredNotes: number,
-  ) {
-    super(message);
-    this.name = "BackupRestoreError";
-  }
-}
 
 /** A backup that fails validation; the message is for the user. */
 export class BackupFormatError extends Error {
@@ -169,111 +52,6 @@ export class BackupFormatError extends Error {
 const fail = (message: string): never => {
   throw new BackupFormatError(message);
 };
-
-const two = (v: number): string => String(v).padStart(2, "0");
-
-export function backupFilename(now: Date = new Date()): string {
-  return `skippy-backup-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.zip`;
-}
-
-function safeName(filename: string): string {
-  const cleaned = filename.replace(/[/\\\x00-\x1f]/g, "_").trim();
-  return cleaned || "file";
-}
-
-/** One zip of every supplied (owned) workspace. Memberships are never serialized. */
-export async function createBackupArchive(input: {
-  workspaces: readonly Workspace[];
-  notes: readonly Note[];
-  labels: readonly Label[];
-  stages: readonly Stage[];
-  readAttachment: AttachmentReader;
-  now?: Date;
-  onProgress?: BackupProgress;
-}): Promise<Uint8Array> {
-  const zip = new JSZip();
-  const total = input.notes.reduce((n, note) => n + note.attachments.length, 0);
-  let completed = 0;
-  const byPosition = <T extends { position: number }>(a: T, b: T): number => a.position - b.position;
-  const workspaceDocs: Record<string, unknown>[] = [];
-
-  for (const [workspaceIndex, workspace] of input.workspaces.entries()) {
-    const labels = input.labels.filter((l) => l.workspaceId === workspace.id).sort(byPosition);
-    const stages = input.stages.filter((s) => s.workspaceId === workspace.id).sort(byPosition);
-    const notes = input.notes.filter((n) => n.workspaceId === workspace.id).sort(byPosition);
-    const noteDocs: Record<string, unknown>[] = [];
-    for (const [noteIndex, note] of notes.entries()) {
-      const attachmentDocs: Record<string, unknown>[] = [];
-      for (const [attachmentIndex, attachment] of note.attachments.entries()) {
-        const bytes = await input.readAttachment(attachment);
-        const path = `files/${workspaceIndex}/${noteIndex}/${attachmentIndex}-${safeName(attachment.filename)}`;
-        zip.file(path, bytes);
-        attachmentDocs.push({ id: attachment.id, path, filename: attachment.filename, mime: attachment.mime, size: bytes.length });
-        completed++;
-        input.onProgress?.(completed, total);
-      }
-      noteDocs.push({
-        id: note.id,
-        collection_id: note.collectionId,
-        kind: note.kind,
-        title: note.title,
-        content: note.content,
-        items: note.items.map((i) => (i.depth > 0 ? { id: i.id, text: i.text, done: i.done, depth: i.depth } : { id: i.id, text: i.text, done: i.done })),
-        color: note.color,
-        pattern: note.pattern,
-        pinned: note.pinned,
-        archived: note.archived,
-        trashed: note.trashed,
-        position: note.position,
-        grid_span: note.gridSpan,
-        stage_id: note.stageId,
-        stage_position: note.stagePosition,
-        reminder_at: note.reminderAt?.toISOString() ?? null,
-        reminder_repeat: note.reminderRepeat,
-        item_reminders: orderedItemReminders(note).map(itemReminderToJson),
-        created_at: note.createdAt.toISOString(),
-        updated_at: note.updatedAt.toISOString(),
-        label_ids: [...note.labelIds],
-        attachments: attachmentDocs,
-      });
-    }
-    workspaceDocs.push({
-      id: workspace.id,
-      name: workspace.name,
-      is_default: workspace.isDefault,
-      notes_enabled: workspace.notesEnabled,
-      board_enabled: workspace.boardEnabled,
-      ai: aiSwitchesToJson(workspace.ai.switches),
-      collections: workspace.collections.map(collectionToJson),
-      smart_views: workspace.savedViews.map(savedViewToJson),
-      labels: labels.map((l) => ({
-        id: l.id,
-        name: l.name,
-        color: l.color,
-        icon: l.icon,
-        position: l.position,
-        collection_id: l.collectionId ?? null,
-      })),
-      stages: stages.map((s) => ({ id: s.id, collection_id: s.collectionId, name: s.name, color: s.color, position: s.position })),
-      notes: noteDocs,
-    });
-  }
-
-  const manifest = JSON.stringify(
-    {
-      format: BACKUP_FORMAT,
-      version: BACKUP_VERSION,
-      exported_at: (input.now ?? new Date()).toISOString(),
-      workspaces: workspaceDocs,
-    },
-    null,
-    2,
-  );
-  zip.file(MANIFEST, manifest);
-  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
-}
-
-// -- reading ----------------------------------------------------------------
 
 type Entries = Map<string, Uint8Array>;
 

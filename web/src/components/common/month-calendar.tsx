@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo, type Transition } from "motion/react";
 import { cn } from "cn";
+import { addDays, addMonths, isSameMonth, startOfDay, startOfMonth } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { calendarNames, useT, type Messages } from "@/lib/i18n";
@@ -38,12 +39,8 @@ export type PastMarks = "faded" | "plain";
 
 /** Local midnight, as the key `counts` returns. */
 export function dayKey(day: Date): number {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  return startOfDay(day).getTime();
 }
-
-const monthOf = (t: Date): Date => new Date(t.getFullYear(), t.getMonth(), 1);
-const addMonths = (month: Date, n: number): Date => new Date(month.getFullYear(), month.getMonth() + n, 1);
-const sameMonth = (a: Date, b: Date): boolean => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
 
 interface Strings {
   today: string;
@@ -115,14 +112,14 @@ export function MonthCalendar({
   const t = useT();
   const text = { ...defaultStrings(t), ...strings };
   const reduced = useReducedMotion();
-  const [shown, setShown] = useState(() => monthOf(drivenMonth ?? selectedDay ?? now));
+  const [shown, setShown] = useState(() => startOfMonth(drivenMonth ?? selectedDay ?? now));
   const [direction, setDirection] = useState<1 | -1>(1);
   const [followedMonth, setFollowedMonth] = useState(drivenMonth?.getTime());
   const [followedDay, setFollowedDay] = useState(selectedDay?.getTime());
 
   const turnTo = (next: Date): void => {
-    const target = monthOf(next);
-    if (sameMonth(target, shown)) {
+    const target = startOfMonth(next);
+    if (isSameMonth(target, shown)) {
       return;
     }
     setDirection(target.getTime() > shown.getTime() ? 1 : -1);
@@ -140,13 +137,13 @@ export function MonthCalendar({
   }
 
   const page = (step: 1 | -1): void => {
-    const next = addMonths(shown, step);
+    const next = startOfMonth(addMonths(shown, step));
     turnTo(next);
     onMonthChanged?.(next);
   };
 
   const today = new Date(dayKey(now));
-  const showingToday = sameMonth(today, shown) && selectedDay !== null && dayKey(selectedDay) === today.getTime();
+  const showingToday = isSameMonth(today, shown) && selectedDay !== null && dayKey(selectedDay) === today.getTime();
   const onPanEnd = (_: PointerEvent, info: PanInfo): void => {
     const { offset, velocity } = info;
     if (Math.abs(offset.x) < Math.abs(offset.y)) {
@@ -255,15 +252,15 @@ function MonthGrid({
   // Back up from the 1st to the week's first day: the grid opens on the tail
   // of the previous month and closes on the head of the next one.
   const lead = (month.getDay() - weekStart + DAYS_PER_WEEK) % DAYS_PER_WEEK;
-  const start = new Date(month.getFullYear(), month.getMonth(), 1 - lead);
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + WEEKS_SHOWN * DAYS_PER_WEEK);
+  const start = startOfDay(addDays(month, -lead));
+  const end = startOfDay(addDays(start, WEEKS_SHOWN * DAYS_PER_WEEK));
   const byDay = counts(start, end);
   const selected = selectedDay ? dayKey(selectedDay) : null;
 
   return (
     <div className="grid grid-cols-7" style={{ gridAutoRows: CELL_HEIGHT }}>
       {Array.from({ length: WEEKS_SHOWN * DAYS_PER_WEEK }, (_, i) => {
-        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const day = startOfDay(addDays(start, i));
         const key = day.getTime();
         const cell = (highlighted: boolean): ReactNode => (
           <DayCell

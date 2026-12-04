@@ -1,3 +1,4 @@
+import { byPosition } from "@/lib/state/sparse-position";
 import { L10n } from "@/lib/i18n";
 import type { Label, Note, Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
@@ -48,7 +49,7 @@ export function buildBoard(input: BuildBoardInput): Board {
   const all = parseSearchQuery(input.query ?? "");
   const parsed = rankedIds === null ? all : filtersOnly(all);
   const context = searchContext(input.labels ?? []);
-  const ordered = [...input.stages].sort((a, b) => a.position - b.position);
+  const ordered = [...input.stages].sort(byPosition);
   const known = new Set(ordered.map((s) => s.id));
 
   const unassigned: Note[] = [];

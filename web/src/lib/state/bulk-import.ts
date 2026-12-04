@@ -10,7 +10,7 @@ import {
   type BackupProgress,
   type BackupRestoreResult,
   type BackupWorkspace,
-} from "@/lib/util/backup";
+} from "@/lib/util/backup/model";
 import { newId } from "@/lib/util/id";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
 import { remapInlineImages } from "./inline-images";

@@ -1,5 +1,5 @@
+import { addDays, startOfDay, startOfMonth } from "date-fns";
 import type { Note } from "@/lib/models/note";
-import { dayOf } from "./reminder-agenda";
 
 // The rules behind the calendar layout (`calendar` collections), which files
 // a collection's notes on the days they were written or last edited, like
@@ -33,7 +33,7 @@ export function journalDays(notes: Iterable<Note>, by: JournalDate, from?: Date,
     .sort(newestFirst(by));
   const days: { day: Date; notes: Note[] }[] = [];
   for (const note of inRange) {
-    const day = dayOf(journalTime(note, by));
+    const day = startOfDay(journalTime(note, by));
     const last = days[days.length - 1];
     if (!last || last.day.getTime() !== day.getTime()) {
       days.push({ day, notes: [note] });
@@ -52,7 +52,7 @@ export function journalCounts(notes: Iterable<Note>, by: JournalDate, from: Date
     if (!within(at, from, to)) {
       continue;
     }
-    const key = dayOf(at).getTime();
+    const key = startOfDay(at).getTime();
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return counts;
@@ -78,16 +78,16 @@ export function onThisDay(notes: Iterable<Note>, by: JournalDate, day: Date): No
 export function journalStreak(notes: Iterable<Note>, by: JournalDate, now: Date): number {
   const written = new Set<number>();
   for (const note of notes) {
-    written.add(dayOf(journalTime(note, by)).getTime());
+    written.add(startOfDay(journalTime(note, by)).getTime());
   }
-  let day = dayOf(now);
+  let day = startOfDay(now);
   if (!written.has(day.getTime())) {
-    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1);
+    day = startOfDay(addDays(day, -1));
   }
   let streak = 0;
   while (written.has(day.getTime())) {
     streak++;
-    day = new Date(day.getFullYear(), day.getMonth(), day.getDate() - 1);
+    day = startOfDay(addDays(day, -1));
   }
   return streak;
 }
@@ -101,5 +101,5 @@ export function latestMonth(notes: Iterable<Note>, by: JournalDate): Date | null
       latest = at;
     }
   }
-  return latest === null ? null : new Date(latest.getFullYear(), latest.getMonth(), 1);
+  return latest === null ? null : startOfMonth(latest);
 }

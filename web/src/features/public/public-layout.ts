@@ -1,3 +1,4 @@
+import { byPosition } from "@/lib/state/sparse-position";
 import { L10n } from "@/lib/i18n";
 import type { ChecklistItem, Note, Stage } from "@/lib/models/note";
 
@@ -28,7 +29,7 @@ export function boardColumns(notes: readonly Note[], stages: readonly Stage[]): 
   if (unassigned.length > 0) {
     columns.push({ key: "unassigned", title: L10n.current.unassigned, notes: unassigned });
   }
-  for (const stage of [...stages].sort((a, b) => a.position - b.position)) {
+  for (const stage of [...stages].sort(byPosition)) {
     columns.push({
       key: stage.id,
       title: stage.name,

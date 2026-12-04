@@ -22,7 +22,8 @@ import { useNotesController, usePlaceReminder } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
 import { highlightSegments } from "@/lib/util/highlight";
 
-import { checklistPreview, linkPreviewUrls, noteLinkText, sharedByLabel, sharedTooltip, titleHasMarkdown } from "./card-rules";
+import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
+import { checklistPreview, sharedByLabel, sharedTooltip, titleHasMarkdown } from "./card-rules";
 import { CardMosaic } from "./card-mosaic";
 import type { CardTag } from "./card-tags";
 import { DrawingPreview } from "./drawing-preview";

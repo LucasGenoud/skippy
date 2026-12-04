@@ -2,7 +2,7 @@ import { L10n } from "@/lib/i18n";
 import JSZip from "jszip";
 import type { NoteKind } from "@/lib/models/note";
 import { asArray, asObject, str } from "@/lib/util/json";
-import { MAX_BACKUP_ARCHIVE_BYTES } from "./backup";
+import { MAX_BACKUP_ARCHIVE_BYTES } from "./backup/format";
 import { MAX_UPLOAD_BYTES, mimeFromName } from "./mime";
 
 // Reads a Google Takeout export of Keep: a zip holding one JSON file per note

@@ -1,5 +1,7 @@
 "use client";
 
+import { addDays, startOfDay, startOfMonth } from "date-fns";
+
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NotebookPen, SearchX } from "@/lib/theme/material-icons";
 import { AnimatePresence } from "motion/react";
@@ -14,11 +16,10 @@ import { useShellScrollRoot } from "@/features/shell";
 import { calendarNames, useT } from "@/lib/i18n";
 import { type Note } from "@/lib/models/note";
 import { journalCounts, journalDays, latestMonth, onThisDay } from "@/lib/state/journal";
-import { dayOf } from "@/lib/state/reminder-agenda";
 import { firstWeekday, formatDate, useSettings } from "@/lib/store";
 import type { RollDirection } from "@/lib/theme/motion";
 import { PresenceRow } from "@/components/common/motion-kit";
-import { journalSummary, monthOf, nextMonth, timelinePlan, type JournalPanes } from "./journal-rules";
+import { journalSummary, nextMonth, timelinePlan, type JournalPanes } from "./journal-rules";
 import { DaySection, EmptyMonth, MonthBar, OnThisDay } from "./journal-parts";
 
 // The calendar layout (`widgets/journal/journal_view.dart`): a collection's
@@ -61,9 +62,9 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   const by = "created";
   const [showTimeline, setShowTimeline] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  const [month, setMonth] = useState(() => monthOf(now));
+  const [month, setMonth] = useState(() => startOfMonth(now));
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
-  const [timelineMonth, setTimelineMonth] = useState(() => monthOf(now));
+  const [timelineMonth, setTimelineMonth] = useState(() => startOfMonth(now));
   const [timelineDay, setTimelineDay] = useState<Date | null>(null);
   const shellScroll = useShellScrollRoot();
   const timelineDays = useRef<HTMLDivElement>(null);
@@ -76,7 +77,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
 
   // "Today" moves along at midnight while the view sits open.
   useEffect(() => {
-    const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const next = startOfDay(addDays(now, 1));
     const timer = setTimeout(() => setNow(new Date()), next.getTime() - Date.now() + 1000);
     return () => clearTimeout(timer);
   }, [now]);
@@ -91,10 +92,10 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     setMonth(nextMonthShown);
     setSelectedDay(nextDay);
   };
-  const toggleDay = (day: Date): void => moveFocus(monthOf(day), selectedDay?.getTime() === day.getTime() ? null : day);
+  const toggleDay = (day: Date): void => moveFocus(startOfMonth(day), selectedDay?.getTime() === day.getTime() ? null : day);
   const showMonth = (shown: Date): void => {
-    const target = monthOf(shown);
-    const keep = selectedDay && monthOf(selectedDay).getTime() === target.getTime() ? selectedDay : null;
+    const target = startOfMonth(shown);
+    const keep = selectedDay && startOfMonth(selectedDay).getTime() === target.getTime() ? selectedDay : null;
     moveFocus(target, keep);
   };
 
@@ -128,7 +129,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
       if (!first) {
         return;
       }
-      const visible = monthOf(new Date(Number(first.getAttribute("data-timeline-day"))));
+      const visible = startOfMonth(new Date(Number(first.getAttribute("data-timeline-day"))));
       if (visible.getTime() !== timelineMonth.getTime()) {
         setTimelineMonth(visible);
         setTimelineDay(null);
@@ -143,7 +144,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
       return;
     }
     if (timeline) {
-      setTimelineMonth(latestMonth(notes, by) ?? monthOf(now));
+      setTimelineMonth(latestMonth(notes, by) ?? startOfMonth(now));
       setTimelineDay(null);
     }
     shellScroll?.current?.scrollTo?.({ top: 0 });
@@ -151,10 +152,10 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   };
 
   const browseTimeline = (date: Date, day: Date | null = null): void => {
-    const target = monthOf(date);
+    const target = startOfMonth(date);
     setTimelineMonth(target);
     setTimelineDay(day);
-    const index = allDays.findIndex((entry) => (day ? entry.day.getTime() === day.getTime() : monthOf(entry.day).getTime() === target.getTime()));
+    const index = allDays.findIndex((entry) => (day ? entry.day.getTime() === day.getTime() : startOfMonth(entry.day).getTime() === target.getTime()));
     const row = timelineDays.current?.children[index];
     const scroll = shellScroll?.current;
     if (row && scroll) {
@@ -205,7 +206,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
           </PresenceRow>
         ) : null}
       </AnimatePresence>
-      {plan.lookBackAt === "before" ? <OnThisDay notes={plan.lookBack} by={by} day={dayOf(now)} now={now} /> : null}
+      {plan.lookBackAt === "before" ? <OnThisDay notes={plan.lookBack} by={by} day={startOfDay(now)} now={now} /> : null}
       {plan.emptyMonth ? <EmptyMonth notes={notes} by={by} month={month} now={now} searching={searching} monthName={monthName} onJump={showMonth} /> : null}
       {plan.days.map((day) => (
         <DaySection
@@ -258,7 +259,7 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
   ) : null;
 
   if (panes === "two") {
-    const lookBackDay = selectedDay ?? dayOf(now);
+    const lookBackDay = selectedDay ?? startOfDay(now);
     return (
       <div className="flex flex-col">
         <div ref={showTimeline ? timelineHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 min-h-16 bg-canvas")}>
@@ -282,8 +283,8 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     );
   }
 
-  const today = dayOf(now);
-  const showingToday = calendarMonth.getTime() === monthOf(today).getTime() && (calendarDay === null || calendarDay.getTime() === today.getTime());
+  const today = startOfDay(now);
+  const showingToday = calendarMonth.getTime() === startOfMonth(today).getTime() && (calendarDay === null || calendarDay.getTime() === today.getTime());
   return (
     <div className="mx-auto flex w-full flex-col" style={{ maxWidth: TIMELINE_MAX_WIDTH }}>
       <div ref={showTimeline ? timelineHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 bg-canvas")}>

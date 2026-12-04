@@ -54,13 +54,21 @@ export function remapInlineImages(text: string, ids: ReadonlyMap<string, string>
   });
 }
 
+/** The attachments shown outside the note text: all but pictures placed in a markdown note's text. */
+export function looseAttachments(kind: NoteKind, content: string, attachments: readonly Attachment[]): readonly Attachment[] {
+  if (kind !== "markdown") {
+    return attachments;
+  }
+  const placed = inlineImageIds(content);
+  return placed.size === 0 ? attachments : attachments.filter((a) => !(isImageAttachment(a) && placed.has(a.id)));
+}
+
 /**
  * The pictures a note shows in its mosaic: all of them, less those a markdown
  * note places in its text. A note converted away from markdown shows them all.
  */
 export function mosaicImages(kind: NoteKind, content: string, attachments: readonly Attachment[]): Attachment[] {
-  const placed = kind === "markdown" ? inlineImageIds(content) : new Set<string>();
-  return attachments.filter((a) => isImageAttachment(a) && !placed.has(a.id));
+  return looseAttachments(kind, content, attachments).filter(isImageAttachment);
 }
 
 const breaks = (count: number): string => "\n".repeat(Math.min(PARAGRAPH_BREAK, Math.max(0, count)));

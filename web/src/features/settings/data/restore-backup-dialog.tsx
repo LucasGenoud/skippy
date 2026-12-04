@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ArchiveRestore } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
-import type { BackupBundle } from "@/lib/util/backup";
+import type { BackupBundle } from "@/lib/util/backup/model";
 import { CheckRow } from "../kit/check-row";
 import { FormDialog } from "@/components/common/form-dialog";
 

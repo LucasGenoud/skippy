@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { Eye, EyeOff, type LucideIcon } from "@/lib/theme/material-icons";
+import { Eye, EyeOff, LockKeyhole, type LucideIcon } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,15 @@ export const LoginField = forwardRef<HTMLInputElement, LoginFieldProps>(function
     </div>
   );
 });
+
+type PasswordFieldProps = Omit<LoginFieldProps, "icon" | "type"> & {
+  shown: boolean;
+  ref?: ComponentProps<"input">["ref"];
+};
+
+export function PasswordField({ shown, ...props }: PasswordFieldProps) {
+  return <LoginField {...props} icon={LockKeyhole} type={shown ? "text" : "password"} />;
+}
 
 /** The show/hide toggle a password field carries. */
 export function RevealPasswordButton({ shown, onToggle }: { shown: boolean; onToggle(): void }) {

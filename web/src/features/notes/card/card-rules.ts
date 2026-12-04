@@ -1,35 +1,13 @@
 import { L10n } from "@/lib/i18n";
-import { findUrls } from "@/lib/util/linkify";
 import { isNoteOwnedBy, type ChecklistItem, type Note } from "@/lib/models/note";
 
 // The decisions a note card makes about what to show, kept pure so they can
 // be tested without rendering. Ported from `note_card/content.dart`,
 // `link_preview.dart` and `swipe_to_archive.dart`.
 
-/** At most this many link previews hang under a card or editor. */
-export const MAX_LINK_PREVIEWS = 5;
 /** Unchecked rows a checklist card lists before "+ N more". */
 export const MAX_CHECKLIST_PREVIEW_ITEMS = 16;
 const MAX_SHARED_OWNER_CHARACTERS = 16;
-
-/** Title, body and checklist rows: everywhere a link may be written. */
-export function noteLinkText(note: Note): string {
-  return [note.title, note.content, ...note.items.map((i) => i.text)].join("\n");
-}
-
-/** The distinct URLs that get a preview strip, in order of appearance. */
-export function linkPreviewUrls(text: string): string[] {
-  const seen: string[] = [];
-  for (const match of findUrls(text)) {
-    if (!seen.includes(match.url)) {
-      seen.push(match.url);
-    }
-    if (seen.length === MAX_LINK_PREVIEWS) {
-      break;
-    }
-  }
-  return seen;
-}
 
 export interface ChecklistPreview {
   /** Rows with text; blank rows never show on a card. */

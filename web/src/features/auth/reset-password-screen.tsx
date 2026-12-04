@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { CircleCheck, KeyRound, Link2Off, LockKeyhole, LogIn } from "@/lib/theme/material-icons";
+import { CircleCheck, KeyRound, Link2Off, LogIn } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { AuthFrame, ButtonSpinner } from "./auth-frame";
 import { AutoHeight } from "@/components/common/auto-height";
 import { validateReset, type ResetField } from "./form-rules";
-import { LoginField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
+import { PasswordField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
 
 // The page behind an emailed reset link (`screens/reset_password_screen.dart`):
 // choose a new password with the token in the URL as the only credential.
@@ -149,11 +149,10 @@ function ResetForm({
       {/* A hidden username lets password managers file the new password under the account. */}
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div className="mt-5 flex flex-col gap-4">
-        <LoginField
+        <PasswordField
           ref={passwordRef}
           label={t.accountNewPassword}
-          icon={LockKeyhole}
-          type={visibility.shown ? "text" : "password"}
+          shown={visibility.shown}
           autoComplete="new-password"
           autoFocus
           value={password}
@@ -166,11 +165,10 @@ function ResetForm({
           }}
           onKeyDown={toConfirm}
         />
-        <LoginField
+        <PasswordField
           ref={confirmRef}
           label={t.confirmPassword}
-          icon={LockKeyhole}
-          type={visibility.shown ? "text" : "password"}
+          shown={visibility.shown}
           autoComplete="new-password"
           value={confirm}
           error={errors.confirm}

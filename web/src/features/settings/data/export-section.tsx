@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { L10n, useT } from "@/lib/i18n";
 import type { Attachment } from "@/lib/models";
 import { useNotesController, useNotesSelector } from "@/lib/store";
-import type { BackupBundle } from "@/lib/util/backup";
+import type { BackupBundle } from "@/lib/util/backup/model";
 import type { KeepArchive } from "@/lib/util/keep-import";
 import { EXPORT_FORMATS, exportFilename, exportFormatSpec, exportNotes, type ExportFormat } from "@/lib/util/note-export";
 import { downloadFile, pickFile } from "@/lib/browser/files";
@@ -77,7 +77,7 @@ export function ExportSection() {
     }
     update({ status: t.backupPreparing, progress: null });
     try {
-      const { createBackupArchive, backupFilename } = await import("@/lib/util/backup");
+      const { createBackupArchive, backupFilename } = await import("@/lib/util/backup/write");
       const bytes = await createBackupArchive({
         workspaces,
         notes: list,
@@ -102,7 +102,7 @@ export function ExportSection() {
       return;
     }
     try {
-      const { parseBackupArchive } = await import("@/lib/util/backup");
+      const { parseBackupArchive } = await import("@/lib/util/backup/read");
       restore.show(await parseBackupArchive(new Uint8Array(await file.arrayBuffer())));
     } catch (error) {
       showAppSnack(failure(error, t.backupUnreadable), { icon: CircleAlert, kind: "danger" });

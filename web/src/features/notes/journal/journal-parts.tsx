@@ -1,5 +1,7 @@
 "use client";
 
+import { startOfMonth } from "date-fns";
+
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, History, NotebookPen, SearchX, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
@@ -16,7 +18,7 @@ import { journalTime, latestMonth, type JournalDate } from "@/lib/state/journal"
 import { formatClock, formatDate, useSettings } from "@/lib/store";
 import { PresenceRow } from "@/components/common/motion-kit";
 import { NoteCard } from "../card/note-card";
-import { dayHeading, lookBackTitle, monthOf } from "./journal-rules";
+import { dayHeading, lookBackTitle } from "./journal-rules";
 
 /** The gutter an entry's time sits in, left of its card. */
 const TIME_GUTTER = 52;
@@ -206,7 +208,7 @@ export function EmptyMonth({
   const jump = latest && latest.getTime() !== month.getTime() ? latest : null;
   const message = searching
     ? t.journalNoMatches(monthName)
-    : month.getTime() === monthOf(now).getTime()
+    : month.getTime() === startOfMonth(now).getTime()
       ? t.journalNothingThisMonth
       : t.journalNothingIn(`${monthName} ${month.getFullYear()}`);
   return (

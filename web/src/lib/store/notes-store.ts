@@ -51,7 +51,7 @@ import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache
 import { destinationsEqual, encodeNotesCacheDoc, type Destination } from "@/lib/state/notes-cache-doc";
 import { pendingOp, type PendingOp } from "@/lib/state/pending-operation";
 import { PendingOperationExecutor } from "@/lib/state/pending-operation-executor";
-import { POSITION_GAP, positionAfterAll, positionAt, positionBeforeAll, positionBetween } from "@/lib/state/sparse-position";
+import { POSITION_GAP, byPosition, positionAfterAll, positionAt, positionBeforeAll, positionBetween } from "@/lib/state/sparse-position";
 import {
   starterChecklistItems,
   starterChecklistTitle,
@@ -63,10 +63,10 @@ import {
   type StarterContent,
 } from "@/lib/state/starter-notes";
 import type { SyncIssue } from "@/lib/state/sync-issue";
-import { byLabelPosition, byPosition, reconcileList, reconcileNotes, reconcileValue } from "@/lib/state/snapshot-reuse";
+import { byLabelPosition } from "@/lib/state/snapshot-reuse";
 import { notesFittingLabel, notesOfDeletedCollection, notesWithoutLabel, notesWithoutStage } from "@/lib/state/taxonomy-edits";
 import { reconcileWorkspaceDeparture } from "@/lib/state/workspace-reconciliation";
-import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup";
+import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup/model";
 import { rankSuggestions } from "@/lib/state/checklist-suggestions";
 import { newId } from "@/lib/util/id";
 import type { JsonObject } from "@/lib/util/json";
@@ -74,6 +74,7 @@ import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-i
 import { audioExtension } from "@/lib/util/mime";
 import { ConnectionMonitor } from "./connection-monitor";
 import { NotesCache, type CachedNotes } from "./notes-cache";
+import { fetchNotesSnapshot, reconcileSnapshot, type NotesSnapshot } from "./notes-snapshot";
 import { SyncQueue } from "./sync-queue";
 import { SyncTriggers } from "./sync-triggers";
 import type { UiController } from "./ui-store";
@@ -170,6 +171,7 @@ export class NotesStore {
   readonly api: Api;
   readonly currentUserId: string | null;
   private readonly ui: UiController;
+  private readonly importer: BulkImporter;
   private readonly accountOrigin: AccountOrigin;
   private readonly starterContent: StarterContent;
   private readonly onRemoteChange: (() => void) | undefined;
@@ -214,6 +216,7 @@ export class NotesStore {
     this.api = options.api;
     this.ui = options.ui;
     this.currentUserId = options.currentUserId;
+    this.importer = new BulkImporter(this.api, this.currentUserId);
     this.accountOrigin = options.accountOrigin ?? "existing";
     this.starterContent = options.starterContent ?? "welcome";
     this.onRemoteChange = options.onRemoteChange;
@@ -303,7 +306,7 @@ export class NotesStore {
     if (this.disposed) {
       return;
     }
-    this.store.setState(this.snapshot(), true);
+    this.publish();
     this.persistSoon();
   }
 
@@ -822,14 +825,7 @@ export class NotesStore {
       const startedWithLocalChanges = this.hasLocalChangesInFlight;
       const revisionAtStart = this.localWriteRevision;
       try {
-        // Independent reads start together.
-        const [workspaces, notes, labels, stages, history] = await Promise.all([
-          this.api.fetchWorkspaces(),
-          this.api.fetchNotes(),
-          this.api.fetchLabels(),
-          this.api.fetchStages(),
-          this.api.fetchChecklistHistory(),
-        ]);
+        const snapshot = await fetchNotesSnapshot(this.api);
         if (!isCurrent()) {
           return;
         }
@@ -837,7 +833,7 @@ export class NotesStore {
         // checking the queue alone would apply a stale pre-write snapshot.
         const writesChanged = revisionAtStart !== this.localWriteRevision;
         if (!startedWithLocalChanges && !writesChanged && !this.hasLocalChangesInFlight) {
-          this.applySnapshot(workspaces, notes, labels, stages, history);
+          this.applySnapshot(snapshot);
           this.reloadPending = false;
         } else if (this.hasLocalChangesInFlight) {
           this.reloadPending = true;
@@ -863,20 +859,12 @@ export class NotesStore {
     this.notify();
   }
 
-  /** Replace server-owned state, keeping the identity of everything unchanged. */
-  private applySnapshot(workspaces: Workspace[], notes: Note[], labels: Label[], stages: Stage[], history: Record<string, string[]>): void {
+  private applySnapshot(snapshot: NotesSnapshot): void {
     this.serverUpdatedAt.clear();
-    for (const n of notes) {
-      this.serverUpdatedAt.set(n.id, noteServerStamp(n));
+    for (const note of snapshot.notes) {
+      this.serverUpdatedAt.set(note.id, noteServerStamp(note));
     }
-    this.data = {
-      ...this.data,
-      ...reconcileNotes(this.data, notes),
-      labels: reconcileList(this.data.labels, labels),
-      stages: reconcileList(this.data.stages, stages),
-      workspaces: reconcileList(this.data.workspaces, workspaces),
-      checklistHistory: reconcileValue(this.data.checklistHistory, history),
-    };
+    this.data = reconcileSnapshot(this.data, snapshot);
     this.reconcileActiveWorkspace();
   }
 
@@ -906,7 +894,7 @@ export class NotesStore {
     try {
       const photos = await loadDemoPhotos();
       const demo = demoWorkspace(new Date(), photos);
-      const id = await this.bulkWrite(L10n.current.connectForDemo, () => new BulkImporter(this.api, this.currentUserId).addWorkspace(demo));
+      const id = await this.bulkWrite(L10n.current.connectForDemo, () => this.importer.addWorkspace(demo));
       if (!this.disposed) {
         this.setActiveWorkspace(id);
       }
@@ -2269,7 +2257,7 @@ export class NotesStore {
       const owned = this.ownedWorkspaces;
       const ownedIds = new Set(owned.map((w) => w.id));
       const defaultId = this.defaultWorkspace?.id;
-      return new BulkImporter(this.api, this.currentUserId).restoreBackup(
+      return this.importer.restoreBackup(
         selected,
         {
           notes: this.notesList().filter((n) => ownedIds.has(this.effectiveWorkspaceId(n)) && isNoteOwnedBy(n, this.currentUserId)),
@@ -2289,7 +2277,7 @@ export class NotesStore {
     options: { workspaceId: string; collectionId: string; trash?: KeepTrash; onProgress?: BackupProgress },
   ): Promise<KeepImportResult> {
     return this.bulkWrite(L10n.current.connectBeforeImport, () =>
-      new BulkImporter(this.api, this.currentUserId).importKeep(archive, {
+      this.importer.importKeep(archive, {
         workspaceId: options.workspaceId,
         collectionId: options.collectionId,
         existingLabels: this.labelsInWorkspace(options.workspaceId),

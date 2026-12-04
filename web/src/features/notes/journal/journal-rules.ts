@@ -1,6 +1,6 @@
+import { addDays, addMonths, differenceInCalendarDays, startOfDay, startOfMonth } from "date-fns";
 import type { Note } from "@/lib/models/note";
 import { journalCounts, journalDays, journalStreak, onThisDay, type JournalDate, type JournalDay } from "@/lib/state/journal";
-import { dayOf } from "@/lib/state/reminder-agenda";
 
 // The decisions the journal (calendar layout) makes about what to show, kept
 // pure so they can be tested without rendering (`journal_view.dart`).
@@ -8,17 +8,8 @@ import { dayOf } from "@/lib/state/reminder-agenda";
 /** Whether the calendar and the timeline share the width or stack. */
 export type JournalPanes = "one" | "two";
 
-export const monthOf = (t: Date): Date => new Date(t.getFullYear(), t.getMonth(), 1);
-export const nextMonth = (month: Date, by = 1): Date => new Date(month.getFullYear(), month.getMonth() + by, 1);
+export const nextMonth = (month: Date, by = 1): Date => startOfMonth(addMonths(startOfMonth(month), by));
 const sameDay = (a: Date | null, b: Date | null): boolean => a !== null && b !== null && a.getTime() === b.getTime();
-
-/**
- * Whole days from [from] to [to], counted on the calendar rather than in
- * hours, so a daylight-saving night still counts as one day.
- */
-export function daysBetween(from: Date, to: Date): number {
-  return Math.round((Date.UTC(to.getFullYear(), to.getMonth(), to.getDate()) - Date.UTC(from.getFullYear(), from.getMonth(), from.getDate())) / 86_400_000);
-}
 
 export interface DayWords {
   readonly today: string;
@@ -32,7 +23,7 @@ export interface DayWords {
 export function dayHeading(day: Date, now: Date, words: DayWords): { title: string; subtitle: string; isToday: boolean } {
   const date = words.formatDate(day, day.getFullYear() !== now.getFullYear());
   const weekday = words.weekdays[(day.getDay() + 6) % 7] ?? "";
-  const offset = daysBetween(now, day);
+  const offset = differenceInCalendarDays(day, now);
   const relative = offset === 0 ? words.today : offset === -1 ? words.yesterday : offset < -1 && offset > -7 ? weekday : null;
   if (relative === null) {
     return { title: date, subtitle: weekday, isToday: false };
@@ -88,14 +79,14 @@ export interface TimelinePlan {
 /** The month's days, or the picked day, and what surrounds them (`_timeline`). */
 export function timelinePlan(input: TimelineInput): TimelinePlan {
   const { notes, by, month, selectedDay, now, searching, panes, canCompose } = input;
-  const today = dayOf(now);
-  const thisMonth = month.getTime() === monthOf(today).getTime();
+  const today = startOfDay(now);
+  const thisMonth = month.getTime() === startOfMonth(today).getTime();
   const writesToday = canCompose && !searching && thisMonth && (selectedDay === null || sameDay(selectedDay, today));
   const lookBack = panes === "one" && !searching ? onThisDay(notes, by, selectedDay ?? today) : [];
   const showLookBack = lookBack.length > 0 && (selectedDay !== null || thisMonth);
 
   if (selectedDay !== null) {
-    const found = journalDays(notes, by, selectedDay, new Date(selectedDay.getFullYear(), selectedDay.getMonth(), selectedDay.getDate() + 1));
+    const found = journalDays(notes, by, selectedDay, startOfDay(addDays(selectedDay, 1)));
     return {
       writesToday,
       lookBack: showLookBack ? lookBack : [],

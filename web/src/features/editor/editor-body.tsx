@@ -10,7 +10,6 @@ import { useT } from "@/lib/i18n";
 import {
   audioClip,
   holdsData,
-  isImageAttachment,
   isTranscribing,
   transcriptFailed,
   type Attachment,
@@ -35,16 +34,14 @@ import {
 } from "@/lib/store";
 import { navigate } from "@/lib/router";
 import { Drawing } from "@/lib/state/drawing";
-import { inlineImageIds, inlineImageToken, placeAsParagraph } from "@/lib/state/inline-images";
+import { inlineImageToken, looseAttachments, placeAsParagraph } from "@/lib/state/inline-images";
 import { Tracker } from "@/lib/state/tracker";
+import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
 import { findNoteLinks, noteLinkTitle } from "@/lib/state/note-links";
 import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
 import { DURATION } from "@/lib/theme/motion";
-import { AudioPlayer } from "@/features/notes/audio-player";
 import { LinkSummaryIndicator } from "@/features/notes/link-summary-indicator";
-import { AnimatePresence } from "motion/react";
-import { PresenceRow, StateCrossFade } from "@/components/common/motion-kit";
-import { TranscribingIndicator, TranscriptFailed } from "@/features/notes/transcribing-indicator";
+import { StateCrossFade } from "@/components/common/motion-kit";
 import { useBrightness } from "@/lib/theme/use-brightness";
 import { dragHasFiles } from "@/lib/browser/data-transfer";
 import { ChecklistEditor } from "./checklist/checklist-editor";
@@ -58,6 +55,7 @@ import { useFindInNote } from "./hooks/use-find-in-note";
 import { useLinkSummaries } from "./hooks/use-link-summaries";
 import { useNoteLinkPicker } from "./hooks/use-note-link-picker";
 import { applyMarkdownAction, changedSpan, setTaskLine, type MarkdownAction } from "./lib/markdown-format";
+import { AudioContent } from "./parts/audio-content";
 import { AttachmentTiles } from "./parts/attachments";
 import { BodyField, type BodyFieldHandle } from "./parts/body-field";
 import { BottomBar } from "./parts/bottom-bar";
@@ -67,7 +65,7 @@ import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
 import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
 import { NoteActionsButton } from "./parts/note-actions-button";
-import { LinkPreviews, MetaChips, linkPreviewUrls } from "./parts/note-extras";
+import { LinkPreviews, MetaChips } from "./parts/note-extras";
 import { NoteLinkPicker, NoteLinksSection, type LinkedNoteRef } from "./parts/note-links";
 import { RewriteInstructionDialog } from "./parts/rewrite-instruction-dialog";
 import { TopBar } from "./parts/top-bar";
@@ -98,23 +96,6 @@ export interface EditorBodyHandle {
 
 function labelsEqual(a: readonly Label[], b: readonly Label[]): boolean {
   return a.length === b.length && a.every((l, i) => l === b[i]);
-}
-
-/** The attachments the mosaic and file tiles show: all but pictures placed in a markdown note's text. */
-function tiledAttachments(note: Note): readonly Attachment[] {
-  if (note.kind !== "markdown") {
-    return note.attachments;
-  }
-  const placed = inlineImageIds(note.content);
-  if (placed.size === 0) {
-    return note.attachments;
-  }
-  return note.attachments.filter((a) => !(isImageAttachment(a) && placed.has(a.id)));
-}
-
-/** The text that carries a note's links: title, body and rows. */
-function noteLinkText(note: Note): string {
-  return [note.title, note.content, ...note.items.map((i) => i.text)].join("\n");
 }
 
 /** The notes [note] links to, each once, with its live title where it is reachable. */
@@ -457,31 +438,9 @@ export function EditorBody({
   let content;
   if (kind === "audio") {
     content = (
-      <div className="flex flex-col">
-        {clip ? (
-          <div className="py-3">
-            <AudioPlayer noteId={noteId} attachmentId={clip.id} variant="editor" />
-          </div>
-        ) : null}
-        {/* Transcribing, failed and the transcript come and go as the server works; each grows in or out. */}
-        <AnimatePresence initial={false}>
-          {isTranscribing(note) ? (
-            <PresenceRow key="transcribing">
-              <div className="py-2">
-                <TranscribingIndicator />
-              </div>
-            </PresenceRow>
-          ) : null}
-          {!isTranscribing(note) && transcriptFailed(note) ? (
-            <PresenceRow key="failed">
-              <div className="py-1">
-                <TranscriptFailed onRetry={transcribe} />
-              </div>
-            </PresenceRow>
-          ) : null}
-          {!isTranscribing(note) ? <PresenceRow key="transcript">{bodyField(false)}</PresenceRow> : null}
-        </AnimatePresence>
-      </div>
+      <AudioContent noteId={noteId} attachmentId={clip?.id ?? null} transcribing={isTranscribing(note)} failed={transcriptFailed(note)} onRetry={transcribe}>
+        {bodyField(false)}
+      </AudioContent>
     );
   } else if (kind === "checklist") {
     content = (
@@ -660,7 +619,7 @@ export function EditorBody({
             </Reveal>
             <div className="pt-2">
               <AttachmentTiles
-                attachments={tiledAttachments(note)}
+                attachments={looseAttachments(kind, note.content, note.attachments)}
                 uploading={uploads.pending}
                 urlOf={urlOf}
                 onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}

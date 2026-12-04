@@ -243,11 +243,9 @@ export class HttpApi implements Api {
   }
 
   async createNote(note: Note, options?: { preserveTimestamps?: boolean }): Promise<Note> {
-    const body: JsonObject = { id: note.id };
-    if (note.workspaceId) {
-      body.workspace_id = note.workspaceId;
-    }
-    Object.assign(body, {
+    const body: JsonObject = {
+      id: note.id,
+      ...(note.workspaceId ? { workspace_id: note.workspaceId } : {}),
       collection_id: note.collectionId,
       kind: note.kind,
       title: note.title,
@@ -258,7 +256,9 @@ export class HttpApi implements Api {
       pinned: note.pinned,
       position: note.position,
       grid_span: note.gridSpan,
-    });
+      label_ids: [...note.labelIds],
+      stage_position: note.stagePosition,
+    };
     if (note.reminderAt) {
       body.reminder_at = note.reminderAt.toISOString();
     }
@@ -269,12 +269,9 @@ export class HttpApi implements Api {
     if (Object.keys(note.itemReminders).length > 0) {
       body.item_reminders = itemRemindersToJson(note.itemReminders);
     }
-    // Filed from birth: a note composed in a label view or board column.
-    body.label_ids = [...note.labelIds];
     if (note.stageId !== null) {
       body.stage_id = note.stageId;
     }
-    body.stage_position = note.stagePosition;
     if (options?.preserveTimestamps) {
       body.archived = note.archived;
       body.trashed = note.trashed;

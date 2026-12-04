@@ -1,10 +1,10 @@
+import { linkPreviewUrls } from "@/lib/state/note-preview-links";
 import { describe, expect, it } from "vitest";
 import { makeNote, type ChecklistItem } from "@/lib/models/note";
 
 import {
   cardClickIntent,
   checklistPreview,
-  linkPreviewUrls,
   MAX_CHECKLIST_PREVIEW_ITEMS,
   rangeSelection,
   rewriteFailureSentence,

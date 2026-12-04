@@ -8,6 +8,8 @@
 /** Spacing between neighbours placed at either end of a list. */
 export const POSITION_GAP = 1024;
 
+export const byPosition = <T extends { position: number }>(a: T, b: T): number => a.position - b.position;
+
 /** A position between [above] and [below]; [alone] when both are absent. */
 export function positionBetween(above: number | null | undefined, below: number | null | undefined, alone = POSITION_GAP): number {
   const hasAbove = above !== null && above !== undefined;

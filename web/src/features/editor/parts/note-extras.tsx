@@ -11,21 +11,12 @@ import { locationReminderLabel, type SavedLocation } from "@/lib/models";
 import type { Label } from "@/lib/models/note";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { findUrls } from "@/lib/util/linkify";
 import { LinkPreviewCard } from "@/features/notes/link-preview-card";
 import { useT } from "@/lib/i18n";
 import { NoteLabelPicker } from "../label-picker";
 
 // What sits under the note's text: reminder and label chips, and previews of
 // the links it holds (`_metaChips`, `_linkPreviews` in editor_screen.dart).
-
-/** Most link previews one note shows (`kMaxLinkPreviewCards`). */
-export const MAX_LINK_PREVIEWS = 5;
-
-/** The distinct URLs in [text] that get a preview card, first five. */
-export function linkPreviewUrls(text: string): string[] {
-  return [...new Set(findUrls(text).map((m) => m.url))].slice(0, MAX_LINK_PREVIEWS);
-}
 
 const CHIP = "inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border text-xs font-medium transition-colors duration-150 ease-standard";
 

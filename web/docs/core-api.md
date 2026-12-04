@@ -271,7 +271,7 @@ dnd-kit `arrayMove` target index).
 ### Backup and import (**awaited**, refused while offline)
 
 ```ts
-const bundle = await parseBackupArchive(bytes);           // @/lib/util/backup
+const bundle = await parseBackupArchive(bytes);           // @/lib/util/backup/read
 await notes.restoreBackup(bundle, { workspaceIds?, onProgress?(done, total) });
 const archive = await parseKeepArchive(bytes);            // @/lib/util/keep-import
 await notes.importKeep(archive, { workspaceId, collectionId, trash?: "skip" | "include", onProgress? });
@@ -649,7 +649,9 @@ the store's optimistic methods.
 | `util/highlight` | `highlightSegments(text, query)` |
 | `util/mime` | `MAX_UPLOAD_BYTES`, `mimeFromName`, `extensionFromMime`, `pastedFileName`, `formatBytes`, `withinUploadLimit` |
 | `util/note-export` | `EXPORT_FORMATS`, `exportNotes`, `exportFilename`, `noteToPlainText` (clipboard copy) |
-| `util/backup` | `createBackupArchive`, `parseBackupArchive`, `backupFilename`, errors |
+| `util/backup/read` | `parseBackupArchive`, `BackupFormatError` |
+| `util/backup/write` | `createBackupArchive`, `backupFilename` |
+| `util/backup/model` | Restore data, progress, and `BackupRestoreError` |
 | `util/keep-import` | `parseKeepArchive`, `ImportFormatError` |
 | `util/workspace-stats` | `computeWorkspaceStats`, `formatStatBytes`, `liveNotes`, `checklistProgress`, `busiestMonth`, `statsEmpty` |
 | `util/network-error` | `describeConnectionFailure` |
