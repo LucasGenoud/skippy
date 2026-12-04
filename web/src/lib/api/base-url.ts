@@ -1,3 +1,5 @@
+import { readStored } from "@/lib/browser/storage";
+
 // Where the API lives. Resolution order follows the Flutter client: the server
 // the user picked on the login screen (persisted), then the URL the Rust
 // server injected into the page (`PUBLIC_URL`), then the page's own origin.
@@ -37,13 +39,6 @@ export function normalizeBaseUrl(url: string): string {
 
 /** The persisted active server, or the default. Reads localStorage; call from the client. */
 export function resolveApiBase(): string {
-  try {
-    const saved = window.localStorage.getItem(ACTIVE_URL_KEY);
-    if (saved && saved.trim()) {
-      return normalizeBaseUrl(saved);
-    }
-  } catch {
-    // Storage blocked: fall through to the default.
-  }
-  return defaultApiBase();
+  const saved = readStored(ACTIVE_URL_KEY);
+  return saved?.trim() ? normalizeBaseUrl(saved) : defaultApiBase();
 }

@@ -9,7 +9,7 @@ import type { ProbeResult } from "@/lib/api/client";
 import { useT } from "@/lib/i18n";
 import { NOTIFY_CHANNELS, channelConfiguredIn, isChoiceField, type NotifyField } from "@/lib/models";
 import { useApi, useSettings, useSettingsController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { ProbeRow, runSettingsProbe } from "../kit/probe-row";
 import { notifyFormValues, trimmedValues } from "./notify-form";
 

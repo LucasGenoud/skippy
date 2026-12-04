@@ -1,14 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { cn } from "cn";
+import { useElementWidth } from "@/hooks/use-element-size";
+import { useWide } from "@/hooks/use-media-query";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useT } from "@/lib/i18n";
 import { isWorkspaceWide, useActiveCollection, useActiveLayout, useUi, useUiController, useViewSelection } from "@/lib/store";
 import { FileDropOverlay, useFileIntake } from "./file-intake";
 import { HomeFabs } from "./home-fabs";
-import { useWide } from "./responsive";
 import { ScrollRootContext } from "./shell-actions";
 import { ShellDialogsProvider } from "./shell-dialogs";
 import { SIDEBAR_OPEN_PX, SIDEBAR_RAIL_PX, SidebarContent } from "./sidebar";
@@ -49,31 +50,12 @@ function useJournal(): boolean {
   return (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
 }
 
-/** [ref]'s width, kept current as it resizes. */
-function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
-}
-
 function ShellFrame({ children }: { children: ReactNode }) {
   const t = useT();
   const wide = useWide();
   const journal = useJournal();
   const content = useRef<HTMLDivElement | null>(null);
-  const contentWidth = useWidth(content);
+  const contentWidth = useElementWidth(content);
   const ui = useUiController();
   const sidebarOpen = useUi((s) => s.sidebarOpen);
   const [drawerOpen, setDrawerOpen] = useState(false);

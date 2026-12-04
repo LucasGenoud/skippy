@@ -13,7 +13,7 @@ import { navigate } from "@/lib/router";
 import { useAuthController } from "@/lib/store/hooks";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { AuthFrame, ButtonSpinner } from "./auth-frame";
-import { AutoHeight } from "./auto-height";
+import { AutoHeight } from "@/components/common/auto-height";
 import { validateReset, type ResetField } from "./form-rules";
 import { LoginField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
 

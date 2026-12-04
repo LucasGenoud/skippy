@@ -11,8 +11,8 @@ import { useT } from "@/lib/i18n";
 import { rewriteTaskLabel, type NoteRewriteTask } from "@/lib/models/note";
 import { useSettingsController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { Field, FormDialog } from "../kit/form-dialog";
-import { useDialog } from "../kit/use-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
+import { useDialog } from "@/hooks/use-dialog";
 import { MAX_PROMPT_LENGTH } from "./llm-behavior-dialog";
 
 const MAX_NAME_LENGTH = 64;

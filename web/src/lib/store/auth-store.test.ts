@@ -1,22 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { FakeApi } from "@/tests/fake-api";
-import { AuthStore, type PreferenceStorage } from "./auth-store";
+import { AuthStore } from "./auth-store";
+import { MemoryPrefs } from "@/tests/helpers";
 
 // Ported from `app/test/auth_store_test.dart`.
-
-class MemoryPrefs implements PreferenceStorage {
-  readonly values = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.values.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.values.delete(key);
-  }
-}
 
 let api: FakeApi;
 let prefs: MemoryPrefs;

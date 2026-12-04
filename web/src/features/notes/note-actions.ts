@@ -12,7 +12,7 @@ import type { NotesStore } from "@/lib/store";
 import { MAX_UPLOAD_BYTES } from "@/lib/util/mime";
 import { noteToPlainText } from "@/lib/util/note-export";
 
-import { rewriteFailureSentence } from "./card-rules";
+import { rewriteFailureSentence } from "./card/card-rules";
 
 // What the card, the editor and the home screen all do to a note, written
 // once so they cannot drift apart: each changes the store and says what

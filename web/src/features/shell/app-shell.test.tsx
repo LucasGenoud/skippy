@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BoardView } from "@/features/board";
 import { JournalView } from "@/features/notes/journal/journal-view";
-import { NoteActionsMenu } from "@/features/notes/note-actions-menu";
+import { NoteActionsMenu } from "@/features/notes/menu/note-actions-menu";
 import { ApiError } from "@/lib/api/errors";
 import { generalCollection } from "@/lib/models/workspace";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";

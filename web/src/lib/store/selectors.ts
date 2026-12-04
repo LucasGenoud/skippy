@@ -1,5 +1,5 @@
-import { generalCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
-import { hasReminder, labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
+import { filedCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
+import { labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
 import {
   filterNotes,
@@ -71,7 +71,7 @@ export function collectionLabelsOf(notes: NotesState, ui: UiState): Label[] {
 /** Columns of [collection], left to right. */
 export function stagesOfCollection(notes: NotesState, workspaceId: string | null, collectionId: string | null): Stage[] {
   const scope = scopeOf(notes, workspaceId);
-  return notes.stages.filter((s) => scopeContainsWorkspace(scope, s.workspaceId) && (s.collectionId ?? generalCollectionId(s.workspaceId)) === collectionId);
+  return notes.stages.filter((s) => scopeContainsWorkspace(scope, s.workspaceId) && filedCollectionId(s) === collectionId);
 }
 
 export function savedViewOf(notes: NotesState, ui: UiState, id: string): SavedView | null {
@@ -212,12 +212,6 @@ export function reminderNotesOf(notes: NotesState, ui: UiState): Note[] {
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
   const context = searchContext(collectionLabelsOf(notes, ui));
   return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
-}
-
-/** Notes with any reminder in the open workspace (for counts and badges). */
-export function reminderCountOf(notes: NotesState, ui: UiState): number {
-  const scope = scopeOf(notes, ui.activeWorkspaceId);
-  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && hasReminder(n)).length;
 }
 
 /** Labels a note composed right now starts with: the label being viewed, so it stays in view. */

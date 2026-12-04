@@ -10,9 +10,9 @@ import { useSettings, useSettingsController } from "@/lib/store";
 import { ACCENT_BOARD, ACCENT_PRESETS, accentPreview } from "@/lib/theme/accent";
 import { hexToRgb, isDarkColor } from "@/lib/theme/color";
 import { normalizeHex } from "@/lib/theme/palette";
-import { FormDialog } from "../kit/form-dialog";
+import { FormDialog } from "@/components/common/form-dialog";
 import { useBrightness } from "@/lib/theme/use-brightness";
-import { useDialog } from "../kit/use-dialog";
+import { useDialog } from "@/hooks/use-dialog";
 
 const checkColor = (hex: string): string => {
   const rgb = hexToRgb(hex);

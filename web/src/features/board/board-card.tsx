@@ -6,11 +6,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import { cn } from "cn";
 
-import { NoteCard } from "@/features/notes/note-card";
+import { NoteCard } from "@/features/notes/card/note-card";
 import { useUiController } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
 
-import { swallowNextClick } from "./swallow-click";
+import { swallowNextClick } from "@/lib/browser/swallow-click";
 
 // One card on the board: a dnd-kit sortable around the shared NoteCard.
 //

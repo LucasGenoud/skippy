@@ -8,9 +8,9 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n";
 import { PLACE_RADIUS_DEFAULT, PLACE_RADIUS_MAX, PLACE_RADIUS_MIN, type SavedLocation } from "@/lib/models";
 import { useSettings, useSettingsController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
-import { Hint } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
+import { Hint } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
 import { LocationMapPicker } from "./location-map-picker";
 import type { MapPoint } from "./map-math";
 

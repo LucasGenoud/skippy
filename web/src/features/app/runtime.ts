@@ -2,7 +2,8 @@ import { showAppSnack } from "@/components/common/snack";
 import { resolveApiBase } from "@/lib/api/base-url";
 import { HttpApi } from "@/lib/api/http-api";
 import { IdbKeyValueStore } from "@/lib/state/local-cache";
-import { AuthStore, browserPreferences } from "@/lib/store/auth-store";
+import { browserPreferences } from "@/lib/browser/storage";
+import { AuthStore } from "@/lib/store/auth-store";
 import { SessionManager } from "@/lib/store/session-manager";
 import { takeSsoReturn } from "@/lib/util/sso-browser";
 

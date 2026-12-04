@@ -8,9 +8,6 @@ import { parseUserRef, userRefToJson, type NoteRewriteTask, type UserRef } from 
 export type CollectionLayout = "masonry" | "list" | "board" | "calendar";
 export type CollectionSort = "custom" | "edited" | "newest" | "oldest";
 
-export const COLLECTION_LAYOUTS: readonly CollectionLayout[] = ["masonry", "list", "board", "calendar"];
-export const COLLECTION_SORTS: readonly CollectionSort[] = ["custom", "edited", "newest", "oldest"];
-
 /** A shared container inside a workspace; its layout is everyone's. */
 export interface NoteCollection {
   readonly id: string;
@@ -27,6 +24,11 @@ export interface NoteCollection {
 /** Id of a workspace's base collection. */
 export function generalCollectionId(workspaceId: string): string {
   return `${workspaceId}-general`;
+}
+
+/** The collection [item] is filed in; one from before collections counts as filed in General. */
+export function filedCollectionId(item: { readonly collectionId: string | null; readonly workspaceId: string }): string {
+  return item.collectionId ?? generalCollectionId(item.workspaceId);
 }
 
 export function generalCollection(workspaceId: string, layout: string = "masonry"): NoteCollection {

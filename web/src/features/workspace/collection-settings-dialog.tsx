@@ -20,11 +20,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { L10n, useT } from "@/lib/i18n";
 import type { CollectionLayout, NoteCollection } from "@/lib/models";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { useNotesController, useWorkspace } from "@/lib/store";
 import { newId } from "@/lib/util/id";
-import { Field, FormDialog, FormSectionLabel } from "@/features/settings/kit/form-dialog";
-import { useOpenKey } from "@/features/settings/kit/use-open-key";
+import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
+import { useOpenKey } from "@/hooks/use-open-key";
 import { COLLECTION_POSITION_STEP, LAYOUT_OPTIONS, SORT_OPTIONS } from "./collection-labels";
 
 const MAX_COLLECTION_NAME = 60;

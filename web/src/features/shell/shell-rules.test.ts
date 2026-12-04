@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type Label } from "@/lib/models/note";
-import { DragDepth, clipboardHandles, dragHasFiles, toDroppedFiles } from "./browser-files";
+import { DragDepth, clipboardHandles, dragHasFiles, toDroppedFiles } from "@/lib/browser/data-transfer";
 import { chipState, chipText, filterGroups, querySegments, quotedToken } from "./search-rules";
 import { allSelected, commonValue, labelsDroppedByMove, pinsSelection, selectionLabel, selectionOffer, trashMessage, trashPlan } from "./selection-rules";
 import { isEditableTarget, modifierName, shortcutFor, type ShortcutKey } from "./shortcuts";
-import { DEFAULT_SETTINGS } from "@/lib/store/settings-store";
+import { DEFAULT_SETTINGS } from "@/lib/store/settings-state";
 import { fabKinds } from "./home-fabs";
-import { nextWash } from "./sidebar";
+import { nextWash } from "./sidebar-row";
 import { emptyCopy, showsQuickAdd, viewTitle } from "./view-rules";
 
 const key = (k: string, mods: Partial<ShortcutKey> = {}): ShortcutKey => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });

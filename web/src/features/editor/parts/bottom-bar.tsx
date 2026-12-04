@@ -16,7 +16,7 @@ import type { NotePattern } from "@/lib/models/note";
 import type { Brightness } from "@/lib/theme/accent";
 import type { PaletteEntry } from "@/lib/theme/palette";
 import { useAfterFrames } from "../lib/deferred";
-import { useMediaQuery } from "../lib/hooks";
+import { useMinWidth } from "@/hooks/use-media-query";
 import { NoteLabelPicker } from "../label-picker";
 
 // The editor's bottom strip (`editor_bottom_bar.dart`): what goes into the
@@ -57,10 +57,13 @@ export function BottomBar(props: BottomBarProps) {
   return <Bar {...props} />;
 }
 
+/** Below this width the bar folds its secondary actions away. */
+const ROOMY_BAR_MIN_WIDTH = 360;
+
 function Bar(props: BottomBarProps) {
   const t = useT();
   const [reminderOpen, setReminderOpen] = useState(false);
-  const veryNarrow = !useMediaQuery("(min-width: 360px)");
+  const veryNarrow = !useMinWidth(ROOMY_BAR_MIN_WIDTH);
   const live = !props.trashed;
   return (
     <TooltipProvider>

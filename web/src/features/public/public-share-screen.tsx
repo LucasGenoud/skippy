@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Link2Off, LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AppLogo } from "@/components/common/app-logo";
@@ -13,8 +13,9 @@ import type { Label, Note } from "@/lib/models/note";
 import type { PublicShare } from "@/lib/models/misc";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { PublicNoteCard } from "./public-note-card";
-import { Masonry } from "@/features/notes/masonry";
+import { Masonry } from "@/features/notes/masonry/masonry";
 import { boardColumns, gridColumnCount } from "./public-layout";
+import { useElementWidth } from "@/hooks/use-element-size";
 
 // The page behind a public link (`screens/public_share_screen.dart`):
 // someone else's notes, read only, with no account and no session. No store
@@ -150,28 +151,9 @@ function Header({ share }: { share: PublicShare }) {
   );
 }
 
-/** The container's width, followed as it resizes. */
-function useWidth(): [(element: HTMLDivElement | null) => void, number] {
-  const [width, setWidth] = useState(0);
-  const observer = useRef<ResizeObserver | null>(null);
-  const ref = useCallback((element: HTMLDivElement | null) => {
-    observer.current?.disconnect();
-    observer.current = null;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    if (typeof ResizeObserver !== "undefined") {
-      observer.current = new ResizeObserver(() => setWidth(element.clientWidth));
-      observer.current.observe(element);
-    }
-  }, []);
-  useLayoutEffect(() => () => observer.current?.disconnect(), []);
-  return [ref, width];
-}
-
 function Grid({ notes, api, labels }: { notes: readonly Note[]; api: Api; labels: ReadonlyMap<string, Label> }) {
-  const [ref, width] = useWidth();
+  const ref = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(ref);
   const byId = useMemo(() => new Map(notes.map((note) => [note.id, note])), [notes]);
   const ids = useMemo(() => notes.map((note) => note.id), [notes]);
   const spans = useMemo(() => new Map(notes.map((note) => [note.id, note.gridSpan])), [notes]);

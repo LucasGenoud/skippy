@@ -8,7 +8,7 @@ import { useT, type Messages } from "@/lib/i18n";
 import type { UrlSummaryLength } from "@/lib/models";
 import { useSettingsController } from "@/lib/store";
 import { CheckRow } from "../kit/check-row";
-import { Field, FormDialog, FormSectionLabel } from "../kit/form-dialog";
+import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
 
 export const MAX_PROMPT_LENGTH = 4000;
 

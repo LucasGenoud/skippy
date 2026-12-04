@@ -434,10 +434,6 @@ export function noteToJson(note: Note): JsonObject {
 // Derived facts, ported from the Dart getters.
 
 export const isChecklist = (note: Note): boolean => note.kind === "checklist";
-export const isAudioNote = (note: Note): boolean => note.kind === "audio";
-export const isDrawing = (note: Note): boolean => note.kind === "drawing";
-export const isTracker = (note: Note): boolean => note.kind === "tracker";
-
 /**
  * The part of `content` that reads as words: none of it for a kind that
  * [holdsData], which search, exports and previews must never show.

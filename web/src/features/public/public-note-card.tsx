@@ -11,12 +11,12 @@ import { isAudioAttachment, isImageAttachment, type Attachment, type Label, type
 import { plainNoteLinks } from "@/lib/state/note-links";
 import { noteBackground } from "@/lib/theme/palette";
 import { formatBytes } from "@/lib/util/mime";
-import { LinkedText } from "@/features/notes/linked-text";
+import { LinkedText } from "@/features/notes/markdown/linked-text";
 import { Drawing } from "@/lib/state/drawing";
 import { Tracker } from "@/lib/state/tracker";
 import { mosaicImages } from "@/lib/state/inline-images";
-import { DrawingPreview } from "@/features/notes/drawing-preview";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
+import { DrawingPreview } from "@/features/notes/card/drawing-preview";
+import { NoteMarkdown } from "@/features/notes/markdown/note-markdown";
 import { checklistPreview } from "./public-layout";
 import { useBrightness } from "@/lib/theme/use-brightness";
 
@@ -123,7 +123,7 @@ function PublicImage({ src, alt }: { src: string; alt: string }) {
   }
   return (
     // Signed attachment URLs on another origin; next/image adds nothing in a static export.
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       src={src}
       alt={alt}

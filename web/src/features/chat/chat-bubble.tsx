@@ -12,7 +12,7 @@ import { navigate } from "@/lib/router";
 import { plainNoteLinks } from "@/lib/state/note-links";
 import { useNote } from "@/lib/store/hooks";
 import { EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
+import { NoteMarkdown } from "@/features/notes/markdown/note-markdown";
 import type { Turn } from "./chat-conversation";
 
 // One turn of the conversation (`_Bubble`): a question, or an answer with the

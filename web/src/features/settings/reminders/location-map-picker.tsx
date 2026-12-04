@@ -4,8 +4,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { MapPinFilled, Minus, Plus } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { clampZoom, metersPerPixel, MAP_INITIAL_ZOOM, MAP_TILE_SIZE, pixelToPoint, pointToPixel, sameSpot, type MapPoint } from "./map-math";
+import { useElementWidth } from "@/hooks/use-element-size";
 
 // Where a saved place is, and the handle for moving it (`LocationMapPicker`).
 // The pin sits in the middle and the map moves under it: panning, wheel or
@@ -37,7 +38,7 @@ export function LocationMapPicker({
 }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
+  const width = useElementWidth(root);
   const [center, setCenter] = useState<MapPoint>({ latitude, longitude });
   const [zoom, setZoom] = useState(MAP_INITIAL_ZOOM);
   const drag = useRef<{ id: number; startX: number; startY: number; from: { x: number; y: number }; moved: boolean } | null>(null);
@@ -46,17 +47,6 @@ export function LocationMapPicker({
   useLayoutEffect(() => {
     centerRef.current = center;
   }, [center]);
-
-  useLayoutEffect(() => {
-    const element = root.current;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   // Typed coordinates move the map; a gesture already moved it itself.
   useEffect(() => {
@@ -168,7 +158,6 @@ export function LocationMapPicker({
       style={{ height }}
     >
       {visible.map((tile) => (
-        // eslint-disable-next-line @next/next/no-img-element -- map tiles, positioned by hand
         <img
           key={tile.key}
           src={tile.url}

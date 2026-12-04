@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { NoteCollection } from "@/lib/models";
 import { useNotesController, useWorkspace } from "@/lib/store";
-import { GlyphBadge } from "@/features/shell/form-bits";
+import { GlyphBadge } from "@/components/common/form-bits";
 import { CollectionFields, collectionFrom, DeleteCollectionConfirm, fieldsOf, type CollectionFieldValues } from "./collection-settings-dialog";
 
 // The right half of the wide collections manager (`_CollectionPane`): the open

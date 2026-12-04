@@ -1,9 +1,7 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Api } from "@/lib/api/client";
 import {
-  channelConfiguredIn,
   DEFAULT_REWRITE_TASKS,
-  NOTIFY_CHANNELS,
   NOTIFY_FIELD_KEYS,
   isValidLocation,
   LOCATION_REMINDER_CAP,
@@ -14,394 +12,40 @@ import {
   savedLocationToJson,
   type LocationReminder,
   type LocationTrigger,
-  type ManagedSetting,
   type SavedLocation,
   type NoteRewriteTask,
   type UrlSummaryLength,
 } from "@/lib/models";
-import { appLanguageFromWire, calendarNames, L10n, type AppLanguage } from "@/lib/i18n";
+import { appLanguageFromWire, L10n, type AppLanguage } from "@/lib/i18n";
 import { NOTE_KINDS, type NoteKind } from "@/lib/models/note";
-import { DEFAULT_PALETTE, noteColor, type PaletteEntry } from "@/lib/theme/palette";
-import { hexToRgb, rgbToHex } from "@/lib/theme/color";
+import { DEFAULT_PALETTE, type PaletteEntry } from "@/lib/theme/palette";
 import { asArray, asObject, type JsonObject } from "@/lib/util/json";
+import {
+  APP_FONTS,
+  type AppDateFormat,
+  type AppFont,
+  type BoardExit,
+  DATE_FORMATS,
+  GRID_DENSITIES,
+  GRID_WIDTHS,
+  type GridDensity,
+  type GridWidth,
+  type ThemeMode,
+} from "./settings-options";
+import {
+  DEFAULT_ACCENT,
+  DEFAULT_SETTINGS,
+  type SettingsState,
+  locationReminderForNote,
+  normalizeHex,
+  parsePaletteEntry,
+  savedLocationById,
+} from "./settings-state";
 
 // Per-user preferences, synced to the server as an opaque JSON document so
 // they follow the user across devices. Ported from `state/settings_store.dart`:
 // defaults, load, `toJson`, every mutation, the managed overlay with
 // `_ownManagedValues`, and the retrying debounced save.
-
-export type ThemeMode = "system" | "light" | "dark";
-
-export const APP_FONTS = [
-  {
-    id: "system",
-    get label(): string {
-      return L10n.current.fontSystemDefault;
-    },
-    family: null,
-  },
-  { id: "inter", label: "Inter", family: "Inter" },
-  { id: "nunito", label: "Nunito", family: "Nunito" },
-  { id: "lora", label: "Lora", family: "Lora" },
-  { id: "jetBrainsMono", label: "JetBrains Mono", family: "JetBrainsMono" },
-] as const;
-export type AppFont = (typeof APP_FONTS)[number]["id"];
-
-/** July's short name in the shown language, for the date format examples. */
-const julyShort = (): string => calendarNames().monthsShort[6] ?? "Jul";
-
-// Labels and examples are getters so they follow the shown language.
-export const DATE_FORMATS = [
-  {
-    id: "monthFirst",
-    get label(): string {
-      return L10n.current.dateFormatMonthFirst;
-    },
-    get example(): string {
-      return `${julyShort()} 15, 2026`;
-    },
-  },
-  {
-    id: "dayFirst",
-    get label(): string {
-      return L10n.current.dateFormatDayFirst;
-    },
-    get example(): string {
-      return `15 ${julyShort()} 2026`;
-    },
-  },
-  {
-    id: "numericUS",
-    get label(): string {
-      return L10n.current.dateFormatNumericUs;
-    },
-    example: "07/15/2026",
-  },
-  {
-    id: "numericEU",
-    get label(): string {
-      return L10n.current.dateFormatNumericEu;
-    },
-    example: "15.07.2026",
-  },
-  {
-    id: "iso",
-    get label(): string {
-      return L10n.current.dateFormatIso;
-    },
-    example: "2026-07-15",
-  },
-] as const;
-export type AppDateFormat = (typeof DATE_FORMATS)[number]["id"];
-
-/** How tightly the grid packs cards: the ideal card width and a column cap. */
-export const GRID_DENSITIES = [
-  {
-    id: "compact",
-    get label(): string {
-      return L10n.current.gridCompact;
-    },
-    get blurb(): string {
-      return L10n.current.gridCompactHint;
-    },
-    targetWidth: 200,
-    maxColumns: 8,
-  },
-  {
-    id: "comfortable",
-    get label(): string {
-      return L10n.current.gridComfortable;
-    },
-    get blurb(): string {
-      return L10n.current.gridComfortableHint;
-    },
-    targetWidth: 250,
-    maxColumns: 6,
-  },
-  {
-    id: "spacious",
-    get label(): string {
-      return L10n.current.gridSpacious;
-    },
-    get blurb(): string {
-      return L10n.current.gridSpaciousHint;
-    },
-    targetWidth: 320,
-    maxColumns: 5,
-  },
-] as const;
-export type GridDensity = (typeof GRID_DENSITIES)[number]["id"];
-
-/** How wide the centred grid may grow. */
-export const GRID_WIDTHS = [
-  {
-    id: "narrow",
-    get label(): string {
-      return L10n.current.gridNarrow;
-    },
-    maxWidth: 1100,
-  },
-  {
-    id: "medium",
-    get label(): string {
-      return L10n.current.gridMedium;
-    },
-    maxWidth: 1400,
-  },
-  {
-    id: "wide",
-    get label(): string {
-      return L10n.current.gridWide;
-    },
-    maxWidth: 1800,
-  },
-  {
-    id: "full",
-    get label(): string {
-      return L10n.current.gridFull;
-    },
-    maxWidth: Number.POSITIVE_INFINITY,
-  },
-] as const;
-export type GridWidth = (typeof GRID_WIDTHS)[number]["id"];
-
-/** Board exit columns a user may show per collection. */
-export type BoardExit = "archive" | "trash";
-
-export { DEFAULT_PALETTE, paletteFill, type PaletteEntry } from "@/lib/theme/palette";
-
-/** Localize a stock name while preserving names edited by the user. */
-export function paletteLabel(entry: PaletteEntry): string {
-  const stock = DEFAULT_PALETTE.some((item) => item.key === entry.key && item.name === entry.name);
-  return stock ? L10n.current.colorName(entry.key) : entry.name;
-}
-
-/** The default accent (`kDefaultAccent` in theme.dart). */
-export const DEFAULT_ACCENT = "#FBBC04";
-
-/** The backend caps the settings document at 16 KB. */
-export const SETTINGS_DOCUMENT_MAX_BYTES = 16 * 1024;
-
-/** `#RRGGBB` in upper case, or null when absent or malformed. */
-function normalizeHex(hex: string | null | undefined): string | null {
-  const rgb = hexToRgb(hex);
-  return rgb ? rgbToHex(rgb).toUpperCase() : null;
-}
-
-function parsePaletteEntry(json: unknown): PaletteEntry | null {
-  const map = asObject(json);
-  if (!map) {
-    return null;
-  }
-  const key = typeof map.key === "string" ? map.key : "";
-  const light = normalizeHex(typeof map.light === "string" ? map.light : null);
-  const dark = normalizeHex(typeof map.dark === "string" ? map.dark : null);
-  if (!key || !light || !dark) {
-    return null;
-  }
-  const name = typeof map.name === "string" && map.name.trim() ? map.name.trim() : key;
-  return { key, name, light, dark };
-}
-
-export interface SettingsState {
-  readonly loaded: boolean;
-  readonly themeMode: ThemeMode;
-  readonly accentColor: string;
-  readonly font: AppFont;
-  readonly dateFormat: AppDateFormat;
-  readonly use24hTime: boolean;
-  readonly defaultListMode: boolean;
-  readonly gridDensity: GridDensity;
-  readonly gridWidth: GridWidth;
-  /** Personal board exits, by collection id. */
-  readonly boardExitColumns: Readonly<Record<string, readonly BoardExit[]>>;
-  readonly palette: readonly PaletteEntry[];
-  /** The interface language, the browser's by default. */
-  readonly language: AppLanguage;
-  /** The kind a new note starts as (composer, `n` shortcut). Never audio. */
-  readonly defaultNoteKind: NoteKind;
-  /**
-   * Kinds left out of the new-note buttons and shortcuts. Stored as the
-   * hidden ones, so a kind added later shows up until someone hides it. Text
-   * is never hidden. Replaced, never changed in place.
-   */
-  readonly hiddenNoteKinds: readonly NoteKind[];
-  /** Whether a new recording is transcribed without asking (`transcribe_audio`). */
-  readonly transcribeAudio: boolean;
-  /** The chat screen's own switch: answer only, never change notes. Personal. */
-  readonly chatReadOnly: boolean;
-
-  // Server capabilities (from /api/capabilities, not persisted).
-  readonly semanticSearchCapable: boolean;
-  readonly audioTranscriptionCapable: boolean;
-  readonly imageOcrCapable: boolean;
-  readonly passwordResetCapable: boolean;
-  readonly serverVersion: string | null;
-
-  readonly semanticSearchEnabled: boolean;
-  /** The live "rank by meaning" toggle in search. */
-  readonly semanticRanking: boolean;
-
-  // LLM provider (used by the server for workspaces this user owns).
-  readonly llmBaseUrl: string;
-  readonly llmApiKey: string;
-  readonly llmModel: string;
-  readonly llmPrompt: string;
-  readonly autoSummarizeLinks: boolean;
-  readonly linkSummaryLength: UrlSummaryLength;
-  readonly llmRewriteTasks: readonly NoteRewriteTask[];
-  readonly llmChatCreateEnabled: boolean;
-  readonly llmChatEditEnabled: boolean;
-  readonly llmChatOrganizeEnabled: boolean;
-
-  /** Keys the server pinned via env vars; a present key is locked in the UI. */
-  readonly managed: Readonly<Record<string, ManagedSetting>>;
-
-  /** Notification connector values, keyed by `NOTIFY_FIELD_KEYS`. */
-  readonly notifyValues: Readonly<Record<string, string>>;
-  readonly reminderNotificationsEnabled: boolean;
-  readonly deviceNotificationsEnabled: boolean;
-
-  /** Personal places; a phone watches them, every client edits them. */
-  readonly savedLocations: readonly SavedLocation[];
-  readonly locationReminders: readonly LocationReminder[];
-}
-
-export const DEFAULT_SETTINGS: SettingsState = {
-  loaded: false,
-  themeMode: "system",
-  accentColor: DEFAULT_ACCENT,
-  font: "system",
-  dateFormat: "dayFirst",
-  use24hTime: true,
-  defaultListMode: false,
-  gridDensity: "comfortable",
-  gridWidth: "medium",
-  boardExitColumns: {},
-  palette: DEFAULT_PALETTE,
-  language: "system",
-  defaultNoteKind: "text",
-  hiddenNoteKinds: [],
-  transcribeAudio: true,
-  chatReadOnly: false,
-  semanticSearchCapable: false,
-  audioTranscriptionCapable: false,
-  imageOcrCapable: false,
-  passwordResetCapable: false,
-  serverVersion: null,
-  semanticSearchEnabled: true,
-  semanticRanking: false,
-  llmBaseUrl: "",
-  llmApiKey: "",
-  llmModel: "",
-  llmPrompt: "",
-  autoSummarizeLinks: false,
-  linkSummaryLength: "short",
-  llmRewriteTasks: DEFAULT_REWRITE_TASKS,
-  llmChatCreateEnabled: true,
-  llmChatEditEnabled: true,
-  llmChatOrganizeEnabled: true,
-  managed: {},
-  notifyValues: {},
-  reminderNotificationsEnabled: true,
-  deviceNotificationsEnabled: false,
-  savedLocations: [],
-  locationReminders: [],
-};
-
-// Derived facts, as functions of the state so selectors can use them.
-
-export const semanticSearchAvailable = (s: SettingsState): boolean => s.semanticSearchCapable && s.semanticSearchEnabled;
-export const llmConfigured = (s: SettingsState): boolean => s.llmBaseUrl !== "" && s.llmModel !== "";
-export const isManaged = (s: SettingsState, key: string): boolean => key in s.managed;
-export const notifyConfigured = (s: SettingsState): boolean => NOTIFY_CHANNELS.some((c) => channelConfiguredIn(c, s.notifyValues));
-export const configuredNotifyChannels = (s: SettingsState): string[] =>
-  NOTIFY_CHANNELS.filter((c) => channelConfiguredIn(c, s.notifyValues)).map((c) => c.label);
-export const boardExitsFor = (s: SettingsState, collectionId: string | null | undefined): readonly BoardExit[] =>
-  collectionId ? (s.boardExitColumns[collectionId] ?? []) : [];
-
-/** A new recording is transcribed: the server can, and the person has not turned it off. */
-export const transcribesAudio = (s: SettingsState): boolean => s.audioTranscriptionCapable && s.transcribeAudio;
-/** Whether the new-note buttons and shortcuts offer [kind]. */
-export const offersKind = (s: SettingsState, kind: NoteKind): boolean => !s.hiddenNoteKinds.includes(kind);
-
-export const savedLocationById = (s: SettingsState, id: string | null | undefined): SavedLocation | null => s.savedLocations.find((l) => l.id === id) ?? null;
-export const locationReminderForNote = (s: SettingsState, noteId: string | null | undefined): LocationReminder | null =>
-  s.locationReminders.find((r) => r.noteId === noteId) ?? null;
-
-/** Sunday (0) where the month is written first, else Monday (1), as `Date.getDay()` counts. */
-export const firstWeekday = (s: Pick<SettingsState, "dateFormat">): 0 | 1 => (s.dateFormat === "monthFirst" || s.dateFormat === "numericUS" ? 0 : 1);
-
-/** Resolved fill for a note colour key in [scheme], soft stock fills applied; null means the plain surface. */
-export function resolveNoteColor(s: SettingsState, key: string, scheme: "light" | "dark"): string | null {
-  return noteColor(key, scheme, s.palette);
-}
-const pad2 = (v: number): string => String(v).padStart(2, "0");
-
-/** "18:30" or "6:30 PM". */
-export function formatClock(t: Date, use24hTime: boolean): string {
-  const m = pad2(t.getMinutes());
-  if (use24hTime) {
-    return `${pad2(t.getHours())}:${m}`;
-  }
-  const h = t.getHours() % 12 === 0 ? 12 : t.getHours() % 12;
-  return `${h}:${m} ${t.getHours() < 12 ? "AM" : "PM"}`;
-}
-
-export function formatDate(d: Date, format: AppDateFormat, withYear = true): string {
-  const dd = pad2(d.getDate());
-  const mm = pad2(d.getMonth() + 1);
-  const month = calendarNames().monthsShort[d.getMonth()] ?? "";
-  switch (format) {
-    case "monthFirst":
-      return `${month} ${d.getDate()}${withYear ? `, ${d.getFullYear()}` : ""}`;
-    case "dayFirst":
-      return `${d.getDate()} ${month}${withYear ? ` ${d.getFullYear()}` : ""}`;
-    case "numericUS":
-      return `${mm}/${dd}/${d.getFullYear()}`;
-    case "numericEU":
-      return `${dd}.${mm}.${d.getFullYear()}`;
-    case "iso":
-      return `${d.getFullYear()}-${mm}-${dd}`;
-  }
-}
-
-const MS_PER_DAY = 86_400_000;
-
-/** "Today 9:00 AM", "Tomorrow 18:30", "Jul 24, 2026, 9:00 AM". */
-export function reminderLabel(t: Date, s: Pick<SettingsState, "use24hTime" | "dateFormat">, now: Date = new Date()): string {
-  const day = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const delta = Math.round((day - today) / MS_PER_DAY);
-  const clock = formatClock(t, s.use24hTime);
-  const l10n = L10n.current;
-  if (delta === 0) {
-    return l10n.whenToday(clock);
-  }
-  if (delta === 1) {
-    return l10n.whenTomorrow(clock);
-  }
-  if (delta === -1) {
-    return l10n.whenYesterday(clock);
-  }
-  return `${formatDate(t, s.dateFormat, t.getFullYear() !== now.getFullYear())}, ${clock}`;
-}
-
-/** Relative stamp for "Edited …". */
-export function editedLabel(t: Date, s: Pick<SettingsState, "use24hTime" | "dateFormat">, now: Date = new Date()): string {
-  const diffMs = now.getTime() - t.getTime();
-  const minutes = Math.floor(diffMs / 60_000);
-  if (diffMs < 60_000) {
-    return L10n.current.editedJustNow;
-  }
-  if (minutes < 60) {
-    return L10n.current.editedMinutesAgo(minutes);
-  }
-  if (diffMs < MS_PER_DAY && now.getDate() === t.getDate()) {
-    return formatClock(t, s.use24hTime);
-  }
-  return formatDate(t, s.dateFormat, t.getFullYear() !== now.getFullYear());
-}
 
 const SAVE_DEBOUNCE_MS = 600;
 const SAVE_RETRY_BASE_MS = 5_000;

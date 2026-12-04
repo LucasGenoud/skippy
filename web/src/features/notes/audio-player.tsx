@@ -8,6 +8,7 @@ import { cn } from "cn";
 import { useT } from "@/lib/i18n";
 import { useNote, useNotesController } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
+import { useElementWidth } from "@/hooks/use-element-size";
 
 // Match Flutter web's one-time seek past the end of an unindexed recording.
 const PAST_RECORDING_END = 1e101;
@@ -246,16 +247,7 @@ const MIN_BAR = 6;
 function AudioWaveform({ position, duration, onSeek, height }: { position: number; duration: number; onSeek?: (seconds: number) => void; height: number }) {
   const t = useT();
   const ref = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const width = useElementWidth(ref);
 
   const progress = duration > 0 ? Math.min(1, Math.max(0, position / duration)) : 0;
   const count = Math.max(1, Math.floor(width / (BAR_WIDTH + BAR_GAP)));

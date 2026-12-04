@@ -33,3 +33,25 @@ export function positionAt(others: readonly number[], index: number, current: nu
   const slot = Math.min(Math.max(index, 0), others.length);
   return positionBetween(slot > 0 ? others[slot - 1] : null, slot < others.length ? others[slot] : null, current);
 }
+
+/** One gap past the largest of [positions] (or past 0 when there are none below it). */
+export function positionAfterAll(positions: Iterable<number>): number {
+  let max = 0;
+  for (const position of positions) {
+    if (position > max) {
+      max = position;
+    }
+  }
+  return max + POSITION_GAP;
+}
+
+/** One gap before the smallest of [positions] (or before 0 when there are none above it). */
+export function positionBeforeAll(positions: Iterable<number>): number {
+  let min = 0;
+  for (const position of positions) {
+    if (position < min) {
+      min = position;
+    }
+  }
+  return min - POSITION_GAP;
+}

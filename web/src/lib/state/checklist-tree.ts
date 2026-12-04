@@ -1,4 +1,4 @@
-import { MAX_ITEM_DEPTH, type ChecklistItem } from "@/lib/models/note";
+import { MAX_ITEM_DEPTH, type ChecklistItem, type ItemReminder } from "@/lib/models/note";
 
 // Pure rules for the shape of a nested checklist: a flat list whose rows carry
 // a depth, so every parent/child rule is arithmetic over a sequence. Ported
@@ -185,4 +185,19 @@ export function reopenWhereWritten(items: Items, itemId: string, after?: string 
     ...block.map((item) => withDepth(item, Math.min(Math.max(item.depth + shift, 0), MAX_ITEM_DEPTH))),
     ...rest.slice(to),
   ]);
+}
+
+/** [reminders] keeping only those whose item survives in [items] unchecked. */
+export function survivingItemReminders(reminders: Readonly<Record<string, ItemReminder>>, items: Items): Readonly<Record<string, ItemReminder>> {
+  if (Object.keys(reminders).length === 0) {
+    return reminders;
+  }
+  const out: Record<string, ItemReminder> = {};
+  for (const item of items) {
+    const reminder = reminders[item.id];
+    if (!item.done && reminder) {
+      out[item.id] = reminder;
+    }
+  }
+  return out;
 }

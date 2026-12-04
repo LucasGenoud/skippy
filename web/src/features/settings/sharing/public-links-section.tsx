@@ -18,8 +18,8 @@ import {
 import { useT } from "@/lib/i18n";
 import { publicShareUrl, shareTargetNoun, type ShareLink, type ShareTarget } from "@/lib/models";
 import { formatDate, useApi, useSettings } from "@/lib/store";
-import { copyText } from "../kit/files";
-import { SettingsRow } from "../kit/rows";
+import { copyText } from "@/lib/browser/files";
+import { SettingsRow } from "@/components/common/settings-rows";
 import { useRemote } from "../kit/use-remote";
 import { DenseRow, RevocableList } from "./revocable-list";
 

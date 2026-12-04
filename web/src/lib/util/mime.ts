@@ -78,15 +78,21 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Files that fit under the upload cap. */
-export function withinUploadLimit<T extends { readonly size: number }>(files: readonly T[]): T[] {
-  return files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
-}
-
-/**
- * SVG is a drawing, not pixels: it renders through a different path and
- * cannot go on the clipboard as an image (`note_image.dart`).
- */
-export function isSvgAttachment(attachment: { readonly mime: string }): boolean {
-  return attachment.mime.toLowerCase().includes("svg");
+/** The file extension a recording of [mime] is uploaded under. */
+export function audioExtension(mime: string): string {
+  switch ((mime.split(";")[0] ?? "").trim()) {
+    case "audio/webm":
+      return "webm";
+    case "audio/ogg":
+      return "ogg";
+    case "audio/mp4":
+      return "m4a";
+    case "audio/mpeg":
+      return "mp3";
+    case "audio/wav":
+    case "audio/x-wav":
+      return "wav";
+    default:
+      return "audio";
+  }
 }

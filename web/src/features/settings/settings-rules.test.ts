@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { NOTIFY_CHANNELS } from "@/lib/models";
-import { DEFAULT_SETTINGS } from "@/lib/store/settings-store";
+import { DEFAULT_SETTINGS } from "@/lib/store/settings-state";
 import { accountErrorText, validateAccountForm } from "./account/account-errors";
 import { providerSummary } from "./ai/ai-page";
 import { customTaskId } from "./ai/rewrite-tasks-dialog";
 import { gridPreviewShape } from "./appearance/grid-layout";
 import { importedMessage, partialMessage, restoredMessage } from "./data/data-messages";
 import { initialKeepWorkspace } from "./data/keep-import-dialog";
-import { plural } from "./kit/files";
 import { settingsSummary } from "./pages";
 import { notifyFormValues, orList, resolvedChoice, trimmedValues } from "./reminders/notify-form";
 import { settingsLayout } from "./settings-screen";
@@ -90,8 +89,6 @@ describe("grid preview", () => {
 
 describe("wording", () => {
   it("counts things", () => {
-    expect(plural(1, "note")).toBe("1 note");
-    expect(plural(2, "note")).toBe("2 notes");
     expect(restoredMessage({ notes: 1, attachments: 0, workspaces: 2 })).toBe("Restored 1 note and 0 files across 2 workspaces");
     expect(importedMessage({ notes: 3, attachments: 1 })).toBe("Imported 3 notes and 1 file from Google Keep");
     expect(partialMessage("Stopped", 0, "restored")).toBe("Stopped");

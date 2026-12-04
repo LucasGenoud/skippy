@@ -1,24 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
-import { AuthStore, type PreferenceStorage } from "@/lib/store/auth-store";
+import { AuthStore } from "@/lib/store/auth-store";
+import { MemoryPrefs } from "@/tests/helpers";
 import { AuthProvider } from "@/lib/store/hooks";
 import { FakeApi } from "@/tests/fake-api";
 import { LoginScreen } from "./login-screen";
 import { ResetPasswordScreen } from "./reset-password-screen";
-
-class MemoryPrefs implements PreferenceStorage {
-  readonly values = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.values.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.values.delete(key);
-  }
-}
 
 let api: FakeApi;
 let auth: AuthStore;

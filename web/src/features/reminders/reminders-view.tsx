@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, MouseSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { Bell, CalendarDays, ChevronDown, ListTodo, SearchX, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -13,8 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/common/icon-button";
-import { swallowNextClick } from "@/features/board/swallow-click";
-import { useElementWidth, useMediaQuery, useMinWidth } from "@/features/board/use-viewport";
+import { swallowNextClick } from "@/lib/browser/swallow-click";
+import { useElementWidth } from "@/hooks/use-element-size";
+import { FINE_POINTER_QUERY, useMediaQuery, useMinWidth } from "@/hooks/use-media-query";
 import { useT } from "@/lib/i18n";
 import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { formatDate, useEffectiveQuery, useNotesController, usePlaceReminders, useReminderOccurrences, useSettings } from "@/lib/store";
@@ -68,11 +69,12 @@ export function RemindersView() {
   const now = useNow();
   const query = useEffectiveQuery();
   const dateFormat = useSettings((s) => s.dateFormat);
-  const [rootRef, width] = useElementWidth<HTMLDivElement>();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(rootRef);
   const twoPanes = width >= TWO_PANE_MIN_WIDTH;
   const showTitle = !useMinWidth(TOP_BAR_TITLE_MIN_WIDTH);
   // Carrying a reminder to a day is a pointer gesture, as in Flutter.
-  const pointer = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const pointer = useMediaQuery(FINE_POINTER_QUERY);
   const [mode, setMode] = useState<Mode>("agenda");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [roll, setRoll] = useState<RollDirection>("up");

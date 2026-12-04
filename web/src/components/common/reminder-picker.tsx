@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { ArrowLeft, CalendarDays, Clock, LooksOne, MapPin, Repeat, Smartphone, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Segmented } from "@/features/settings/kit/segmented";
+import { Segmented } from "@/components/common/segmented";
 import { useT } from "@/lib/i18n";
 import { LOCATION_TRIGGERS, type LocationReminder, type LocationTrigger, type SavedLocation } from "@/lib/models";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
 import { formatMediumWhen, REPEAT_LABELS, reminderPresets, type ReminderRepeat, type ReminderValue } from "./reminder-format";
+import { AutoHeight } from "./auto-height";
 
 export type { ReminderRepeat, ReminderValue } from "./reminder-format";
 
@@ -47,32 +48,6 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-// Grows and shrinks with its content instead of jumping when the view swaps.
-function MeasuredHeight({ children }: { children: ReactNode }) {
-  const inner = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | "auto">("auto");
-  const reduced = useReducedMotion();
-
-  useLayoutEffect(() => {
-    const element = inner.current;
-    if (!element || typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    // The inset keeps focus rings at the edges from being clipped.
-    <motion.div animate={{ height }} transition={transitionFor(TRANSITION.base, reduced)} className="-m-1 overflow-hidden">
-      <div ref={inner} className="p-1">
-        {children}
-      </div>
-    </motion.div>
-  );
 }
 
 /**
@@ -298,13 +273,13 @@ export function ReminderPicker({
           ]}
         />
       ) : null}
-      <MeasuredHeight>
+      <AutoHeight inset>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div key={kind} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap}>
             {kind === "place" ? placePane : timePane}
           </motion.div>
         </AnimatePresence>
-      </MeasuredHeight>
+      </AutoHeight>
       {value || place ? (
         <Button variant="ghost" className="self-start text-error hover:text-error" onClick={() => onChange(null)}>
           <Trash2 />

@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { useT, type Messages } from "@/lib/i18n";
 import type { Label } from "@/lib/models/note";
 import { useCollections, useLabels, useNotesController, useUi, type NotesStore } from "@/lib/store";
-import { GlyphBadge, ManageRow, TextField } from "./form-bits";
+import { GlyphBadge, ManageRow, TextField } from "@/components/common/form-bits";
 import { useShellDialogs, type ShellDialog } from "./shell-dialogs";
 import { SortableRows } from "./sortable-rows";
 import { labelNameProblem } from "./taxonomy-rules";

@@ -66,7 +66,6 @@ function AvatarPicture({ src, alt }: { src: string; alt: string }) {
   }
 
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- a signed, versioned URL the optimizer cannot cache.
     <img
       src={src}
       alt={alt}

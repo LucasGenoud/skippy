@@ -4,7 +4,7 @@ import { bodySegments, findMatches } from "../lib/body-segments";
 import { applyMarkdownAction, headingLine, setTaskLine } from "../lib/markdown-format";
 import { morphSurface } from "../lib/morph";
 import { activeTexts, checkedRows, clampDragOffset, completesList, dropBlock, prunedRows, rowKeyAction } from "../checklist/checklist-view";
-import { cycleIndex } from "../checklist/checklist-editor";
+import { cycleIndex } from "../checklist/checklist-view";
 
 const row = (id: string, depth = 0, done = false, text = id): ChecklistItem => ({ id, text, done, depth });
 const ids = (items: readonly ChecklistItem[]): string => items.map((i) => `${i.id}${i.depth}`).join(" ");

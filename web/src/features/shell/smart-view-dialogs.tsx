@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Separator } from "@/components/ui/separator";
 import { useT } from "@/lib/i18n";
 import { useNotesController, useSavedViews, useUiController } from "@/lib/store";
-import { GlyphBadge, ManageRow, TextField } from "./form-bits";
+import { GlyphBadge, ManageRow, TextField } from "@/components/common/form-bits";
 import { Grip } from "./labels-dialog";
 import { SearchFilterChips } from "./search-filter-chips";
 import { useShellDialogs } from "./shell-dialogs";

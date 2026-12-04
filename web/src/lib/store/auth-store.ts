@@ -9,6 +9,7 @@ import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
 import { squareAvatarPng } from "@/lib/util/avatar-image";
 import { leaveForSso, pkceChallenge, pkceVerifier, ssoReturnTo } from "@/lib/util/sso-browser";
 import { describeConnectionFailure } from "@/lib/util/network-error";
+import type { PreferenceStorage } from "@/lib/browser/storage";
 
 // Session restoration, sign-in/up/out, the saved server list, and account
 // changes. Ported from `state/auth_store.dart`. A previously signed-in user
@@ -55,13 +56,6 @@ export interface SsoBrowser {
 
 const BROWSER_SSO: SsoBrowser = { returnTo: ssoReturnTo, leave: leaveForSso };
 
-/** Synchronous key/value storage (localStorage in the app, a map in tests). */
-export interface PreferenceStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
 const TOKEN_KEY = "sticky_notes_token";
 const USER_KEY = "sticky_notes_user";
 /** A sign-in in flight: its PKCE verifier and the server it started on, kept across the provider round trip. */
@@ -69,43 +63,6 @@ const SSO_PENDING_KEY = "sticky_notes_sso_pending";
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_CONFLICT = 409;
-
-/** localStorage, tolerating a browser that refuses it. */
-export function browserPreferences(): PreferenceStorage {
-  const memory = new Map<string, string>();
-  const storage = (): Storage | null => {
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  };
-  return {
-    getItem: (key) => {
-      try {
-        return storage()?.getItem(key) ?? memory.get(key) ?? null;
-      } catch {
-        return memory.get(key) ?? null;
-      }
-    },
-    setItem: (key, value) => {
-      memory.set(key, value);
-      try {
-        storage()?.setItem(key, value);
-      } catch {
-        // Kept in memory for this session.
-      }
-    },
-    removeItem: (key) => {
-      memory.delete(key);
-      try {
-        storage()?.removeItem(key);
-      } catch {
-        // Nothing to clean up.
-      }
-    },
-  };
-}
 
 /** Whether the server actively refused the session (as opposed to not answering). */
 const isRejection = (e: ApiError): boolean => e.statusCode === HTTP_UNAUTHORIZED || e.statusCode === HTTP_FORBIDDEN;

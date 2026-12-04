@@ -7,7 +7,7 @@ import { RollingCount } from "@/components/common/rolling-count";
 import { calendarNames, useT } from "@/lib/i18n";
 import type { MonthlyActivity } from "@/lib/util/workspace-stats";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 // The pieces the statistics page draws with: plain elements, sized as
 // fractions and grown in on transforms, no chart library.

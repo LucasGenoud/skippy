@@ -1,4 +1,4 @@
-import { WIDE_MIN_WIDTH } from "./responsive";
+import { WIDE_MIN_WIDTH } from "@/hooks/use-media-query";
 import { L10n, type Messages } from "@/lib/i18n";
 import type { ViewSelection } from "@/lib/state/note-collection";
 

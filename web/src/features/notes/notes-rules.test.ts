@@ -13,11 +13,11 @@ import {
   swipeOpacity,
   swipeOutcome,
   titleHasMarkdown,
-} from "./card-rules";
-import { cardTags } from "./card-tags";
-import { highlightCode } from "./code-highlight";
-import { gridMetrics, mergeDuringDrag, orderAtPoint, packMasonry } from "./masonry-layout";
-import { draftHasContent } from "./quick-add-bar";
+} from "./card/card-rules";
+import { cardTags } from "./card/card-tags";
+import { highlightCode } from "./markdown/code-highlight";
+import { gridMetrics, mergeDuringDrag, orderAtPoint, packMasonry } from "./masonry/layout";
+import { draftHasContent } from "./quick-add/draft";
 
 const item = (id: string, text: string, done = false, depth = 0): ChecklistItem => ({ id, text, done, depth });
 

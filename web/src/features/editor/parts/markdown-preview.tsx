@@ -5,7 +5,7 @@ import { memo, useMemo, useState } from "react";
 import { useT } from "@/lib/i18n";
 import type { Attachment } from "@/lib/models/note";
 import { INLINE_IMAGE_SCHEME } from "@/lib/state/inline-images";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
+import { NoteMarkdown } from "@/features/notes/markdown/note-markdown";
 import { rowsForOneScreen } from "../lib/deferred";
 import { markdownHead } from "../lib/markdown-head";
 import { ImageViewer } from "./image-viewer";

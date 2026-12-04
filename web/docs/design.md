@@ -64,9 +64,8 @@ Weights: 400 body, 500 labels and controls, 600 titles. No 700.
 ### Spacing scale
 
 Tailwind's 4px step plus the named steps Flutter's `theme.dart` defines off
-the grid. Use these and nothing in between. JS layout reads the same numbers
-from `lib/theme/spacing.ts` (`SPACE`, `MODAL`, `RADIUS`, `MENU`, `ICON`,
-`DIALOG_WIDTH`, `ROW_TITLE_INSET`).
+the grid. Use these and nothing in between. The one number JS layout needs,
+`ROW_TITLE_INSET`, is in `lib/theme/spacing.ts`.
 
 | Class step | px | Flutter | Typical use |
 | --- | --- | --- | --- |

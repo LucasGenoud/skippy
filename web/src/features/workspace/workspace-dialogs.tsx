@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n";
 import { useNotesController, useWorkspace } from "@/lib/store";
-import { FormDialog } from "@/features/settings/kit/form-dialog";
-import { useOpenKey } from "@/features/settings/kit/use-open-key";
+import { FormDialog } from "@/components/common/form-dialog";
+import { useOpenKey } from "@/hooks/use-open-key";
 
 export const MAX_WORKSPACE_NAME = 60;
 

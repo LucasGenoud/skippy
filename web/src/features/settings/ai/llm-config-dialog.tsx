@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import type { ProbeResult } from "@/lib/api/client";
 import { useT } from "@/lib/i18n";
 import { useApi, useSettings, useSettingsController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { ProbeRow, runSettingsProbe } from "../kit/probe-row";
 
 export const LLM_KEYS = ["llm_base_url", "llm_api_key", "llm_model"] as const;

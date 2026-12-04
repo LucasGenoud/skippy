@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { readStored, writeStored } from "@/lib/browser/storage";
 import { en } from "./generated/en";
 import type { Messages } from "./generated/messages";
 
@@ -138,24 +139,13 @@ const REMEMBERED_KEY = "skippy.locale";
 
 /** Kept per browser so the next load opens in the same language. */
 function remember(locale: Locale): void {
-  try {
-    localStorage.setItem(REMEMBERED_KEY, locale);
-  } catch {
-    // Storage blocked: the next load starts from the browser's language.
-  }
+  writeStored(REMEMBERED_KEY, locale);
 }
 
 /** The language this browser showed last, else the browser's own. */
 export function startupLocale(): Locale {
-  try {
-    const stored = localStorage.getItem(REMEMBERED_KEY);
-    if (stored === "en" || stored === "fr") {
-      return stored;
-    }
-  } catch {
-    // Fall through to the browser's language.
-  }
-  return browserLocale();
+  const stored = readStored(REMEMBERED_KEY);
+  return stored === "en" || stored === "fr" ? stored : browserLocale();
 }
 
 /** Strings for code with no React context: stores, formatters, models. */

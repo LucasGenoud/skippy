@@ -12,7 +12,7 @@ import { editedLabel, formatDate, useSettings, useWorkspaceStats } from "@/lib/s
 import { labelColor } from "@/lib/theme/label-style";
 import { DURATION } from "@/lib/theme/motion";
 import { busiestMonth, checklistProgress, formatStatBytes, statsEmpty, type WorkspaceStats } from "@/lib/util/workspace-stats";
-import { SettingsSection } from "@/features/settings/kit/rows";
+import { SettingsSection } from "@/components/common/settings-rows";
 import { Breakdown, FactRow, MonthChart, seriesColor, StatCard } from "./stats-charts";
 import { WorkspacePage } from "./workspace-settings-screen";
 import { useLeavingWorkspace } from "./use-leaving-workspace";

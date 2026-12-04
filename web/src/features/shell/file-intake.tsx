@@ -10,7 +10,7 @@ import type { DroppedFile } from "@/lib/models";
 import { useRoute } from "@/lib/router";
 import { composeLabelIdsOf, useNotesController, useUiController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { DragDepth, clipboardHandles, dragHasFiles, droppedHandles, toDroppedFiles, type FileSource } from "./browser-files";
+import { DragDepth, clipboardHandles, dragHasFiles, droppedHandles, toDroppedFiles, type FileSource } from "@/lib/browser/data-transfer";
 import { isEditableTarget } from "./shortcuts";
 
 // Files dropped anywhere on the window, or pasted while nothing that takes

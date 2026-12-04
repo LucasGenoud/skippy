@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "cn";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Drawer, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
-import { useWide } from "./responsive";
+import { useWide } from "@/hooks/use-media-query";
 
 /**
  * A short list of choices or a small form: a centred dialog on a wide window,

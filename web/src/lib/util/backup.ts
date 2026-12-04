@@ -139,9 +139,6 @@ export interface BackupBundle {
 }
 
 export const workspaceAttachmentCount = (w: BackupWorkspace): number => w.notes.reduce((n, note) => n + note.attachments.length, 0);
-export const bundleNotes = (b: BackupBundle): BackupNote[] => b.workspaces.flatMap((w) => w.notes);
-export const bundleAttachmentCount = (b: BackupBundle): number => b.workspaces.reduce((n, w) => n + workspaceAttachmentCount(w), 0);
-
 export interface BackupRestoreResult {
   readonly workspaces: number;
   readonly notes: number;

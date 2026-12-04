@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import type { Workspace } from "@/lib/models";
 import type { KeepArchive, KeepTrash } from "@/lib/util/keep-import";
 import { CheckRow } from "../kit/check-row";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 
 export interface KeepImportChoice {
   readonly workspaceId: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
@@ -9,7 +9,8 @@ import { SectionLabel } from "@/components/common/section-label";
 import { ViewSwap } from "@/components/common/view-swap";
 import { Button } from "@/components/ui/button";
 import { useShellScrollRoot } from "@/features/shell";
-import { useWide, WIDE_MIN_WIDTH } from "@/features/shell/responsive";
+import { useElementWidth } from "@/hooks/use-element-size";
+import { useWide, WIDE_MIN_WIDTH } from "@/hooks/use-media-query";
 import { showsQuickAdd } from "@/features/shell/view-rules";
 import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
@@ -34,15 +35,15 @@ import {
 } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
 
-import { moveCardFocus } from "./card-focus";
-import { rangeSelection } from "./card-rules";
+import { moveCardFocus } from "./card/card-focus";
+import { rangeSelection } from "./card/card-rules";
 import { JournalView } from "./journal/journal-view";
-import { gridMetrics } from "./masonry-layout";
-import { Masonry } from "./masonry";
-import { MasonryHandoff } from "./masonry-handoff";
-import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./note-card";
-import { PresenceRow } from "./motion-kit";
-import { QuickAddBar } from "./quick-add-bar";
+import { gridMetrics } from "./masonry/layout";
+import { Masonry } from "./masonry/masonry";
+import { MasonryHandoff } from "./masonry/handoff";
+import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./card/note-card";
+import { PresenceRow } from "@/components/common/motion-kit";
+import { QuickAddBar } from "./quick-add/quick-add-bar";
 import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 
 const GRID_SPACING = 8;
@@ -90,24 +91,10 @@ export function NotesView() {
   const density = useSettings((s) => GRID_DENSITIES.find((d) => d.id === s.gridDensity) ?? GRID_DENSITIES[1]);
   const gridWidth = useSettings((s) => GRID_WIDTHS.find((w) => w.id === s.gridWidth) ?? GRID_WIDTHS[1]);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(0);
+  const width = useElementWidth(scrollRef);
   const [raisedId, setRaisedId] = useState<string | null>(null);
   const [collectionDialog, setCollectionDialog] = useState(false);
   const anchor = useRef<string | null>(null);
-
-  useLayoutEffect(() => {
-    const element = scrollRef.current;
-    if (!element) {
-      return;
-    }
-    setWidth(element.clientWidth);
-    if (typeof ResizeObserver === "undefined") {
-      return;
-    }
-    const observer = new ResizeObserver(([entry]) => setWidth(entry?.contentRect.width ?? 0));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   const searching = query.trim() !== "";
   const view = selection.view;

@@ -22,11 +22,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { L10n, useT } from "@/lib/i18n";
 import { claudeCodeCommand, mcpUrl, TOKEN_SCOPES, type ApiToken, type CreatedApiToken, type TokenScope, type Workspace } from "@/lib/models";
 import { formatDate, useApi, useSettings, useWorkspaces } from "@/lib/store";
-import { copyText } from "../kit/files";
-import { Field, FormDialog, FormSectionLabel } from "../kit/form-dialog";
-import { SettingsRow } from "../kit/rows";
-import { Segmented } from "../kit/segmented";
-import { useDialog } from "../kit/use-dialog";
+import { copyText } from "@/lib/browser/files";
+import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
+import { SettingsRow } from "@/components/common/settings-rows";
+import { Segmented } from "@/components/common/segmented";
+import { useDialog } from "@/hooks/use-dialog";
 import { useRemote } from "../kit/use-remote";
 import { DenseRow, RevocableList } from "./revocable-list";
 

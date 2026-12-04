@@ -63,18 +63,13 @@ export const EASE = {
   exit: [0.645, 0, 0.785, 0.39],
 } as const satisfies Record<string, Bezier>;
 
-/**
- * `Motion.flourish` (Flutter's elasticOut, period 0.4): the checkbox tick's
- * springy settle, the one place a bounce is wanted. Not a bezier, so it is a
- * CSS `linear()` easing (also `ease-flourish` in classes) and, for `motion`,
- * the sampled function below.
- */
-export const FLOURISH_CSS =
-  "linear(0, 0.406, 0.855, 1.161, 1.273, 1.234, 1.125, 1.017, 0.95, 0.931, 0.946, 0.975, 1, 1.014, 1.017, 1.012, 1.005, 0.999, 0.996, 0.996, 0.997, 0.999, 1, 1.001, 1)";
-
 const FLOURISH_PERIOD = 0.4;
 
-/** elasticOut as a `motion` ease function. */
+/**
+ * `Motion.flourish` (Flutter's elasticOut, period 0.4): the checkbox tick's
+ * springy settle, the one place a bounce is wanted. Not a bezier, so classes
+ * use `ease-flourish` (a CSS `linear()` in globals.css) and `motion` this.
+ */
 export function flourish(t: number): number {
   if (t <= 0 || t >= 1) {
     return t <= 0 ? 0 : 1;

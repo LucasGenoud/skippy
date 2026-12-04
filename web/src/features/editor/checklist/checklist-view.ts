@@ -175,3 +175,12 @@ export function clampDragOffset(
   const lowest = Math.max(highest, list.bottom - grabbed.top - grabbed.height);
   return Math.min(Math.max(y, highest), lowest);
 }
+
+/** Steps through -1 (nothing highlighted) and 0..count-1, wrapping both ways. */
+export function cycleIndex(current: number, step: number, count: number): number {
+  const next = current + step;
+  if (next < -1) {
+    return count - 1;
+  }
+  return next >= count ? -1 : next;
+}

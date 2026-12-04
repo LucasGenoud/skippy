@@ -5,7 +5,7 @@ import { SessionProvider } from "@/lib/store";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 
-import { NoteCard } from "./note-card";
+import { NoteCard } from "./card/note-card";
 
 // What mounting a card costs the browser. A card that reads layout while it
 // mounts (offsetHeight, getBoundingClientRect, getComputedStyle) forces a

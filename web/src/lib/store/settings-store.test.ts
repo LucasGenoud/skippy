@@ -1,19 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTIFY_CHANNELS, channelConfiguredIn } from "@/lib/models/notify-channels";
 import { FakeApi } from "@/tests/fake-api";
-import {
-  configuredNotifyChannels,
-  DEFAULT_ACCENT,
-  DEFAULT_PALETTE,
-  editedLabel,
-  formatClock,
-  formatDate,
-  isManaged,
-  notifyConfigured,
-  reminderLabel,
-  resolveNoteColor,
-  SettingsStore,
-} from "./settings-store";
+import { DEFAULT_PALETTE } from "@/lib/theme/palette";
+import { editedLabel, formatClock, formatDate, reminderLabel } from "./settings-format";
+import { configuredNotifyChannels, DEFAULT_ACCENT, isManaged, notifyConfigured, resolveNoteColor } from "./settings-state";
+import { SettingsStore } from "./settings-store";
 
 // Ported from `app/test/settings_store_test.dart`.
 

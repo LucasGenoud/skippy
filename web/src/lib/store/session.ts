@@ -4,7 +4,8 @@ import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
 import { AvatarCache } from "./avatar-cache";
 import { LinkPreviewCache } from "./link-preview-cache";
 import { NotesStore } from "./notes-store";
-import { semanticSearchAvailable, SettingsStore } from "./settings-store";
+import { SettingsStore } from "./settings-store";
+import { semanticSearchAvailable } from "./settings-state";
 import { effectiveQueryOf } from "./selectors";
 import { UiController } from "./ui-store";
 

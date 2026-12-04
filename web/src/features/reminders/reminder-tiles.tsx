@@ -25,7 +25,7 @@ import { REPEAT_LABELS } from "@/components/common/reminder-format";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useBrightness } from "@/features/board/use-viewport";
+import { useBrightness } from "@/lib/theme/use-brightness";
 import { useT } from "@/lib/i18n";
 import { openNote } from "@/features/editor/lib/morph";
 import { noteDisplayTitle } from "@/lib/state/display-title";

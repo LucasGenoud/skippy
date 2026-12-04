@@ -12,7 +12,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { RollingText } from "@/components/common/roll-switcher";
 import { CrossFade } from "@/components/common/reveal";
 import { calendarNames, useCurrentLocale, useT } from "@/lib/i18n";
-import { TRACKER_STYLES, Tracker, type TrackerStyle } from "@/lib/state/tracker";
+import { TRACKER_STYLES, type Tracker, type TrackerStyle } from "@/lib/state/tracker";
 import { firstWeekday, useSettings } from "@/lib/store";
 import { DURATION, EASE } from "@/lib/theme/motion";
 

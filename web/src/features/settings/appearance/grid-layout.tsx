@@ -5,8 +5,8 @@ import { LayoutGrid, Scan } from "@/lib/theme/material-icons";
 import { GRID_DENSITIES, GRID_WIDTHS, useSettings, useSettingsController, type GridDensity, type GridWidth } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { SettingsRow } from "../kit/rows";
-import { Segmented } from "../kit/segmented";
+import { SettingsRow } from "@/components/common/settings-rows";
+import { Segmented } from "@/components/common/segmented";
 
 /** A representative large desktop the settings map onto for the preview. */
 const REFERENCE_SCREEN = 1920;

@@ -3,12 +3,12 @@
 import { CalendarDays, Clock, FilePlus2, FileText, ListChecks, Mic, PenLine, SunMoon, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useTouchPrimary } from "@/features/notes/platform";
+import { useTouchPrimary } from "@/hooks/use-media-query";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
 import { DATE_FORMATS, formatClock, formatDate, offersKind, useSettings, useSettingsController, type AppDateFormat, type ThemeMode } from "@/lib/store";
-import { Hint, SettingsRow, SettingsSection } from "../kit/rows";
-import { Segmented } from "../kit/segmented";
+import { Hint, SettingsRow, SettingsSection } from "@/components/common/settings-rows";
+import { Segmented } from "@/components/common/segmented";
 import { AccentColorRow } from "./accent-color";
 import { FontSelect } from "./font-select";
 import { GridLayoutSection } from "./grid-layout";

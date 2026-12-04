@@ -8,7 +8,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import { DRAWING_MIN_HEIGHT, DRAWING_WIDTH, Drawing, MAX_DRAWING_CHARS, simplifyStroke, type Point, type Stroke } from "@/lib/state/drawing";
+import { DRAWING_MIN_HEIGHT, DRAWING_WIDTH, type Drawing, MAX_DRAWING_CHARS, simplifyStroke, type Point, type Stroke } from "@/lib/state/drawing";
 import { rgbHex, strokeColor, strokePath } from "./drawing-path";
 
 // A drawing note's sheet (`drawing_canvas.dart`): a pen in three sizes, the

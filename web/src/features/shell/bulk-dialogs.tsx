@@ -9,7 +9,7 @@ import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field, FormDialog } from "@/features/settings/kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { useT } from "@/lib/i18n";
 import { isNoteOwnedBy, type Note } from "@/lib/models/note";
 import { isWorkspaceShared, type NoteCollection } from "@/lib/models/workspace";
@@ -19,8 +19,8 @@ import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
 import { layoutLabel } from "@/features/workspace/collection-labels";
-import { GlyphBadge } from "./form-bits";
-import { useBrightness } from "./responsive";
+import { GlyphBadge } from "@/components/common/form-bits";
+import { useBrightness } from "@/lib/theme/use-brightness";
 import { commonValue, labelsDroppedByMove } from "./selection-rules";
 
 // Pickers the selection bar opens for several notes at once.

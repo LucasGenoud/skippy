@@ -25,8 +25,6 @@ export interface Board {
 
 /** True when the collection has no stages at all. */
 export const boardHasNoStages = (b: Board): boolean => b.columns.every(isUnassignedColumn);
-export const boardIsEmpty = (b: Board): boolean => b.columns.every((c) => c.notes.length === 0) && boardHasNoStages(b);
-
 /** How many unassigned cards show before collapsing the rest behind a count. */
 export const UNASSIGNED_PREVIEW_LIMIT = 20;
 

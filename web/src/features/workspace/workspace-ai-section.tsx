@@ -5,7 +5,7 @@ import { L10n, useT } from "@/lib/i18n";
 import type { AiSwitches, Workspace } from "@/lib/models";
 import { navigate } from "@/lib/router";
 import { useNotesController, useSettings } from "@/lib/store";
-import { Hint, ManagedNote, SettingsRow, StateRow, SwitchRow } from "@/features/settings/kit/rows";
+import { Hint, ManagedNote, SettingsRow, StateRow, SwitchRow } from "@/components/common/settings-rows";
 
 type Feature = "labeling" | "chat" | "writing";
 

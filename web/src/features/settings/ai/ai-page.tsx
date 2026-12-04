@@ -4,8 +4,8 @@ import { Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "@
 import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { llmConfigured, useActiveWorkspace, useSettings, useSettingsController } from "@/lib/store";
-import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
+import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
 import { EmbeddingStats } from "./embedding-stats";
 import { LlmBehaviorDialog } from "./llm-behavior-dialog";
 import { LLM_KEYS, LlmConfigDialog } from "./llm-config-dialog";

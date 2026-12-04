@@ -28,9 +28,6 @@ import { useNewNote, useOpenDestination } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
 import { emptyCopy, type EmptyIcon } from "./view-rules";
 
-/** Which views the shell frames: the grid ones (the board and reminders lay out their own). */
-export type GridFrame = "grid" | "other";
-
 /**
  * The block a destination opens with (`_ViewHeader`). Wide, the top bar
  * names the view, so the block keeps only what the bar cannot say: Trash's

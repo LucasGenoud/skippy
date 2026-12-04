@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { BackupBundle } from "@/lib/util/backup";
 import { CheckRow } from "../kit/check-row";
-import { FormDialog } from "../kit/form-dialog";
+import { FormDialog } from "@/components/common/form-dialog";
 
 /** Picks which backed-up workspaces replace the owned ones. */
 export default function RestoreBackupDialog({

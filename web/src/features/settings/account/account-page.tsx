@@ -8,9 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ApiError } from "@/lib/api/errors";
 import { APP_LANGUAGES, LANGUAGE_ENDONYMS, useT, type AppLanguage } from "@/lib/i18n";
 import { useAuth, useAuthController, useAvatarUrl, useSettings, useSettingsController } from "@/lib/store";
-import { pickFile } from "../kit/files";
-import { SettingsRow, SettingsSection } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
+import { pickFile } from "@/lib/browser/files";
+import { SettingsRow, SettingsSection } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
 import type { AccountField } from "./account-errors";
 import { DeleteAccountDialog } from "./delete-account-dialog";
 import { EditAccountDialog } from "./edit-account-dialog";

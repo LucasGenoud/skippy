@@ -11,7 +11,7 @@ import { useT } from "@/lib/i18n";
 import type { Workspace } from "@/lib/models";
 import { closeTo } from "@/lib/router";
 import { useAuth, useAvatarUrl, useNotesController } from "@/lib/store";
-import { Hint } from "@/features/settings/kit/rows";
+import { Hint } from "@/components/common/settings-rows";
 import { RevocableList } from "@/features/settings/sharing/revocable-list";
 
 /** A workspace's or person's first character, for the avatar that stands in for them. */

@@ -24,10 +24,6 @@ export interface ViewSelection {
   readonly savedViewId?: string | null;
 }
 
-export function selectionsEqual(a: ViewSelection, b: ViewSelection): boolean {
-  return a.view === b.view && (a.labelId ?? null) === (b.labelId ?? null) && (a.savedViewId ?? null) === (b.savedViewId ?? null);
-}
-
 /**
  * Which workspace's notes a view shows. A note shared directly from a
  * workspace the user is not in surfaces in their default workspace.

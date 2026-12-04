@@ -119,3 +119,20 @@ export function setTaskLine(source: string, lineIndex: number, done: boolean): s
   lines[lineIndex] = line.replace(TASK_LINE, `$1${done ? "x" : " "}$3`);
   return lines.join("\n");
 }
+
+/**
+ * The one span that differs between [before] and [after]: the text in
+ * [start, end) of [before] is replaced by [insert]. Rewriting only it keeps
+ * the browser's undo and the rest of the text as typed.
+ */
+export function changedSpan(before: string, after: string): { start: number; end: number; insert: string } {
+  let head = 0;
+  while (head < before.length && head < after.length && before[head] === after[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) {
+    tail++;
+  }
+  return { start: head, end: before.length - tail, insert: after.slice(head, after.length - tail) };
+}

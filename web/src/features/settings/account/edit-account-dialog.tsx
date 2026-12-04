@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT, type Messages } from "@/lib/i18n";
 import { useAuth, useAuthController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { PasswordInput } from "../kit/password-input";
 import { accountErrorText, validateAccountForm, type AccountField } from "./account-errors";
 

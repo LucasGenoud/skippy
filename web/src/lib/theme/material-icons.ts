@@ -131,7 +131,6 @@ export const ListChecks = materialIcon("checklist");
 export const ListOrdered = materialIcon("format_list_numbered");
 export const ListTodo = materialIcon("checklist");
 export const LoaderCircle = materialIcon("sync_rounded");
-export const LocateFixed = materialIcon("my_location");
 export const Lock = materialIcon("lock_outline");
 export const LockKeyhole = materialIcon("lock_outline");
 export const LogIn = materialIcon("login_outlined");

@@ -2,21 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocaleForTests } from "@/lib/i18n";
 import { fr } from "@/lib/i18n/generated/fr";
 import { FakeApi } from "@/tests/fake-api";
-import {
-  DATE_FORMATS,
-  DEFAULT_PALETTE,
-  editedLabel,
-  firstWeekday,
-  formatDate,
-  GRID_DENSITIES,
-  offersKind,
-  paletteFill,
-  paletteLabel,
-  reminderLabel,
-  resolveNoteColor,
-  SettingsStore,
-  transcribesAudio,
-} from "./settings-store";
+import { DEFAULT_PALETTE, paletteFill } from "@/lib/theme/palette";
+import { DATE_FORMATS, GRID_DENSITIES } from "./settings-options";
+import { editedLabel, formatDate, reminderLabel } from "./settings-format";
+import { firstWeekday, offersKind, paletteLabel, resolveNoteColor, transcribesAudio } from "./settings-state";
+import { SettingsStore } from "./settings-store";
 
 // The settings Flutter's `settings_store.dart` gained since the first port:
 // language, note kinds on offer, transcription, read-only chat, soft palette

@@ -12,7 +12,7 @@ import { useT } from "@/lib/i18n";
 import type { Attachment } from "@/lib/models/note";
 import { DURATION, EASE } from "@/lib/theme/motion";
 import { canCopyImages, copyImageUrl, isSvg } from "../lib/image-clipboard";
-import { downloadUrl } from "./download";
+import { downloadUrl } from "@/lib/browser/files";
 
 // A note's pictures full size (`image_viewer.dart`): black, the picture fitted,
 // "2 / 5" in the corner, copy, download and close. With several pictures the
@@ -299,7 +299,6 @@ function Picture({ url, name, onPage }: { url: string; name: string; onPage?(ste
       {broken ? (
         <ImageOff aria-hidden className="size-10 text-white" />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           ref={image}
           src={url}

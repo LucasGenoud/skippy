@@ -12,7 +12,7 @@ import { isAudioAttachment, isImageAttachment, type Attachment } from "@/lib/mod
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { formatBytes } from "@/lib/util/mime";
 import { canCopyImages, copyImageUrl, isSvg } from "../lib/image-clipboard";
-import { downloadUrl } from "./download";
+import { downloadUrl } from "@/lib/browser/files";
 import { ImageViewer } from "./image-viewer";
 
 // What a note carries besides its text (`attachment_tiles.dart`,
@@ -181,7 +181,6 @@ const ImageTile = memo(function ImageTile({
             <ImageOff aria-hidden className="size-6" />
           </span>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={url}
             alt={name}
@@ -214,10 +213,7 @@ function UploadingImage({ upload, single }: { upload: PendingUpload; single: boo
   const box = tileBox(single, null);
   return (
     <div className={cn("relative flex items-center justify-center overflow-hidden rounded-md bg-surface-container-highest", box.className)} style={box.style}>
-      {upload.previewUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={upload.previewUrl} alt="" className="absolute inset-0 size-full object-cover opacity-50" />
-      ) : null}
+      {upload.previewUrl ? <img src={upload.previewUrl} alt="" className="absolute inset-0 size-full object-cover opacity-50" /> : null}
       <span
         role="status"
         aria-label={t.uploading(formatBytes(upload.size))}

@@ -4,19 +4,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { animate, motion, useReducedMotion, type PanInfo } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { cn } from "cn";
-
 import { useOverlayPresence } from "@/components/common/overlay-presence";
-import { FadingPattern } from "@/features/notes/motion-kit";
+import { FadingPattern } from "@/components/common/motion-kit";
 import { useT } from "@/lib/i18n";
-import { isChecklist } from "@/lib/models/note";
-import type { NotesStore, SettingsStore } from "@/lib/store";
-import { locationReminderForNote, useNote, useNotesController, useNotesLoading, useSettings, useSettingsController } from "@/lib/store";
+import { useNote, useNotesController, useNotesLoading, useSettings, useSettingsController } from "@/lib/store";
 import { DURATION, EASE } from "@/lib/theme/motion";
 import { noteBackground } from "@/lib/theme/palette";
-import { prunedRows } from "./checklist/checklist-view";
 import { EditorBody, type EditorBodyHandle } from "./editor-body";
-import { WIDE_QUERY, useBrightness, useMediaQuery } from "./lib/hooks";
+import { useMediaQuery, WIDE_QUERY } from "@/hooks/use-media-query";
+import { useBrightness } from "@/lib/theme/use-brightness";
 import { morphSurface, returningSource, takeNoteSource, type Box, type NoteSource } from "./lib/morph";
+import { useEditingLifecycle } from "./editing-lifecycle";
 
 // The note editor's surface (`openNoteEditor`, `EditorMorph`): a centred
 // dialog on wide screens, the whole screen on phones, growing out of the
@@ -47,59 +45,6 @@ const PANEL_RADIUS_PX = 12;
  * opens the way it was last chosen. Kept for the session only (`_lastExpanded`).
  */
 let lastExpanded = false;
-
-// Finalizing waits a tick, so a remount of the same note (React's strict
-// double mount, a re-key) does not discard a draft that is still open.
-const pendingFinalizes = new WeakMap<NotesStore, Map<string, ReturnType<typeof setTimeout>>>();
-
-function pendingFor(notes: NotesStore): Map<string, ReturnType<typeof setTimeout>> {
-  let pending = pendingFinalizes.get(notes);
-  if (!pending) {
-    pending = new Map();
-    pendingFinalizes.set(notes, pending);
-  }
-  return pending;
-}
-
-/** What closing the editor does to its note (`_finalize`). */
-export function finalizeEditing(notes: NotesStore, settings: SettingsStore, noteId: string): void {
-  const note = notes.noteById(noteId);
-  if (note && isChecklist(note)) {
-    // Rows that are only whitespace go before the final save.
-    const pruned = prunedRows(note.items);
-    if (pruned) {
-      notes.updateNoteContent(noteId, { items: pruned });
-    }
-  }
-  // A place reminder keeps even a wordless note.
-  notes.finalizeNote(noteId, locationReminderForNote(settings.state, noteId) ? "keepEmpty" : "discardIfEmpty");
-  notes.endEditing(noteId);
-}
-
-function useEditingLifecycle(notes: NotesStore, settings: SettingsStore, noteId: string, exists: boolean): void {
-  useEffect(() => {
-    if (!exists) {
-      return;
-    }
-    const pendingFinalize = pendingFor(notes);
-    const pending = pendingFinalize.get(noteId);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      pendingFinalize.delete(noteId);
-    } else {
-      notes.beginEditing(noteId, notes.isDraft(noteId) ? "new" : "existing");
-    }
-    return () => {
-      pendingFinalize.set(
-        noteId,
-        setTimeout(() => {
-          pendingFinalize.delete(noteId);
-          finalizeEditing(notes, settings, noteId);
-        }, 0),
-      );
-    };
-  }, [notes, settings, noteId, exists]);
-}
 
 export function NoteEditor({ noteId, onClose }: { noteId: string; onClose(): void }) {
   const t = useT();

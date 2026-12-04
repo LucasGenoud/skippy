@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { PreferenceStorage } from "@/lib/browser/storage";
 import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache";
 import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
 import { NotesStore } from "@/lib/store/notes-store";
@@ -54,4 +55,18 @@ export async function settle(ms = 600): Promise<void> {
 /** Drain pending microtasks and zero-delay work. */
 export async function flushMicrotasks(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
+}
+
+/** Preferences held in a map, for an auth store under test. */
+export class MemoryPrefs implements PreferenceStorage {
+  readonly values = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
 }

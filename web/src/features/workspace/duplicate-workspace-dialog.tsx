@@ -10,9 +10,9 @@ import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { WorkspaceCopyContent } from "@/lib/models";
 import { useNotesController, useWorkspace } from "@/lib/store";
-import { Field, FormDialog, FormSectionLabel } from "@/features/settings/kit/form-dialog";
-import { SwitchRow } from "@/features/settings/kit/rows";
-import { useOpenKey } from "@/features/settings/kit/use-open-key";
+import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
+import { SwitchRow } from "@/components/common/settings-rows";
+import { useOpenKey } from "@/hooks/use-open-key";
 import { L10n, useT, type Messages } from "@/lib/i18n";
 import { MAX_WORKSPACE_NAME } from "./workspace-dialogs";
 

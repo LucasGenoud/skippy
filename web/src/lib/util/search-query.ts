@@ -83,8 +83,6 @@ export interface SearchQuery {
 
 export const EMPTY_QUERY: SearchQuery = { terms: [], filters: [] };
 
-export const isQueryEmpty = (q: SearchQuery): boolean => q.terms.length === 0 && q.filters.length === 0;
-
 /** The positive free text alone, for match highlighting. */
 export function queryText(q: SearchQuery): string {
   return q.terms

@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FormDialog } from "./kit/form-dialog";
-import { useOpenKey } from "./kit/use-open-key";
+import { FormDialog } from "@/components/common/form-dialog";
+import { useOpenKey } from "@/hooks/use-open-key";
 
 afterEach(cleanup);
 

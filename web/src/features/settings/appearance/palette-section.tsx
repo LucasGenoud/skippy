@@ -9,9 +9,9 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n";
 import { paletteLabel, useSettings, useSettingsController, type PaletteEntry } from "@/lib/store";
 import { normalizeHex } from "@/lib/theme/palette";
-import { Field, FormDialog, FormSectionLabel } from "../kit/form-dialog";
-import { Hint } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
+import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
+import { Hint } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
 
 // A compact but broad board: Material 200s for light, 900s for dark.
 const LIGHT_SWATCHES = ["#F28B82", "#FBBC04", "#FFF475", "#CCFF90", "#A7FFEB", "#AECBFA", "#E8EAED", "#FDCFE8", "#D7AEFB", "#E6C9A8", "#B2EBF2", "#FFCCBC"];

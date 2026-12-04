@@ -3,7 +3,7 @@
 import { ImageUp, Keyboard, Mic, ScanSearch, Server, Monitor } from "@/lib/theme/material-icons";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/store";
-import { SettingsRow, SettingsSection } from "../kit/rows";
+import { SettingsRow, SettingsSection } from "@/components/common/settings-rows";
 import { CLIENT_VERSION } from "../kit/version";
 import { openShortcutHelp } from "@/features/shell/shortcut-help";
 

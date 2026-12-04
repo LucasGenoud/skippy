@@ -34,7 +34,7 @@ import { menuItem } from "@/components/ui/surface-styles";
 import { useT, type Messages } from "@/lib/i18n";
 import { holdsData, rewriteTaskLabel, type NoteKind, type NoteRewriteTask } from "@/lib/models/note";
 import { Spinner } from "@/features/notes/link-summary-indicator";
-import { WIDE_QUERY, useMediaQuery } from "../lib/hooks";
+import { useMediaQuery, WIDE_QUERY } from "@/hooks/use-media-query";
 import type { NoteMoveTarget } from "./move-note-dialog";
 
 // Everything you do *to* a note, as opposed to what you put *into* it

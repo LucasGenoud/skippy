@@ -18,9 +18,9 @@ import { L10n, useT } from "@/lib/i18n";
 import type { Workspace } from "@/lib/models";
 import { closeTo } from "@/lib/router";
 import { useNotesController, useNotesSelector } from "@/lib/store";
-import { copyText } from "@/features/settings/kit/files";
-import { Hint, SettingsRow } from "@/features/settings/kit/rows";
-import { useOpenKey } from "@/features/settings/kit/use-open-key";
+import { copyText } from "@/lib/browser/files";
+import { Hint, SettingsRow } from "@/components/common/settings-rows";
+import { useOpenKey } from "@/hooks/use-open-key";
 
 /** What deleting a workspace with [noteCount] live notes takes with it. */
 export function deletionMessage(noteCount: number): string {
