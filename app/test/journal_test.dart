@@ -9,6 +9,7 @@ import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/theme.dart';
 import 'package:skippy/widgets/journal/journal_view.dart';
 import 'package:skippy/widgets/month_calendar.dart';
+import 'package:skippy/widgets/quick_add_bar.dart';
 import 'fake_api.dart';
 import 'widget_test.dart' show homeApp;
 
@@ -272,10 +273,12 @@ void main() {
           .first;
       ScrollPosition timelinePosition() =>
           tester.state<ScrollableState>(timelineScrollable).position;
+      // Old trip's title just under the top edge: its day leads the view.
       final offset =
           tester.getTopLeft(find.text('Old trip')).dy -
-          tester.getTopLeft(find.text('Morning pages')).dy;
-      timelinePosition().jumpTo(offset + 60);
+          tester.getTopLeft(find.byType(CustomScrollView)).dy -
+          10;
+      timelinePosition().jumpTo(offset);
       await tester.pumpAndSettle();
       expect(tester.widget<MonthCalendar>(calendar).month, previous);
       expect(
@@ -291,7 +294,7 @@ void main() {
       );
       expect(find.text('Morning pages').hitTestable(), findsOneWidget);
 
-      timelinePosition().jumpTo(offset + 60);
+      timelinePosition().jumpTo(offset);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, 'Today').first);
       await tester.pumpAndSettle();
@@ -337,6 +340,43 @@ void main() {
         greaterThanOrEqualTo(tester.getRect(clip.first).top),
       );
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    for (final size in const [
+      Size(1280, 900),
+      Size(800, 900),
+      Size(400, 860),
+    ]) {
+      testWidgets('switching modes leaves the view in place at $size', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Without a look-back, which only the month shows, today's entry
+        // opens both modes.
+        api.notes.remove('Last year');
+        await store.refresh();
+        await tester.pumpWidget(homeApp(store));
+        await tester.pumpAndSettle();
+
+        // What both modes show: today's entry and the month, in a pane or a bar.
+        final wide = size.width >= 840;
+        final shared = [
+          if (size.width >= 600) find.byType(QuickAddBar),
+          find.byType(SegmentedButton<bool>),
+          wide
+              ? find.byType(MonthCalendar)
+              : find.text('$month ${now.year}').first,
+          find.text('Morning pages'),
+        ];
+        List<Rect> where() => [for (final f in shared) tester.getRect(f)];
+
+        final before = where();
+        await tester.tap(find.text('Timeline'));
+        await tester.pumpAndSettle();
+        expect(where(), before);
+      });
+    }
 
     testWidgets('a phone folds the calendar into a month bar', (tester) async {
       tester.view.physicalSize = const Size(400, 860);

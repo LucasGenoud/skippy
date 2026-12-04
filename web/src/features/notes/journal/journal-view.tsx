@@ -262,7 +262,8 @@ export function JournalView({ notes, query, composer, width }: JournalViewProps)
     const lookBackDay = selectedDay ?? startOfDay(now);
     return (
       <div className="flex flex-col">
-        <div ref={showTimeline ? timelineHeader : undefined} className={cn(showTimeline && "sticky top-0 z-10 min-h-16 bg-canvas")}>
+        {/* One height in both modes, so switching never nudges what sits below. */}
+        <div ref={showTimeline ? timelineHeader : undefined} className={cn("min-h-16", showTimeline && "sticky top-0 z-10 bg-canvas")}>
           {header}
         </div>
         <div className="flex items-start gap-6 pt-2">

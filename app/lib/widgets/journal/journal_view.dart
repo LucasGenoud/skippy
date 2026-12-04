@@ -342,7 +342,13 @@ class _JournalViewState extends State<JournalView> {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ?composer,
+                    // Spaced like the month's composer, so switching modes
+                    // leaves the entries where they were.
+                    if (composer != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: kSpaceSm),
+                        child: composer,
+                      ),
                     if (empty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 48),
@@ -376,7 +382,7 @@ class _JournalViewState extends State<JournalView> {
         color: scheme.primary,
         backgroundColor: scheme.surfaceContainerHigh,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(gutter, kSpaceSm, gutter, 0),
+          padding: EdgeInsets.symmetric(horizontal: gutter),
           // A calendar jump starts at the chosen row. Both sides still build
           // lazily, so the timeline can scroll back to newer entries.
           child: CustomScrollView(
