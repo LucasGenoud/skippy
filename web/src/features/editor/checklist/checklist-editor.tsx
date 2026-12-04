@@ -775,8 +775,8 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
  */
 function rowVariants(id: string, dragging: boolean): Variants {
   return {
-    enter: { opacity: 0, x: 20 },
-    shown: { opacity: 1, x: 0 },
+    enter: { opacity: 0, y: 6 },
+    shown: { opacity: 1, y: 0 },
     gone: (elsewhere: ReadonlySet<string> | undefined) => (dragging || elsewhere?.has(id) ? INSTANT_OUT : { opacity: 0, height: 0 }),
   };
 }

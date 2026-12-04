@@ -81,7 +81,7 @@ class _BoardViewState extends State<BoardView> {
   /// zones drive while a card is being carried.
   final _boardController = ScrollController();
   final _collapsedStageIds = <String?>{};
-  final _filedByDrop = <String>{};
+  final _droppedIds = <String>{};
   int _page = 0;
 
   @override
@@ -147,9 +147,8 @@ class _BoardViewState extends State<BoardView> {
   /// finger the way dragging across a `PageView` would.
   void _dropOnStage(String noteId, BoardColumn column) {
     final store = context.read<NotesStore>();
-    final ids = widget.selectedIds.contains(noteId)
-        ? widget.selectedIds
-        : {noteId};
+    final ids = _draggedIds(noteId);
+    _recordDrop(ids);
     for (final id in ids) {
       store.setNoteStage(id, column.stage?.id);
     }
@@ -166,6 +165,11 @@ class _BoardViewState extends State<BoardView> {
   Set<String> _draggedIds(String noteId) =>
       widget.selectedIds.contains(noteId) ? widget.selectedIds : {noteId};
 
+  void _recordDrop(Iterable<String> ids) {
+    _droppedIds.addAll(ids);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _droppedIds.clear());
+  }
+
   bool _canDropOnAction(String noteId, bool trash) {
     final store = context.read<NotesStore>();
     return _draggedIds(noteId).every((id) {
@@ -181,8 +185,7 @@ class _BoardViewState extends State<BoardView> {
     if (!_canDropOnAction(noteId, trash)) return false;
     final store = context.read<NotesStore>();
     final ids = _draggedIds(noteId);
-    _filedByDrop.addAll(ids);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _filedByDrop.clear());
+    _recordDrop(ids);
     for (final id in ids) {
       if (trash) {
         store.moveToTrash(id);
@@ -254,7 +257,8 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
-                  skipDepartureIds: _filedByDrop,
+                  droppedIds: _droppedIds,
+                  onDropCards: _recordDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,
@@ -333,7 +337,8 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
-                  skipDepartureIds: _filedByDrop,
+                  droppedIds: _droppedIds,
+                  onDropCards: _recordDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,

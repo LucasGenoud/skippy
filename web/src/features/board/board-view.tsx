@@ -217,7 +217,7 @@ function BoardDnd(props: BoardDndProps) {
   const [drag, setDrag] = useState<DragState>(null);
   const [overrides, setOverrides] = useState<DragColumns | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
-  const [filedByDrop, setFiledByDrop] = useState(false);
+  const [cardDrop, setCardDrop] = useState<"exit" | "settle" | null>(null);
   const overridesRef = useRef<DragColumns | null>(null);
   const startColumns = useRef<readonly ColumnIds[]>(columns);
   // Read by collision detection, which runs before the state update renders.
@@ -225,13 +225,13 @@ function BoardDnd(props: BoardDndProps) {
   const pagerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!filedByDrop) {
+    if (cardDrop === null) {
       return;
     }
-    // Keep both animations disabled through the drop render.
-    const frame = requestAnimationFrame(() => setFiledByDrop(false));
+    // Keep the drag's presence behavior through the drop render.
+    const frame = requestAnimationFrame(() => setCardDrop(null));
     return () => cancelAnimationFrame(frame);
-  }, [filedByDrop]);
+  }, [cardDrop]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }),
@@ -330,6 +330,9 @@ function BoardDnd(props: BoardDndProps) {
   };
 
   const finish = (): void => {
+    if (drag?.kind === "card") {
+      setCardDrop((drop) => drop ?? "settle");
+    }
     fromKeyRef.current = null;
     setDrag(null);
     setColumns(null);
@@ -365,7 +368,7 @@ function BoardDnd(props: BoardDndProps) {
         return;
       }
       // The dragged preview ends at the exit, and the original can leave immediately.
-      setFiledByDrop(true);
+      setCardDrop("exit");
       for (const id of ids) {
         if (exit === "trash") {
           notes.moveToTrash(id);
@@ -425,15 +428,14 @@ function BoardDnd(props: BoardDndProps) {
     finish();
   };
 
-  const dropAnimation: DropAnimation | null = reduced || filedByDrop
+  const dropAnimation: DropAnimation | null = reduced || cardDrop === "exit"
     ? null
     : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } }) };
 
   const toggleSelection = (column: ColumnIds): (() => void) | null => (column.ids.length === 0 ? null : () => ui.toggleSelectAll(column.ids));
   const shared = {
     dragEnabled,
-    dragging: cardDrag !== null,
-    filedByDrop,
+    dragging: cardDrag !== null || cardDrop !== null,
     dimmedIds,
     selectionMode: selectedIds.length > 0,
     onEditStage: props.onEditStage,

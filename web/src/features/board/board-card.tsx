@@ -22,14 +22,15 @@ import { swallowNextClick } from "./swallow-click";
 // fight. While a card is in the air, cards moving between columns appear and
 // disappear at once: the drag itself is the animation.
 
-const ENTER_SCALE = 0.96;
+const EXIT_SCALE = 0.96;
+const RISE_PX = 10;
 /** A touch held this long selects a card that cannot be dragged (`onStationaryLongPress`). */
 const LONG_PRESS_MS = 500;
 
 const presence: Variants = {
-  hidden: (dragging: boolean) => (dragging ? { opacity: 1, scale: 1 } : { opacity: 0, scale: ENTER_SCALE }),
-  shown: { opacity: 1, scale: 1 },
-  gone: (dragging: boolean) => (dragging ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: ENTER_SCALE }),
+  hidden: { opacity: 0, y: RISE_PX },
+  shown: { opacity: 1, y: 0, scale: 1 },
+  gone: (dragging: boolean) => (dragging ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: EXIT_SCALE }),
 };
 
 export const BoardCard = memo(function BoardCard({
@@ -64,7 +65,7 @@ export const BoardCard = memo(function BoardCard({
       layout={reduced ? false : "position"}
       custom={dragging}
       variants={presence}
-      initial="hidden"
+      initial={dragging || reduced ? false : "hidden"}
       animate="shown"
       exit="gone"
       transition={transitionFor(TRANSITION.base, reduced)}

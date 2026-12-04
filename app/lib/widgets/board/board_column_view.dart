@@ -49,7 +49,8 @@ class BoardColumnView extends StatefulWidget {
 
   /// Whether cards in this column can be picked up.
   final bool dragEnabled;
-  final Set<String> skipDepartureIds;
+  final Set<String> droppedIds;
+  final ValueChanged<Iterable<String>> onDropCards;
 
   /// Selection state, owned by the home screen so the top bar's action row
   /// works over the board exactly as it does over the grid.
@@ -71,7 +72,8 @@ class BoardColumnView extends StatefulWidget {
     this.onShowAll,
     this.showHeader = true,
     this.dragEnabled = true,
-    this.skipDepartureIds = const {},
+    required this.droppedIds,
+    required this.onDropCards,
     this.selectionMode = false,
     this.selectedIds = const {},
     this.onSelectionChanged,
@@ -160,10 +162,12 @@ class _BoardColumnViewState extends State<BoardColumnView> {
     if (moved == null) return;
     final index = _incomingIndex;
     _clearIncoming();
+    final ids = _draggedIds(noteId);
+    widget.onDropCards(ids);
     // No confirmation snack here: the card visibly glides into its new slot,
     // which is the confirmation. A toast on top of a drag you just watched
     // happen is noise, not information.
-    for (final id in _draggedIds(noteId)) {
+    for (final id in ids) {
       final note = store.noteById(id);
       if (note == null || note.stageId == _stageId) continue;
       store.setNoteStage(
@@ -325,8 +329,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
   }
 
   Widget _body() {
-    if (widget.column.notes.isEmpty) return _EmptyColumn(column: widget.column);
-    return SingleChildScrollView(
+    final cards = SingleChildScrollView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
       child: Column(
@@ -339,7 +342,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             columns: 1,
             spacing: 8,
             dragEnabled: widget.dragEnabled,
-            skipDepartureIds: widget.skipDepartureIds,
+            skipPresenceIds: widget.droppedIds,
             draggableIds: widget.selectionMode ? widget.selectedIds : null,
             dragFeedbackLabel:
                 widget.selectionMode && widget.selectedIds.length > 1
@@ -374,6 +377,15 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             ),
         ],
       ),
+    );
+    // Keep the grid mounted so it can animate the first card to arrive.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        cards,
+        if (widget.column.notes.isEmpty)
+          IgnorePointer(child: _EmptyColumn(column: widget.column)),
+      ],
     );
   }
 }

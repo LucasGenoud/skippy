@@ -366,9 +366,13 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.text('Doing')));
     await tester.pump();
     await gesture.up();
+    await tester.pump();
+    expect(find.text('card one'), findsOneWidget);
+    final droppedAt = tester.getTopLeft(find.text('card one'));
     await tester.pumpAndSettle();
 
     expect(store.noteById('n1')!.stageId, 'doing');
+    expect(tester.getTopLeft(find.text('card one')), droppedAt);
     await flushTimers(tester);
   });
 

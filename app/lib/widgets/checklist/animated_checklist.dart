@@ -1610,7 +1610,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
   }
 }
 
-/// Gives a newly-created checklist item a short horizontal glide and fade.
+/// Gives a newly-created checklist item a short rise and fade.
 /// Existing rows only move through [AnimatedPositioned], so opening a note
 /// never makes the whole list replay its entrance.
 class _ChecklistRowEntrance extends StatelessWidget {
@@ -1628,7 +1628,7 @@ class _ChecklistRowEntrance extends StatelessWidget {
       builder: (context, value, child) => Opacity(
         opacity: value,
         child: Transform.translate(
-          offset: Offset(20 * (1 - value), 0),
+          offset: Offset(0, 6 * (1 - value)),
           child: child,
         ),
       ),

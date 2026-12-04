@@ -78,8 +78,8 @@ it("commits measured card heights before the next paint, through one observer", 
 });
 
 
-it("shows every card in its slot immediately with reduced motion", () => {
-  reducedMotion.mockReturnValue(true);
+it.each([false, true])("starts cards below their slots only when motion is enabled (reduced motion: %s)", (reduced) => {
+  reducedMotion.mockReturnValue(reduced);
   const { getByText } = render(
     <Masonry
       ids={["first", "second"]}
@@ -98,7 +98,11 @@ it("shows every card in its slot immediately with reduced motion", () => {
 
   for (const label of ["first", "second"]) {
     const entrance = getByText(label).parentElement!.parentElement!;
-    expect(entrance.style.opacity).not.toBe("0");
-    expect(entrance.style.transform).not.toMatch(/translate/);
+    if (reduced) {
+      expect(entrance.style.opacity).not.toBe("0");
+      expect(entrance.style.transform).not.toMatch(/translate/);
+    } else {
+      expect(entrance.style.transform).toBe("translateY(10px)");
+    }
   }
 });

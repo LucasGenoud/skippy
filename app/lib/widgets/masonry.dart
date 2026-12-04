@@ -16,6 +16,7 @@ import 'measure_size.dart';
 /// How long a finger rests on a card before it lifts for dragging: a gesture
 /// threshold, not a transition.
 const Duration _kLongPressLift = Duration(milliseconds: 220);
+const double _cardEntranceDistance = 10;
 
 /// The result of one drag reorder.
 ///
@@ -187,8 +188,8 @@ class AnimatedMasonry extends StatefulWidget {
   /// after the hold keeps the existing reorder behavior.
   final ValueChanged<String>? onStationaryLongPress;
 
-  /// Cards whose drop already provided the visual feedback for leaving.
-  final Set<String> skipDepartureIds;
+  /// Cards whose drag already provided the visual feedback for moving.
+  final Set<String> skipPresenceIds;
 
   /// The page-level scroll controller, used for edge auto-scroll while
   /// dragging.
@@ -224,7 +225,7 @@ class AnimatedMasonry extends StatefulWidget {
     this.dragFeedbackLabel,
     this.onReorder,
     this.onStationaryLongPress,
-    this.skipDepartureIds = const {},
+    this.skipPresenceIds = const {},
     this.scrollController,
     this.incomingIndex,
     this.heights,
@@ -268,7 +269,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   static const int _marginBatchSize = 3;
   static const _entranceStep = Duration(milliseconds: 24);
   static const _entranceCap = Duration(milliseconds: 168);
-  static const _entranceShift = Offset(18, 10);
+  static const _entranceShift = Offset(0, _cardEntranceDistance);
 
   /// How long the pointer has to stay on one target before the grid reflows
   /// around it. Sweeping across a large grid would otherwise re-lay out every
@@ -700,7 +701,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     _departing.removeWhere((id, _) => incoming.contains(id));
     final handoff = widget.handoff;
     for (final id in incoming) {
-      if (!previous.contains(id)) {
+      if (!previous.contains(id) && !widget.skipPresenceIds.contains(id)) {
         _arriving.add(id);
         handoff?._arrive(id, (from) => _land(id, from));
       }
@@ -715,7 +716,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     for (final note in oldWidget.notes) {
       final slot = slots[note.id];
       if (incoming.contains(note.id) ||
-          widget.skipDepartureIds.contains(note.id) ||
+          widget.skipPresenceIds.contains(note.id) ||
           slot == null ||
           !_visibleIds.contains(note.id)) {
         continue;
@@ -1311,8 +1312,8 @@ enum _Presence {
   leaving,
 }
 
-/// Fades and scales a card in when it joins a shown grid and out when it
-/// leaves one. Always in the tree, so toggling it never remounts the card.
+/// Fades and lifts a card into an open grid, then fades and shrinks it when
+/// it leaves. Always in the tree, so toggling it never remounts the card.
 ///
 /// Fail-open: a tile whose tickers are off (its route covered) skips the
 /// entrance and exits at once, so no card can be left invisible or linger.
@@ -1338,21 +1339,22 @@ class _TilePresenceState extends State<_TilePresence>
   /// How long a following card waits for the leaving ones.
   static const Duration _followDelay = Duration(milliseconds: 90);
 
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: Motion.base,
-    reverseDuration: Motion.fast,
-    value: 1,
-  );
+  late final AnimationController _controller =
+      AnimationController(
+        vsync: this,
+        duration: Motion.base,
+        reverseDuration: Motion.fast,
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _rising = false;
+      });
   late final CurvedAnimation _curve = CurvedAnimation(
     parent: _controller,
     curve: Motion.emphasized,
     reverseCurve: Motion.standard,
   );
-  late final Animation<double> _scale = _curve.drive(
-    Tween(begin: _hiddenScale, end: 1),
-  );
   bool _started = false;
+  bool _rising = false;
 
   bool get _animates =>
       !Motion.reduced(context) && TickerMode.valuesOf(context).enabled;
@@ -1372,8 +1374,10 @@ class _TilePresenceState extends State<_TilePresence>
     }
     switch (widget.presence) {
       case _Presence.arriving:
+        _rising = true;
         _controller.forward(from: 0);
       case _Presence.following:
+        _rising = true;
         _follow();
       case _Presence.handedOff:
       case _Presence.present:
@@ -1438,7 +1442,22 @@ class _TilePresenceState extends State<_TilePresence>
     ignoring: widget.presence == _Presence.leaving,
     child: FadeTransition(
       opacity: _curve,
-      child: ScaleTransition(scale: _scale, child: widget.child),
+      child: AnimatedBuilder(
+        animation: _curve,
+        child: widget.child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            0,
+            _rising ? _cardEntranceDistance * (1 - _curve.value) : 0,
+          ),
+          child: Transform.scale(
+            scale: _rising
+                ? 1
+                : _hiddenScale + (1 - _hiddenScale) * _curve.value,
+            child: child,
+          ),
+        ),
+      ),
     ),
   );
 }

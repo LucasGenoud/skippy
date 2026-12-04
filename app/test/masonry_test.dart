@@ -7,7 +7,7 @@ import 'package:skippy/widgets/masonry.dart';
 import 'notes_store_test.dart' show serverNote;
 
 void main() {
-  testWidgets('cards slide in on successive beats', (tester) async {
+  testWidgets('cards rise straight up on successive beats', (tester) async {
     final notes = [
       serverNote('first', title: 'First'),
       serverNote('second', title: 'Second'),
@@ -18,7 +18,7 @@ void main() {
         child: Scaffold(
           body: AnimatedMasonry(
             notes: notes,
-            columns: 1,
+            columns: 2,
             entranceOffset: 0,
             itemBuilder: (_, note) =>
                 SizedBox(height: 40, child: Text(note.title)),
@@ -27,16 +27,22 @@ void main() {
       ),
     );
     await tester.pumpWidget(grid(reduced: false));
-    await tester.pump(const Duration(milliseconds: 16));
     final first = find.text('First');
     final second = find.text('Second');
-    expect(tester.getTopLeft(first).dx, lessThan(tester.getTopLeft(second).dx));
+    final firstStart = tester.getTopLeft(first);
+    final secondStart = tester.getTopLeft(second);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getTopLeft(first).dx, firstStart.dx);
+    expect(tester.getTopLeft(second).dx, secondStart.dx);
+    expect(tester.getTopLeft(first).dy, lessThan(firstStart.dy));
+    expect(tester.getTopLeft(second).dy, secondStart.dy);
 
     await tester.pumpWidget(grid(reduced: true));
-    expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
+    expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+    expect(tester.getTopLeft(second).dy, lessThan(secondStart.dy));
 
     await tester.pumpWidget(grid(reduced: false));
-    expect(tester.getTopLeft(first).dx, tester.getTopLeft(second).dx);
+    expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
   });
 
   testWidgets('selection rebuilds only the changed card', (tester) async {
@@ -220,7 +226,7 @@ void main() {
       expect(find.text('Kept'), findsOneWidget);
     });
 
-    testWidgets('a card added to a shown grid fades in; the rest stay put', (
+    testWidgets('a card added to a shown grid fades in and rises into place', (
       tester,
     ) async {
       notes = [serverNote('n0', title: 'Old')];
@@ -229,12 +235,18 @@ void main() {
 
       notes = [serverNote('n1', title: 'New'), ...notes];
       await tester.pumpWidget(grid());
+      final next = find.text('New');
+      final start = tester.getTopLeft(next);
       await tester.pump(Motion.base ~/ 3);
+      final midway = tester.getTopLeft(next);
       expect(opacityOf(tester, 'New'), inExclusiveRange(0, 1));
       expect(opacityOf(tester, 'Old'), 1);
 
       await tester.pumpAndSettle();
       expect(opacityOf(tester, 'New'), 1);
+      final end = tester.getTopLeft(next);
+      expect(midway.dx, end.dx);
+      expect(midway.dy, inExclusiveRange(end.dy, start.dy));
     });
 
     testWidgets('cards below a new one glide all the way to make room', (

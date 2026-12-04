@@ -48,6 +48,17 @@ describe("stageNameError", () => {
 });
 
 describe("BoardView", () => {
+  it("raises a restored card into an empty column", async () => {
+    seedStage("s1", "Doing", 1000);
+    api.seedNote({ id: "n1", title: "Restored card", collectionId: COLLECTION, stageId: "s1", archived: true });
+    const { container } = await renderWith(<BoardView />);
+
+    act(() => session.notes.setArchived("n1", false));
+
+    const card = container.querySelector('[data-board-card="n1"]') as HTMLElement;
+    expect(card.parentElement?.style.transform).toBe("translateY(10px)");
+  });
+
   it.each(["archive", "trash"] as const)("removes the dragged card after it is dropped on %s", async (exit) => {
     api.seedNote({ id: "n1", title: "File this card", collectionId: COLLECTION });
     api.seedNote({ id: "n2", title: "Keep on board", collectionId: COLLECTION });

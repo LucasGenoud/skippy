@@ -64,8 +64,8 @@ const TOUCH_DRAG_TOLERANCE = 6;
 const STAGGER_MS = 24;
 const STAGGER_CAP_MS = 168;
 const HIDDEN_SCALE = 0.95;
-/** The short diagonal slide each card takes into its slot. */
-const ENTRANCE_SHIFT = { x: 18, y: 10 };
+/** How far each card rises into its slot. */
+const ENTRANCE_SHIFT_Y = 10;
 const GHOST_OPACITY = 0.3;
 /** How long a card handed over from another grid paints above the rest. */
 const FLIGHT_MS = DURATION.slow * 2;
@@ -798,7 +798,7 @@ const Tile = memo(function Tile({
 
   const entering = (arriving || staggerIndex !== null) && !reduced;
   const delay = staggerIndex !== null ? Math.min(staggerIndex * STAGGER_MS, STAGGER_CAP_MS) / 1000 : 0;
-  const slide: Transition = { ...TRANSITION.fast, ease: [...EASE.emphasized], delay };
+  const slide: Transition = staggerIndex !== null ? { ...TRANSITION.fast, ease: [...EASE.emphasized], delay } : TRANSITION.base;
 
   const cancelPress = (): void => {
     if (press.current) {
@@ -809,18 +809,16 @@ const Tile = memo(function Tile({
 
   return (
     // The outer layer only places the card, so a corrected height snaps or
-    // glides with the grid; the inner one plays the entrance (fade, rise, pop)
+    // glides with the grid; the inner one plays the fade and rise
     // and never drags the card's position along with it.
     <motion.div ref={placeRef} className="absolute top-0 left-0" style={{ width: slot.width, zIndex: flying ? 3 : raised ? 2 : 1, x, y }}>
       <motion.div
         ref={measureRef}
-        initial={entering ? { ...(staggerIndex !== null ? ENTRANCE_SHIFT : { x: 0, y: 0 }), opacity: 0, scale: arriving ? HIDDEN_SCALE : 1 } : false}
-        animate={{ x: 0, y: 0, opacity: ghost ? GHOST_OPACITY : 1, scale: 1 }}
+        initial={entering ? { y: ENTRANCE_SHIFT_Y, opacity: 0 } : false}
+        animate={{ y: 0, opacity: ghost ? GHOST_OPACITY : 1 }}
         transition={{
-          x: slide,
           y: slide,
           opacity: { ...(ghost || staggerIndex !== null ? TRANSITION.fast : TRANSITION.base), delay },
-          scale: TRANSITION.base,
         }}
       >
         <div
