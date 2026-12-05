@@ -13,7 +13,7 @@
  */
 
 :root {
-  --canvas: #F9F9F8;
+  --canvas: #F4F4F3;
   --surface: #FFFFFF;
   --surface-bright: #FFFFFF;
   --surface-container-lowest: #FFFFFF;
@@ -21,13 +21,13 @@
   --surface-container: #F6F6F5;
   --surface-container-high: #F2F1F0;
   --surface-container-highest: #EBEAE8;
-  --trough: #F2F1F0;
-  --trough-border: #E8E7E5;
+  --trough: #ECEBE9;
+  --trough-border: #E2E1DF;
   --on-surface: #10100E;
   --on-surface-variant: #6C6960;
   --outline: #AEABA3;
-  --outline-variant: #E7E6E4;
-  --hairline: #E7E6E4;
+  --outline-variant: #E1E0DD;
+  --hairline: #E1E0DD;
   --primary: #785A0B;
   --on-primary: #FFFFFF;
   --primary-container: #FBBC04;
@@ -64,7 +64,7 @@
 }
 
 .dark {
-  --canvas: #0C0C0B;
+  --canvas: #090908;
   --surface: #1B1A18;
   --surface-bright: #2E2C29;
   --surface-container-lowest: #080807;
@@ -72,8 +72,8 @@
   --surface-container: #23221F;
   --surface-container-high: #282724;
   --surface-container-highest: #2E2C29;
-  --trough: #131211;
-  --trough-border: #191917;
+  --trough: #10100F;
+  --trough-border: #171615;
   --on-surface: #F5F5F4;
   --on-surface-variant: #ADAAA4;
   --outline: #76736B;
@@ -345,6 +345,12 @@
 
   html.dark {
     color-scheme: dark;
+  }
+
+  /* Tailwind 4 dropped the pointer from buttons; Flutter's InkWell shows it. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 
   body {
