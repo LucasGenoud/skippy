@@ -16,7 +16,6 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
-  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type DropAnimation,
@@ -202,8 +201,7 @@ function BoardDnd(props: BoardDndProps) {
   const pagerRef = useRef<HTMLDivElement | null>(null);
   // Where the pointer is, and the sidebar row under it: a card can leave the
   // board for a collection or label the same way a grid card does.
-  const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const pointerAt = useRef<{ x: number; y: number } | null>(null);
   const hoverTarget = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -237,6 +235,10 @@ function BoardDnd(props: BoardDndProps) {
   const collision: CollisionDetection = (args) => {
     const activeKind = kindOf(args.active.id, args.active.data.current);
     const at = args.pointerCoordinates;
+    // Not start + delta: dnd-kit's delta includes the board's scroll.
+    if (activeKind === "card" && at) {
+      pointerAt.current = at;
+    }
     if (activeKind === "card" && at && dropTargetAt(at.x, at.y)) {
       return [];
     }
@@ -269,15 +271,13 @@ function BoardDnd(props: BoardDndProps) {
     return closest.length > 0 ? closest : [column];
   };
 
-  const onDragStart = (event: DragStartEvent): void => {
-    const { active } = event;
+  const onDragStart = ({ active }: DragStartEvent): void => {
     const id = String(active.id);
     if (id.startsWith("stage:")) {
       setDrag({ kind: "stage", stageId: suffix(id) });
       return;
     }
     startColumns.current = columns;
-    pointerStart.current = activatorPoint(event.activatorEvent);
     const initial = dragColumnsOf(columns);
     setColumns(initial);
     fromKeyRef.current = containerOf(initial, id);
@@ -290,13 +290,12 @@ function BoardDnd(props: BoardDndProps) {
     });
   };
 
-  const onDragMove = ({ delta }: DragMoveEvent): void => {
-    const start = pointerStart.current;
-    if (!start) {
+  const onDragMove = (): void => {
+    const at = pointerAt.current;
+    if (!at) {
       return;
     }
-    pointer.current = { x: start.x + delta.x, y: start.y + delta.y };
-    const target = dropTargetAt(pointer.current.x, pointer.current.y);
+    const target = dropTargetAt(at.x, at.y);
     if (target === hoverTarget.current) {
       return;
     }
@@ -340,8 +339,7 @@ function BoardDnd(props: BoardDndProps) {
       setCardDrop((drop) => drop ?? "settle");
     }
     fromKeyRef.current = null;
-    pointerStart.current = null;
-    pointer.current = null;
+    pointerAt.current = null;
     hoverTarget.current?.removeAttribute("data-drop-hover");
     hoverTarget.current = null;
     setDrag(null);
@@ -436,7 +434,7 @@ function BoardDnd(props: BoardDndProps) {
 
   /** A drop on a sidebar row (a collection, a label, Archive) belongs to that row. */
   const handOff = (state: CardDragState): boolean => {
-    const at = pointer.current;
+    const at = pointerAt.current;
     const target = at ? dropTargetAt(at.x, at.y) : null;
     if (!target) {
       return false;
@@ -536,10 +534,4 @@ function BoardDnd(props: BoardDndProps) {
       </DragOverlay>
     </DndContext>
   );
-}
-
-function activatorPoint(activator: Event): { x: number; y: number } | null {
-  const event = activator as MouseEvent | TouchEvent;
-  const point = "touches" in event ? event.touches[0] : event;
-  return point ? { x: point.clientX, y: point.clientY } : null;
 }

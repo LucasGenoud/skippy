@@ -117,6 +117,40 @@ describe("BoardView", () => {
     expect(session.notes.noteById("n1")?.stageId).toBe("s1");
   });
 
+  it("finds the sidebar row under the pointer after the board scrolls sideways", async () => {
+    seedStage("s1", "Doing", 1000);
+    api.seedNote({ id: "n1", title: "Move this card", collectionId: COLLECTION, stageId: "s1" });
+    const { container } = await renderWith(<BoardView />);
+    const card = container.querySelector('[data-board-card="n1"]')!;
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 100, 300, 80));
+    const scroller = card.closest<HTMLElement>('[class*="overflow-x"]')!;
+    scroller.style.overflowX = "auto";
+    const row = document.createElement("div");
+    row.setAttribute("data-note-drop", "");
+    const received: string[][] = [];
+    row.addEventListener("skippy:note-drop", (event) => received.push([...(event as CustomEvent<{ noteIds: string[] }>).detail.noteIds]));
+    document.body.append(row);
+    document.elementsFromPoint = (x: number) => (x >= 0 && x < 100 ? [row] : []);
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+      row.remove();
+    });
+
+    fireEvent.mouseDown(within(card as HTMLElement).getByText("Move this card"), { button: 0, clientX: 350, clientY: 130 });
+    fireEvent.mouseMove(document, { clientX: 340, clientY: 130 });
+    // Auto-scroll, or a board already scrolled, shifts dnd-kit's delta but not the pointer.
+    scroller.scrollLeft = 120;
+    fireEvent.scroll(scroller);
+    fireEvent.mouseMove(document, { clientX: 50, clientY: 130 });
+    expect(row.hasAttribute("data-drop-hover")).toBe(true);
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 50, clientY: 130 });
+      fireEvent.click(row);
+    });
+
+    expect(received).toEqual([["n1"]]);
+  });
+
   it("invites setting up a board that has no columns", async () => {
     api.seedNote({ id: "n1", title: "Loose", collectionId: COLLECTION });
     await renderWith(<BoardView />);
