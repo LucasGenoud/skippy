@@ -74,7 +74,7 @@ const MIN_TINTABLE_SATURATION = 0.06;
 // Lightness of each neutral role, [light, dark]: a zinc scale, where the
 // canvas sits a step under white surfaces and edges are one quiet line.
 const NEUTRAL_LIGHTNESS = {
-  canvas: [0.975, 0.045],
+  canvas: [0.955, 0.035],
   surface: [1, 0.1],
   surfaceBright: [1, 0.17],
   surfaceContainerLowest: [1, 0.03],
@@ -82,12 +82,12 @@ const NEUTRAL_LIGHTNESS = {
   surfaceContainer: [0.962, 0.13],
   surfaceContainerHigh: [0.945, 0.15],
   surfaceContainerHighest: [0.915, 0.17],
-  trough: [0.945, 0.07],
-  troughBorder: [0.905, 0.095],
+  trough: [0.92, 0.06],
+  troughBorder: [0.88, 0.085],
   onSurface: [0.06, 0.96],
   onSurfaceVariant: [0.4, 0.66],
   outline: [0.66, 0.44],
-  outlineVariant: [0.9, 0.18],
+  outlineVariant: [0.875, 0.18],
 } as const;
 type NeutralRole = keyof typeof NEUTRAL_LIGHTNESS;
 
