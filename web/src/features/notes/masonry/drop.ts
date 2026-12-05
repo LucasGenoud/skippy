@@ -5,7 +5,8 @@ export interface NoteDropDetail {
 }
 
 export function dropTargetAt(x: number, y: number): HTMLElement | null {
-  if (typeof document === "undefined") {
+  // jsdom has no hit testing.
+  if (typeof document === "undefined" || typeof document.elementsFromPoint !== "function") {
     return null;
   }
   // The drag overlay sits under the pointer, so look through it rather than at the topmost element.

@@ -804,6 +804,53 @@ void main() {
     });
   });
 
+  group('dropping a card on a sidebar collection', () {
+    for (final (column, stageId) in [('Unassigned', null), ('Todo', 'todo')]) {
+      testWidgets(
+        'moves it there from $column',
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+        (tester) async {
+          await setViewport(tester, const Size(1400, 900));
+          api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+            collections: [
+              NoteCollection.general('w-default', layout: 'board'),
+              const NoteCollection(
+                id: 'reading',
+                workspaceId: 'w-default',
+                name: 'Reading',
+              ),
+            ],
+          );
+          api.notes['n1'] = serverNote(
+            'n1',
+            title: 'card one',
+            workspaceId: 'w-default',
+          ).copyWith(stageId: stageId);
+          await store.load();
+          await tester.pumpWidget(homeApp(store));
+          await tester.pumpAndSettle();
+          expect(find.byType(BoardView), findsOneWidget);
+
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.text('card one')),
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+          await gesture.moveBy(const Offset(-24, 0));
+          await tester.pump();
+          await gesture.moveTo(tester.getCenter(find.text('Reading')));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(store.noteById('n1')!.collectionId, 'reading');
+          expect(store.noteById('n1')!.stageId, isNull);
+          await flushTimers(tester);
+          expect(api.notes['n1']!.collectionId, 'reading');
+        },
+      );
+    }
+  });
+
   group('selection', () {
     /// Selection was dead on the board: cards were built without any of the
     /// selection props, so the top bar's action row had nothing to act on.

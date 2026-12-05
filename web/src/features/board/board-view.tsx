@@ -16,6 +16,7 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type DropAnimation,
@@ -25,6 +26,7 @@ import { SquareKanban } from "@/lib/theme/material-icons";
 import { useReducedMotion } from "motion/react";
 import { EmptyState } from "@/components/common/empty-state";
 import { moveCardFocus } from "@/features/notes/card/card-focus";
+import { dropTargetAt, NOTE_DROP_EVENT, type NoteDropDetail } from "@/features/notes/masonry/drop";
 import { useT } from "@/lib/i18n";
 import {
   boardOf,
@@ -198,6 +200,11 @@ function BoardDnd(props: BoardDndProps) {
   // Read by collision detection, which runs before the state update renders.
   const fromKeyRef = useRef<string | null>(null);
   const pagerRef = useRef<HTMLDivElement | null>(null);
+  // Where the pointer is, and the sidebar row under it: a card can leave the
+  // board for a collection or label the same way a grid card does.
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+  const hoverTarget = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (cardDrop === null) {
@@ -229,6 +236,10 @@ function BoardDnd(props: BoardDndProps) {
 
   const collision: CollisionDetection = (args) => {
     const activeKind = kindOf(args.active.id, args.active.data.current);
+    const at = args.pointerCoordinates;
+    if (activeKind === "card" && at && dropTargetAt(at.x, at.y)) {
+      return [];
+    }
     if (activeKind === "stage") {
       return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => kindOf(c.id, c.data.current) === "stage") });
     }
@@ -258,13 +269,15 @@ function BoardDnd(props: BoardDndProps) {
     return closest.length > 0 ? closest : [column];
   };
 
-  const onDragStart = ({ active }: DragStartEvent): void => {
+  const onDragStart = (event: DragStartEvent): void => {
+    const { active } = event;
     const id = String(active.id);
     if (id.startsWith("stage:")) {
       setDrag({ kind: "stage", stageId: suffix(id) });
       return;
     }
     startColumns.current = columns;
+    pointerStart.current = activatorPoint(event.activatorEvent);
     const initial = dragColumnsOf(columns);
     setColumns(initial);
     fromKeyRef.current = containerOf(initial, id);
@@ -275,6 +288,21 @@ function BoardDnd(props: BoardDndProps) {
       width: active.rect.current.initial?.width ?? COLUMN_WIDTH,
       fromKey: containerOf(initial, id) ?? "",
     });
+  };
+
+  const onDragMove = ({ delta }: DragMoveEvent): void => {
+    const start = pointerStart.current;
+    if (!start) {
+      return;
+    }
+    pointer.current = { x: start.x + delta.x, y: start.y + delta.y };
+    const target = dropTargetAt(pointer.current.x, pointer.current.y);
+    if (target === hoverTarget.current) {
+      return;
+    }
+    hoverTarget.current?.removeAttribute("data-drop-hover");
+    target?.setAttribute("data-drop-hover", "");
+    hoverTarget.current = target;
   };
 
   const onDragOver = ({ active, over }: DragOverEvent): void => {
@@ -312,6 +340,10 @@ function BoardDnd(props: BoardDndProps) {
       setCardDrop((drop) => drop ?? "settle");
     }
     fromKeyRef.current = null;
+    pointerStart.current = null;
+    pointer.current = null;
+    hoverTarget.current?.removeAttribute("data-drop-hover");
+    hoverTarget.current = null;
     setDrag(null);
     setColumns(null);
     setOverKey(null);
@@ -402,11 +434,29 @@ function BoardDnd(props: BoardDndProps) {
     }
   };
 
+  /** A drop on a sidebar row (a collection, a label, Archive) belongs to that row. */
+  const handOff = (state: CardDragState): boolean => {
+    const at = pointer.current;
+    const target = at ? dropTargetAt(at.x, at.y) : null;
+    if (!target) {
+      return false;
+    }
+    const before = notes.noteById(state.activeId);
+    target.dispatchEvent(new CustomEvent<NoteDropDetail>(NOTE_DROP_EVENT, { detail: { noteIds: state.draggedIds }, bubbles: true }));
+    // Filed elsewhere (a collection, Archive, Trash), the preview does not fly
+    // back to a column the card has left; given a label, it does.
+    const after = notes.noteById(state.activeId);
+    if (after !== before && (after?.collectionId !== before?.collectionId || after?.archived || after?.trashed)) {
+      setCardDrop("exit");
+    }
+    return true;
+  };
+
   const onDragEnd = (event: DragEndEvent): void => {
     const state = drag;
     if (state?.kind === "stage") {
       dropStage(String(event.active.id), event.over ? String(event.over.id) : null);
-    } else if (state?.kind === "card") {
+    } else if (state?.kind === "card" && !handOff(state)) {
       dropCard(event, state);
     }
     finish();
@@ -435,6 +485,7 @@ function BoardDnd(props: BoardDndProps) {
       // Paging under the finger is what the chip strip exists to avoid.
       autoScroll={{ canScroll: (element) => element !== pagerRef.current }}
       onDragStart={onDragStart}
+      onDragMove={onDragMove}
       onDragOver={onDragOver}
       onDragEnd={onDragEnd}
       onDragCancel={finish}
@@ -485,4 +536,10 @@ function BoardDnd(props: BoardDndProps) {
       </DragOverlay>
     </DndContext>
   );
+}
+
+function activatorPoint(activator: Event): { x: number; y: number } | null {
+  const event = activator as MouseEvent | TouchEvent;
+  const point = "touches" in event ? event.touches[0] : event;
+  return point ? { x: point.clientX, y: point.clientY } : null;
 }

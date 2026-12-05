@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
@@ -83,6 +83,38 @@ describe("BoardView", () => {
     expect(screen.getByText("Keep on board")).toBeTruthy();
     const icon = target.querySelector("span")!;
     await waitFor(() => expect(icon.style.transform).toMatch(/scale\(0\./));
+  });
+
+  it("hands a card dropped on a sidebar collection to that collection", async () => {
+    seedStage("s1", "Doing", 1000);
+    api.seedNote({ id: "n1", title: "Move this card", collectionId: COLLECTION, stageId: "s1" });
+    const { container } = await renderWith(<BoardView />);
+    const card = container.querySelector('[data-board-card="n1"]')!;
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(300, 100, 300, 80));
+    // Stands in for a sidebar collection row, outside the board's DndContext.
+    const row = document.createElement("div");
+    row.setAttribute("data-note-drop", "");
+    const received: string[][] = [];
+    row.addEventListener("skippy:note-drop", (event) => received.push([...(event as CustomEvent<{ noteIds: string[] }>).detail.noteIds]));
+    document.body.append(row);
+    document.elementsFromPoint = (x: number) => (x < 100 ? [row] : []);
+    onTestFinished(() => {
+      Reflect.deleteProperty(document, "elementsFromPoint");
+      row.remove();
+    });
+
+    fireEvent.mouseDown(within(card as HTMLElement).getByText("Move this card"), { button: 0, clientX: 350, clientY: 130 });
+    fireEvent.mouseMove(document, { clientX: 340, clientY: 130 });
+    fireEvent.mouseMove(document, { clientX: 50, clientY: 130 });
+    expect(row.hasAttribute("data-drop-hover")).toBe(true);
+    await act(async () => {
+      fireEvent.mouseUp(document, { clientX: 50, clientY: 130 });
+      fireEvent.click(row);
+    });
+
+    expect(received).toEqual([["n1"]]);
+    expect(row.hasAttribute("data-drop-hover")).toBe(false);
+    expect(session.notes.noteById("n1")?.stageId).toBe("s1");
   });
 
   it("invites setting up a board that has no columns", async () => {
