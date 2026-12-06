@@ -103,7 +103,6 @@ class WorkspaceSettingsScreen extends StatelessWidget {
                   subtitle: Text(switch (c.layout) {
                     'board' => context.l10n.layoutBoard,
                     'calendar' => context.l10n.layoutCalendar,
-                    'tasks' => context.l10n.layoutTasks,
                     'list' => context.l10n.layoutList,
                     _ => context.l10n.layoutMasonry,
                   }),

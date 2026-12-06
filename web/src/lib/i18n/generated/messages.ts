@@ -1230,6 +1230,8 @@ export interface Messages {
   readonly sortNewest: string;
   /** Oldest first */
   readonly sortOldest: string;
+  /** Next reminder */
+  readonly sortReminder: string;
   /** Manage collections */
   readonly manageCollections: string;
   /** Create labels */
@@ -2298,48 +2300,4 @@ export interface Messages {
   readonly itemDonePrefix: string;
   /** To do: */
   readonly itemToDoPrefix: string;
-  /** Tasks */
-  readonly layoutTasks: string;
-  /** {count, plural, =0{Nothing open} other{{count} open}} */
-  readonly tasksOpen: (count: number) => string;
-  /** {count} overdue */
-  readonly tasksOverdue: (count: number) => string;
-  /** All */
-  readonly taskFilterAll: string;
-  /** Today */
-  readonly taskFilterToday: string;
-  /** Overdue */
-  readonly taskFilterOverdue: string;
-  /** Done */
-  readonly taskFilterDone: string;
-  /** List order */
-  readonly taskOrderList: string;
-  /** By due date */
-  readonly taskOrderDue: string;
-  /** Add a task */
-  readonly addATask: string;
-  /** Name the new list */
-  readonly nameNewList: string;
-  /** New list */
-  readonly newList: string;
-  /** Add to list */
-  readonly addToList: string;
-  /** {count} done */
-  readonly tasksDoneCount: (count: number) => string;
-  /** All done */
-  readonly taskListAllDone: string;
-  /** {count, plural, =1{1 other note isn't a list} other{{count} other notes aren't lists}} */
-  readonly tasksOtherNotes: (count: number) => string;
-  /** Show */
-  readonly tasksShowNotes: string;
-  /** Hide */
-  readonly tasksHideNotes: string;
-  /** Make a list to start adding tasks */
-  readonly tasksNoLists: string;
-  /** Nothing due today */
-  readonly tasksNoneToday: string;
-  /** Nothing overdue */
-  readonly tasksNoneOverdue: string;
-  /** Nothing finished yet */
-  readonly tasksNoneDone: string;
 }

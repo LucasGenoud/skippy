@@ -104,4 +104,17 @@ describe("board reorder positions", () => {
     const b = note("b", { stagePosition: 2048 });
     expect(boardPositionForReorder(b, [plain, b], [b])).toBeNull();
   });
+
+  it("reminder sort orders each column soonest first, undated by stage position", () => {
+    const board = buildBoard({
+      notes: [
+        note("b", { stageId: "todo", stagePosition: 2048 }),
+        note("a", { stageId: "todo", stagePosition: 1024 }),
+        note("due", { stageId: "todo", stagePosition: 4096, reminderAt: new Date(2026, 0, 2) }),
+      ],
+      stages: [stage("todo", 1024)],
+      sortMode: "reminder",
+    });
+    expect(board.columns[1]?.notes.map((n) => n.id)).toEqual(["due", "a", "b"]);
+  });
 });

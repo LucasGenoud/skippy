@@ -2237,6 +2237,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortOldest => 'Oldest first';
 
   @override
+  String get sortReminder => 'Next reminder';
+
+  @override
   String get manageCollections => 'Manage collections';
 
   @override
@@ -4285,90 +4288,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'To do:';
-
-  @override
-  String get layoutTasks => 'Tasks';
-
-  @override
-  String tasksOpen(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count open',
-      zero: 'Nothing open',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String tasksOverdue(int count) {
-    return '$count overdue';
-  }
-
-  @override
-  String get taskFilterAll => 'All';
-
-  @override
-  String get taskFilterToday => 'Today';
-
-  @override
-  String get taskFilterOverdue => 'Overdue';
-
-  @override
-  String get taskFilterDone => 'Done';
-
-  @override
-  String get taskOrderList => 'List order';
-
-  @override
-  String get taskOrderDue => 'By due date';
-
-  @override
-  String get addATask => 'Add a task';
-
-  @override
-  String get nameNewList => 'Name the new list';
-
-  @override
-  String get newList => 'New list';
-
-  @override
-  String get addToList => 'Add to list';
-
-  @override
-  String tasksDoneCount(int count) {
-    return '$count done';
-  }
-
-  @override
-  String get taskListAllDone => 'All done';
-
-  @override
-  String tasksOtherNotes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count other notes aren\'t lists',
-      one: '1 other note isn\'t a list',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get tasksShowNotes => 'Show';
-
-  @override
-  String get tasksHideNotes => 'Hide';
-
-  @override
-  String get tasksNoLists => 'Make a list to start adding tasks';
-
-  @override
-  String get tasksNoneToday => 'Nothing due today';
-
-  @override
-  String get tasksNoneOverdue => 'Nothing overdue';
-
-  @override
-  String get tasksNoneDone => 'Nothing finished yet';
 }

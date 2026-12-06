@@ -74,7 +74,7 @@ export function showsQuickAdd(selection: ViewSelection, layout: string | null, s
   }
   const collectionView = selection.view === "notes" || selection.view === "label" || selection.view === "smart" || selection.view === "board";
   const shared = collectionView ? layout : null;
-  if (shared === "board" || shared === "tasks") {
+  if (shared === "board") {
     return false;
   }
   if (shared === "calendar") {

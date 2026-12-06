@@ -73,6 +73,8 @@ export function sortLabel(mode: SortMode, t: Messages): string {
       return t.sortNewest;
     case "oldest":
       return t.sortOldest;
+    case "reminder":
+      return t.sortReminder;
   }
 }
 

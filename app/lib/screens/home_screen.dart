@@ -31,7 +31,6 @@ import '../widgets/form_dialog.dart';
 import '../widgets/home_fabs.dart';
 import '../widgets/home_top_bar.dart';
 import '../widgets/journal/journal_view.dart';
-import '../widgets/tasks/task_list_view.dart';
 import '../widgets/labels_sheet.dart';
 import '../widgets/masonry.dart';
 import '../widgets/note_actions.dart';
@@ -899,7 +898,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _viewSwitcher(NotesStore store, _HomeView view) {
     final layout = view.collectionView ? store.activeCollection?.layout : null;
     final kind = switch (layout) {
-      'board' || 'calendar' || 'tasks' =>
+      'board' || 'calendar' =>
         '$layout-${store.activeWorkspaceId}-${store.activeCollection?.id}',
       _ => _selection.view == NoteView.reminders ? 'reminders' : 'grid',
     };
@@ -938,13 +937,6 @@ class _HomeScreenState extends State<HomeScreen> {
             : _selectionModeNotifier,
         selectedIds: _selectedNoteIds,
         onSelectionChanged: _toggleNoteSelection,
-      );
-    }
-    // A task list reads a collection's checklists as lists of tasks.
-    if (view.collectionView && store.activeCollection?.layout == 'tasks') {
-      return TaskListView(
-        notes: [...view.sections.pinned, ...view.sections.others],
-        composes: !view.searching,
       );
     }
     // Reminders fall on days rather than in a grid, so they get an agenda and
@@ -1062,7 +1054,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final layout = view.collectionView ? store.activeCollection?.layout : null;
-    if (layout == 'board' || layout == 'tasks') {
+    if (layout == 'board') {
       return false;
     }
     if (layout == 'calendar') {

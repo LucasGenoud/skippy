@@ -41,11 +41,11 @@ function useGridView(): boolean {
   return destination !== "reminders" && !(layout === "board" && !isWorkspaceWide(destination));
 }
 
-/** A calendar collection's journal heads its own days, and a task list its own counts, so the shell adds no header over either. */
+/** A calendar collection's journal heads its own days, so the shell adds no header over it. */
 function useJournal(): boolean {
   const selection = useViewSelection();
   const layout = useActiveLayout();
-  return (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && (layout === "calendar" || layout === "tasks");
+  return (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
 }
 
 function ShellFrame({ children }: { children: ReactNode }) {

@@ -1286,6 +1286,7 @@ List<(SortMode, String)> get _sortModes => [
   (SortMode.edited, L10n.current.sortEdited),
   (SortMode.newest, L10n.current.sortNewest),
   (SortMode.oldest, L10n.current.sortOldest),
+  (SortMode.reminder, L10n.current.sortReminder),
 ];
 
 class _SortButton extends StatelessWidget {

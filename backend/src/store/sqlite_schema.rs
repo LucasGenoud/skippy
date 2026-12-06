@@ -318,6 +318,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrate_token_workspace(pool).await?;
     migrate_note_kinds(pool).await?;
     migrate_collection_layouts(pool).await?;
+    migrate_collection_sorts(pool).await?;
     migrate_label_collections(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     import_personal_views(pool).await?;
@@ -429,7 +430,11 @@ const NOTE_KINDS: &str = "'text', 'markdown', 'checklist', 'audio', 'drawing', '
 /// The layouts the `layout` check on `collections` allows.
 /// `migrate_collections` spells the same list; [`migrate_collection_layouts`]
 /// brings an older database's check up to it.
-const COLLECTION_LAYOUTS: &str = "'masonry','list','board','calendar','tasks'";
+const COLLECTION_LAYOUTS: &str = "'masonry','list','board','calendar'";
+
+/// The default orders the `sort` check on `collections` allows, kept in step
+/// the same way by [`migrate_collection_sorts`].
+const COLLECTION_SORTS: &str = "'custom','edited','newest','oldest','reminder'";
 
 /// Widens the `kind` check of a database created before a kind existed.
 async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
@@ -438,7 +443,17 @@ async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
 
 /// Widens the `layout` check of a database created before a layout existed.
 async fn migrate_collection_layouts(pool: &SqlitePool) -> anyhow::Result<()> {
+    // The short-lived task-list layout falls back to the grid before the
+    // check drops it.
+    sqlx::query("UPDATE collections SET layout = 'masonry' WHERE layout = 'tasks'")
+        .execute(pool)
+        .await?;
     widen_checks(pool, &["collections"], "layout IN (", COLLECTION_LAYOUTS).await
+}
+
+/// Widens the `sort` check of a database created before a sort existed.
+async fn migrate_collection_sorts(pool: &SqlitePool) -> anyhow::Result<()> {
+    widen_checks(pool, &["collections"], "sort IN (", COLLECTION_SORTS).await
 }
 
 /// Replaces the `{open}...)` list in each of `tables` with `allowed`.
@@ -542,8 +557,8 @@ async fn migrate_collections(pool: &SqlitePool) -> anyhow::Result<()> {
             workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
             name TEXT NOT NULL CHECK (trim(name) <> ''),
             icon TEXT, color TEXT,
-            layout TEXT NOT NULL DEFAULT 'masonry' CHECK (layout IN ('masonry','list','board','calendar','tasks')),
-            sort TEXT NOT NULL DEFAULT 'custom' CHECK (sort IN ('custom','edited','newest','oldest')),
+            layout TEXT NOT NULL DEFAULT 'masonry' CHECK (layout IN ('masonry','list','board','calendar')),
+            sort TEXT NOT NULL DEFAULT 'custom' CHECK (sort IN ('custom','edited','newest','oldest','reminder')),
             position REAL NOT NULL DEFAULT 0,
             deleted INTEGER NOT NULL DEFAULT 0 CHECK (deleted IN (0,1)),
             UNIQUE(id, workspace_id)
@@ -990,31 +1005,67 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn older_layout_check_widens_to_tasks() {
+    async fn older_sort_check_widens_to_reminder() {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
             .await
             .unwrap();
         super::initialize(&pool).await.unwrap();
-        // Put back the check a database from before task lists has.
+        // Put back the check a database from before the reminder sort has.
         super::widen_checks(
             &pool,
             &["collections"],
-            "layout IN (",
-            "'masonry','list','board','calendar'",
+            "sort IN (",
+            "'custom','edited','newest','oldest'",
         )
         .await
         .unwrap();
         sqlx::raw_sql("INSERT INTO users VALUES ('u','User','u@test','hash','now');
             INSERT INTO workspaces(id,owner_id,name,created_at) VALUES('w','u','Work','now');")
             .execute(&pool).await.unwrap();
-        let tasks = "INSERT INTO collections(id,workspace_id,name,layout) VALUES('c','w','To do','tasks')";
-        assert!(sqlx::raw_sql(tasks).execute(&pool).await.is_err());
+        let due = "INSERT INTO collections(id,workspace_id,name,sort) VALUES('c','w','Due','reminder')";
+        assert!(sqlx::raw_sql(due).execute(&pool).await.is_err());
 
         super::initialize(&pool).await.unwrap();
 
-        sqlx::raw_sql(tasks).execute(&pool).await.unwrap();
+        sqlx::raw_sql(due).execute(&pool).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn retired_tasks_layout_falls_back_to_masonry() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        super::initialize(&pool).await.unwrap();
+        // A database that ran the short-lived task-list layout.
+        super::widen_checks(
+            &pool,
+            &["collections"],
+            "layout IN (",
+            "'masonry','list','board','calendar','tasks'",
+        )
+        .await
+        .unwrap();
+        sqlx::raw_sql("INSERT INTO users VALUES ('u','User','u@test','hash','now');
+            INSERT INTO workspaces(id,owner_id,name,created_at) VALUES('w','u','Work','now');
+            INSERT INTO collections(id,workspace_id,name,layout) VALUES('c','w','To do','tasks');")
+            .execute(&pool).await.unwrap();
+
+        super::initialize(&pool).await.unwrap();
+
+        let layout: String = sqlx::query_scalar("SELECT layout FROM collections WHERE id='c'")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(layout, "masonry");
+        let check: String = sqlx::query_scalar("PRAGMA integrity_check")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(check, "ok");
     }
 
     #[tokio::test]

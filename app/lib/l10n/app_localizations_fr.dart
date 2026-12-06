@@ -2274,6 +2274,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sortOldest => 'Plus anciennes d\'abord';
 
   @override
+  String get sortReminder => 'Prochain rappel';
+
+  @override
   String get manageCollections => 'Gérer les collections';
 
   @override
@@ -4351,103 +4354,4 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'À faire :';
-
-  @override
-  String get layoutTasks => 'Tâches';
-
-  @override
-  String tasksOpen(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count en cours',
-      one: '1 en cours',
-      zero: 'Rien en cours',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String tasksOverdue(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count en retard',
-      one: '1 en retard',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get taskFilterAll => 'Toutes';
-
-  @override
-  String get taskFilterToday => 'Aujourd\'hui';
-
-  @override
-  String get taskFilterOverdue => 'En retard';
-
-  @override
-  String get taskFilterDone => 'Terminées';
-
-  @override
-  String get taskOrderList => 'Ordre des listes';
-
-  @override
-  String get taskOrderDue => 'Par échéance';
-
-  @override
-  String get addATask => 'Ajouter une tâche';
-
-  @override
-  String get nameNewList => 'Nommez la nouvelle liste';
-
-  @override
-  String get newList => 'Nouvelle liste';
-
-  @override
-  String get addToList => 'Ajouter à la liste';
-
-  @override
-  String tasksDoneCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count terminées',
-      one: '1 terminée',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get taskListAllDone => 'Tout est fait';
-
-  @override
-  String tasksOtherNotes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count autres notes ne sont pas des listes',
-      one: '1 autre note n\'est pas une liste',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get tasksShowNotes => 'Afficher';
-
-  @override
-  String get tasksHideNotes => 'Masquer';
-
-  @override
-  String get tasksNoLists => 'Créez une liste pour ajouter des tâches';
-
-  @override
-  String get tasksNoneToday => 'Rien à faire aujourd\'hui';
-
-  @override
-  String get tasksNoneOverdue => 'Rien en retard';
-
-  @override
-  String get tasksNoneDone => 'Rien de terminé pour l\'instant';
 }

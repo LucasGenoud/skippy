@@ -835,14 +835,14 @@ List<NoteCollection> _readCollections(
             !ids.add(c.id) ||
             c.name.trim().isEmpty ||
             c.name.length > 60 ||
+            !['masonry', 'list', 'board', 'calendar'].contains(c.layout) ||
             ![
-              'masonry',
-              'list',
-              'board',
-              'calendar',
-              'tasks',
-            ].contains(c.layout) ||
-            !['custom', 'edited', 'newest', 'oldest'].contains(c.sort) ||
+              'custom',
+              'edited',
+              'newest',
+              'oldest',
+              'reminder',
+            ].contains(c.sort) ||
             !c.position.isFinite) {
           throw const FormatException('Invalid collection settings');
         }

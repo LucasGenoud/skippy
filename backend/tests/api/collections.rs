@@ -476,18 +476,27 @@ async fn calendar_layout_is_accepted_and_unknown_ones_refused() {
 }
 
 #[tokio::test]
-async fn tasks_layout_is_accepted() {
+async fn reminder_sort_is_accepted() {
     let app = app().await;
     let (ada, _) = register(&app, "ada").await;
     let w = workspace(&app, &ada).await;
     let id = w["id"].as_str().unwrap();
-    collection(&app, &ada, id, "todo", "tasks").await;
+    let (status, v) = send(
+        &app,
+        "PUT",
+        &format!("/api/workspaces/{id}/collections/due"),
+        Some(&ada),
+        Some(json!({"id":"due","workspace_id":id,"name":"Due","layout":"list","sort":"reminder","position":1.0})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{v}");
+
     let w = workspace(&app, &ada).await;
-    let todo = w["collections"]
+    let due = w["collections"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|c| c["id"] == "todo")
+        .find(|c| c["id"] == "due")
         .unwrap();
-    assert_eq!(todo["layout"], "tasks");
+    assert_eq!(due["sort"], "reminder");
 }

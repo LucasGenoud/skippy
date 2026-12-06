@@ -71,7 +71,6 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
 - `state/inline_images.dart`: the `![alt](attachment:id)` syntax that places a markdown note's own pictures in its text, and which pictures stay in the mosaic.
-- `state/task_list.dart`: the task-list layout's rules: which rows form a task, the All/Today/Overdue/Done filters, due-date order, and moving a task between lists.
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
@@ -205,7 +204,6 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
 - `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
-- `app/lib/widgets/tasks/`: the task-list layout, a collection's checklist notes read as lists of tasks. Its rules live in `state/task_list.dart`.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
 - `app/lib/widgets/glyph_picker.dart`: the inline icon picker and the searchable icon browser; the icon set itself (`kGlyphs`, keys never renamed) is in `util/label_style.dart`.
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.

@@ -9,9 +9,9 @@ import { parseSearchQuery, queryMatches, searchContext, stateOverride, type Sear
 /** Notes/board render a collection; labels and smart views narrow it. */
 export type NoteView = "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
 
-export type SortMode = "custom" | "edited" | "newest" | "oldest";
+export type SortMode = "custom" | "edited" | "newest" | "oldest" | "reminder";
 
-export const SORT_MODES: readonly SortMode[] = ["custom", "edited", "newest", "oldest"];
+export const SORT_MODES: readonly SortMode[] = ["custom", "edited", "newest", "oldest", "reminder"];
 
 export function sortModeFrom(value: string | null | undefined): SortMode {
   return (SORT_MODES as readonly string[]).includes(value ?? "") ? (value as SortMode) : "custom";
@@ -166,5 +166,18 @@ function sortNotes(notes: Note[], mode: SortMode): void {
     case "oldest":
       notes.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
       return;
+    case "reminder":
+      notes.sort((a, b) => compareByReminder(a, b) || a.position - b.position);
+      return;
   }
+}
+
+/** Soonest reminder first, of either kind; notes without one after. Ties are left to the caller. */
+export function compareByReminder(a: Note, b: Note): number {
+  const at = nextReminderAt(a);
+  const bt = nextReminderAt(b);
+  if (!at || !bt) {
+    return (at ? 0 : 1) - (bt ? 0 : 1);
+  }
+  return at.getTime() - bt.getTime();
 }

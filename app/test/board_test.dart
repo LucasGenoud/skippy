@@ -124,6 +124,21 @@ void main() {
         ).columns[1].notes.map((note) => note.id),
         ['older', 'newer'],
       );
+      expect(
+        buildBoard(
+          notes: [
+            ...notes,
+            note(
+              'due',
+              stageId: 'todo',
+              stagePosition: 4096,
+            ).copyWith(reminderAt: early),
+          ],
+          stages: stages,
+          sortMode: SortMode.reminder,
+        ).columns[1].notes.map((note) => note.id),
+        ['due', 'newer', 'older'],
+      );
     });
 
     test('archived and trashed notes leave the board', () {

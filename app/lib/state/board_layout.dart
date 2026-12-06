@@ -199,5 +199,9 @@ int _compareCards(Note a, Note b, SortMode sortMode) {
     SortMode.edited => b.updatedAt.compareTo(a.updatedAt),
     SortMode.newest => b.createdAt.compareTo(a.createdAt),
     SortMode.oldest => a.createdAt.compareTo(b.createdAt),
+    SortMode.reminder => switch (compareByReminder(a, b)) {
+      0 => a.stagePosition.compareTo(b.stagePosition),
+      final order => order,
+    },
   };
 }

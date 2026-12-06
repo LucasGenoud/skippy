@@ -2,7 +2,7 @@ import { byPosition } from "@/lib/state/sparse-position";
 import { L10n } from "@/lib/i18n";
 import type { Label, Note, Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
-import { ALL_SCOPE, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
+import { ALL_SCOPE, compareByReminder, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
 import { positionBetween } from "./sparse-position";
 
 // Groups notes into board columns. Ported from `state/board_layout.dart`. A
@@ -140,5 +140,7 @@ function compareCards(a: Note, b: Note, sortMode: SortMode): number {
       return b.createdAt.getTime() - a.createdAt.getTime();
     case "oldest":
       return a.createdAt.getTime() - b.createdAt.getTime();
+    case "reminder":
+      return compareByReminder(a, b) || a.stagePosition - b.stagePosition;
   }
 }
