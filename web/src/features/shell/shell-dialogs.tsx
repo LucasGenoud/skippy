@@ -71,6 +71,11 @@ export function useShellDialogs(): ShellDialogsApi {
   return api;
 }
 
+/** The same, or null outside the shell (a component rendered on its own in a test). */
+export function useOptionalShellDialogs(): ShellDialogsApi | null {
+  return useContext(DialogsContext);
+}
+
 /** How long a closed dialog stays mounted so its exit animation can play. */
 const EXIT_MS = DURATION.fast + 50;
 

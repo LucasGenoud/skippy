@@ -4196,6 +4196,12 @@ abstract class AppLocalizations {
   /// **'Note actions'**
   String get noteActions;
 
+  /// No description provided for @noteType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get noteType;
+
   /// No description provided for @turnInto.
   ///
   /// In en, this message translates to:

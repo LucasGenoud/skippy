@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BoardView } from "@/features/board";
 import { JournalView } from "@/features/notes/journal/journal-view";
@@ -33,6 +33,7 @@ let api: FakeApi;
 let session: Session;
 
 beforeEach(async () => {
+  Element.prototype.scrollIntoView ??= () => undefined;
   window.history.replaceState(null, "", "/");
   api = new FakeApi();
   api.seedNote({ id: "a", title: "Alpha", position: 1 });
@@ -176,23 +177,38 @@ it("starts a note of the pressed kind and opens its editor", () => {
   expect(window.location.pathname).toBe(`/n/${ids[0]}`);
 });
 
-it("puts column moves under the collection menu for a grid card filed on a board", async () => {
+it("moves a grid card filed on a board to a column from its menu", async () => {
   const workspace = api.workspaces.get(api.defaultWorkspaceId)!;
   const board = { ...generalCollection(workspace.id), id: "project", name: "Project", layout: "board" as const };
   api.workspaces.set(workspace.id, { ...workspace, collections: [...workspace.collections, board] });
   api.stages.set("stage", { id: "stage", workspaceId: workspace.id, collectionId: board.id, position: 1, name: "Review", color: null });
   api.seedNote({ id: "a", title: "Alpha", collectionId: board.id });
   await session.notes.refresh();
-  renderShell(<NoteActionsMenu noteId="a" surface="card" placement="collection" />);
+  renderShell(<NoteActionsMenu noteId="a" placement="collection" />);
 
-  fireEvent.keyDown(screen.getByRole("button", { name: "More note options" }), { key: "ArrowDown" });
-  const collection = await screen.findByRole("menuitem", { name: "Move to collection" });
-  expect(screen.queryByRole("menuitem", { name: "Move to column" })).toBeNull();
-  fireEvent.keyDown(collection, { key: "ArrowRight" });
-  const column = await screen.findByRole("menuitem", { name: "Move to column" });
-  fireEvent.keyDown(column, { key: "ArrowRight" });
-  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Review" }));
+  fireEvent.click(screen.getByRole("button", { name: "More note options" }));
+  // The row says where the note is now.
+  const move = await screen.findByRole("button", { name: /Move to…/ });
+  expect(move.textContent).toContain("Project");
+  fireEvent.click(move);
+  fireEvent.click(await screen.findByRole("tab", { name: "Column" }));
+  fireEvent.click(await screen.findByText("Review"));
   expect(session.notes.noteById("a")?.stageId).toBe("stage");
+});
+
+it("labels a card from its menu, with the current labels shown", async () => {
+  api.seedNote({ id: "a", title: "Alpha", labelIds: ["l1"] });
+  await session.notes.refresh();
+  renderShell(<NoteActionsMenu noteId="a" placement="collection" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "More note options" }));
+  const labels = await screen.findByRole("button", { name: /^Labels/ });
+  expect(labels.textContent).toContain("Work");
+  fireEvent.click(labels);
+  const search = await screen.findByPlaceholderText("Enter label name");
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  fireEvent.click(within(screen.getByRole("listbox")).getByText("Work"));
+  expect(session.notes.noteById("a")?.labelIds).toEqual([]);
 });
 
 it("opens the shortcut reference with ?", async () => {

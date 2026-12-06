@@ -9,7 +9,7 @@ import { FakeApi } from "@/tests/fake-api";
 import { NoteEditor } from "../note-editor";
 import { BodyField } from "../parts/body-field";
 import { ImageViewer } from "../parts/image-viewer";
-import { NoteActionsButton, type NoteActionsButtonProps } from "../parts/note-actions-button";
+import { NO_NOTE_ACTIONS, NoteActionsButton, type NoteActionsProps } from "../parts/note-actions-button";
 import { TrackerEditor } from "../tracker/tracker-editor";
 
 // The parts ported from the Flutter editor: what the first frame leaves out,
@@ -133,35 +133,21 @@ describe("duplicating from the editor", () => {
   });
 });
 
-function actions(overrides: Partial<NoteActionsButtonProps>): NoteActionsButtonProps {
+function actions(overrides: Partial<NoteActionsProps>): NoteActionsProps {
   return {
+    ...NO_NOTE_ACTIONS,
     kind: "text",
     title: "Note",
     isOwner: true,
     archived: false,
     rewriting: false,
     gridSpan: 1,
-    rewriteTasks: [],
-    moveTargets: [],
-    onFind: null,
-    onCopy: null,
-    onShare: null,
-    onArchive: null,
-    onDelete: null,
-    onTranscribe: null,
-    onMove: null,
-    onHistory: null,
-    onDuplicate: null,
-    onConvert: null,
-    onRewrite: null,
-    onCustomRewrite: null,
-    onGridSpan: null,
     ...overrides,
   };
 }
 
 describe("NoteActionsButton", () => {
-  function show(props: NoteActionsButtonProps) {
+  function show(props: NoteActionsProps) {
     render(
       <TooltipProvider>
         <NoteActionsButton {...props} />
@@ -294,4 +280,13 @@ it("pinches to zoom and pans with the remaining finger without turning the page"
   touch("pointerup", 1, 175);
   expect(photo.style.transform).toMatch(/^translate\(75px(?:, 0px)?\) scale\(2\)$/);
   expect(screen.queryByRole("img", { name: "next.png" })).toBeNull();
+});
+
+it("lets the label picker opened inside the editor take typing", async () => {
+  open("t");
+  await settle();
+  fireEvent.click(screen.getByLabelText("Labels"));
+  await settle();
+  const search = screen.getByPlaceholderText("Enter label name");
+  expect(document.activeElement).toBe(search);
 });

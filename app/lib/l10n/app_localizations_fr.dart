@@ -2534,6 +2534,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get noteActions => 'Actions de la note';
 
   @override
+  String get noteType => 'Type';
+
+  @override
   String get turnInto => 'Transformer en';
 
   @override

@@ -222,5 +222,30 @@ void main() {
       expect(find.text('Urgent'), findsOneWidget);
       expect(find.text('Fiction'), findsNothing);
     });
+
+    testWidgets('the sheet lists what the note carries first, and keeps it '
+        'there while ticking', (tester) async {
+      final (_, store) =
+          await tester.runAsync(_setUp) ?? (throw StateError(''));
+      addTearDown(store.dispose);
+      store.createLabel('Alpha');
+      await pumpOpener(tester, store, (c) => LabelsSheet.show(c, 'plan'));
+
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      Finder tick(String name) => find.descendant(
+        of: find.widgetWithText(ListTile, name),
+        matching: find.byIcon(Icons.check),
+      );
+      expect(top('Urgent'), lessThan(top('Alpha')));
+      expect(tick('Urgent'), findsOneWidget);
+      expect(tick('Alpha'), findsNothing);
+      expect(find.text('Manage labels'), findsOneWidget);
+
+      await tester.tap(find.text('Urgent'));
+      await tester.pumpAndSettle();
+      expect(store.noteById('plan')!.labelIds, isEmpty);
+      expect(tick('Urgent'), findsNothing);
+      expect(top('Urgent'), lessThan(top('Alpha')));
+    });
   });
 }

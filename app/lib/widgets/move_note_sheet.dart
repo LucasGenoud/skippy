@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/note.dart';
+import '../models/collection.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
@@ -21,6 +22,27 @@ extension NoteMoveTargetLabel on NoteMoveTarget {
     NoteMoveTarget.collection => L10n.current.collection,
     NoteMoveTarget.workspace => L10n.current.workspace,
   };
+}
+
+/// Where [note] is filed now, for the move row of its menu: the parts that
+/// [targets] can change, as "Work · General · Review".
+String? notePlaceHint(
+  NotesStore store,
+  Note note,
+  List<NoteMoveTarget> targets,
+) {
+  final workspace = store.workspaceById(note.workspaceId);
+  final parts = <String>[
+    if (targets.contains(NoteMoveTarget.workspace) && workspace != null)
+      workspace.name,
+    if (targets.contains(NoteMoveTarget.collection))
+      for (final c in workspace?.collections ?? const <NoteCollection>[])
+        if (c.id == note.collectionId) c.name,
+    if (targets.contains(NoteMoveTarget.stage))
+      for (final stage in store.stagesForNote(note))
+        if (stage.id == note.stageId) stage.name,
+  ];
+  return parts.isEmpty ? null : parts.join(' · ');
 }
 
 /// One picker for every place a note can go: column, collection, workspace.

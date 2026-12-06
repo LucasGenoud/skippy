@@ -41,6 +41,15 @@ class LabelGlyph extends StatelessWidget {
   }
 }
 
+/// The labels [note] carries, by name, for the Labels row of its menu.
+String? noteLabelsHint(NotesStore store, Note note) {
+  final names = [
+    for (final label in store.labelsForNote(note))
+      if (note.labelIds.contains(label.id)) label.name,
+  ];
+  return names.isEmpty ? null : names.join(', ');
+}
+
 /// Bottom sheet for assigning labels to a note, with inline creation,
 /// typing a name that doesn't exist offers "Create `name`".
 class LabelsSheet extends StatefulWidget {
@@ -126,6 +135,28 @@ class _LabelsSheetState extends State<LabelsSheet> {
   final _controller = TextEditingController();
   String _query = '';
 
+  /// What was on when the sheet opened leads the list, and stays put while
+  /// ticking, so a tap never makes the rows jump.
+  late final Set<String> _ledBy = _initiallyOn();
+
+  Set<String> _initiallyOn() {
+    if (widget.selection case final selection?) {
+      return {...selection};
+    }
+    final store = context.read<NotesStore>();
+    final notes = [
+      for (final id in widget.noteIds)
+        if (store.noteById(id) case final Note note) note,
+    ];
+    if (notes.isEmpty) {
+      return const {};
+    }
+    return {
+      for (final id in notes.first.labelIds)
+        if (notes.every((n) => n.labelIds.contains(id))) id,
+    };
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -183,6 +214,14 @@ class _LabelsSheetState extends State<LabelsSheet> {
     final visible = offered
         .where((l) => q.isEmpty || l.name.toLowerCase().contains(q))
         .toList();
+    final leading = [
+      for (final l in visible)
+        if (_ledBy.contains(l.id)) l,
+    ];
+    final rest = [
+      for (final l in visible)
+        if (!_ledBy.contains(l.id)) l,
+    ];
     // Names are unique across the workspace, so a label limited to another
     // collection still blocks creating its namesake here.
     final exactExists = store
@@ -255,43 +294,34 @@ class _LabelsSheetState extends State<LabelsSheet> {
                         setState(() => _query = '');
                       },
                     ),
-                  for (final label in visible)
-                    if (isMultiple)
-                      ListTile(
-                        key: ValueKey(label.id),
-                        leading: LabelGlyph(label: label),
-                        title: Text(label.name),
-                        // Assigning across several notes turns "+" into a
-                        // check in place; it pops through rather than
-                        // switching between two frames.
-                        trailing: AnimatedSwitcher(
-                          duration: Motion.fast,
-                          switchInCurve: Motion.pop,
-                          switchOutCurve: Motion.standard,
-                          transitionBuilder: (child, animation) =>
-                              ScaleTransition(scale: animation, child: child),
-                          child: isAssigned(label)
-                              ? const Icon(Icons.check, key: ValueKey('on'))
-                              : const Icon(Icons.add, key: ValueKey('off')),
-                        ),
-                        onTap: () => toggle(label),
-                      )
-                    else
-                      CheckboxListTile(
-                        key: ValueKey(label.id),
-                        value: isAssigned(label),
-                        controlAffinity: ListTileControlAffinity.leading,
-                        dense: true,
-                        secondary: LabelGlyph(label: label),
-                        title: Text(label.name),
-                        onChanged: (_) => toggle(label),
-                      ),
+                  for (final label in leading)
+                    _row(label, isAssigned(label), isMultiple, toggle),
+                  if (leading.isNotEmpty && rest.isNotEmpty)
+                    const Divider(key: ValueKey('led-divider'), height: 1),
+                  for (final label in rest)
+                    _row(label, isAssigned(label), isMultiple, toggle),
                   if (visible.isEmpty && q.isEmpty)
                     Padding(
                       key: ValueKey('empty'),
                       padding: EdgeInsets.all(20),
                       child: Text(context.l10n.noLabelsYet),
                     ),
+                  // The workspace's label manager, one step from where
+                  // labels are picked.
+                  if (selection == null) ...[
+                    const Divider(key: ValueKey('manage-divider'), height: 1),
+                    ListTile(
+                      key: const ValueKey('manage'),
+                      leading: const Icon(Icons.edit_outlined),
+                      title: Text(context.l10n.manageLabels),
+                      textColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                      onTap: () {
+                        final navigator = Navigator.of(context);
+                        navigator.pop();
+                        EditLabelsDialog.show(navigator.context);
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -299,6 +329,40 @@ class _LabelsSheetState extends State<LabelsSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+extension on _LabelsSheetState {
+  /// One label: its tinted glyph, its name, and on the right whether it is
+  /// on. With several notes an off row shows "+", since a tap only adds.
+  Widget _row(
+    Label label,
+    bool on,
+    bool isMultiple,
+    void Function(Label) toggle,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final Widget mark = on
+        ? Icon(Icons.check, key: const ValueKey('on'), color: scheme.primary)
+        : isMultiple
+        ? const Icon(Icons.add, key: ValueKey('off'))
+        : const SizedBox(key: ValueKey('off'), width: 24, height: 24);
+    return ListTile(
+      key: ValueKey(label.id),
+      leading: LabelGlyph(label: label),
+      title: Text(label.name),
+      selected: on && !isMultiple,
+      // The mark pops in place rather than switching between two frames.
+      trailing: AnimatedSwitcher(
+        duration: Motion.fast,
+        switchInCurve: Motion.pop,
+        switchOutCurve: Motion.standard,
+        transitionBuilder: (child, animation) =>
+            ScaleTransition(scale: animation, child: child),
+        child: mark,
+      ),
+      onTap: () => toggle(label),
     );
   }
 }

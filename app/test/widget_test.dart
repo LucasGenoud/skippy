@@ -2545,6 +2545,8 @@ void main() {
 
       await tester.tap(findAction('Note actions'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Checklist'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Checklist'));
       // The conversion waits for the menu to close first.
       for (var i = 0; i < 30; i++) {

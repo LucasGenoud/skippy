@@ -1,11 +1,11 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
   AudioLines,
-  Check,
+  ChevronRight,
   Copy,
   CopyPlus,
   EllipsisVertical,
@@ -13,43 +13,51 @@ import {
   FolderInput,
   History,
   Kanban,
-  ListChecks,
-  MarkdownMark,
   NotebookPen,
+  RotateCcw,
   Search,
-  Text,
+  Tag,
   Trash2,
   UserPlus,
   WandSparkles,
+  X,
 } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
+import { Segmented } from "@/components/common/segmented";
 import { menuItem } from "@/components/ui/surface-styles";
 import { useT, type Messages } from "@/lib/i18n";
 import { holdsData, rewriteTaskLabel, type NoteKind, type NoteRewriteTask } from "@/lib/models/note";
+import { LabelIcon } from "@/lib/theme/label-style";
 import { Spinner } from "@/features/notes/link-summary-indicator";
 import { useMediaQuery, WIDE_QUERY } from "@/hooks/use-media-query";
+import { LabelList } from "../label-picker";
 import type { NoteMoveTarget } from "./move-note-dialog";
 
 // Everything you do *to* a note, as opposed to what you put *into* it
-// (`note_actions_button.dart`, d975303). The bottom bar composes; this
-// manages. One level, ordered by how often each thing is reached for:
+// (`note_actions_button.dart`). A note's toolbar composes (colour, labels,
+// reminder, image); this manages. It is the one note menu: the card's "more"
+// button, its right-click and the editor's "more" button all open it, so a
+// thing is always in the same place.
 //
 //   [Copy] [Find] [Share] [Archive] [Delete]   one tap, same place every time
-//   Transcribe again · Move to… · Version history · Duplicate
-//   Turn into   (chips)
-//   Rewrite     (chips, then "Custom…")
-//   Card width  (chips, wide windows)
+//   Labels            Work, Ideas  ›           organize: each row shows where
+//   Move to…          General      ›           the note is now
+//   Version history · Duplicate                the rest, no hints
+//   Type    [Text | Checklist | Markdown]      the current one is on
+//   Width   [Standard | 2 columns | 3]
+//   Rewrite (chips, then "Custom…")
 //
+// In Trash: [Restore] [Copy] [Delete forever], then history.
 // A popover beside the button on a wide window, a sheet from below on a phone.
 
-export interface NoteActionsButtonProps {
+export interface NoteActionsProps {
   kind: NoteKind;
   /** Heads the surface, so it is clear which note the actions act on. */
   title: string;
@@ -59,11 +67,23 @@ export interface NoteActionsButtonProps {
   gridSpan: number;
   rewriteTasks: readonly NoteRewriteTask[];
   moveTargets: readonly NoteMoveTarget[];
+  /** The note's labels by name, shown beside the Labels row. */
+  labelsHint: string | null;
+  /** Where the note is filed now, shown beside the Move row. */
+  placeHint: string | null;
+  /** The note the Labels row opens on; null leaves the row out. */
+  labelsNoteId: string | null;
+  onManageLabels: (() => void) | null;
   onFind: (() => void) | null;
   onCopy: (() => void) | null;
   onShare: (() => void) | null;
   onArchive: (() => void) | null;
   onDelete: (() => void) | null;
+  onRestore: (() => void) | null;
+  /** A trashed note whose collection is gone picks where to come back to. */
+  restoreTo: readonly RestoreDestination[] | null;
+  onRestoreTo: ((collectionId: string) => void) | null;
+  onDeleteForever: (() => void) | null;
   onTranscribe: (() => void) | null;
   onMove: ((target: NoteMoveTarget) => void) | null;
   onHistory: (() => void) | null;
@@ -75,31 +95,114 @@ export interface NoteActionsButtonProps {
   onGridSpan: ((span: number) => void) | null;
 }
 
+export interface RestoreDestination {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string | null;
+}
+
+/** Every action off: a base callers spread their own over. */
+export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner" | "archived" | "rewriting" | "gridSpan"> = {
+  rewriteTasks: [],
+  moveTargets: [],
+  labelsHint: null,
+  placeHint: null,
+  labelsNoteId: null,
+  onManageLabels: null,
+  onFind: null,
+  onCopy: null,
+  onShare: null,
+  onArchive: null,
+  onDelete: null,
+  onRestore: null,
+  restoreTo: null,
+  onRestoreTo: null,
+  onDeleteForever: null,
+  onTranscribe: null,
+  onMove: null,
+  onHistory: null,
+  onDuplicate: null,
+  onConvert: null,
+  onRewrite: null,
+  onCustomRewrite: null,
+  onGridSpan: null,
+};
+
 interface Action {
   readonly key: string;
   readonly icon: ReactNode;
   readonly label: string;
-  readonly hint: string;
+  readonly hint?: string;
   readonly tone?: "destructive";
+  readonly chevron?: boolean;
   readonly run: () => void;
 }
 
-const CONVERT_TARGETS: readonly { kind: NoteKind; icon: ReactNode; label: (t: Messages) => string }[] = [
-  { kind: "text", icon: <Text />, label: (t) => t.settingsKindText },
-  { kind: "checklist", icon: <ListChecks />, label: (t) => t.kindChecklist },
-  { kind: "markdown", icon: <MarkdownMark />, label: (t) => t.kindMarkdown },
+const KINDS: readonly { kind: NoteKind; label: (t: Messages) => string }[] = [
+  { kind: "text", label: (t) => t.settingsKindText },
+  { kind: "checklist", label: (t) => t.kindChecklist },
+  { kind: "markdown", label: (t) => t.kindMarkdown },
 ];
 
 const MOVE_ICONS: Record<NoteMoveTarget, ReactNode> = { stage: <Kanban />, collection: <Folder />, workspace: <FolderInput /> };
-const GRID_SPANS = [1, 2, 3] as const;
+const GRID_SPANS = ["1", "2", "3"] as const;
 
-export function NoteActionsButton(props: NoteActionsButtonProps) {
+type View = "actions" | "labels";
+
+/** The families of choices the surface offers. */
+function offerFor(props: NoteActionsProps, wide: boolean) {
+  // Audio comes from a recording, so it is never a target; drawings and trackers have no text form.
+  const convertible = props.onConvert !== null && !holdsData(props.kind);
+  const offersRewrite = props.onRewrite !== null && props.kind !== "audio" && !holdsData(props.kind);
+  // A phone's grid is two columns wide, so a choice of card width there would mostly do nothing.
+  const offersGridSpan = props.onGridSpan !== null && wide;
+  return { convertible, offersRewrite, offersGridSpan };
+}
+
+function NoteActionsBody({
+  props,
+  wide,
+  view,
+  onView,
+  close,
+}: {
+  props: NoteActionsProps;
+  wide: boolean;
+  view: View;
+  onView(view: View): void;
+  close(): void;
+}) {
   const t = useT();
-  const wide = useMediaQuery(WIDE_QUERY);
-  const [open, setOpen] = useState(false);
-  const surface = useRef<HTMLDivElement>(null);
+  const { convertible, offersRewrite, offersGridSpan } = offerFor(props, wide);
+
+  if (view === "labels" && props.labelsNoteId) {
+    return (
+      <LabelList
+        noteIds={[props.labelsNoteId]}
+        focus="onMount"
+        onBack={() => onView("actions")}
+        onManage={
+          props.onManageLabels
+            ? () => {
+                close();
+                props.onManageLabels?.();
+              }
+            : null
+        }
+      />
+    );
+  }
+
+  // The surface closes before the action runs, so a dialog it opens never overlaps it.
+  const pick = (run: () => void) => () => {
+    close();
+    run();
+  };
 
   const quick: Action[] = [];
+  if (props.onRestore) {
+    quick.push({ key: "restore", icon: <RotateCcw />, label: t.restore, hint: t.restoreHint, run: props.onRestore });
+  }
   if (props.onCopy) {
     quick.push({ key: "copy", icon: <Copy />, label: t.copy, hint: t.copyToClipboard, run: props.onCopy });
   }
@@ -119,49 +222,45 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
   if (props.isOwner && props.onDelete) {
     quick.push({ key: "delete", icon: <Trash2 />, label: t.delete, hint: t.moveToTrash, tone: "destructive", run: props.onDelete });
   }
+  if (props.isOwner && props.onDeleteForever) {
+    quick.push({ key: "deleteForever", icon: <X />, label: t.deleteForever, hint: t.cannotBeUndone, tone: "destructive", run: props.onDeleteForever });
+  }
 
-  const rows: Action[] = [];
-  if (props.onTranscribe && props.kind === "audio") {
-    rows.push({ key: "transcribe", icon: <AudioLines />, label: t.transcribeAgain, hint: t.transcribeAgainHint, run: props.onTranscribe });
+  // Organize: the rows that say where the note is now.
+  const organize: Action[] = [];
+  const labelsNoteId = props.labelsNoteId;
+  if (labelsNoteId) {
+    organize.push({ key: "labels", icon: <Tag />, label: t.labels, hint: props.labelsHint ?? undefined, chevron: true, run: () => onView("labels") });
   }
   const onMove = props.onMove;
   const [onlyTarget] = props.moveTargets;
   if (onMove && onlyTarget) {
-    const moveHint: Record<NoteMoveTarget, string> = { stage: t.moveStageHint, collection: t.moveCollectionHint, workspace: t.moveWorkspaceHint };
-    const targetLabel: Record<NoteMoveTarget, string> = { stage: t.column, collection: t.collection, workspace: t.workspace };
-    rows.push(
-      props.moveTargets.length === 1
-        ? { key: "move", icon: MOVE_ICONS[onlyTarget], label: t.moveToTarget(onlyTarget), hint: moveHint[onlyTarget], run: () => onMove(onlyTarget) }
-        : {
-            key: "move",
-            icon: <FolderInput />,
-            label: t.moveToEllipsis,
-            hint: props.moveTargets.map((m) => targetLabel[m]).join(", "),
-            run: () => onMove(onlyTarget),
-          },
-    );
+    const single = props.moveTargets.length === 1;
+    organize.push({
+      key: "move",
+      icon: single ? MOVE_ICONS[onlyTarget] : <FolderInput />,
+      label: single ? t.moveToTarget(onlyTarget) : t.moveToEllipsis,
+      hint: props.placeHint ?? undefined,
+      chevron: true,
+      run: pick(() => onMove(onlyTarget)),
+    });
+  }
+
+  const rows: Action[] = [];
+  if (props.onTranscribe && props.kind === "audio") {
+    rows.push({ key: "transcribe", icon: <AudioLines />, label: t.transcribeAgain, hint: t.transcribeAgainHint, run: pick(props.onTranscribe) });
   }
   if (props.onHistory) {
-    rows.push({ key: "history", icon: <History />, label: t.versionHistory, hint: t.versionHistoryHint, run: props.onHistory });
+    rows.push({ key: "history", icon: <History />, label: t.versionHistory, run: pick(props.onHistory) });
   }
   if (props.onDuplicate) {
-    rows.push({ key: "duplicate", icon: <CopyPlus />, label: t.duplicate, hint: t.duplicateHint, run: props.onDuplicate });
+    rows.push({ key: "duplicate", icon: <CopyPlus />, label: t.duplicate, run: pick(props.onDuplicate) });
   }
 
-  // Audio comes from a recording, so it is never a target; drawings and trackers have no text form.
-  const convertTargets = props.onConvert && !holdsData(props.kind) ? CONVERT_TARGETS.filter((c) => c.kind !== props.kind) : [];
-  const offersRewrite = props.onRewrite !== null && props.kind !== "audio" && !holdsData(props.kind);
-  // A phone's grid is two columns wide, so a choice of card width there would mostly do nothing.
-  const offersGridSpan = props.onGridSpan !== null && wide;
-  const empty = quick.length === 0 && rows.length === 0 && convertTargets.length === 0 && !offersRewrite && !offersGridSpan;
+  const restoreTo = props.restoreTo ?? [];
+  const editing = convertible || offersRewrite || offersGridSpan;
 
-  // The surface closes before the action runs, so a dialog it opens never overlaps it.
-  const pick = (run: () => void) => () => {
-    setOpen(false);
-    run();
-  };
-
-  const body = (
+  return (
     <div className="flex flex-col pb-3">
       <p className="truncate px-5 pt-1 pb-3 text-base font-semibold">{props.title.trim() || t.noteActions}</p>
       {quick.length > 0 ? (
@@ -171,6 +270,7 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
+                  aria-label={action.hint}
                   onClick={pick(action.run)}
                   className={cn(
                     "flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-md bg-surface-container-high px-1 py-3 outline-none transition-colors duration-150 ease-standard hover:bg-[color-mix(in_srgb,var(--surface-container-high),var(--on-surface)_6%)] active:bg-[color-mix(in_srgb,var(--surface-container-high),var(--on-surface)_10%)] focus-visible:ring-[3px] focus-visible:ring-ring/50 [&_svg]:size-[22px]",
@@ -186,26 +286,43 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
           ))}
         </div>
       ) : null}
-      {rows.length > 0 ? (
-        <div className="flex flex-col px-1">
-          {rows.map((row) => (
-            <button key={row.key} type="button" onClick={pick(row.run)} className={cn(menuItem, "w-full text-left hover:bg-hover focus-visible:bg-hover")}>
-              {row.icon}
-              <MenuLabel label={row.label} hint={row.hint} />
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {convertTargets.length > 0 || offersRewrite || offersGridSpan ? <div className="mx-5 my-3 h-px bg-hairline" /> : null}
-      {convertTargets.length > 0 ? (
-        <ChipRow title={t.turnInto}>
-          {convertTargets.map((c) => (
-            <Button key={c.kind} variant="outline" size="sm" onClick={pick(() => props.onConvert?.(c.kind))}>
-              {c.icon}
-              {c.label(t)}
+      {restoreTo.length > 0 ? (
+        <ChipRow title={t.restoreTo}>
+          {restoreTo.map((c) => (
+            <Button key={c.id} variant="outline" size="sm" onClick={pick(() => props.onRestoreTo?.(c.id))}>
+              {c.icon ? <LabelIcon iconKey={c.icon} /> : <Folder />}
+              {c.name}
             </Button>
           ))}
         </ChipRow>
+      ) : null}
+      <Rows rows={organize} />
+      {organize.length > 0 && rows.length > 0 ? <div className="mx-5 my-1.5 h-px bg-hairline" /> : null}
+      <Rows rows={rows} />
+      {editing ? <div className="mx-5 my-3 h-px bg-hairline" /> : null}
+      {convertible ? (
+        <ChoiceRow title={t.noteType}>
+          <Segmented
+            label={t.noteType}
+            value={props.kind}
+            onChange={(kind) => {
+              if (kind !== props.kind) {
+                pick(() => props.onConvert?.(kind))();
+              }
+            }}
+            options={KINDS.map((k) => ({ value: k.kind, label: k.label(t) }))}
+          />
+        </ChoiceRow>
+      ) : null}
+      {offersGridSpan ? (
+        <ChoiceRow title={t.cardWidth}>
+          <Segmented
+            label={t.cardWidth}
+            value={String(props.gridSpan) as (typeof GRID_SPANS)[number]}
+            onChange={(span) => pick(() => props.onGridSpan?.(Number(span)))()}
+            options={GRID_SPANS.map((span) => ({ value: span, label: span === "1" ? t.llmSummaryStandard : t.columnsCount(Number(span)) }))}
+          />
+        </ChoiceRow>
       ) : null}
       {offersRewrite ? (
         <ChipRow title={t.rewriteWithAi}>
@@ -221,40 +338,131 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
           </Button>
         </ChipRow>
       ) : null}
-      {offersGridSpan ? (
-        <ChipRow title={t.cardWidth}>
-          {GRID_SPANS.map((span) => (
-            <Button
-              key={span}
-              variant={props.gridSpan === span ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={props.gridSpan === span}
-              onClick={pick(() => props.onGridSpan?.(span))}
-            >
-              {props.gridSpan === span ? <Check /> : null}
-              {span === 1 ? t.llmSummaryStandard : t.columnsCount(span)}
-            </Button>
-          ))}
-        </ChipRow>
-      ) : null}
     </div>
   );
+}
 
-  const trigger = (
-    <IconButton
-      label={t.noteActions}
-      disabled={empty}
-      icon={props.rewriting ? <Spinner className="size-5" /> : <EllipsisVertical />}
-      onClick={wide ? undefined : () => setOpen(true)}
-    />
+/** List rows: an icon, the label, and on the right what the row is set to now. */
+function Rows({ rows }: { rows: readonly Action[] }) {
+  if (rows.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col px-1">
+      {rows.map((row) => (
+        <button key={row.key} type="button" onClick={row.run} className={cn(menuItem, "w-full text-left hover:bg-hover focus-visible:bg-hover")}>
+          {row.icon}
+          <MenuLabel label={row.label} hint={row.hint} />
+          {row.chevron ? <ChevronRight className="-mr-1 size-4!" /> : null}
+        </button>
+      ))}
+    </div>
   );
+}
+
+/** A choice among siblings: its name on the left, the options on the right. */
+function ChoiceRow({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-5 pb-2.5">
+      <span className="text-sm font-medium text-on-surface-variant">{title}</span>
+      {children}
+    </div>
+  );
+}
+
+/** A family of related actions as one row of chips, so it costs one line instead of one per option. */
+function ChipRow({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 px-5 pt-1 pb-3">
+      <span className="text-sm font-medium text-on-surface-variant">{title}</span>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** An empty surface disables its trigger. */
+function isEmpty(props: NoteActionsProps, wide: boolean): boolean {
+  const offer = offerFor(props, wide);
+  const anyAction = [
+    props.onCopy,
+    props.onFind,
+    props.onShare,
+    props.onArchive,
+    props.onDelete,
+    props.onRestore,
+    props.onDeleteForever,
+    props.onTranscribe,
+    props.onHistory,
+    props.onDuplicate,
+    props.labelsNoteId,
+  ].some((a) => a !== null);
+  return !anyAction && props.moveTargets.length === 0 && !offer.convertible && !offer.offersRewrite && !offer.offersGridSpan;
+}
+
+/** Where the surface opens from: its own "more" button, or the pointer of a right-click. */
+type Opener = { kind: "button"; trigger: "editor" | "card" } | { kind: "point"; x: number; y: number };
+
+function NoteActionsSurface({
+  props,
+  opener,
+  open,
+  onOpenChange,
+}: {
+  props: NoteActionsProps;
+  opener: Opener;
+  open: boolean;
+  onOpenChange(open: boolean): void;
+}) {
+  const t = useT();
+  const wide = useMediaQuery(WIDE_QUERY);
+  const [view, setView] = useState<View>("actions");
+  const surface = useRef<HTMLDivElement>(null);
+  const empty = isEmpty(props, wide);
+  const change = (next: boolean): void => {
+    if (next) {
+      setView("actions");
+    }
+    onOpenChange(next);
+  };
+  const point = opener.kind === "point" ? opener : null;
+  const virtual = useMemo(
+    () => (point ? { current: { getBoundingClientRect: () => DOMRect.fromRect({ x: point.x, y: point.y, width: 0, height: 0 }) } } : null),
+    [point?.x, point?.y], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const body = <NoteActionsBody props={props} wide={wide} view={view} onView={setView} close={() => change(false)} />;
+
+  const trigger =
+    opener.kind === "button" ? (
+      opener.trigger === "card" ? (
+        <IconButton
+          label={t.moreNoteOptions}
+          size="sm"
+          disabled={empty}
+          icon={<EllipsisVertical />}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (!wide) {
+              change(true);
+            }
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+        />
+      ) : (
+        <IconButton
+          label={t.noteActions}
+          disabled={empty}
+          icon={props.rewriting ? <Spinner className="size-5" /> : <EllipsisVertical />}
+          onClick={wide ? undefined : () => change(true)}
+        />
+      )
+    ) : null;
 
   if (!wide) {
     return (
       <>
         {trigger}
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="bottom" className="max-h-[70dvh] overflow-y-auto pt-4">
+        <Sheet open={open} onOpenChange={change}>
+          <SheetContent side="bottom" className="max-h-[70dvh] overflow-y-auto pt-4" onClick={(event) => event.stopPropagation()}>
             <SheetTitle className="sr-only">{t.noteActions}</SheetTitle>
             {body}
           </SheetContent>
@@ -263,13 +471,14 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
     );
   }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+    <Popover open={open} onOpenChange={change}>
+      {trigger ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : virtual ? <PopoverAnchor virtualRef={virtual} /> : null}
       <PopoverContent
         ref={surface}
         tabIndex={-1}
-        align="end"
+        align={point ? "start" : "end"}
         className="max-h-[70dvh] w-[min(440px,calc(100vw-2rem))] overflow-y-auto p-0 pt-3 outline-none"
+        onClick={(event) => event.stopPropagation()}
         // Focus the surface, not its first tile: a focused tile shows its
         // tooltip, which would sit over the note's title.
         onOpenAutoFocus={(event) => {
@@ -283,12 +492,38 @@ export function NoteActionsButton(props: NoteActionsButtonProps) {
   );
 }
 
-/** A family of related choices as one row of chips, so it costs one line instead of one per option. */
-function ChipRow({ title, children }: { title: string; children: ReactNode }) {
+/** The note menu behind a "more" button: the editor's, or a card's smaller one. */
+export function NoteActionsButton({
+  trigger = "editor",
+  onOpenChange,
+  ...props
+}: NoteActionsProps & { trigger?: "editor" | "card"; onOpenChange?(open: boolean): void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-2 px-5 pt-1 pb-3">
-      <span className="text-sm font-medium text-on-surface-variant">{title}</span>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
+    <NoteActionsSurface
+      props={props}
+      opener={{ kind: "button", trigger }}
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
+    />
+  );
+}
+
+/** The same menu, opened where a right-click landed; null [at] keeps it closed. */
+export function NoteActionsAtPoint({ at, onClose, ...props }: NoteActionsProps & { at: { x: number; y: number } | null; onClose(): void }) {
+  return (
+    <NoteActionsSurface
+      props={props}
+      opener={{ kind: "point", x: at?.x ?? 0, y: at?.y ?? 0 }}
+      open={at !== null}
+      onOpenChange={(next) => {
+        if (!next) {
+          onClose();
+        }
+      }}
+    />
   );
 }

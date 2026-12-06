@@ -22,10 +22,11 @@ export const menuInset = "p-menu";
  * A row in a menu or list (`menuButtonTheme`): 32px under a pointer and 40px
  * on touch (--menu-row-height), 12px side padding, a 20px icon in the muted
  * colour 12px before its label, and a 6px corner (the menu's 10 less its 4px
- * inset, so the two stay concentric). Quiet hover.
+ * inset, so the two stay concentric). Quiet hover. Disabled skips
+ * data-disabled="false", which cmdk writes on every enabled row.
  */
 export const menuItem =
-  "relative flex min-h-(--menu-row-height) cursor-default items-center gap-3 rounded-sm px-3 py-1 text-sm text-on-surface outline-hidden select-none transition-colors duration-150 ease-standard focus:bg-hover data-[highlighted]:bg-hover active:bg-pressed data-[disabled]:pointer-events-none data-[disabled]:text-on-surface/38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 [&_svg:not([class*='text-'])]:text-on-surface-variant";
+  "relative flex min-h-(--menu-row-height) cursor-default items-center gap-3 rounded-sm px-3 py-1 text-sm text-on-surface outline-hidden select-none transition-colors duration-150 ease-standard focus:bg-hover data-[highlighted]:bg-hover active:bg-pressed data-[disabled]:not-data-[disabled=false]:pointer-events-none data-[disabled]:not-data-[disabled=false]:text-on-surface/38 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5 [&_svg:not([class*='text-'])]:text-on-surface-variant";
 
 /** Where a menu row's label starts when its icon slot is empty or holds a mark. */
 export const menuItemInset = "pl-11";

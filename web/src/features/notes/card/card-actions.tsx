@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, ImagePlus, Palette, Tag } from "@/lib/theme/material-icons";
+import { BellPlus, BellRing, CircleAlert, ImagePlus, Palette, Tag } from "@/lib/theme/material-icons";
 
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
@@ -16,14 +16,15 @@ import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/
 import { useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import type { NotePatternId } from "@/lib/theme/patterns";
 
-import { filesWithinLimit, toggleArchive, uploadFiles } from "../note-actions";
+import { filesWithinLimit, uploadFiles } from "../note-actions";
 import { NoteActionsMenu } from "../menu/note-actions-menu";
 import { pickFiles } from "@/lib/browser/files";
 import { useBrightness } from "@/lib/theme/use-brightness";
 
 /**
  * The pointer-only row along a card's footer (`note_card/actions.dart`):
- * colour, labels, reminder, image, archive, and the menu. The card reserves
+ * what you put into the note (colour, labels, reminder, image), then the
+ * note menu for what you do to it. The card reserves
  * its slot at all times, so revealing it never moves anything.
  */
 export const CardActions = memo(function CardActions({
@@ -117,13 +118,9 @@ export const CardActions = memo(function CardActions({
           </PopoverContent>
         </Popover>
         <IconButton label={t.addImage} size="sm" icon={<ImagePlus />} onClick={() => void addImage()} />
-        <IconButton
-          label={note.archived ? t.unarchiveNote : t.archiveNote}
-          size="sm"
-          icon={note.archived ? <ArchiveArrowUp /> : <Archive />}
-          onClick={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
-        />
-        <NoteActionsMenu noteId={note.id} surface="card" placement={placement} onOpenChange={onOverlayChange} />
+        {/* Compose on the left, manage behind the menu (archive, move, delete). */}
+        <span aria-hidden className="h-4 w-px bg-outline-variant" />
+        <NoteActionsMenu noteId={note.id} placement={placement} onOpenChange={onOverlayChange} />
       </div>
     </TooltipProvider>
   );

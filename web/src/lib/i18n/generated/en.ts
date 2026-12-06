@@ -687,6 +687,7 @@ export const en: Messages = {
   moveCollectionHint: "Within this workspace",
   moveWorkspaceHint: "To another workspace",
   noteActions: "Note actions",
+  noteType: "Type",
   turnInto: "Turn into",
   rewriteWithAi: "Rewrite with AI",
   rewriteCustom: "Custom…",

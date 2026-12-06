@@ -92,13 +92,7 @@ function CommandSeparator({ className, ...props }: React.ComponentProps<typeof C
 }
 
 function CommandItem({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Item>) {
-  return (
-    <CommandPrimitive.Item
-      data-slot="command-item"
-      className={cn(menuItem, "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-hover", className)}
-      {...props}
-    />
-  );
+  return <CommandPrimitive.Item data-slot="command-item" className={cn(menuItem, "data-[selected=true]:bg-hover", className)} {...props} />;
 }
 
 function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) {

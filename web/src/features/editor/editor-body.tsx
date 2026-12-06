@@ -64,7 +64,9 @@ import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
 import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
 import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
-import { NoteActionsButton } from "./parts/note-actions-button";
+import { NO_NOTE_ACTIONS, NoteActionsButton } from "./parts/note-actions-button";
+import { useNoteHints } from "@/features/notes/menu/note-hints";
+import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 import { LinkPreviews, MetaChips } from "./parts/note-extras";
 import { NoteLinkPicker, NoteLinksSection, type LinkedNoteRef } from "./parts/note-links";
 import { RewriteInstructionDialog } from "./parts/rewrite-instruction-dialog";
@@ -217,6 +219,8 @@ export function EditorBody({
   const links = useNoteLinkPicker(noteId, body, !readOnly);
   const checklist = useChecklistEditing(noteId, record);
   const actions = useEditorActions(noteId, { onClose, history, onConverted: () => setPreview(false) });
+  const hints = useNoteHints(noteId, actions.moveTargets);
+  const dialogs = useOptionalShellDialogs();
 
   /** Writes [content] as the note's text and the field's, recorded as one edit. */
   const writeBody = (content: string, caret?: number | "end"): void => {
@@ -511,6 +515,7 @@ export function EditorBody({
 
   const actionsMenu = (
     <NoteActionsButton
+      {...NO_NOTE_ACTIONS}
       kind={kind}
       title={note.title}
       isOwner={can.isOwner}
@@ -519,6 +524,10 @@ export function EditorBody({
       gridSpan={note.gridSpan}
       rewriteTasks={can.rewriteTasks}
       moveTargets={actions.moveTargets}
+      labelsHint={hints.labels}
+      placeHint={hints.place}
+      labelsNoteId={can.canEdit ? noteId : null}
+      onManageLabels={dialogs ? () => dialogs.open({ type: "labels" }) : null}
       onFind={dataKind ? null : find.open}
       onCopy={can.canCopy ? actions.copyText : null}
       onShare={can.canEdit ? share : null}

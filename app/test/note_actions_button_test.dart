@@ -23,6 +23,9 @@ void main() {
     VoidCallback? onShare,
     bool rewriting = false,
     VoidCallback? onTranscribe,
+    VoidCallback? onLabels,
+    String? labelsHint,
+    String? placeHint,
   }) => MaterialApp(
     home: Scaffold(
       appBar: AppBar(
@@ -45,11 +48,38 @@ void main() {
             onGridSpan: onGridSpan,
             rewriting: rewriting,
             onTranscribe: onTranscribe,
+            onLabels: onLabels,
+            labelsHint: labelsHint,
+            placeHint: placeHint,
           ),
         ],
       ),
     ),
   );
+
+  testWidgets('the organize rows say where the note is now', (tester) async {
+    var labels = 0;
+    await tester.pumpWidget(
+      menu(
+        onLabels: () => labels++,
+        labelsHint: 'Work, Ideas',
+        placeHint: 'Home · General',
+      ),
+    );
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Work, Ideas'), findsOneWidget);
+    expect(find.text('Home · General'), findsOneWidget);
+    // Organize rows lead the list, under the one-tap actions.
+    expect(
+      tester.getTopLeft(find.text('Labels')).dy,
+      lessThan(tester.getTopLeft(find.text('Version history')).dy),
+    );
+    await tester.tap(find.text('Labels'));
+    await tester.pumpAndSettle();
+    expect(labels, 1);
+  });
 
   testWidgets('every note action is one tap inside a single flat sheet', (
     tester,
@@ -107,7 +137,9 @@ void main() {
     expect(opened, NoteMoveTarget.stage);
   });
 
-  testWidgets('rewrite and convert collapse into chip rows', (tester) async {
+  testWidgets('rewrite is a chip row and the kind a segmented choice', (
+    tester,
+  ) async {
     NoteRewriteTask? rewritten;
     NoteKind? converted;
     await tester.pumpWidget(
@@ -122,11 +154,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Rewrite with AI'), findsOneWidget);
     expect(find.text('Make concise'), findsOneWidget);
-    expect(find.text('Turn into'), findsOneWidget);
-    // The note's own kind is not offered as a destination.
-    expect(find.text('Text'), findsNothing);
+    expect(find.text('Type'), findsOneWidget);
+    // The note's own kind is shown, and picking it again changes nothing.
+    expect(find.text('Text'), findsOneWidget);
     expect(find.text('Checklist'), findsOneWidget);
     expect(find.text('Markdown'), findsOneWidget);
+    await tester.tap(find.text('Text'));
+    await tester.pumpAndSettle();
+    expect(converted, isNull);
+    expect(find.text('Type'), findsOneWidget);
 
     await tester.tap(find.text('Checklist'));
     await tester.pumpAndSettle();

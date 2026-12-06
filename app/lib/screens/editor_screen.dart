@@ -878,6 +878,15 @@ class _EditorScreenState extends State<EditorScreen> {
                         onDuplicate: can.canDuplicate ? _duplicateNote : null,
                         moveTargets: _moveTargets(can),
                         onMove: _moveNote,
+                        onLabels: note != null && can.canEdit
+                            ? () => LabelsSheet.show(context, note.id)
+                            : null,
+                        labelsHint: note == null
+                            ? null
+                            : noteLabelsHint(_store, note),
+                        placeHint: note == null
+                            ? null
+                            : notePlaceHint(_store, note, _moveTargets(can)),
                         onHistory: can.canShowHistory
                             ? () => NoteHistoryScreen.open(context, _noteId!)
                             : null,

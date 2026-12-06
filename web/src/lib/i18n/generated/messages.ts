@@ -1368,6 +1368,8 @@ export interface Messages {
   readonly moveWorkspaceHint: string;
   /** Note actions */
   readonly noteActions: string;
+  /** Type */
+  readonly noteType: string;
   /** Turn into */
   readonly turnInto: string;
   /** Rewrite with AI */
