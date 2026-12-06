@@ -38,6 +38,7 @@ import { TRANSITION } from "@/lib/theme/motion";
 import { moveCardFocus } from "./card/card-focus";
 import { rangeSelection } from "./card/card-rules";
 import { JournalView } from "./journal/journal-view";
+import { TaskListView } from "./tasks/task-list-view";
 import { gridMetrics } from "./masonry/layout";
 import { Masonry } from "./masonry/masonry";
 import { MasonryHandoff } from "./masonry/handoff";
@@ -103,6 +104,9 @@ export function NotesView() {
   const collectionView = view === "notes" || view === "label" || view === "smart";
   const viewKey = `${collectionView ? "collection" : view}-${workspaceId ?? ""}-${collection?.id ?? ""}`;
   const journal = collectionView && layout === "calendar";
+  const tasksLayout = collectionView && layout === "tasks";
+  // Both draw their own header and column instead of the grid's.
+  const ownLayout = journal || tasksLayout;
 
   // A new workspace or collection is another grid: it opens at its top. (The
   // shell handles a destination picked in the sidebar.)
@@ -163,7 +167,7 @@ export function NotesView() {
 
   const showQuickAdd = showsQuickAdd(selection, layout, searching, width, wide);
   const loadingGrid = loading || (semanticActive && semanticBusy);
-  const showCards = !loadingGrid && !journal;
+  const showCards = !loadingGrid && !ownLayout;
 
   const grid = (ids: readonly string[], section: "pinned" | "others") => (
     <Masonry
@@ -204,6 +208,12 @@ export function NotesView() {
       <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={TRANSITION.fast} className="pt-2">
         <NotesSkeleton columns={metrics.columns} />
       </motion.div>
+    );
+  } else if (tasksLayout) {
+    body = (
+      <div key="tasks">
+        <TaskNotes ids={visibleIds} composes={!searching} />
+      </div>
     );
   } else if (journal) {
     body = (
@@ -250,9 +260,9 @@ export function NotesView() {
       >
         <div
           className="mx-auto pt-4"
-          style={{ paddingLeft: metrics.pad, paddingRight: metrics.pad, maxWidth: journal ? undefined : metrics.maxWidth + metrics.pad * 2 }}
+          style={{ paddingLeft: metrics.pad, paddingRight: metrics.pad, maxWidth: ownLayout ? undefined : metrics.maxWidth + metrics.pad * 2 }}
         >
-          {showQuickAdd && !journal ? <div className="mx-auto w-full max-w-[600px] px-4 pt-4 pb-6">{composer}</div> : null}
+          {showQuickAdd && !ownLayout ? <div className="mx-auto w-full max-w-[600px] px-4 pt-4 pb-6">{composer}</div> : null}
           {/* The swap clips; its padding gives the selection badges that hang past a card's corner room. */}
           <ViewSwap viewKey={viewKey} entrance={showCards ? "cards" : "view"} className="-m-2 p-2">
             <AnimatePresence initial={showCards} mode="popLayout">
@@ -269,6 +279,16 @@ export function NotesView() {
 }
 
 const EMPTY_SET: ReadonlySet<string> = new Set();
+
+/** The task lists over the view's notes, in the order the view keeps them. */
+function TaskNotes({ ids, composes }: { ids: readonly string[]; composes: boolean }) {
+  const notes = useNotesSelector(
+    (s) => ids.map((id) => (id in s.editingCards ? s.editingCards[id] : s.notes[id])).filter((n): n is Note => n !== undefined && n !== null),
+    sameNotes,
+    [ids],
+  );
+  return <TaskListView notes={notes} composes={composes} />;
+}
 
 /** The journal over the view's notes, in the order the view keeps them. */
 function JournalNotes({ ids, query, composer, width }: { ids: readonly string[]; query: string; composer: React.ReactNode | null; width: number }) {

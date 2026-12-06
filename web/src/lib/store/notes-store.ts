@@ -51,6 +51,7 @@ import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache
 import { destinationsEqual, encodeNotesCacheDoc, type Destination } from "@/lib/state/notes-cache-doc";
 import { pendingOp, type PendingOp } from "@/lib/state/pending-operation";
 import { PendingOperationExecutor } from "@/lib/state/pending-operation-executor";
+import { moveTaskRows } from "@/lib/state/task-list";
 import { POSITION_GAP, byPosition, positionAfterAll, positionAt, positionBeforeAll, positionBetween } from "@/lib/state/sparse-position";
 import {
   starterChecklistItems,
@@ -1408,6 +1409,50 @@ export class NotesStore {
       this.enqueueContentPatch(noteId);
     }
     this.enqueue(pendingOp("itemReminder", noteId, { itemId, at: at?.toISOString() ?? null, repeat: at === null ? null : repeat }));
+  }
+
+  /** Appends a task to the list [noteId], with a reminder when [at] is set; null for empty text or a note that is not a list. */
+  addTask(noteId: string, text: string, reminder: { at?: Date | null; repeat?: ReminderRepeat | null } = {}): string | null {
+    const note = this.noteById(noteId);
+    const trimmed = text.trim();
+    if (!note || note.kind !== "checklist" || trimmed === "") {
+      return null;
+    }
+
+    const item: ChecklistItem = { id: newId(), text: trimmed, done: false, depth: 0 };
+    this.updateNoteContent(noteId, { items: [...note.items, item] });
+    // setItemReminder saves the new row first, so the server finds it.
+    if (reminder.at) {
+      this.setItemReminder(noteId, item.id, reminder.at, reminder.repeat ?? null);
+    }
+    return item.id;
+  }
+
+  /**
+   * Moves the task [itemId], subtasks and reminders along, from the list
+   * [fromId] to the end of [toId]. The row arrives before it leaves, so a
+   * failure between the two patches duplicates rather than loses.
+   */
+  moveTask(fromId: string, toId: string, itemId: string): void {
+    const from = this.noteById(fromId);
+    const to = this.noteById(toId);
+    if (!from || !to || fromId === toId || to.kind !== "checklist") {
+      return;
+    }
+
+    const moved = moveTaskRows(from.items, to.items, itemId, newId);
+    if (moved === null) {
+      return;
+    }
+
+    this.updateNoteContent(toId, { items: moved.to });
+    for (const [oldId, id] of moved.renamed) {
+      const reminder = from.itemReminders[oldId];
+      if (reminder) {
+        this.setItemReminder(toId, id, reminder.at, reminder.repeat);
+      }
+    }
+    this.updateNoteContent(fromId, { items: moved.from });
   }
 
   moveToTrash(id: string): void {

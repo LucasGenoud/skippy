@@ -1,4 +1,4 @@
-import { CalendarDays, Columns3, LayoutDashboard, Rows3, type LucideIcon } from "@/lib/theme/material-icons";
+import { CalendarDays, Columns3, LayoutDashboard, ListChecks, Rows3, type LucideIcon } from "@/lib/theme/material-icons";
 import { L10n, type Messages } from "@/lib/i18n";
 import type { CollectionLayout, CollectionSort } from "@/lib/models";
 
@@ -10,6 +10,7 @@ export const LAYOUT_OPTIONS: readonly { value: CollectionLayout; label: (t: Mess
   { value: "list", label: (t) => t.layoutList, icon: Rows3 },
   { value: "board", label: (t) => t.layoutBoard, icon: Columns3 },
   { value: "calendar", label: (t) => t.layoutCalendar, icon: CalendarDays },
+  { value: "tasks", label: (t) => t.layoutTasks, icon: ListChecks },
 ];
 
 export const SORT_OPTIONS: readonly { value: CollectionSort; label: (t: Messages) => string }[] = [

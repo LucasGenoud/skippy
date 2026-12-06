@@ -199,8 +199,8 @@ export function ViewEmptyState() {
   const reduced = useReducedMotion();
 
   const waitingForRanking = ranking && semanticActive && rankedPending;
-  // A journal draws its own empty days, so the calendar layout has none here.
-  const journal = (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
+  // A journal draws its own empty days and a task list its own empty lists, so neither layout has one here.
+  const journal = (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && (layout === "calendar" || layout === "tasks");
   const empty = !(journal || loading || waitingForRanking || pinned.length + others.length > 0);
   const copy = emptyCopy(selection, query.trim() !== "", t);
   const action =

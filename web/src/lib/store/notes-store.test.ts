@@ -215,6 +215,62 @@ describe("drafts", () => {
   });
 });
 
+describe("task list", () => {
+  async function loadLists(): Promise<void> {
+    api.seedNote({
+      id: "a",
+      kind: "checklist",
+      title: "Groceries",
+      items: [item("milk", "Milk"), item("dinner", "Dinner"), item("lemons", "Lemons", { depth: 1 })],
+    });
+    api.seedNote({ id: "b", kind: "checklist", title: "Errands", items: [item("post", "Post office")] });
+    await store.load();
+  }
+
+  it("adds a task to a list, with its reminder", async () => {
+    await loadLists();
+    const when = new Date(2030, 0, 2, 9);
+    const id = store.addTask("b", "  Bank  ", { at: when });
+    expect(id).not.toBeNull();
+    expect(store.noteById("b")?.items.at(-1)?.text).toBe("Bank");
+    expect(store.noteById("b")?.itemReminders[id ?? ""]?.at).toEqual(when);
+    await settle();
+    expect(api.notes.get("b")?.items.map((i) => i.text)).toEqual(["Post office", "Bank"]);
+    expect(api.notes.get("b")?.itemReminders[id ?? ""]?.at.getTime()).toBe(when.getTime());
+  });
+
+  it("ignores an empty task or a note that is not a list", async () => {
+    await loadLists();
+    api.seedNote({ id: "t", content: "memo" });
+    await store.load();
+    expect(store.addTask("b", "   ")).toBeNull();
+    expect(store.addTask("t", "Bank")).toBeNull();
+    expect(store.noteById("b")?.items).toHaveLength(1);
+  });
+
+  it("moves a task with its subtasks and reminder to another list", async () => {
+    await loadLists();
+    const when = new Date(2030, 0, 2, 9);
+    store.setItemReminder("a", "lemons", when);
+    await settle();
+
+    store.moveTask("a", "b", "dinner");
+
+    expect(store.noteById("a")?.items.map((i) => i.id)).toEqual(["milk"]);
+    expect(store.noteById("b")?.items.map((i) => [i.text, i.depth])).toEqual([
+      ["Post office", 0],
+      ["Dinner", 0],
+      ["Lemons", 1],
+    ]);
+    await settle();
+    expect(api.notes.get("a")?.items.map((i) => i.id)).toEqual(["milk"]);
+    expect(api.notes.get("a")?.itemReminders).toEqual({});
+    const server = api.notes.get("b");
+    expect(server?.items.map((i) => i.text)).toEqual(["Post office", "Dinner", "Lemons"]);
+    expect(server?.itemReminders[server.items.at(-1)?.id ?? ""]?.at.getTime()).toBe(when.getTime());
+  });
+});
+
 describe("item reminders", () => {
   async function loadList(): Promise<void> {
     api.seedNote({ id: "n1", kind: "checklist", title: "Groceries", items: [item("milk", "Milk"), item("bread", "Bread")] });

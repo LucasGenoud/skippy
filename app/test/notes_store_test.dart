@@ -714,6 +714,85 @@ void main() {
     });
   });
 
+  group('task list', () {
+    Future<void> loadLists() async {
+      api.notes['a'] = serverNote(
+        'a',
+        kind: NoteKind.checklist,
+        title: 'Groceries',
+        items: const [
+          ChecklistItem(id: 'milk', text: 'Milk'),
+          ChecklistItem(id: 'dinner', text: 'Dinner'),
+          ChecklistItem(id: 'lemons', text: 'Lemons', depth: 1),
+        ],
+      );
+      api.notes['b'] = serverNote(
+        'b',
+        kind: NoteKind.checklist,
+        title: 'Errands',
+        items: const [ChecklistItem(id: 'post', text: 'Post office')],
+      );
+      await store.load();
+    }
+
+    test('adds a task to a list, with its reminder', () async {
+      await loadLists();
+      final when = DateTime(2030, 1, 2, 9);
+
+      final id = store.addTask('b', '  Bank  ', at: when)!;
+
+      final local = store.noteById('b')!;
+      expect(local.items.last.text, 'Bank');
+      expect(local.reminderForItem(id)!.at, when);
+      await settle();
+      expect(api.notes['b']!.items.map((i) => i.text), ['Post office', 'Bank']);
+      expect(api.notes['b']!.reminderForItem(id)!.at.toUtc(), when.toUtc());
+    });
+
+    test('ignores an empty task or a note that is not a list', () async {
+      await loadLists();
+      api.notes['t'] = serverNote('t', content: 'memo');
+      await store.load();
+
+      expect(store.addTask('b', '   '), isNull);
+      expect(store.addTask('t', 'Bank'), isNull);
+      expect(store.noteById('b')!.items, hasLength(1));
+    });
+
+    test(
+      'moves a task with its subtasks and reminder to another list',
+      () async {
+        await loadLists();
+        final when = DateTime(2030, 1, 2, 9);
+        store.setItemReminder('a', 'lemons', when);
+        await settle();
+
+        store.moveTask('a', 'b', 'dinner');
+
+        expect(store.noteById('a')!.items.map((i) => i.id), ['milk']);
+        final moved = store.noteById('b')!.items;
+        expect(moved.map((i) => (i.text, i.depth)), [
+          ('Post office', 0),
+          ('Dinner', 0),
+          ('Lemons', 1),
+        ]);
+        await settle();
+        expect(api.notes['a']!.items.map((i) => i.id), ['milk']);
+        expect(api.notes['a']!.itemReminders, isEmpty);
+        final server = api.notes['b']!;
+        expect(server.items.map((i) => i.text), [
+          'Post office',
+          'Dinner',
+          'Lemons',
+        ]);
+        expect(
+          server.reminderForItem(server.items.last.id)!.at.toUtc(),
+          when.toUtc(),
+        );
+      },
+    );
+  });
+
   group('item reminders', () {
     Future<void> loadList() async {
       api.notes['n1'] = serverNote(

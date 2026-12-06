@@ -398,7 +398,7 @@ function readSavedViews(raw: unknown): SavedView[] {
   });
 }
 
-const VALID_LAYOUTS = new Set(["masonry", "list", "board", "calendar"]);
+const VALID_LAYOUTS = new Set(["masonry", "list", "board", "calendar", "tasks"]);
 const VALID_SORTS = new Set(["custom", "edited", "newest", "oldest"]);
 
 function readCollections(raw: unknown, workspaceId: string, legacyLayout: string): NoteCollection[] {

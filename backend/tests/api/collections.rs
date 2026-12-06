@@ -474,3 +474,20 @@ async fn calendar_layout_is_accepted_and_unknown_ones_refused() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn tasks_layout_is_accepted() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = workspace(&app, &ada).await;
+    let id = w["id"].as_str().unwrap();
+    collection(&app, &ada, id, "todo", "tasks").await;
+    let w = workspace(&app, &ada).await;
+    let todo = w["collections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == "todo")
+        .unwrap();
+    assert_eq!(todo["layout"], "tasks");
+}

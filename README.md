@@ -30,7 +30,7 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - Text, Markdown, checklist, audio, drawing, counter/habit tracker, image, and attachment notes; a note that is just a link shows as a bookmark
 - Nested checklists with up to three levels, reminders, labels, and links
 - Links between notes: type `[[` to link one, and see what links back
-- Workspaces, collections, masonry, list, Kanban board, and calendar (journal) layouts
+- Workspaces, collections, masonry, list, Kanban board, calendar (journal), and task-list layouts
 - Shared smart views, live sync, collaboration, version history, archive, and trash
 - Offline edits with automatic synchronization when the connection returns
 - Semantic search, optional transcription, OCR, and OpenAI-compatible AI tools

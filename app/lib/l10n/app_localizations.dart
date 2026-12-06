@@ -6979,6 +6979,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'To do:'**
   String get itemToDoPrefix;
+
+  /// No description provided for @layoutTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks'**
+  String get layoutTasks;
+
+  /// No description provided for @tasksOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing open} other{{count} open}}'**
+  String tasksOpen(int count);
+
+  /// No description provided for @tasksOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} overdue'**
+  String tasksOverdue(int count);
+
+  /// No description provided for @taskFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get taskFilterAll;
+
+  /// No description provided for @taskFilterToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get taskFilterToday;
+
+  /// No description provided for @taskFilterOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get taskFilterOverdue;
+
+  /// No description provided for @taskFilterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get taskFilterDone;
+
+  /// No description provided for @taskOrderList.
+  ///
+  /// In en, this message translates to:
+  /// **'List order'**
+  String get taskOrderList;
+
+  /// No description provided for @taskOrderDue.
+  ///
+  /// In en, this message translates to:
+  /// **'By due date'**
+  String get taskOrderDue;
+
+  /// No description provided for @addATask.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task'**
+  String get addATask;
+
+  /// No description provided for @nameNewList.
+  ///
+  /// In en, this message translates to:
+  /// **'Name the new list'**
+  String get nameNewList;
+
+  /// No description provided for @newList.
+  ///
+  /// In en, this message translates to:
+  /// **'New list'**
+  String get newList;
+
+  /// No description provided for @addToList.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to list'**
+  String get addToList;
+
+  /// No description provided for @tasksDoneCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} done'**
+  String tasksDoneCount(int count);
+
+  /// No description provided for @taskListAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All done'**
+  String get taskListAllDone;
+
+  /// No description provided for @tasksOtherNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 other note isn\'t a list} other{{count} other notes aren\'t lists}}'**
+  String tasksOtherNotes(int count);
+
+  /// No description provided for @tasksShowNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get tasksShowNotes;
+
+  /// No description provided for @tasksHideNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get tasksHideNotes;
+
+  /// No description provided for @tasksNoLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Make a list to start adding tasks'**
+  String get tasksNoLists;
+
+  /// No description provided for @tasksNoneToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due today'**
+  String get tasksNoneToday;
+
+  /// No description provided for @tasksNoneOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing overdue'**
+  String get tasksNoneOverdue;
+
+  /// No description provided for @tasksNoneDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing finished yet'**
+  String get tasksNoneDone;
 }
 
 class _AppLocalizationsDelegate

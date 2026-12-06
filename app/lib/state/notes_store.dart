@@ -26,6 +26,7 @@ import 'pending_operation_executor.dart';
 import 'snapshot_reuse.dart';
 import 'sparse_position.dart';
 import 'starter_notes.dart';
+import 'task_list.dart';
 import 'sync_issue.dart';
 import 'sync_retry_policy.dart';
 import 'workspace_reconciliation.dart';
@@ -1601,6 +1602,57 @@ class NotesStore extends ChangeNotifier {
         if (!item.done && note.itemReminders[item.id] != null)
           item.id: note.itemReminders[item.id]!,
     };
+  }
+
+  /// Appends a task to the list [noteId], with a reminder when [at] is set,
+  /// and returns its id. Null for empty text or a note that is not a list.
+  String? addTask(
+    String noteId,
+    String text, {
+    DateTime? at,
+    ReminderRepeat? repeat,
+  }) {
+    final note = noteById(noteId);
+    final trimmed = text.trim();
+    if (note == null || note.kind != NoteKind.checklist || trimmed.isEmpty) {
+      return null;
+    }
+
+    final item = ChecklistItem(id: _uuid.v4(), text: trimmed);
+    updateNoteContent(noteId, items: [...note.items, item]);
+    // setItemReminder saves the new row first, so the server finds it.
+    if (at != null) {
+      setItemReminder(noteId, item.id, at, repeat);
+    }
+    return item.id;
+  }
+
+  /// Moves the task [itemId], subtasks and reminders along, from the list
+  /// [fromId] to the end of [toId]. Two content patches: the row arrives
+  /// before it leaves, so a failure between them duplicates rather than loses.
+  void moveTask(String fromId, String toId, String itemId) {
+    final from = noteById(fromId);
+    final to = noteById(toId);
+    if (from == null || to == null || fromId == toId) {
+      return;
+    }
+    if (to.kind != NoteKind.checklist) {
+      return;
+    }
+
+    final moved = moveTaskRows(from.items, to.items, itemId, newId: _uuid.v4);
+    if (moved == null) {
+      return;
+    }
+
+    updateNoteContent(toId, items: moved.to);
+    for (final MapEntry(key: oldId, value: newId) in moved.renamed.entries) {
+      final reminder = from.reminderForItem(oldId);
+      if (reminder != null) {
+        setItemReminder(toId, newId, reminder.at, reminder.repeat);
+      }
+    }
+    updateNoteContent(fromId, items: moved.from);
   }
 
   bool canTrash(String id) => noteById(id)?.isOwnedBy(currentUserId) ?? false;

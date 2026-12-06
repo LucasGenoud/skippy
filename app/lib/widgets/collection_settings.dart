@@ -23,7 +23,8 @@ enum _Layout {
   masonry('masonry', Icons.dashboard_outlined),
   list('list', Icons.view_agenda_outlined),
   board('board', Icons.view_kanban_outlined),
-  calendar('calendar', Icons.calendar_month_outlined);
+  calendar('calendar', Icons.calendar_month_outlined),
+  tasks('tasks', Icons.checklist);
 
   final String wire;
   final IconData icon;
@@ -35,6 +36,7 @@ enum _Layout {
     _Layout.list => L10n.current.layoutList,
     _Layout.board => L10n.current.layoutBoard,
     _Layout.calendar => L10n.current.layoutCalendar,
+    _Layout.tasks => L10n.current.layoutTasks,
   };
 
   static _Layout of(String wire) =>
@@ -42,7 +44,7 @@ enum _Layout {
 }
 
 /// The layouts side by side, each a tile with its glyph over its name, so
-/// four fit a phone's width without truncating.
+/// all of them fit a phone's width without truncating.
 class _LayoutPicker extends StatelessWidget {
   final _Layout selected;
   final ValueChanged<_Layout> onSelected;
@@ -132,10 +134,11 @@ class _LayoutTile extends StatelessWidget {
                   color: ink,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
-                child: Text(
-                  layout.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                // Five tiles share a phone's width; a long name ("Calendrier")
+                // shrinks a little rather than losing its end.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(layout.label, maxLines: 1),
                 ),
               ),
             ],
@@ -1142,6 +1145,7 @@ class CollectionPicker {
                   subtitle: Text(switch (c.layout) {
                     'board' => context.l10n.layoutBoard,
                     'calendar' => context.l10n.layoutCalendar,
+                    'tasks' => context.l10n.layoutTasks,
                     'list' => context.l10n.layoutList,
                     _ => context.l10n.layoutMasonry,
                   }),

@@ -25,7 +25,7 @@ pub async fn put_collection(
         || body.name.is_empty()
         || body.name.chars().count() > 60
         || body.name.chars().any(char::is_control)
-        || !["masonry", "list", "board", "calendar"].contains(&body.layout.as_str())
+        || !["masonry", "list", "board", "calendar", "tasks"].contains(&body.layout.as_str())
         || !["custom", "edited", "newest", "oldest"].contains(&body.sort.as_str())
         || !body.position.is_finite()
         || body.icon.as_ref().is_some_and(|v| v.len() > 128)

@@ -112,10 +112,10 @@ describe("CollectionSettingsDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
-  it("offers the calendar layout and marks the one picked", async () => {
+  it("offers every layout and marks the one picked", async () => {
     render(withSession(<CollectionSettingsDialog workspaceId="w-default" open onOpenChange={() => undefined} />));
     const layouts = within(screen.getByRole("radiogroup", { name: "Layout" }));
-    expect(layouts.getAllByRole("radio")).toEqual(["Masonry", "List", "Board", "Calendar"].map((name) => layouts.getByRole("radio", { name })));
+    expect(layouts.getAllByRole("radio")).toEqual(["Masonry", "List", "Board", "Calendar", "Tasks"].map((name) => layouts.getByRole("radio", { name })));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Diary" } });
     fireEvent.click(screen.getByRole("radio", { name: /Calendar/ }));
     expect(screen.getByRole("radio", { name: /Calendar/ }).getAttribute("aria-checked")).toBe("true");

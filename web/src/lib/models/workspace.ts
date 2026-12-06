@@ -5,7 +5,7 @@ import { parseUserRef, userRefToJson, type NoteRewriteTask, type UserRef } from 
 // from `models/workspace.dart`, `collection.dart` and `saved_view.dart`.
 
 /** Collection layouts, as stored on the wire. */
-export type CollectionLayout = "masonry" | "list" | "board" | "calendar";
+export type CollectionLayout = "masonry" | "list" | "board" | "calendar" | "tasks";
 export type CollectionSort = "custom" | "edited" | "newest" | "oldest";
 
 /** A shared container inside a workspace; its layout is everyone's. */
