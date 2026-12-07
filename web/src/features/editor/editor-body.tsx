@@ -526,7 +526,7 @@ export function EditorBody({
       moveTargets={actions.moveTargets}
       labelsHint={hints.labels}
       placeHint={hints.place}
-      labelsNoteId={can.canEdit ? noteId : null}
+      labelsNoteIds={can.canEdit ? [noteId] : null}
       onManageLabels={dialogs ? () => dialogs.open({ type: "labels" }) : null}
       onFind={dataKind ? null : find.open}
       onCopy={can.canCopy ? actions.copyText : null}

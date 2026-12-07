@@ -2069,6 +2069,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String selectedOfTotal(int count, int total) {
+    return '$count sur $total';
+  }
+
+  @override
   String get deselectAll => 'Tout désélectionner';
 
   @override

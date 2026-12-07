@@ -325,6 +325,7 @@ void main() {
               body: JournalView(
                 notes: store.notesInWorkspace('w-default').toList(),
                 selectionMode: true,
+                selectedIds: {store.notesInWorkspace('w-default').first.id},
                 onSelectionChanged: (_, _) {},
               ),
             ),
@@ -333,7 +334,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final badge = find.byTooltip('Select note').first;
+      final badge = find.byTooltip('Deselect note').first;
       final clip = find.ancestor(of: badge, matching: find.byType(ClipRect));
       expect(
         tester.getRect(badge).top,

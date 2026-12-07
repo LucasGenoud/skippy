@@ -14,6 +14,7 @@ import 'package:skippy/widgets/measure_size.dart';
 import 'package:skippy/widgets/note_card.dart';
 
 import 'fake_api.dart';
+import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
 import 'widget_test.dart' show homeApp, flushTimers;
 
@@ -142,10 +143,10 @@ void main() {
           .onSelectionChanged!(true);
       await tester.pumpAndSettle();
       expect(secondCard(), same(before));
-      expect(find.text('1 selected'), findsOneWidget);
+      expect(findSelectionCount(1), findsOneWidget);
       await tester.tap(find.text('Second'));
       await tester.pump();
-      expect(find.text('2 selected'), findsOneWidget);
+      expect(findSelectionCount(2), findsOneWidget);
       expect(find.byType(EditorScreen), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);

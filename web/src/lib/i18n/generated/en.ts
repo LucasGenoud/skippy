@@ -563,6 +563,7 @@ export const en: Messages = {
   searchByMeaning: "Search by meaning",
   selectNotes: "Select notes",
   selectedCount: (count) => String(count) + " selected",
+  selectedOfTotal: (count, total) => String(count) + " of " + String(total),
   deselectAll: "Deselect all",
   selectAll: "Select all",
   moreSelectionActions: "More selected-note actions",

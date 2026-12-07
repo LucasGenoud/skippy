@@ -71,8 +71,8 @@ export interface NoteActionsProps {
   labelsHint: string | null;
   /** Where the note is filed now, shown beside the Move row. */
   placeHint: string | null;
-  /** The note the Labels row opens on; null leaves the row out. */
-  labelsNoteId: string | null;
+  /** The notes the Labels row opens on; null leaves the row out. */
+  labelsNoteIds: readonly string[] | null;
   onManageLabels: (() => void) | null;
   onFind: (() => void) | null;
   onCopy: (() => void) | null;
@@ -86,6 +86,8 @@ export interface NoteActionsProps {
   onDeleteForever: (() => void) | null;
   onTranscribe: (() => void) | null;
   onMove: ((target: NoteMoveTarget) => void) | null;
+  /** One "Move to…" row opening a tabbed dialog, or a row per target (a selection's moves are separate dialogs). */
+  moveRows: "combined" | "each";
   onHistory: (() => void) | null;
   onDuplicate: (() => void) | null;
   onConvert: ((kind: NoteKind) => void) | null;
@@ -107,7 +109,7 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   moveTargets: [],
   labelsHint: null,
   placeHint: null,
-  labelsNoteId: null,
+  labelsNoteIds: null,
   onManageLabels: null,
   onFind: null,
   onCopy: null,
@@ -120,6 +122,7 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   onDeleteForever: null,
   onTranscribe: null,
   onMove: null,
+  moveRows: "combined",
   onHistory: null,
   onDuplicate: null,
   onConvert: null,
@@ -175,10 +178,10 @@ function NoteActionsBody({
   const t = useT();
   const { convertible, offersRewrite, offersGridSpan } = offerFor(props, wide);
 
-  if (view === "labels" && props.labelsNoteId) {
+  if (view === "labels" && props.labelsNoteIds) {
     return (
       <LabelList
-        noteIds={[props.labelsNoteId]}
+        noteIds={[...props.labelsNoteIds]}
         focus="onMount"
         onBack={() => onView("actions")}
         onManage={
@@ -228,13 +231,16 @@ function NoteActionsBody({
 
   // Organize: the rows that say where the note is now.
   const organize: Action[] = [];
-  const labelsNoteId = props.labelsNoteId;
-  if (labelsNoteId) {
+  if (props.labelsNoteIds) {
     organize.push({ key: "labels", icon: <Tag />, label: t.labels, hint: props.labelsHint ?? undefined, chevron: true, run: () => onView("labels") });
   }
   const onMove = props.onMove;
   const [onlyTarget] = props.moveTargets;
-  if (onMove && onlyTarget) {
+  if (onMove && props.moveRows === "each") {
+    for (const target of props.moveTargets) {
+      organize.push({ key: `move-${target}`, icon: MOVE_ICONS[target], label: t.moveToTarget(target), chevron: true, run: pick(() => onMove(target)) });
+    }
+  } else if (onMove && onlyTarget) {
     const single = props.moveTargets.length === 1;
     organize.push({
       key: "move",
@@ -394,7 +400,7 @@ function isEmpty(props: NoteActionsProps, wide: boolean): boolean {
     props.onTranscribe,
     props.onHistory,
     props.onDuplicate,
-    props.labelsNoteId,
+    props.labelsNoteIds,
   ].some((a) => a !== null);
   return !anyAction && props.moveTargets.length === 0 && !offer.convertible && !offer.offersRewrite && !offer.offersGridSpan;
 }

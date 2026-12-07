@@ -65,6 +65,9 @@ const double _edgeInkLight = 0.09;
 const double _edgeInkDark = 0.10;
 const double _edgeInkHover = 0.16;
 
+/// How far a card left out of a selection steps back.
+const double _leftOutOpacity = 0.5;
+
 /// A note in the grid. Narrow layouts use [NoteZoom] to morph into the
 /// fullscreen editor; wide layouts open their own modal from the card.
 class NoteTile extends StatefulWidget {
@@ -309,9 +312,11 @@ class _NoteTileState extends State<NoteTile> {
     final desktopActions = actionsSlot && !_selectionModeNow;
     // The compact control is for mouse users. Touch enters selection with a
     // long press anywhere on the card, which is much easier to hit.
-    Widget selectionBadge(bool mode) => _SelectionButton(
+    // Only the picked cards carry their badge; the rest show it under the
+    // pointer, to pick them too.
+    final selectionBadge = _SelectionButton(
       selected: widget.selected,
-      visible: !isTouchPrimaryPlatform && (mode || _hovered),
+      visible: !isTouchPrimaryPlatform && (widget.selected || _hovered),
       onPressed: () => widget.onSelectionChanged?.call(!widget.selected),
     );
     // The popup lives in an overlay, so a pointer travelling from the card to
@@ -475,13 +480,20 @@ class _NoteTileState extends State<NoteTile> {
       child: surface,
     );
 
+    // While selecting, the cards left out step back so the picked ones stand
+    // out; the pointer brings one forward to pick it.
     Widget cardSemantics(bool mode) => Semantics(
       button: true,
       label: L10n.current.cardSemantics(
         mode ? (widget.selected ? 'unpick' : 'pick') : 'open',
         note.title.isEmpty ? L10n.current.untitledNoteLower : note.title,
       ),
-      child: cardContent,
+      child: AnimatedOpacity(
+        opacity: mode && !widget.selected && !_hovered ? _leftOutOpacity : 1,
+        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+        curve: Motion.standard,
+        child: cardContent,
+      ),
     );
 
     final card = AnimatedSize(
@@ -500,19 +512,7 @@ class _NoteTileState extends State<NoteTile> {
     final tile = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          card,
-          if (widget.selectionModeListenable case final listenable?)
-            ValueListenableBuilder<bool>(
-              valueListenable: listenable,
-              builder: (_, mode, _) => selectionBadge(mode),
-            )
-          else
-            selectionBadge(widget.selectionMode),
-        ],
-      ),
+      child: Stack(clipBehavior: Clip.none, children: [card, selectionBadge]),
     );
 
     // Kept in place while lent, so the grid holds its slot for the note to

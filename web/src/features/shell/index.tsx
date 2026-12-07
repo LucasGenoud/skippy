@@ -9,6 +9,8 @@ import { useT } from "@/lib/i18n";
 import { isWorkspaceWide, useActiveCollection, useActiveLayout, useUi, useUiController, useViewSelection } from "@/lib/store";
 import { FileDropOverlay, useFileIntake } from "./file-intake";
 import { HomeFabs } from "./home-fabs";
+import { useTitledBar } from "./responsive";
+import { SelectionPillHost } from "./selection-pill";
 import { ScrollRootContext } from "./shell-actions";
 import { ShellDialogsProvider } from "./shell-dialogs";
 import { SIDEBAR_OPEN_PX, SIDEBAR_RAIL_PX, SidebarContent } from "./sidebar";
@@ -111,6 +113,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               )}
             </main>
             <CornerControls />
+            <SelectionPillHost />
           </div>
         </div>
         {wide ? null : (
@@ -130,10 +133,20 @@ function ShellFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The corner button that starts any kind of note. */
+/** The corner button that starts any kind of note. It steps aside while the selection pill holds the bottom edge. */
 function CornerControls() {
   const collection = useActiveCollection();
+  const titled = useTitledBar();
+  const pill = useUi((s) => s.selectedIds.length > 0) && titled;
   return (
-    <div className="pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10">{collection !== null ? <HomeFabs /> : null}</div>
+    <div
+      className={cn(
+        "pointer-events-none absolute right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-10 transition-[opacity,scale] duration-150 ease-standard",
+        pill && "scale-90 opacity-0",
+      )}
+      inert={pill}
+    >
+      {collection !== null ? <HomeFabs /> : null}
+    </div>
   );
 }

@@ -215,7 +215,8 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
     >
       <NoteContextMenu noteId={note.id} placement={variant === "board" ? "board" : "collection"} disabled={touch} onOpenChange={setOverlayOpen}>
         <div
-          className="relative"
+          // While selecting, the cards left out step back so the picked ones stand out; hover brings one forward to pick.
+          className={cn("relative transition-opacity duration-240 ease-standard", selectionMode && !selected && !hovered && "opacity-50")}
           data-note-card={note.id}
           onPointerEnter={(event) => {
             if (event.pointerType === "mouse" || event.pointerType === "pen") {
@@ -339,7 +340,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
           </article>
 
           {!touch ? (
-            <SelectionBadge selected={selected} visible={selectionMode || hovered} built={everHovered || selectionMode} onToggle={() => select("toggle")} />
+            <SelectionBadge selected={selected} visible={selected || hovered} built={everHovered || selected} onToggle={() => select("toggle")} />
           ) : null}
         </div>
       </NoteContextMenu>

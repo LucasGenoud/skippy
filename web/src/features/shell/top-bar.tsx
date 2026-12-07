@@ -22,14 +22,14 @@ export const TOP_BAR_PX = 60;
 
 /**
  * The band across the top (`HomeTopBar`): the view's name and a compact
- * search while browsing, bulk actions while notes are selected. Below 650px
- * the browsing bar collapses into one search pill.
+ * search while browsing. Below 650px the browsing bar collapses into one
+ * search pill, and turns into the bulk actions while notes are selected.
  */
 export function TopBar({ onMenu }: { onMenu(): void }) {
-  const selecting = useUi((s) => s.selectedIds.length > 0);
   const titled = useTitledBar();
+  // Wide, the selection floats over the notes (SelectionPill) and the bar keeps searching.
+  const selecting = useUi((s) => s.selectedIds.length > 0) && !titled;
   const reduced = useReducedMotion();
-  const variant = titled ? "wide" : "compact";
 
   return (
     <header className="relative z-20 shrink-0 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)] min-[600px]:pt-[calc(env(safe-area-inset-top)+6px)] min-[600px]:pb-1.5">
@@ -42,7 +42,7 @@ export function TopBar({ onMenu }: { onMenu(): void }) {
                 className="flex h-full min-w-0 flex-1 items-center"
                 exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}
               >
-                <SelectionBar variant={variant} />
+                <SelectionBar />
               </motion.div>
             ) : (
               <motion.div

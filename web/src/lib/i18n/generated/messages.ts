@@ -1120,6 +1120,8 @@ export interface Messages {
   readonly selectNotes: string;
   /** {count} selected */
   readonly selectedCount: (count: number) => string;
+  /** {count} of {total} (Count chip on the desktop selection bar: how many notes are picked out of those in view.) */
+  readonly selectedOfTotal: (count: number, total: number) => string;
   /** Deselect all */
   readonly deselectAll: string;
   /** Select all */

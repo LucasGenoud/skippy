@@ -955,7 +955,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('card b'));
         await tester.pumpAndSettle();
-        expect(find.text('2 selected'), findsOneWidget);
+        expect(findSelectionCount(2), findsOneWidget);
 
         final target = find.descendant(
           of: find.byType(BoardView),
@@ -974,7 +974,7 @@ void main() {
             ? store.noteById('a')!.trashed && store.noteById('b')!.trashed
             : store.noteById('a')!.archived && store.noteById('b')!.archived;
         expect(moved, isTrue);
-        expect(find.text('2 selected'), findsNothing);
+        expect(findSelectionCount(2), findsNothing);
         expect(findAction('Cancel selection'), findsNothing);
         await flushTimers(tester);
       });

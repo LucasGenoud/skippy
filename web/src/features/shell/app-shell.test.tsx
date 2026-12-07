@@ -9,6 +9,7 @@ import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
+import { NoteCard } from "@/features/notes/card/note-card";
 import { AppShell } from "./index";
 
 // The shell's own rules, end to end over a real session: the keyboard
@@ -128,7 +129,8 @@ it("copies the selected notes as one plain-text block", async () => {
       session.ui.setSelected("empty", true);
       session.ui.setSelected("b", true);
     });
-    fireEvent.click(screen.getByRole("button", { name: "Copy selected notes" }));
+    openSelectionMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Copy to clipboard" }));
     expect(writeText).toHaveBeenCalledWith("Alpha\n\nBeta\n\nSecond note");
   } finally {
     if (clipboard) {
@@ -151,7 +153,8 @@ it("shares owned notes and retries only the remaining notes after a failure", as
     session.ui.setSelected("shared", true);
     session.ui.setSelected("b", true);
   });
-  fireEvent.click(screen.getByRole("button", { name: "Share selected notes" }));
+  openSelectionMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Share" }));
   expect(screen.getByRole("dialog", { name: "Share 2 notes" })).toBeTruthy();
   expect(screen.getByText(/1 shared note is excluded/)).toBeTruthy();
   fireEvent.change(screen.getByRole("textbox", { name: "Add person by email" }), {
@@ -312,13 +315,82 @@ it("shows the archive's empty state with a way back", () => {
   expect(session.ui.state.destination).toBe("notes");
 });
 
-it("trashes the selection from the selection bar and leaves selection mode", async () => {
+function Cards({ ids }: { ids: string[] }) {
+  return (
+    <>
+      {ids.map((id) => (
+        <NoteCard key={id} noteId={id} variant="grid" />
+      ))}
+    </>
+  );
+}
+
+/** Opens the selection pill's "more" menu. */
+function openSelectionMenu(): void {
+  fireEvent.keyDown(screen.getByRole("button", { name: "More selected-note actions" }), { key: "Enter" });
+}
+
+it("trashes the selection from the selection pill and leaves selection mode", async () => {
   renderShell();
   act(() => session.ui.setSelected("a", true));
-  expect(await screen.findByText("selected")).toBeTruthy();
+  expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Move selected notes to Trash" }));
   expect(session.notes.noteById("a")?.trashed).toBe(true);
   expect(session.ui.state.selectedIds).toEqual([]);
+});
+
+it("keeps the wide top bar searching while the pill holds the selection", async () => {
+  renderShell();
+  act(() => session.ui.setSelected("a", true));
+  await screen.findByRole("toolbar", { name: "1 selected" });
+  expect(screen.getByLabelText("Search your notes")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Select all" })).toBeNull();
+});
+
+it("selects every note in view from the count chip, then lets them all go", async () => {
+  api.seedNote({ id: "b", title: "Beta", position: 2 });
+  await session.notes.refresh();
+  renderShell();
+  act(() => session.ui.setSelected("a", true));
+  const chip = await screen.findByRole("button", { name: "1 of 2, Select all" });
+  fireEvent.click(chip);
+  expect([...session.ui.state.selectedIds].sort()).toEqual(["a", "b"]);
+  fireEvent.click(screen.getByRole("button", { name: "2 of 2, Deselect all" }));
+  expect(session.ui.state.selectedIds).toEqual([]);
+});
+
+it("right-click on a selected card acts on the whole selection", async () => {
+  api.seedNote({ id: "b", title: "Beta", position: 2 });
+  api.seedNote({ id: "c", title: "Gamma", position: 3 });
+  await session.notes.refresh();
+  renderShell(<Cards ids={["a", "b", "c"]} />);
+  act(() => {
+    session.ui.setSelected("a", true);
+    session.ui.setSelected("b", true);
+  });
+  fireEvent.contextMenu(document.querySelector('[data-note-card="b"]')!);
+  expect(await screen.findByText("2 selected")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Out of the way, kept" }));
+  expect(session.notes.noteById("a")?.archived).toBe(true);
+  expect(session.notes.noteById("b")?.archived).toBe(true);
+  expect(session.notes.noteById("c")?.archived).toBe(false);
+  expect(session.ui.state.selectedIds).toEqual([]);
+});
+
+it("right-click on a card outside the selection acts on that card alone", async () => {
+  api.seedNote({ id: "b", title: "Beta", position: 2 });
+  api.seedNote({ id: "c", title: "Gamma", position: 3 });
+  await session.notes.refresh();
+  renderShell(<Cards ids={["a", "b", "c"]} />);
+  act(() => {
+    session.ui.setSelected("a", true);
+    session.ui.setSelected("b", true);
+  });
+  fireEvent.contextMenu(document.querySelector('[data-note-card="c"]')!);
+  fireEvent.click(await screen.findByRole("button", { name: "Out of the way, kept" }));
+  expect(session.notes.noteById("c")?.archived).toBe(true);
+  expect(session.notes.noteById("a")?.archived).toBe(false);
+  expect([...session.ui.state.selectedIds].sort()).toEqual(["a", "b"]);
 });
 
 it("ignores shortcuts while a note is open", async () => {

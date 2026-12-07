@@ -31,6 +31,7 @@ import 'package:skippy/widgets/editor/highlighted_text_field.dart';
 import 'package:skippy/widgets/app_drawer.dart';
 import 'package:skippy/widgets/app_icon_button.dart';
 import 'package:skippy/widgets/home_top_bar.dart';
+import 'package:skippy/widgets/selection_pill.dart';
 import 'package:skippy/widgets/linked_text.dart';
 import 'package:skippy/widgets/link_preview.dart';
 import 'package:skippy/widgets/markdown_toolbar.dart';
@@ -4071,12 +4072,12 @@ void main() {
       // Settle: the selection bar's actions drop in from above, so they only
       // sit under the taps below once that entrance has landed.
       await tester.pumpAndSettle();
-      expect(find.text('1 selected'), findsOneWidget);
+      expect(findSelectionCount(1), findsOneWidget);
       expect(findAction('Archive selected notes'), findsOneWidget);
 
       await tester.tap(find.text('Second note'));
       await tester.pump();
-      expect(find.text('2 selected'), findsOneWidget);
+      expect(findSelectionCount(2), findsOneWidget);
 
       await tester.tap(findAction('Pin selected notes'));
       await tester.pump();
@@ -4092,7 +4093,9 @@ void main() {
       await tester.tapAt(const Offset(8, 80));
       await tester.pumpAndSettle();
 
-      await tester.tap(findAction('Share selected notes'));
+      await tester.tap(findAction('More selected-note actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share'));
       await tester.pumpAndSettle();
       expect(find.text('Share 2 notes'), findsOneWidget);
       await tester.enterText(find.byType(TextField).last, 'sam@example.test');
@@ -4100,6 +4103,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.noteById('n1')!.collaborators.single.name, 'sam');
       expect(store.noteById('n2')!.collaborators.single.name, 'sam');
+      // The toast it raised rises over the pill rather than covering it.
+      expect(
+        tester
+            .getRect(
+              find
+                  .descendant(
+                    of: find.byType(SnackBar),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .bottom,
+        lessThan(tester.getRect(find.byType(SelectionPill)).top),
+      );
 
       await tester.tap(findAction('Add label to selected notes'));
       await tester.pumpAndSettle();
@@ -4158,10 +4175,13 @@ void main() {
         );
         await tester.tap(badgeFor('First note'));
         await tester.pumpAndSettle();
-        expect(find.text('1 selected'), findsOneWidget);
+        expect(findSelectionCount(1), findsOneWidget);
+        // A card left out shows its badge under the pointer.
+        await mouse.moveTo(tester.getCenter(find.text('Second note')));
+        await tester.pumpAndSettle();
         await tester.tap(badgeFor('Second note'));
         await tester.pumpAndSettle();
-        expect(find.text('2 selected'), findsOneWidget);
+        expect(findSelectionCount(2), findsOneWidget);
 
         final gesture = await tester.startGesture(
           tester.getCenter(find.text('First note')),
@@ -4212,7 +4232,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Second note'));
         await tester.pumpAndSettle();
-        expect(find.text('2 selected'), findsOneWidget);
+        expect(findSelectionCount(2), findsOneWidget);
 
         final gesture = await tester.startGesture(
           tester.getCenter(find.text('First note')),
@@ -4248,13 +4268,13 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Second note'));
       await tester.pump();
-      expect(find.text('2 selected'), findsOneWidget);
+      expect(findSelectionCount(2), findsOneWidget);
 
       // Tapping the selected notes again empties the selection, which is what
       // takes the screen back out of the mode, no Cancel needed.
       await tester.tap(find.text('Second note'));
       await tester.pump();
-      expect(find.text('1 selected'), findsOneWidget);
+      expect(findSelectionCount(1), findsOneWidget);
       await tester.pumpAndSettle();
       await tester.tap(find.text('First note'));
       await tester.pump();
@@ -4265,7 +4285,7 @@ void main() {
       expect(findAction('Cancel selection'), findsOneWidget);
       await tester.pumpAndSettle();
       expect(findAction('Cancel selection'), findsNothing);
-      expect(find.textContaining('selected'), findsNothing);
+      expect(findSelectionCount(), findsNothing);
       await flushTimers(tester);
     });
 
@@ -4399,12 +4419,12 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Second note'));
       await tester.pump();
-      expect(find.text('2 selected'), findsOneWidget);
+      expect(findSelectionCount(2), findsOneWidget);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
       expect(findAction('Cancel selection'), findsNothing);
-      expect(find.textContaining('selected'), findsNothing);
+      expect(findSelectionCount(), findsNothing);
 
       // With nothing selected, Escape goes back to being the search's.
       await tester.enterText(find.byType(TextField).first, 'First');
@@ -4650,8 +4670,10 @@ void main() {
       );
     });
 
-    testWidgets('selection actions drop in from above the bar', (tester) async {
-      tester.view.physicalSize = const Size(1200, 800);
+    testWidgets('a phone\'s selection actions drop in from above the bar', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       api.notes['n1'] = serverNote('n1', title: 'First note');
@@ -4662,7 +4684,7 @@ void main() {
       await tester.longPress(find.text('First note'));
       await tester.pump();
       final bar = tester.getRect(find.byType(HomeTopBar));
-      final entering = tester.getRect(findAction('Pin selected notes'));
+      final entering = tester.getRect(findAction('Archive selected notes'));
       expect(
         entering.center.dy,
         lessThan(bar.top),
@@ -4670,8 +4692,42 @@ void main() {
       );
 
       await tester.pumpAndSettle();
-      final landed = tester.getRect(findAction('Pin selected notes'));
+      final landed = tester.getRect(findAction('Archive selected notes'));
       expect(bar.contains(landed.center), isTrue);
+      expect(find.byType(SelectionPill), findsNothing);
+    });
+
+    testWidgets('a wide window floats the selection over the notes', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'First note');
+      api.notes['n2'] = serverNote('n2', title: 'Second note');
+      await store.load();
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('First note'));
+      await tester.pump(const Duration(milliseconds: 16));
+      final rising = tester.getRect(find.byType(SelectionPill));
+      await tester.pumpAndSettle();
+      final landed = tester.getRect(find.byType(SelectionPill));
+      expect(rising.top, greaterThan(landed.top), reason: 'it rises');
+      expect(landed.bottom, greaterThan(400), reason: 'at the bottom');
+
+      // The top bar keeps searching.
+      expect(findAction('Cancel selection'), findsOneWidget);
+      expect(find.byType(TextField), findsWidgets);
+
+      // The count chip is select all, then deselect all.
+      await tester.tap(find.text(' of 2'));
+      await tester.pumpAndSettle();
+      expect(findSelectionCount(2), findsOneWidget);
+      await tester.tap(find.text(' of 2'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionPill), findsNothing);
     });
   });
 

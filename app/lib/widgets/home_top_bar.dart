@@ -4,7 +4,6 @@ import '../theme.dart';
 import 'animated_presence.dart';
 import 'app_logo.dart';
 import 'menu_label.dart';
-import 'pin_icon.dart';
 import 'roll_switcher.dart';
 import 'package:provider/provider.dart';
 
@@ -45,6 +44,9 @@ enum _SelectionAction { stage, label, share, copy, color, pin }
 /// builds one of these while it lasts.
 class SelectionActions {
   final int count;
+
+  /// How many notes are in view, the most select-all can take in.
+  final int total;
   final bool allSelected;
 
   /// Whether the pin control pins (some are unpinned) or unpins (all are).
@@ -75,6 +77,7 @@ class SelectionActions {
 
   const SelectionActions({
     required this.count,
+    required this.total,
     required this.allSelected,
     required this.pinSelected,
     required this.archiveSelected,
@@ -526,7 +529,6 @@ class HomeTopBar extends StatelessWidget {
     ColorScheme scheme,
     SelectionActions selection,
   ) {
-    final narrow = !showsTitle(context);
     final selectionLabel = selection.count == 0
         ? context.l10n.selectNotes
         : context.l10n.selectedCount(selection.count);
@@ -543,122 +545,86 @@ class HomeTopBar extends StatelessWidget {
             : context.l10n.selectAll,
         onPressed: selection.onToggleSelectAll,
       ),
-      if (narrow)
-        PopupMenuButton<_SelectionAction>(
-          popUpAnimationStyle: Motion.menuFor(context),
-          enabled: selection.count > 0,
-          tooltip: context.l10n.moreSelectionActions,
-          onSelected: (action) async {
-            if (action != _SelectionAction.pin &&
-                action != _SelectionAction.copy) {
-              await Motion.waitForMenuDismissal(context);
-              if (!context.mounted) return;
-            }
-            switch (action) {
-              case _SelectionAction.label:
-                selection.onAddLabel();
-              case _SelectionAction.stage:
-                selection.onMoveToStage();
-              case _SelectionAction.share:
-                selection.onShare();
-              case _SelectionAction.copy:
-                selection.onCopy();
-              case _SelectionAction.color:
-                selection.onSetColor();
-              case _SelectionAction.pin:
-                selection.onPin();
-            }
-          },
-          itemBuilder: (context) => [
-            if (selection.canMoveToStage)
-              PopupMenuItem(
-                value: _SelectionAction.stage,
-                child: MenuRow(
-                  icon: Icons.view_kanban_outlined,
-                  label: context.l10n.moveToColumn,
-                ),
-              ),
+      PopupMenuButton<_SelectionAction>(
+        popUpAnimationStyle: Motion.menuFor(context),
+        enabled: selection.count > 0,
+        tooltip: context.l10n.moreSelectionActions,
+        onSelected: (action) async {
+          if (action != _SelectionAction.pin &&
+              action != _SelectionAction.copy) {
+            await Motion.waitForMenuDismissal(context);
+            if (!context.mounted) return;
+          }
+          switch (action) {
+            case _SelectionAction.label:
+              selection.onAddLabel();
+            case _SelectionAction.stage:
+              selection.onMoveToStage();
+            case _SelectionAction.share:
+              selection.onShare();
+            case _SelectionAction.copy:
+              selection.onCopy();
+            case _SelectionAction.color:
+              selection.onSetColor();
+            case _SelectionAction.pin:
+              selection.onPin();
+          }
+        },
+        itemBuilder: (context) => [
+          if (selection.canMoveToStage)
             PopupMenuItem(
-              value: _SelectionAction.label,
+              value: _SelectionAction.stage,
               child: MenuRow(
-                icon: Icons.label_outline,
-                label: context.l10n.addLabel,
+                icon: Icons.view_kanban_outlined,
+                label: context.l10n.moveToColumn,
               ),
             ),
-            PopupMenuItem(
-              value: _SelectionAction.share,
-              child: MenuRow(
-                icon: Icons.person_add_alt_outlined,
-                label: context.l10n.share,
-              ),
+          PopupMenuItem(
+            value: _SelectionAction.label,
+            child: MenuRow(
+              icon: Icons.label_outline,
+              label: context.l10n.addLabel,
             ),
-            PopupMenuItem(
-              value: _SelectionAction.copy,
-              child: MenuRow(
-                icon: Icons.content_copy_outlined,
-                label: context.l10n.copyToClipboard,
-              ),
-            ),
-            PopupMenuItem(
-              value: _SelectionAction.color,
-              child: MenuRow(
-                icon: Icons.palette_outlined,
-                label: context.l10n.changeColor,
-              ),
-            ),
-            PopupMenuItem(
-              value: _SelectionAction.pin,
-              child: MenuRow(
-                icon: selection.pinSelected
-                    ? Icons.push_pin_outlined
-                    : Icons.push_pin,
-                label: selection.pinSelected
-                    ? context.l10n.pinNotes
-                    : context.l10n.unpinNotes,
-              ),
-            ),
-          ],
-          child: const SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(child: Icon(Icons.more_vert)),
           ),
-        )
-      else ...[
-        if (selection.canMoveToStage)
-          AppIconButton(
-            icon: const Icon(Icons.view_kanban_outlined),
-            tooltip: context.l10n.moveSelectedToColumn,
-            onPressed: selection.count == 0 ? null : selection.onMoveToStage,
+          PopupMenuItem(
+            value: _SelectionAction.share,
+            child: MenuRow(
+              icon: Icons.person_add_alt_outlined,
+              label: context.l10n.share,
+            ),
           ),
-        AppIconButton(
-          icon: const Icon(Icons.label_outline),
-          tooltip: context.l10n.labelSelected,
-          onPressed: selection.count == 0 ? null : selection.onAddLabel,
+          PopupMenuItem(
+            value: _SelectionAction.copy,
+            child: MenuRow(
+              icon: Icons.content_copy_outlined,
+              label: context.l10n.copyToClipboard,
+            ),
+          ),
+          PopupMenuItem(
+            value: _SelectionAction.color,
+            child: MenuRow(
+              icon: Icons.palette_outlined,
+              label: context.l10n.changeColor,
+            ),
+          ),
+          PopupMenuItem(
+            value: _SelectionAction.pin,
+            child: MenuRow(
+              icon: selection.pinSelected
+                  ? Icons.push_pin_outlined
+                  : Icons.push_pin,
+              label: selection.pinSelected
+                  ? context.l10n.pinNotes
+                  : context.l10n.unpinNotes,
+            ),
+          ),
+        ],
+        child: const SizedBox(
+          width: 48,
+          height: 48,
+          child: Center(child: Icon(Icons.more_vert)),
         ),
-        AppIconButton(
-          icon: const Icon(Icons.person_add_alt_outlined),
-          tooltip: context.l10n.shareSelected,
-          onPressed: selection.count == 0 ? null : selection.onShare,
-        ),
-        AppIconButton(
-          icon: const Icon(Icons.content_copy_outlined),
-          tooltip: context.l10n.copySelected,
-          onPressed: selection.count == 0 ? null : selection.onCopy,
-        ),
-        AppIconButton(
-          icon: const Icon(Icons.palette_outlined),
-          tooltip: context.l10n.colorSelected,
-          onPressed: selection.count == 0 ? null : selection.onSetColor,
-        ),
-        AppIconButton(
-          icon: PinIcon(pinned: !selection.pinSelected),
-          tooltip: selection.pinSelected
-              ? context.l10n.pinSelected
-              : context.l10n.unpinSelected,
-          onPressed: selection.count == 0 ? null : selection.onPin,
-        ),
-      ],
+      ),
       if (selection.canArchive)
         AppIconButton(
           icon: _fadeScale(

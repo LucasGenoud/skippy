@@ -29,6 +29,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/home_fabs.dart';
+import '../widgets/selection_pill.dart';
 import '../widgets/home_top_bar.dart';
 import '../widgets/journal/journal_view.dart';
 import '../widgets/labels_sheet.dart';
@@ -116,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    snackBottomClearance = _snackClearance;
     FocusManager.instance.addListener(_reclaimFocus);
     widget.newNoteRequest?.addListener(_takeNewNoteRequest);
     // A request that arrived before this screen existed, on a cold start.
@@ -248,6 +250,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    if (snackBottomClearance == _snackClearance) {
+      snackBottomClearance = () => 0;
+    }
     FocusManager.instance.removeListener(_reclaimFocus);
     widget.newNoteRequest?.removeListener(_takeNewNoteRequest);
     _stopAwaitingLoad();
@@ -763,6 +768,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   if (store.activeCollection != null)
                                     Positioned.fill(child: _newNoteButton()),
+                                  _selectionPill(store, view),
                                 ],
                               ),
                             ),
@@ -852,7 +858,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? null
                 : () => _shareCurrentView(store),
             onToggleSidebar: _toggleSidebar,
-            selection: _selectionMode ? _selectionActions(store, view) : null,
+            // Wide, the selection floats over the notes and the bar keeps
+            // searching.
+            selection: _selectionMode && !HomeTopBar.showsTitle(context)
+                ? _selectionActions(store, view)
+                : null,
             title: _viewTitle(store),
           ),
         ),
@@ -865,6 +875,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final visibleNotes = [...view.sections.pinned, ...view.sections.others];
     return SelectionActions(
       count: _selectedNoteIds.length,
+      total: visibleNotes.length,
       allSelected:
           visibleNotes.isNotEmpty &&
           visibleNotes.every((note) => _selectedNoteIds.contains(note.id)),
@@ -999,7 +1010,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 store,
                 view,
                 grid,
-                bottomGap: compact ? 200 : 16,
+                bottomGap: compact
+                    ? 200
+                    : (_selectionMode ? _pillClearance : kSpaceLg),
               ),
             ],
           ),
@@ -1066,13 +1079,80 @@ class _HomeScreenState extends State<HomeScreen> {
             _selection.view == NoteView.label);
   }
 
-  /// The new-note button in the corner of the view, offering every kind.
+  /// Whether the selection floats over the notes rather than filling the
+  /// top bar: a window wide enough for the titled bar.
+  bool get _showsSelectionPill =>
+      _selectionMode && HomeTopBar.showsTitle(context);
+
+  /// The new-note button in the corner of the view, offering every kind. It
+  /// steps aside while the selection pill holds the bottom edge.
   Widget _newNoteButton() {
+    final hidden = _showsSelectionPill;
     return Align(
       alignment: Alignment.bottomRight,
       child: Padding(
         padding: const EdgeInsets.all(16),
-        child: NewNoteFabs(labelIds: _composeLabelIds),
+        child: IgnorePointer(
+          ignoring: hidden,
+          child: AnimatedOpacity(
+            opacity: hidden ? 0 : 1,
+            duration: Motion.fast,
+            curve: Motion.standard,
+            child: AnimatedScale(
+              scale: hidden ? _hiddenFabScale : 1,
+              duration: Motion.fast,
+              curve: Motion.standard,
+              child: NewNoteFabs(labelIds: _composeLabelIds),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const double _hiddenFabScale = 0.9;
+
+  /// What a toast shown meanwhile rises over: the pill and a gap.
+  double _snackClearance() =>
+      mounted && _showsSelectionPill ? SelectionPill.height + kSpaceSm : 0;
+
+  /// Room under the last row for the selection pill and its margin, so every
+  /// card can be scrolled clear of it.
+  static double get _pillClearance => SelectionPill.height + 2 * kSpaceLg;
+
+  /// How far the selection pill rises into place, as a share of its height.
+  static const double _pillRise = 0.4;
+
+  /// The selection's actions on a wide window, floating at the bottom centre
+  /// of the notes.
+  Widget _selectionPill(NotesStore store, _HomeView view) {
+    final reduced = Motion.reduced(context);
+    return Positioned(
+      left: kSpaceLg,
+      right: kSpaceLg,
+      bottom: kSpaceLg,
+      child: Center(
+        child: AnimatedSwitcher(
+          duration: reduced ? Duration.zero : Motion.base,
+          reverseDuration: reduced ? Duration.zero : Motion.fast,
+          switchInCurve: Motion.emphasized,
+          switchOutCurve: Motion.accelerate,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: animation.drive(
+                Tween(begin: const Offset(0, _pillRise), end: Offset.zero),
+              ),
+              child: child,
+            ),
+          ),
+          child: _showsSelectionPill
+              ? SelectionPill(
+                  key: const ValueKey('selection-pill'),
+                  actions: _selectionActions(store, view),
+                )
+              : const SizedBox.shrink(key: ValueKey('no-selection-pill')),
+        ),
       ),
     );
   }

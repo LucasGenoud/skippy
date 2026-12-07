@@ -16,12 +16,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { isNoteEmpty } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
-import { useIsRewriting, useNote, useNoteAvailability, useNotesController, useWorkspace } from "@/lib/store";
+import { useIsRewriting, useNote, useNoteAvailability, useNotesController, useUiController, useWorkspace } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { ShareDialog } from "@/features/editor/share-dialog";
 import { MoveNoteDialog, type NoteMoveTarget } from "@/features/editor/parts/move-note-dialog";
 import { NoteActionsAtPoint, NoteActionsButton, NO_NOTE_ACTIONS, type NoteActionsProps } from "@/features/editor/parts/note-actions-button";
 import { RewriteInstructionDialog } from "@/features/editor/parts/rewrite-instruction-dialog";
+import { useSelectionModel } from "@/features/shell/selection-model";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 import { copyNoteText, duplicateNote, rewriteWithAi, toggleArchive, trashNote } from "../note-actions";
 import { useNoteHints } from "./note-hints";
@@ -103,7 +104,7 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
       moveTargets,
       labelsHint: hints.labels,
       placeHint: hints.place,
-      labelsNoteId: can.canEdit ? note.id : null,
+      labelsNoteIds: can.canEdit ? [note.id] : null,
       onManageLabels: shell ? () => shell.open({ type: "labels" }) : null,
       onShare: can.canEdit ? share : null,
       onArchive: can.canArchive ? () => toggleArchive(notes, notes.noteById(note.id) ?? note) : null,
@@ -152,6 +153,10 @@ export function NoteActionsMenu({ noteId, placement, onOpenChange }: { noteId: s
  * store subscriptions) are only built once it first opens, so a grid of cards
  * pays for one listener each. Touch keeps its long press for selection, so the
  * menu is off there.
+ *
+ * On a card that is part of a selection of several, the menu acts on all of
+ * them; on any other card it acts on that card alone and leaves the selection
+ * as it is.
  */
 export function NoteContextMenu({
   noteId,
@@ -166,8 +171,13 @@ export function NoteContextMenu({
   onOpenChange?(open: boolean): void;
   children: ReactNode;
 }) {
+  const ui = useUiController();
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const [built, setBuilt] = useState(false);
+  const [scope, setScope] = useState<"note" | "selection" | null>(null);
+  const close = (): void => {
+    setAt(null);
+    onOpenChange?.(false);
+  };
   return (
     <>
       <Slot.Root
@@ -176,25 +186,51 @@ export function NoteContextMenu({
             return;
           }
           event.preventDefault();
-          setBuilt(true);
+          const selected = ui.state.selectedIds;
+          setScope(selected.length > 1 && selected.includes(noteId) ? "selection" : "note");
           setAt({ x: event.clientX, y: event.clientY });
           onOpenChange?.(true);
         }}
       >
         {children}
       </Slot.Root>
-      {built ? (
-        <PointMenu
-          noteId={noteId}
-          placement={placement}
-          at={at}
-          onClose={() => {
-            setAt(null);
-            onOpenChange?.(false);
-          }}
-        />
-      ) : null}
+      {scope === "note" ? <PointMenu noteId={noteId} placement={placement} at={at} onClose={close} /> : null}
+      {scope === "selection" ? <SelectionPointMenu at={at} onClose={close} /> : null}
     </>
+  );
+}
+
+/** The note menu for a whole selection: what applies to many notes at once. */
+function SelectionPointMenu({ at, onClose }: { at: { x: number; y: number } | null; onClose(): void }) {
+  const t = useT();
+  const model = useSelectionModel();
+  const { ids, offer, inTrash, board } = model;
+  const archiving = offer.archive === "archive";
+  const moveTargets: NoteMoveTarget[] = inTrash ? [] : board ? ["stage", "collection", "workspace"] : ["collection", "workspace"];
+  const moves: Record<NoteMoveTarget, () => void> = { stage: model.moveToStage, collection: model.moveToCollection, workspace: model.moveToWorkspace };
+  const props: NoteActionsProps = {
+    ...NO_NOTE_ACTIONS,
+    kind: "text",
+    title: t.selectedCount(ids.length),
+    // Trash checks each note: the ones that are not the user's to trash are skipped and counted.
+    isOwner: true,
+    archived: offer.archive === "unarchive",
+    rewriting: false,
+    gridSpan: 1,
+    moveTargets,
+    moveRows: "each",
+    labelsNoteIds: inTrash ? null : ids,
+    onCopy: model.copy,
+    onShare: inTrash ? null : model.share,
+    onArchive: offer.archive ? () => model.setArchived(archiving) : null,
+    onDelete: offer.trash ? model.trash : null,
+    onRestore: offer.restore ? model.restore : null,
+    onMove: moveTargets.length > 0 ? (target) => moves[target]() : null,
+  };
+  return (
+    <span className="contents" onClick={(event) => event.stopPropagation()}>
+      <NoteActionsAtPoint {...props} at={at} onClose={onClose} />
+    </span>
   );
 }
 

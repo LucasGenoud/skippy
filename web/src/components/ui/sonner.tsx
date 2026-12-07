@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 
 // Toasts are a raised surface card with an outline, not the dark inverse bar:
@@ -8,13 +9,35 @@ import { Toaster as Sonner, type ToasterProps } from "sonner";
 // showAppSnack in components/common/snack.ts.
 const TOAST_GAP = 16;
 
+// Height a control floating on the bottom edge keeps there (the selection
+// pill), so a toast shown meanwhile rises above it instead of covering it.
+let bottomClearance = 0;
+const listeners = new Set<() => void>();
+
+/** Set by whatever floats on the bottom edge while it is shown; 0 clears it. */
+export function setToastBottomClearance(px: number): void {
+  bottomClearance = px;
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 const Toaster = ({ theme = "system", ...props }: ToasterProps) => {
+  const clearance = useSyncExternalStore(
+    subscribe,
+    () => bottomClearance,
+    () => 0,
+  );
+  const offset = { left: TOAST_GAP, right: TOAST_GAP, top: TOAST_GAP, bottom: TOAST_GAP + clearance };
   return (
     <Sonner
       theme={theme}
       position="bottom-left"
-      offset={TOAST_GAP}
-      mobileOffset={TOAST_GAP}
+      offset={offset}
+      mobileOffset={offset}
       visibleToasts={1}
       className="toaster group"
       toastOptions={{

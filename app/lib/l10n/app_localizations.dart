@@ -3452,6 +3452,12 @@ abstract class AppLocalizations {
   /// **'{count} selected'**
   String selectedCount(int count);
 
+  /// Count chip on the desktop selection bar: how many notes are picked out of those in view.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total}'**
+  String selectedOfTotal(int count, int total);
+
   /// No description provided for @deselectAll.
   ///
   /// In en, this message translates to:

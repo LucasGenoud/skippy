@@ -1222,6 +1222,18 @@
       }
     }
   },
+  "selectedOfTotal": "{count} of {total}",
+  "@selectedOfTotal": {
+    "description": "Count chip on the desktop selection bar: how many notes are picked out of those in view.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deselectAll": "Deselect all",
   "selectAll": "Select all",
   "moreSelectionActions": "More selected-note actions",
