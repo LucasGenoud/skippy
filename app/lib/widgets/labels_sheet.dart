@@ -296,8 +296,6 @@ class _LabelsSheetState extends State<LabelsSheet> {
                     ),
                   for (final label in leading)
                     _row(label, isAssigned(label), isMultiple, toggle),
-                  if (leading.isNotEmpty && rest.isNotEmpty)
-                    const Divider(key: ValueKey('led-divider'), height: 1),
                   for (final label in rest)
                     _row(label, isAssigned(label), isMultiple, toggle),
                   if (visible.isEmpty && q.isEmpty)

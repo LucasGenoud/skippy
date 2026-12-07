@@ -25,12 +25,12 @@ import { BoardCard } from "./board-card";
 import { UNASSIGNED_KEY, type ColumnIds, type ColumnSelection } from "./board-drag";
 
 // One column of the board: one trough for the whole column, header included.
-// The stage's colour caps it, the title sits on it, the cards below. The same
-// component serves both layouts, side by side on a wide screen and one per
-// page on a phone; only the container differs.
+// The stage's colour washes its top and marks its title, the cards below. The
+// same component serves both layouts, side by side on a wide screen and one
+// per page on a phone; only the container differs.
 //
-//   +==================================+        stage rule (its colour)
-//   |  Title ....... [ 3 | Select 3 ] [...]     header (wide only)
+//   +----------------------------------+  .:::  stage wash (its colour, fading)
+//   |  # Title ..... [ 3 | Select 3 ] [...]     header (wide only)
 //   |  [ + Add note ]                  |
 //   |  card                            |
 //   |  card                            |
@@ -100,8 +100,7 @@ export function BoardColumnView(props: BoardColumnProps) {
       className={cn("relative h-full shrink-0 overflow-hidden rounded-md", layout === "paged" && "w-full")}
       style={width === undefined ? undefined : { width }}
     >
-      {/* The tint sits behind the trough, the ring above it, so the stage
-          rule reaches the edges whether or not a card is hovering. */}
+      {/* The drop tint sits behind the trough, the ring above it. */}
       <div
         aria-hidden
         className={cn(
@@ -148,10 +147,29 @@ export function BoardColumnView(props: BoardColumnProps) {
   );
 }
 
-/** The stage's colour, capping the trough; uncoloured columns use the trough's edge. */
-function StageRule({ column }: { column: ColumnIds }) {
+/**
+ * The stage's colour as a wash that fades down from the top of the trough,
+ * so a column reads as coloured from across the board without a hard band
+ * across its edge. Uncoloured stages, and Unassigned, draw none.
+ */
+function StageWash({ column }: { column: ColumnIds }) {
   const hex = normalizeHex(column.stage?.color);
-  return <div aria-hidden className="h-[3px] shrink-0 bg-trough-border" style={hex ? { background: hex } : undefined} />;
+  if (hex === null) {
+    return null;
+  }
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24"
+      style={{ background: `linear-gradient(to bottom, color-mix(in srgb, ${hex} 22%, transparent), transparent)` }}
+    />
+  );
+}
+
+/** The stage's colour beside its title, the same square the phone's column chips carry. */
+function StageMark({ column }: { column: ColumnIds }) {
+  const hex = normalizeHex(column.stage?.color);
+  return <span aria-hidden className="size-2.5 shrink-0 rounded-xs" style={{ background: hex ?? "var(--outline)" }} />;
 }
 
 function Trough(props: BoardColumnProps) {
@@ -162,8 +180,8 @@ function Trough(props: BoardColumnProps) {
   const stageId = column.key === UNASSIGNED_KEY ? null : column.key;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-trough-border bg-trough">
-      <StageRule column={column} />
+    <div className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-trough-border bg-trough">
+      <StageWash column={column} />
       {layout === "wide" ? (
         <ColumnHeader {...props} />
       ) : (
@@ -302,6 +320,7 @@ function ColumnHeader(props: BoardColumnProps) {
       )}
     >
       {props.onToggleCollapsed ? <IconButton label={t.collapseThing(title)} size="sm" icon={<ChevronsLeft />} onClick={props.onToggleCollapsed} /> : null}
+      <StageMark column={column} />
       <h2
         ref={handle?.ref as Ref<HTMLHeadingElement> | undefined}
         {...handle?.props}
@@ -380,11 +399,12 @@ function CollapsedRail({ column, onExpand }: { column: ColumnIds; onExpand?: () 
           type="button"
           onClick={onExpand}
           aria-label={t.expandThing(title)}
-          className="flex h-full w-full flex-col overflow-hidden rounded-md border border-trough-border bg-trough text-on-surface-variant outline-none transition-colors duration-150 ease-standard hover:text-on-surface focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="relative isolate flex h-full w-full flex-col overflow-hidden rounded-md border border-trough-border bg-trough text-on-surface-variant outline-none transition-colors duration-150 ease-standard hover:text-on-surface focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
-          <StageRule column={column} />
+          <StageWash column={column} />
           <span className="flex flex-1 flex-col items-center justify-center gap-2 py-4">
             <ChevronsRight className="size-5" />
+            <StageMark column={column} />
             <span className="rotate-180 text-sm font-medium whitespace-nowrap [writing-mode:vertical-rl]">
               {title} ({column.totalCount})
             </span>

@@ -290,8 +290,10 @@ class NoteZoomRoute extends ModalRoute<void> {
     final held = _held.value;
     final resting = held == null && animation!.isCompleted;
     final reduced = Motion.reduced(context);
-    final source = _source;
-    final origin = reduced ? null : _origin;
+    // A card that left the tree (rotating a phone swaps the home's layout)
+    // is no source any more: the note behaves as one opened without a card.
+    final source = (_source?.mounted ?? false) ? _source : null;
+    final origin = reduced || source == null ? null : _origin;
     final openColor = Theme.of(context).colorScheme.surface;
 
     Rect rect;
@@ -332,7 +334,7 @@ class NoteZoomRoute extends ModalRoute<void> {
 
     final scale = rect.width / size.width;
     final boxHeight = rect.height / scale;
-    final face = faceOpacity > 0 && source != null && source.mounted
+    final face = faceOpacity > 0 && source != null
         ? Positioned(
             left: 0,
             top: 0,

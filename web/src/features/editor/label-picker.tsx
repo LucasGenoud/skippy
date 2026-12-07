@@ -187,9 +187,8 @@ export function LabelList({
             </CommandItem>
           </CommandGroup>
         ) : null}
-        {leading.length > 0 ? <CommandGroup>{leading.map(row)}</CommandGroup> : null}
-        {leading.length > 0 && rest.length > 0 ? <CommandSeparator /> : null}
-        {rest.length > 0 ? <CommandGroup>{rest.map(row)}</CommandGroup> : null}
+        {/* The note's labels lead; their ticks already set them apart. */}
+        {leading.length + rest.length > 0 ? <CommandGroup>{[...leading, ...rest].map(row)}</CommandGroup> : null}
         {onManage ? (
           <>
             <CommandSeparator />

@@ -262,12 +262,12 @@ class _BoardColumnViewState extends State<BoardColumnView> {
               : _Trough(
                   key: const ValueKey('expanded'),
                   // One surface for the whole column, header included: the
-                  // stage's colour caps it, the title sits on it, the cards
-                  // below.
+                  // stage's colour washes its top, the title sits on it, the
+                  // cards below.
+                  column: widget.column,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _StageRule(column: widget.column),
                       if (widget.showHeader)
                         _BoardColumnHeader(
                           column: widget.column,
@@ -590,6 +590,10 @@ class _BoardColumnHeader extends StatelessWidget {
                   ),
                   onPressed: onToggleCollapsed,
                 ),
+              Padding(
+                padding: const EdgeInsets.only(right: kSpaceSm),
+                child: _StageMark(column: column),
+              ),
               Expanded(
                 child: Text(
                   column.title,
@@ -704,9 +708,9 @@ class _CollapsedColumn extends StatelessWidget {
         hoverColor: Colors.transparent,
         splashColor: Colors.transparent,
         child: _Trough(
+          column: column,
           child: Column(
             children: [
-              _StageRule(column: column),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -716,6 +720,8 @@ class _CollapsedColumn extends StatelessWidget {
                       size: 20,
                       color: scheme.onSurfaceVariant,
                     ),
+                    const SizedBox(height: kSpaceSm),
+                    _StageMark(column: column),
                     const SizedBox(height: kSpaceSm),
                     RotatedBox(
                       quarterTurns: 3,
@@ -750,9 +756,10 @@ class _CollapsedColumn extends StatelessWidget {
 /// The recessed region a column is: the trough of the depth model in
 /// `theme.dart`, holding the column's header as well as its cards.
 class _Trough extends StatelessWidget {
+  final BoardColumn column;
   final Widget child;
 
-  const _Trough({super.key, required this.child});
+  const _Trough({super.key, required this.column, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -763,33 +770,78 @@ class _Trough extends StatelessWidget {
         borderRadius: kBorderRadius,
         border: Border.all(color: boardColumnBorderColor(scheme)),
       ),
-      // The stage rule runs to the trough's edge, so the corners cut it.
+      // The stage wash runs to the trough's edge, so the corners cut it.
       clipBehavior: Clip.antiAlias,
-      child: child,
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _StageWash(column: column),
+          ),
+          Positioned.fill(child: child),
+        ],
+      ),
     );
   }
 }
 
-/// The stage's colour, capping the column above its title.
-///
-/// Promoted from the 8px dot the header used to carry: at board zoom that dot
-/// was the smallest mark on the screen, and it was the only thing telling two
-/// columns apart. Uncolored stages, and Unassigned, which is not a stage at
-/// all, draw the rule in the column's own border colour, so every column is
-/// capped the same way and only the ones you have coloured stand out.
-class _StageRule extends StatelessWidget {
+/// The stage's colour as a wash fading down from the top of the trough, so
+/// a column reads as coloured from across the board without a hard band
+/// across its edge. Uncoloured stages, and Unassigned, draw none.
+class _StageWash extends StatelessWidget {
   final BoardColumn column;
 
-  const _StageRule({required this.column});
+  const _StageWash({required this.column});
+
+  static const _height = 96.0;
+  static const _alpha = 0.22;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final color = PaletteEntry.hexToColor(column.stage?.color);
+    if (color == null) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      child: Container(
+        height: _height,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              color.withValues(alpha: _alpha),
+              color.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The stage's colour beside its title, the same square the phone's column
+/// chips carry. Uncoloured stages show it in the outline colour.
+class _StageMark extends StatelessWidget {
+  final BoardColumn column;
+
+  const _StageMark({required this.column});
+
+  static const _size = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      height: 3,
-      color:
-          PaletteEntry.hexToColor(column.stage?.color) ??
-          boardColumnBorderColor(scheme),
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        color:
+            PaletteEntry.hexToColor(column.stage?.color) ??
+            Theme.of(context).colorScheme.outline,
+        borderRadius: const BorderRadius.all(Radius.circular(kRadiusXs)),
+      ),
     );
   }
 }

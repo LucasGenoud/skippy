@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Brush, ListChecks, MarkdownMark, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
+import { Brush, CheckSquare, MarkdownMark, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
@@ -44,7 +44,7 @@ const KINDS: readonly KindEntry[] = [
   { kind: "tracker", icon: Target, label: (t) => t.kindTrackerShort, offeredAs: "tracker" },
   { kind: "drawing", icon: Brush, label: (t) => t.kindDrawing, offeredAs: "drawing" },
   { kind: "markdown", icon: MarkdownMark, label: (t) => t.kindMarkdown, offeredAs: "markdown" },
-  { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist, offeredAs: "checklist" },
+  { kind: "checklist", icon: CheckSquare, label: (t) => t.kindChecklist, offeredAs: "checklist" },
   { kind: "text", icon: PenLine, label: (t) => t.shareTargetNote, offeredAs: null },
 ];
 

@@ -1036,7 +1036,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
 
   static const _kindIcons = {
     NoteKind.text: Icons.notes_outlined,
-    NoteKind.checklist: Icons.checklist,
+    NoteKind.checklist: Icons.check_box_outlined,
     NoteKind.markdown: SkippyIcons.markdown,
   };
 
