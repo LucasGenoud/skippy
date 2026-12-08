@@ -2325,6 +2325,9 @@
   },
   "links": "Links",
   "linkedFrom": "Linked from",
+  "audioPlay": "Play",
+  "audioPause": "Pause",
+  "playbackSpeed": "Playback speed",
   "audioPosition": "Audio playback position",
   "secondsOf": "{position} of {duration} seconds",
   "@secondsOf": {

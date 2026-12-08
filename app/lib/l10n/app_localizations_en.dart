@@ -3811,6 +3811,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkedFrom => 'Linked from';
 
   @override
+  String get audioPlay => 'Play';
+
+  @override
+  String get audioPause => 'Pause';
+
+  @override
+  String get playbackSpeed => 'Playback speed';
+
+  @override
   String get audioPosition => 'Audio playback position';
 
   @override

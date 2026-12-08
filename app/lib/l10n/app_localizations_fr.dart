@@ -3869,6 +3869,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get linkedFrom => 'Liée depuis';
 
   @override
+  String get audioPlay => 'Lire';
+
+  @override
+  String get audioPause => 'Pause';
+
+  @override
+  String get playbackSpeed => 'Vitesse de lecture';
+
+  @override
   String get audioPosition => 'Position de lecture audio';
 
   @override

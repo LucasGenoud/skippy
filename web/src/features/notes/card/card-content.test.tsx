@@ -176,3 +176,30 @@ it("draws a markdown card's placed picture in its text, and only the rest in the
   expect(pictures).toHaveLength(2);
   expect(screen.getByAltText("the dough").getAttribute("src")).toBe(session.notes.fileUrl(image(1)));
 });
+
+it("steps the playback speed through 1x, 1.5x and 2x", async () => {
+  api.seedNote({ id: "memo", kind: "audio", attachments: [{ ...image(1), mime: "audio/webm", filename: "clip.webm" }] });
+  await session.notes.refresh();
+  const load = vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  const pause = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  try {
+    render(inSession(<AudioPlayer noteId="memo" attachmentId="a1" variant="editor" />));
+    const audio = load.mock.contexts[0];
+    if (!(audio instanceof HTMLMediaElement)) {
+      throw new Error("The player did not load an audio element");
+    }
+    const speed = screen.getByRole("button", { name: "Playback speed" });
+
+    fireEvent.click(speed);
+    expect(audio.playbackRate).toBe(1.5);
+    expect(speed.textContent).toBe("1.5×");
+    fireEvent.click(speed);
+    expect(audio.playbackRate).toBe(2);
+    fireEvent.click(speed);
+    expect(audio.playbackRate).toBe(1);
+  } finally {
+    cleanup();
+    pause.mockRestore();
+    load.mockRestore();
+  }
+});

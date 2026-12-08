@@ -6176,6 +6176,24 @@ abstract class AppLocalizations {
   /// **'Linked from'**
   String get linkedFrom;
 
+  /// No description provided for @audioPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get audioPlay;
+
+  /// No description provided for @audioPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get audioPause;
+
+  /// No description provided for @playbackSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback speed'**
+  String get playbackSpeed;
+
   /// No description provided for @audioPosition.
   ///
   /// In en, this message translates to:

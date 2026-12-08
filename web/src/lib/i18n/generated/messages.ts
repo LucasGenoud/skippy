@@ -2028,6 +2028,12 @@ export interface Messages {
   readonly links: string;
   /** Linked from */
   readonly linkedFrom: string;
+  /** Play */
+  readonly audioPlay: string;
+  /** Pause */
+  readonly audioPause: string;
+  /** Playback speed */
+  readonly playbackSpeed: string;
   /** Audio playback position */
   readonly audioPosition: string;
   /** {position} of {duration} seconds */
