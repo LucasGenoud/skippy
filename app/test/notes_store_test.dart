@@ -2201,6 +2201,27 @@ void main() {
       expect(api.stages[todo.id]!.name, 'Todo');
     });
 
+    test('sixty drops into one gap keep the columns apart', () async {
+      await store.load();
+      store.createStage('Todo');
+      store.createStage('Doing');
+      store.createStage('Done');
+      await settle();
+
+      // Each drop halves the same gap; about 50 exhaust a double.
+      for (var i = 0; i < 60; i++) {
+        store.moveStage(store.stages.last.id, 1);
+      }
+      await settle();
+
+      final local = [for (final s in store.stages) s.position];
+      for (var i = 1; i < local.length; i++) {
+        expect(local[i], greaterThan(local[i - 1]));
+      }
+      final server = [for (final s in store.stages) api.stages[s.id]!.position];
+      expect(server, local);
+    });
+
     /// Reordering inside a column is a move to the stage the card is already
     /// in, so it takes the same single-patch path as a cross-column move.
     test('a reposition within a column is one patch', () async {

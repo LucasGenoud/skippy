@@ -75,22 +75,25 @@ extension NotesStoreStages on NotesStore {
   /// Drag-reorder a column. [newIndex] is the final resting index (the slot
   /// the item lands in, counted *after* its own removal), the convention
   /// `ReorderableListView.onReorderItem` reports, so that callback can call
-  /// this directly. Recomputes a sparse position between the new neighbours
-  /// rather than renumbering the board (see [positionAt]).
+  /// this directly. Recomputes a sparse position between the new neighbours,
+  /// renumbering only when that gap has run out (see [positionsAfterMove]).
   void moveStage(String id, int newIndex) {
     final ordered = stages;
     final stage = ordered.where((s) => s.id == id).firstOrNull;
     if (stage == null) return;
     final others = [
       for (final s in ordered)
-        if (s.id != id) s.position,
+        if (s.id != id) s,
     ];
-    updateStage(
-      id,
-      name: stage.name,
-      color: stage.color,
-      position: positionAt(others, newIndex, current: stage.position),
+    final writes = repositionAfterMove(
+      others,
+      stage,
+      newIndex,
+      (s) => s.position,
     );
+    for (final (s, position) in writes) {
+      updateStage(s.id, name: s.name, color: s.color, position: position);
+    }
   }
 
   /// Delete a column. Its notes are not destroyed, they go back to unassigned,

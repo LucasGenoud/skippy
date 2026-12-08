@@ -167,32 +167,37 @@ class _BoardColumnViewState extends State<BoardColumnView> {
     // No confirmation snack here: the card visibly glides into its new slot,
     // which is the confirmation. A toast on top of a drag you just watched
     // happen is noise, not information.
+    final positions = index == null
+        ? const <String, double>{}
+        : _positionsForIncoming(moved, index) ?? const {};
     for (final id in ids) {
       final note = store.noteById(id);
       if (note == null || note.stageId == _stageId) continue;
-      store.setNoteStage(
-        id,
-        _stageId,
-        position: id == noteId && index != null
-            ? _positionForIncoming(moved, index)
-            : null,
-      );
+      store.setNoteStage(id, _stageId, position: positions[id]);
+    }
+
+    // Cards already here that a crowded gap respaced.
+    for (final MapEntry(key: id, value: position) in positions.entries) {
+      if (ids.contains(id)) {
+        continue;
+      }
+      store.setNoteStage(id, _stageId, position: position);
     }
   }
 
   /// Inserts [moved] into the visual slot and lets the board's ordering policy
-  /// resolve the numeric position inside its pinning group.
-  double? _positionForIncoming(Note moved, int index) {
+  /// resolve the numeric positions inside its pinning group.
+  Map<String, double>? _positionsForIncoming(Note moved, int index) {
     final ordered = List<Note>.from(widget.column.notes);
     var safeIndex = index;
     if (safeIndex < 0) safeIndex = 0;
     if (safeIndex > ordered.length) safeIndex = ordered.length;
     ordered.insert(safeIndex, moved);
-    return boardPositionForInsertion(moved: moved, ordered: ordered);
+    return boardPositionsForInsertion(moved: moved, ordered: ordered);
   }
 
-  /// A drag inside the column: exactly one card moved, so write exactly one
-  /// position, the midpoint between where it now sits.
+  /// A drag inside the column: exactly one card moved, so write one position,
+  /// the midpoint between where it now sits, unless that gap ran out.
   MasonryReorderDecision _reorderWithin(MasonryReorder reorder) {
     final store = context.read<NotesStore>();
     final moved = store.noteById(reorder.draggedId);
@@ -210,15 +215,21 @@ class _BoardColumnViewState extends State<BoardColumnView> {
       for (final id in reorder.orderedIds)
         if (store.noteById(id) case final Note note) note,
     ];
-    final position = boardPositionForReorder(
+    final positions = boardPositionsForReorder(
       moved: moved,
       before: widget.column.notes,
       after: after,
     );
-    if (position == null || position == moved.stagePosition) {
+    final unchanged =
+        positions != null &&
+        positions.length == 1 &&
+        positions[moved.id] == moved.stagePosition;
+    if (positions == null || unchanged) {
       return MasonryReorderDecision.restore;
     }
-    store.setNoteStage(moved.id, _stageId, position: position);
+    for (final MapEntry(key: id, value: position) in positions.entries) {
+      store.setNoteStage(id, _stageId, position: position);
+    }
     return MasonryReorderDecision.keep;
   }
 

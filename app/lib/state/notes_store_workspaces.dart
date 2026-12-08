@@ -89,20 +89,28 @@ extension NotesStoreWorkspaces on NotesStore {
     if (collection == null) return;
     final others = [
       for (final c in workspace.collections)
-        if (c.id != id) c.position,
+        if (c.id != id) c,
     ];
-    saveCollection(
-      NoteCollection(
-        id: collection.id,
-        workspaceId: collection.workspaceId,
-        name: collection.name,
-        icon: collection.icon,
-        color: collection.color,
-        layout: collection.layout,
-        sort: collection.sort,
-        position: positionAt(others, newIndex, current: collection.position),
-      ),
+    final writes = repositionAfterMove(
+      others,
+      collection,
+      newIndex,
+      (c) => c.position,
     );
+    for (final (c, position) in writes) {
+      saveCollection(
+        NoteCollection(
+          id: c.id,
+          workspaceId: c.workspaceId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          layout: c.layout,
+          sort: c.sort,
+          position: position,
+        ),
+      );
+    }
   }
 
   void deleteCollection(String id) {
@@ -304,14 +312,12 @@ extension NotesStoreWorkspaces on NotesStore {
       return;
     }
     final view = next.removeAt(oldIndex);
-    final others = [for (final v in next) v.position];
-    _putSavedView(
-      view.copyWith(
-        position: positionAt(others, newIndex, current: view.position),
-        icon: view.icon,
-        color: view.color,
-      ),
-    );
+    final writes = repositionAfterMove(next, view, newIndex, (v) => v.position);
+    for (final (v, position) in writes) {
+      _putSavedView(
+        v.copyWith(position: position, icon: v.icon, color: v.color),
+      );
+    }
   }
 
   /// Create a workspace and switch to it. Optimistic like note creation: the

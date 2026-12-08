@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { makeNote, type Note, type Stage } from "@/lib/models/note";
 import {
   boardHasNoStages,
-  boardPositionForInsertion,
-  boardPositionForReorder,
+  boardPositionsForInsertion,
+  boardPositionsForReorder,
   buildBoard,
   columnTitle,
   hiddenCount,
@@ -82,27 +82,35 @@ describe("board reorder positions", () => {
     const a = note("a", { stagePosition: 1024 });
     const b = note("b", { stagePosition: 2048 });
     const moved = note("moved", { stagePosition: 4096 });
-    expect(boardPositionForInsertion(moved, [moved])).toBe(1024);
-    expect(boardPositionForInsertion(moved, [moved, a, b])).toBeLessThan(1024);
-    expect(boardPositionForInsertion(moved, [a, b, moved])).toBeGreaterThan(2048);
-    expect(boardPositionForInsertion(moved, [a, moved, b])).toBe(1536);
+    expect(boardPositionsForInsertion(moved, [moved])?.get(moved.id)).toBe(1024);
+    expect(boardPositionsForInsertion(moved, [moved, a, b])?.get(moved.id)).toBeLessThan(1024);
+    expect(boardPositionsForInsertion(moved, [a, b, moved])?.get(moved.id)).toBeGreaterThan(2048);
+    expect(boardPositionsForInsertion(moved, [a, moved, b])?.get(moved.id)).toBe(1536);
   });
 
   it("uses only the dragged card's pin group as neighbours", () => {
     const pinned = note("p", { stagePosition: 4096, pinned: true });
     const a = note("a", { stagePosition: 1024 });
     const b = note("b", { stagePosition: 2048 });
-    expect(boardPositionForReorder(b, [pinned, a, b], [pinned, b, a])).toBeLessThan(1024);
+    expect(boardPositionsForReorder(b, [pinned, a, b], [pinned, b, a])?.get(b.id)).toBeLessThan(1024);
     const incoming = note("incoming", { stagePosition: 8192 });
-    expect(boardPositionForInsertion(incoming, [incoming, pinned, a])).toBeLessThan(1024);
+    expect(boardPositionsForInsertion(incoming, [incoming, pinned, a])?.get(incoming.id)).toBeLessThan(1024);
   });
 
   it("treats crossing the pin boundary or an incomplete group as no move", () => {
     const pinned = note("p", { stagePosition: 4096, pinned: true });
     const plain = note("a", { stagePosition: 1024 });
-    expect(boardPositionForReorder(plain, [pinned, plain], [plain, pinned])).toBeNull();
+    expect(boardPositionsForReorder(plain, [pinned, plain], [plain, pinned])).toBeNull();
     const b = note("b", { stagePosition: 2048 });
-    expect(boardPositionForReorder(b, [plain, b], [b])).toBeNull();
+    expect(boardPositionsForReorder(b, [plain, b], [b])).toBeNull();
+  });
+
+  it("respaces a column whose gap ran out instead of tying two cards", () => {
+    const a = note("a", { stagePosition: 1 });
+    const b = note("b", { stagePosition: 1 + Number.EPSILON });
+    const c = note("c", { stagePosition: 3 });
+    const writes = boardPositionsForReorder(c, [a, b, c], [a, c, b]);
+    expect(writes && Object.fromEntries(writes)).toEqual({ a: 1024, c: 2048, b: 3072 });
   });
 
   it("reminder sort orders each column soonest first, undated by stage position", () => {

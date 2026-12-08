@@ -57,3 +57,38 @@ export function positionBeforeAll(positions: Iterable<number>): number {
   }
   return min - POSITION_GAP;
 }
+
+/**
+ * Every position in a list after one item moved to [index] among [others],
+ * in the new order. Usually only the moved item changes, by [positionAt].
+ * Halving one gap again and again exhausts a double after about 50 drops,
+ * and the midpoint lands on a neighbour; then the whole list is respaced
+ * [POSITION_GAP] apart, so the order stays strict and can split again.
+ */
+export function positionsAfterMove(others: readonly number[], index: number, current: number): number[] {
+  const slot = Math.min(Math.max(index, 0), others.length);
+  const placed = positionAt(others, slot, current);
+  const above = slot > 0 ? others[slot - 1] : undefined;
+  const below = slot < others.length ? others[slot] : undefined;
+  const fits = (above === undefined || placed > above) && (below === undefined || placed < below);
+  if (fits) {
+    return [...others.slice(0, slot), placed, ...others.slice(slot)];
+  }
+  return Array.from({ length: others.length + 1 }, (_, i) => (i + 1) * POSITION_GAP);
+}
+
+/**
+ * The writes a move makes: [moved] dropped at [index] among [others] (the
+ * rest of the list, in order), as each item whose position changes paired
+ * with its new one. One pair, unless the gap ran out and the list respaced.
+ */
+export function repositionAfterMove<T>(others: readonly T[], moved: T, index: number, positionOf: (item: T) => number): [T, number][] {
+  const slot = Math.min(Math.max(index, 0), others.length);
+  const positions = positionsAfterMove(others.map(positionOf), slot, positionOf(moved));
+  const placed = [...others.slice(0, slot), moved, ...others.slice(slot)];
+  // Both lists have one entry per item, so the fallback never applies.
+  return placed.flatMap((item, i): [T, number][] => {
+    const position = positions[i] ?? positionOf(item);
+    return position === positionOf(item) ? [] : [[item, position]];
+  });
+}

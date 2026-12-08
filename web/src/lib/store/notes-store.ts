@@ -51,7 +51,7 @@ import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache
 import { destinationsEqual, encodeNotesCacheDoc, type Destination } from "@/lib/state/notes-cache-doc";
 import { pendingOp, type PendingOp } from "@/lib/state/pending-operation";
 import { PendingOperationExecutor } from "@/lib/state/pending-operation-executor";
-import { POSITION_GAP, byPosition, positionAfterAll, positionAt, positionBeforeAll, positionBetween } from "@/lib/state/sparse-position";
+import { POSITION_GAP, byPosition, positionAfterAll, positionBeforeAll, positionBetween, repositionAfterMove } from "@/lib/state/sparse-position";
 import {
   starterChecklistItems,
   starterChecklistTitle,
@@ -1728,8 +1728,10 @@ export class NotesStore {
     if (!label) {
       return;
     }
-    const others = ordered.filter((l) => l.id !== id).map((l) => l.position);
-    this.updateLabel(id, { name: label.name, color: label.color, icon: label.icon, position: positionAt(others, newIndex, label.position) });
+    const others = ordered.filter((l) => l.id !== id);
+    for (const [l, position] of repositionAfterMove(others, label, newIndex, (x) => x.position)) {
+      this.updateLabel(l.id, { name: l.name, color: l.color, icon: l.icon, position });
+    }
   }
 
   deleteLabel(id: string): void {
@@ -1772,8 +1774,10 @@ export class NotesStore {
     if (!stage) {
       return;
     }
-    const others = ordered.filter((s) => s.id !== id).map((s) => s.position);
-    this.updateStage(id, { name: stage.name, color: stage.color, position: positionAt(others, newIndex, stage.position) });
+    const others = ordered.filter((s) => s.id !== id);
+    for (const [s, position] of repositionAfterMove(others, stage, newIndex, (x) => x.position)) {
+      this.updateStage(s.id, { name: s.name, color: s.color, position });
+    }
   }
 
   /** Delete a column; its notes go back to unassigned. */
@@ -1851,8 +1855,10 @@ export class NotesStore {
     if (!workspace || !collection) {
       return;
     }
-    const others = workspace.collections.filter((c) => c.id !== id).map((c) => c.position);
-    this.saveCollection({ ...collection, position: positionAt(others, newIndex, collection.position) });
+    const others = workspace.collections.filter((c) => c.id !== id);
+    for (const [c, position] of repositionAfterMove(others, collection, newIndex, (x) => x.position)) {
+      this.saveCollection({ ...c, position });
+    }
   }
 
   /** Tombstone a collection: its notes go to workspace trash, its columns go. */
@@ -1964,14 +1970,9 @@ export class NotesStore {
     if (!view) {
       return;
     }
-    this.putSavedView({
-      ...view,
-      position: positionAt(
-        next.map((v) => v.position),
-        newIndex,
-        view.position,
-      ),
-    });
+    for (const [v, position] of repositionAfterMove(next, view, newIndex, (x) => x.position)) {
+      this.putSavedView({ ...v, position });
+    }
   }
 
   /** Create a workspace and switch to it, optimistically. */

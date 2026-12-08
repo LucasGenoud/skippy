@@ -1,9 +1,8 @@
-import { byPosition } from "@/lib/state/sparse-position";
 import { L10n } from "@/lib/i18n";
 import type { Label, Note, Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
 import { ALL_SCOPE, compareByReminder, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
-import { positionBetween } from "./sparse-position";
+import { byPosition, positionBetween, positionsAfterMove } from "./sparse-position";
 
 // Groups notes into board columns. Ported from `state/board_layout.dart`. A
 // note's column is its stageId and nothing else; labels play no part.
@@ -18,7 +17,8 @@ export interface BoardColumn {
 
 export const isUnassignedColumn = (c: BoardColumn): boolean => c.stage === null;
 export const hiddenCount = (c: BoardColumn): number => c.totalCount - c.notes.length;
-export const columnTitle = (c: BoardColumn): string => c.stage?.name ?? L10n.current.unassigned;
+/** A column's heading: its stage's name, or "Unassigned". */
+export const columnTitle = (c: { readonly stage: Stage | null }): string => c.stage?.name ?? L10n.current.unassigned;
 
 export interface Board {
   readonly columns: readonly BoardColumn[];
@@ -88,10 +88,11 @@ export function buildBoard(input: BuildBoardInput): Board {
 }
 
 /**
- * The sparse stage position for a card reordered within one column, or null
- * when it did not change order within its pin group.
+ * The stage positions a card reordered within one column writes, by note id,
+ * or null when it did not change order within its pin group. Usually the
+ * moved card alone; its whole pin group when the gap ran out of room.
  */
-export function boardPositionForReorder(moved: Note, before: Iterable<Note>, after: Iterable<Note>): number | null {
+export function boardPositionsForReorder(moved: Note, before: Iterable<Note>, after: Iterable<Note>): ReadonlyMap<string, number> | null {
   const beforePeers = orderingPeers(moved, before);
   const afterPeers = orderingPeers(moved, after);
   const beforeIds = beforePeers.map((n) => n.id);
@@ -100,26 +101,43 @@ export function boardPositionForReorder(moved: Note, before: Iterable<Note>, aft
   if (beforeIds.length !== afterIds.length || !afterIds.every((id) => beforeSet.has(id)) || sameOrder(beforeIds, afterIds)) {
     return null;
   }
-  return positionOf(moved.id, afterPeers);
+  return positionsOf(moved, afterPeers);
 }
 
-/** The sparse stage position for [moved] inserted into [ordered] at its slot. */
-export function boardPositionForInsertion(moved: Note, ordered: Iterable<Note>): number | null {
-  return positionOf(moved.id, orderingPeers(moved, ordered));
+/** The stage positions [moved] inserted into [ordered] at its slot writes, by note id. */
+export function boardPositionsForInsertion(moved: Note, ordered: Iterable<Note>): ReadonlyMap<string, number> | null {
+  return positionsOf(moved, orderingPeers(moved, ordered));
 }
 
 function orderingPeers(moved: Note, notes: Iterable<Note>): Note[] {
   return [...notes].filter((n) => n.pinned === moved.pinned);
 }
 
-function positionOf(movedId: string, peers: readonly Note[]): number | null {
-  const index = peers.findIndex((n) => n.id === movedId);
+// The moved card always has an entry, so a caller never mistakes it for one
+// that should go to the end of the column.
+function positionsOf(moved: Note, peers: readonly Note[]): Map<string, number> | null {
+  const index = peers.findIndex((n) => n.id === moved.id);
   if (index === -1) {
     return null;
   }
-  const above = index > 0 ? peers[index - 1] : undefined;
-  const below = index + 1 < peers.length ? peers[index + 1] : undefined;
-  return positionBetween(above?.stagePosition, below?.stagePosition);
+  const others = peers.filter((n) => n.id !== moved.id);
+  if (others.length === 0) {
+    return new Map([[moved.id, positionBetween(null, null)]]);
+  }
+  const positions = positionsAfterMove(
+    others.map((n) => n.stagePosition),
+    index,
+    moved.stagePosition,
+  );
+  const placed = [...others.slice(0, index), moved, ...others.slice(index)];
+  const writes = new Map<string, number>();
+  placed.forEach((note, i) => {
+    const position = positions[i] ?? note.stagePosition;
+    if (note.id === moved.id || note.stagePosition !== position) {
+      writes.set(note.id, position);
+    }
+  });
+  return writes;
 }
 
 function sameOrder(a: readonly string[], b: readonly string[]): boolean {

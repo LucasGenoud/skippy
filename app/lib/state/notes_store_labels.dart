@@ -171,15 +171,23 @@ extension NotesStoreLabels on NotesStore {
     if (label == null) return;
     final others = [
       for (final l in ordered)
-        if (l.id != id) l.position,
+        if (l.id != id) l,
     ];
-    updateLabel(
-      id,
-      name: label.name,
-      color: label.color,
-      icon: label.icon,
-      position: positionAt(others, newIndex, current: label.position),
+    final writes = repositionAfterMove(
+      others,
+      label,
+      newIndex,
+      (l) => l.position,
     );
+    for (final (l, position) in writes) {
+      updateLabel(
+        l.id,
+        name: l.name,
+        color: l.color,
+        icon: l.icon,
+        position: position,
+      );
+    }
   }
 
   void deleteLabel(String id) {

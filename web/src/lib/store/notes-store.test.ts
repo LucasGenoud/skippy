@@ -740,6 +740,23 @@ describe("stages", () => {
     await settle();
     expect(api.log.filter((l) => l.startsWith(`updateStage:${later.id}`))).toHaveLength(1);
   });
+
+  it("keeps the columns apart through sixty drops into one gap", async () => {
+    await loadBoard();
+    ui.store.setState({ activeWorkspaceId: "w-default" });
+    store.createStage("Later");
+    // Each drop halves the same gap; about 50 exhaust a double.
+    for (let i = 0; i < 60; i++) {
+      const last = store.stages.at(-1);
+      if (last) {
+        store.moveStage(last.id, 1);
+      }
+    }
+    await settle();
+    const local = store.stages.map((s) => s.position);
+    expect(local.every((p, i) => i === 0 || p > (local[i - 1] ?? Infinity))).toBe(true);
+    expect(store.stages.map((s) => api.stages.get(s.id)?.position)).toEqual(local);
+  });
 });
 
 describe("workspaces", () => {
