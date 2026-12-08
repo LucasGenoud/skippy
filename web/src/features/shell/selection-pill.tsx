@@ -226,7 +226,7 @@ function CountChip({ count, total, everything, onToggle }: { count: number; tota
           aria-label={`${text}, ${label}`}
           onClick={onToggle}
           className={cn(
-            "mx-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-full @max-[37.5rem]:h-7 @max-[37.5rem]:gap-1.5 @max-[37.5rem]:pr-2 @max-[37.5rem]:pl-3 @max-[37.5rem]:text-sm bg-primary-container pr-3 pl-4 text-base font-semibold text-on-primary-container tabular-nums outline-none",
+            "mx-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-md pr-2.5 pl-3.5 @max-[37.5rem]:h-7 @max-[37.5rem]:gap-1.5 @max-[37.5rem]:rounded-sm @max-[37.5rem]:pr-1.5 @max-[37.5rem]:pl-2.5 @max-[37.5rem]:text-sm bg-primary-container text-base font-semibold text-on-primary-container tabular-nums outline-none",
             "transition-[filter] duration-150 ease-standard hover:brightness-95 active:brightness-90 focus-visible:ring-[3px] focus-visible:ring-ring/50",
           )}
         >

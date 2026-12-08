@@ -63,7 +63,7 @@ export function SelectionBadge({ selected, visible, built, onToggle }: { selecte
       }}
       onPointerDown={(event) => event.stopPropagation()}
       className={cn(
-        "absolute -top-[5px] -left-[5px] z-10 inline-flex size-5 items-center justify-center rounded-check border shadow-card transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "absolute -top-[5px] -left-[5px] z-10 inline-flex size-5 items-center justify-center rounded-full border shadow-card transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
         selected ? "border-primary-container bg-primary-container text-on-primary-container" : "border-primary bg-surface",
       )}
     >

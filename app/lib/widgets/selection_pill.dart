@@ -380,13 +380,11 @@ class _CountChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: kSpaceXs),
       child: Tooltip(
         message: everything ? context.l10n.deselectAll : context.l10n.selectAll,
-        // Fully round: the one control that is a toggle, not an action.
         child: Material(
           color: scheme.primaryContainer,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
+          borderRadius: kSmallBorderRadius,
           child: InkWell(
-            customBorder: const StadiumBorder(),
+            borderRadius: kSmallBorderRadius,
             onTap: actions.onToggleSelectAll,
             hoverColor: scheme.onPrimaryContainer.withValues(alpha: 0.06),
             highlightColor: scheme.onPrimaryContainer.withValues(alpha: 0.12),
@@ -395,12 +393,12 @@ class _CountChip extends StatelessWidget {
               child: Padding(
                 padding: captioned
                     ? const EdgeInsetsDirectional.only(
-                        start: kSpaceLg,
-                        end: kSpaceMd,
-                      )
-                    : const EdgeInsetsDirectional.only(
                         start: kSpaceMd,
                         end: kSpaceSm,
+                      )
+                    : const EdgeInsetsDirectional.only(
+                        start: kSpaceSm,
+                        end: kSpaceInline,
                       ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
