@@ -153,7 +153,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/rate_limit.rs`: bounded in-process limiter for unauthenticated authentication attempts.
 - `backend/src/files.rs`: independent `FileStore` seam, disk and S3 implementations, signing helpers.
 - `backend/src/search.rs`: embeddings API client, sqlite-vec tables, indexing and search implementation.
-- `backend/src/transcribe.rs`: Whisper service interface and HTTP implementation.
+- `backend/src/transcribe.rs`: the transcription interface and its two HTTP clients, the Whisper web service and any OpenAI-compatible API. Its child module `transcribe/vllm_sleep.rs` puts an idle vLLM to sleep and wakes it for the next clip.
 - `backend/src/ocr.rs`: image text recognition interface, HTTP implementation, reply parsing, and which image types are worth reading.
 - `backend/src/assist/`: the pure LLM helpers, one file per feature: `settings.rs` (effective LLM settings, rewrite tasks), `labeling.rs`, `chat.rs` (routing, retrieval query, answer prompts) and `write_plan.rs` (chat write planning and its structured-output parsing). `mod.rs` re-exports them, so callers keep writing `assist::name`.
 - `backend/src/llm.rs`: OpenAI-compatible completion and streaming client.

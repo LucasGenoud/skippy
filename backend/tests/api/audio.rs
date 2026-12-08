@@ -259,9 +259,21 @@ async fn openai_transcriber_posts_clip_and_reads_text() {
 
 type SleepLog = Arc<std::sync::Mutex<Vec<String>>>;
 
+const IDLE: std::time::Duration = std::time::Duration::from_millis(100);
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(400);
+
 async fn log_call(axum::extract::State(log): axum::extract::State<SleepLog>, uri: axum::http::Uri) {
     let call = uri.path_and_query().unwrap().as_str().to_string();
     log.lock().unwrap().push(call);
+}
+
+/// A vLLM without sleep mode: the route is missing.
+async fn log_not_found(
+    axum::extract::State(log): axum::extract::State<SleepLog>,
+    uri: axum::http::Uri,
+) -> StatusCode {
+    log_call(axum::extract::State(log), uri).await;
+    StatusCode::NOT_FOUND
 }
 
 /// Answers slower than the idle delay, to show a clip in flight is never
@@ -274,13 +286,13 @@ async fn slow_transcription(
     axum::Json(json!({ "text": "bonjour" }))
 }
 
-#[tokio::test]
-async fn idle_transcriber_sleeps_and_wakes_vllm() {
-    // vLLM sleep mode: idle frees the GPU, a clip wakes it first.
+/// Serves `router` with the transcription route and returns a transcriber
+/// that sleeps after [`IDLE`], plus the calls the server saw.
+async fn sleepy_transcriber(
+    router: axum::Router<SleepLog>,
+) -> (sticky_notes_server::transcribe::OpenAiTranscriber, SleepLog) {
     let log = SleepLog::default();
-    let router = axum::Router::new()
-        .route("/sleep", axum::routing::post(log_call))
-        .route("/wake_up", axum::routing::post(log_call))
+    let router = router
         .route(
             "/v1/audio/transcriptions",
             axum::routing::post(slow_transcription),
@@ -289,25 +301,67 @@ async fn idle_transcriber_sleeps_and_wakes_vllm() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/v1", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
-    let idle = std::time::Duration::from_millis(100);
-    let settle = std::time::Duration::from_millis(400);
 
     let service = sticky_notes_server::transcribe::OpenAiTranscriber::connect(
         &base,
         "cohere",
         None,
-        Some(idle),
+        Some(IDLE),
     )
     .await
     .unwrap();
-    tokio::time::sleep(settle).await;
+    (service, log)
+}
+
+fn sleep_mode_routes() -> axum::Router<SleepLog> {
+    axum::Router::new()
+        .route("/sleep", axum::routing::post(log_call))
+        .route("/wake_up", axum::routing::post(log_call))
+}
+
+#[tokio::test]
+async fn idle_transcriber_sleeps_and_wakes_vllm() {
+    // vLLM sleep mode: idle frees the GPU, a clip wakes it first.
+    let (service, log) = sleepy_transcriber(sleep_mode_routes()).await;
+    tokio::time::sleep(SETTLE).await;
     assert_eq!(*log.lock().unwrap(), ["/sleep?level=1"]);
 
     let text = service.transcribe(b"clip".to_vec(), "memo.webm").await;
     assert_eq!(text.unwrap(), "bonjour");
-    tokio::time::sleep(settle).await;
+    tokio::time::sleep(SETTLE).await;
     assert_eq!(
         *log.lock().unwrap(),
         ["/sleep?level=1", "/wake_up", "transcribe", "/sleep?level=1"]
     );
+}
+
+#[tokio::test]
+async fn cancelled_clip_still_lets_vllm_sleep() {
+    // A clip dropped mid-request must not count as in flight forever.
+    let (service, log) = sleepy_transcriber(sleep_mode_routes()).await;
+    tokio::time::sleep(SETTLE).await;
+
+    let clip = service.transcribe(b"clip".to_vec(), "memo.webm");
+    let cut_short = std::time::Duration::from_millis(50);
+    assert!(tokio::time::timeout(cut_short, clip).await.is_err());
+    tokio::time::sleep(SETTLE).await;
+
+    assert_eq!(
+        *log.lock().unwrap(),
+        ["/sleep?level=1", "/wake_up", "/sleep?level=1"]
+    );
+}
+
+#[tokio::test]
+async fn vllm_without_sleep_mode_is_asked_once() {
+    // Without --enable-sleep-mode, /sleep is 404: stop asking.
+    let routes = axum::Router::new().route("/sleep", axum::routing::post(log_not_found));
+    let (service, log) = sleepy_transcriber(routes).await;
+    tokio::time::sleep(SETTLE).await;
+    assert_eq!(*log.lock().unwrap(), ["/sleep?level=1"]);
+
+    let text = service.transcribe(b"clip".to_vec(), "memo.webm").await;
+    assert_eq!(text.unwrap(), "bonjour");
+    tokio::time::sleep(SETTLE).await;
+    assert_eq!(*log.lock().unwrap(), ["/sleep?level=1", "transcribe"]);
 }
