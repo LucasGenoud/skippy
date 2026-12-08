@@ -261,7 +261,7 @@ attachments in.
 
 ## Voice notes
 
-With Whisper set up, each new recording is transcribed on its own. The note
+With transcription set up, each new recording is transcribed on its own. The note
 shows "Transcribing" until the text arrives.
 
 - To stop this for your own recordings, open Settings, then AI & search, and
@@ -270,8 +270,8 @@ shows "Transcribing" until the text arrives.
   **Transcribe again**. This replaces the transcript.
 - If a transcription fails, the note shows **Retry**.
 
-If Whisper is still starting when Skippy starts, Skippy waits for it and uses
-it once it answers. A recording made before then fails and can be retried.
+If the transcription service is still starting when Skippy starts, Skippy
+waits for it and uses it once it answers. A recording made before then fails and can be retried.
 
 ## Everyday commands
 
@@ -311,7 +311,7 @@ or each user sets it up in the app.
 | [AI provider](#ai-provider) | `LLM_*` | Labeling, notes chat, AI writing |
 | [Semantic search](#semantic-search) | `EMBED_*` | Search by meaning |
 | [Email](#email) | `SMTP_*` | Email reminders, password reset emails |
-| [Voice notes](#voice-notes-whisper) | `WHISPER_URL` | Transcription |
+| [Voice notes](#voice-notes-transcription) | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
 | [Image text](#image-text-tesseract) | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | [Attachment storage](#attachment-storage) | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Where files are kept |
 | [Private network](#private-network) | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What Skippy may connect to |
@@ -409,14 +409,28 @@ reminders.
 
 `SMTP_HOST` may be on your private network.
 
-### Voice notes (Whisper)
+### Voice notes (transcription)
+
+Skippy talks to one of two kinds of speech service:
+
+- **Whisper** through `WHISPER_URL`, the Whisper web service in Voice and
+  image text and Full. It runs on a CPU or a GPU.
+- **Any OpenAI-compatible transcription API** through `TRANSCRIBE_URL`, such
+  as Cohere Transcribe served by vLLM, or a hosted service.
+
+When both are set, `TRANSCRIBE_URL` is used.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
 | `WHISPER_URL` | Address of the Whisper service. Turns transcription on. Skippy keeps trying if Whisper is not ready at startup. | Unset; Voice and image text and Full use `http://whisper:9000` | No |
+| `TRANSCRIBE_URL` | Address of an OpenAI-compatible transcription API, including its version, such as `http://transcribe:8000/v1`. Turns transcription on and replaces Whisper. | Unset | Yes |
+| `TRANSCRIBE_MODEL` | Model name to request. Required with `TRANSCRIBE_URL`. | Unset | Yes |
+| `TRANSCRIBE_API_KEY` | Key for that API, if it needs one. | Unset | Yes |
+| `TRANSCRIBE_IDLE_SLEEP` | Seconds without a recording before Skippy puts a vLLM server to sleep, freeing its GPU memory. The next recording wakes it. Needs vLLM's sleep mode; see [Cohere Transcribe on a GPU](#cohere-transcribe-on-a-gpu). | Unset: the model stays loaded | Yes |
 
-To pick a speech model or use a GPU, see
-[Whisper model and GPU](#whisper-model-and-gpu).
+To pick a Whisper model or use a GPU, see
+[Whisper model and GPU](#whisper-model-and-gpu). To use Cohere Transcribe
+instead, see [Cohere Transcribe on a GPU](#cohere-transcribe-on-a-gpu).
 
 ### Image text (Tesseract)
 
@@ -616,6 +630,16 @@ image and give it the GPU:
               capabilities: [gpu]
 ```
 
+To free memory when nobody records, set `MODEL_IDLE_TIMEOUT` on the
+`whisper` service. Whisper then unloads the model after that many seconds
+without a request and loads it again for the next one:
+
+```yaml
+  whisper:
+    environment:
+      MODEL_IDLE_TIMEOUT: 120
+```
+
 The Whisper image checks its own health and allows five minutes to start.
 The first start downloads the model, which can take longer for a large one.
 To allow more time, add this to the `whisper` service:
@@ -623,4 +647,126 @@ To allow more time, add this to the `whisper` service:
 ```yaml
     healthcheck:
       start_period: 20m
+```
+
+## Cohere Transcribe on a GPU
+
+[Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
+is a speech model that replaces Whisper when you have an NVIDIA GPU. It is
+small (about 1 GB), fast, and handles 14 languages, French among them.
+vLLM serves it with an OpenAI-compatible API, which Skippy reaches through
+`TRANSCRIBE_URL`. It needs a GPU and the NVIDIA Container Toolkit; without
+one, keep Whisper.
+
+This setup is Voice and image text with Cohere Transcribe in place of
+Whisper. Save it as `docker-compose.yml` in a new folder:
+
+```yaml title="docker-compose.yml"
+services:
+  server:
+    image: ghcr.io/lucasgenoud/skippy:latest
+    ports:
+      - "8787:8787"
+    environment:
+      TRANSCRIBE_URL: http://transcribe:8000/v1
+      TRANSCRIBE_MODEL: cohere
+      TRANSCRIBE_IDLE_SLEEP: 120
+      OCR_URL: http://tesseract:8884
+      OCR_LANGUAGES: eng
+    volumes:
+      - app_data:/data
+    depends_on:
+      transcribe:
+        condition: service_healthy
+      tesseract:
+        condition: service_started
+    restart: unless-stopped
+
+  transcribe:
+    image: vllm/vllm-openai:cohere-asr-v2
+    command:
+      - CohereLabs/cohere-transcribe-2.0-nano-vllm
+      - --served-model-name=cohere
+      - --trust-remote-code
+      - --gpu-memory-utilization=0.3
+      - --enable-sleep-mode
+    environment:
+      VLLM_SERVER_DEV_MODE: "1"
+    ipc: host
+    volumes:
+      - transcribe_cache:/root/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      start_period: 20m
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  tesseract:
+    image: hertzg/tesseract-server:latest
+    restart: unless-stopped
+
+volumes:
+  app_data:
+  transcribe_cache:
+```
+
+Then start it:
+
+```sh
+docker compose up -d
+```
+
+The first start downloads the model and prepares it for the GPU, which takes
+a few minutes. Skippy waits until it is ready.
+
+### Free the GPU when idle
+
+vLLM keeps the model in GPU memory for as long as it runs. With
+`TRANSCRIBE_IDLE_SLEEP: 120`, Skippy puts it to sleep after two minutes
+without a recording: the model moves to ordinary memory (about 1 GB for the
+nano model) and the GPU is almost free again. The next recording wakes it
+first, which delays that transcription a little. Remove the variable
+to keep the model loaded.
+
+Sleep needs the two settings in the `transcribe` service above,
+`--enable-sleep-mode` and `VLLM_SERVER_DEV_MODE: "1"`. The second turns on
+vLLM's control endpoints, so do not publish the `transcribe` port outside
+the Compose network.
+
+### GPU memory
+
+`--gpu-memory-utilization` is the share of GPU memory vLLM reserves. The nano
+model needs little, so `0.3` leaves room for other services on the same GPU,
+such as a local LLM. If vLLM stops at startup saying there is not enough
+memory for the cache, raise it.
+
+### Larger model
+
+For better accuracy on recordings that mix languages, use the larger model:
+replace `CohereLabs/cohere-transcribe-2.0-nano-vllm` with
+`CohereLabs/cohere-transcribe-2.0-vllm`. It needs more GPU memory, so raise
+`--gpu-memory-utilization` too.
+
+### With a Compose file from the repository
+
+Copy the `transcribe` service and the `transcribe_cache` volume above into
+the file, and under the `server` service's `depends_on`, replace `whisper`
+with `transcribe`. Then point Skippy at it in `.env`, and start `transcribe`
+in place of `whisper`:
+
+```sh
+docker compose -f docker-compose.simple.yml up -d server transcribe tesseract
+```
+
+```dotenv title=".env"
+TRANSCRIBE_URL=http://transcribe:8000/v1
+TRANSCRIBE_MODEL=cohere
+TRANSCRIBE_IDLE_SLEEP=120
 ```

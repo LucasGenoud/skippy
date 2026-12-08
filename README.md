@@ -110,7 +110,7 @@ them from `.env`. Leave one unset to keep its feature off.
 | AI provider | `LLM_*` | One provider for every user; labeling, chat, and writing switches |
 | Semantic search | `EMBED_*` | OpenAI-compatible embeddings |
 | Email | `SMTP_*` | Email reminders, password reset |
-| Voice notes | `WHISPER_URL` | Transcription |
+| Voice notes | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
 | Image text | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | Attachment storage | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Disk or S3 |
 | Private network | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |

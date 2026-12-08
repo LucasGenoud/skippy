@@ -1,6 +1,7 @@
 //! Capabilities endpoint and audio transcription.
 
 use crate::helpers::*;
+use sticky_notes_server::transcribe::Transcriber;
 
 #[tokio::test]
 async fn capabilities_reflect_wired_services() {
@@ -186,4 +187,127 @@ async fn whisper_still_starting_keeps_transcription_wired() {
     drop(closed);
     let service = sticky_notes_server::transcribe::WhisperService::connect(&url).await;
     assert!(service.is_ok());
+}
+
+/// What the fake OpenAI-compatible server received.
+#[derive(Default)]
+struct SeenTranscription {
+    model: String,
+    filename: String,
+    audio: Vec<u8>,
+    authorization: Option<String>,
+}
+
+type SeenState = Arc<tokio::sync::Mutex<SeenTranscription>>;
+
+async fn fake_transcription(
+    axum::extract::State(seen): axum::extract::State<SeenState>,
+    headers: axum::http::HeaderMap,
+    mut form: axum::extract::Multipart,
+) -> axum::Json<Value> {
+    let mut seen = seen.lock().await;
+    seen.authorization = headers
+        .get("authorization")
+        .map(|v| v.to_str().unwrap().to_string());
+    while let Some(field) = form.next_field().await.unwrap() {
+        match field.name().unwrap() {
+            "model" => seen.model = field.text().await.unwrap(),
+            "file" => {
+                seen.filename = field.file_name().unwrap().to_string();
+                seen.audio = field.bytes().await.unwrap().to_vec();
+            }
+            _ => {}
+        }
+    }
+    axum::Json(json!({ "text": "  bonjour  " }))
+}
+
+#[tokio::test]
+async fn openai_transcriber_posts_clip_and_reads_text() {
+    // Cohere Transcribe on vLLM, or any server speaking the OpenAI shape.
+    let seen = SeenState::default();
+    let router = axum::Router::new()
+        .route(
+            "/v1/audio/transcriptions",
+            axum::routing::post(fake_transcription),
+        )
+        .with_state(seen.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+
+    let service = sticky_notes_server::transcribe::OpenAiTranscriber::connect(
+        &base,
+        "cohere",
+        Some("secret"),
+        None,
+    )
+    .await
+    .unwrap();
+    let text = service
+        .transcribe(b"clip".to_vec(), "memo.webm")
+        .await
+        .unwrap();
+
+    assert_eq!(text, "bonjour");
+    let seen = seen.lock().await;
+    assert_eq!(seen.model, "cohere");
+    assert_eq!(seen.filename, "memo.webm");
+    assert_eq!(seen.audio, b"clip");
+    assert_eq!(seen.authorization.as_deref(), Some("Bearer secret"));
+}
+
+type SleepLog = Arc<std::sync::Mutex<Vec<String>>>;
+
+async fn log_call(axum::extract::State(log): axum::extract::State<SleepLog>, uri: axum::http::Uri) {
+    let call = uri.path_and_query().unwrap().as_str().to_string();
+    log.lock().unwrap().push(call);
+}
+
+/// Answers slower than the idle delay, to show a clip in flight is never
+/// put to sleep under.
+async fn slow_transcription(
+    axum::extract::State(log): axum::extract::State<SleepLog>,
+) -> axum::Json<Value> {
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    log.lock().unwrap().push("transcribe".to_string());
+    axum::Json(json!({ "text": "bonjour" }))
+}
+
+#[tokio::test]
+async fn idle_transcriber_sleeps_and_wakes_vllm() {
+    // vLLM sleep mode: idle frees the GPU, a clip wakes it first.
+    let log = SleepLog::default();
+    let router = axum::Router::new()
+        .route("/sleep", axum::routing::post(log_call))
+        .route("/wake_up", axum::routing::post(log_call))
+        .route(
+            "/v1/audio/transcriptions",
+            axum::routing::post(slow_transcription),
+        )
+        .with_state(log.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let idle = std::time::Duration::from_millis(100);
+    let settle = std::time::Duration::from_millis(400);
+
+    let service = sticky_notes_server::transcribe::OpenAiTranscriber::connect(
+        &base,
+        "cohere",
+        None,
+        Some(idle),
+    )
+    .await
+    .unwrap();
+    tokio::time::sleep(settle).await;
+    assert_eq!(*log.lock().unwrap(), ["/sleep?level=1"]);
+
+    let text = service.transcribe(b"clip".to_vec(), "memo.webm").await;
+    assert_eq!(text.unwrap(), "bonjour");
+    tokio::time::sleep(settle).await;
+    assert_eq!(
+        *log.lock().unwrap(),
+        ["/sleep?level=1", "/wake_up", "transcribe", "/sleep?level=1"]
+    );
 }

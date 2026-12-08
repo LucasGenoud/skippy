@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::{
     Router,
@@ -17,7 +18,7 @@ use sticky_notes_server::search::{
     ApiEmbedder, EmbedConfig, SearchService, SqliteVectorIndex, TextEmbedder, index_signature,
 };
 use sticky_notes_server::store::sqlite::SqliteRepository;
-use sticky_notes_server::transcribe::{Transcriber, WhisperService};
+use sticky_notes_server::transcribe::{OpenAiTranscriber, Transcriber, WhisperService};
 use sticky_notes_server::{
     AppState, build_app_with_cors_origin, cors_origin_from_public_url, handlers, notify,
 };
@@ -231,13 +232,51 @@ fn init_file_store(uploads: &str) -> anyhow::Result<Arc<dyn FileStore>> {
     }
 }
 
-/// Audio transcription wiring: a self-hosted Whisper service, enabled by
-/// WHISPER_URL. Unset -> feature stays off; unreachable only warns.
+/// Audio transcription wiring. TRANSCRIBE_URL picks an OpenAI-compatible
+/// server (Cohere Transcribe on vLLM, a hosted API) and wins over
+/// WHISPER_URL, the Whisper ASR web service. Neither set -> feature stays off;
+/// unreachable only warns. TRANSCRIBE_IDLE_SLEEP puts a vLLM server to sleep
+/// after that many seconds without a clip.
 async fn init_transcription() -> Option<Arc<dyn Transcriber>> {
-    let url = std::env::var("WHISPER_URL").ok()?;
-    match WhisperService::connect(&url).await {
+    let env = |key: &str| {
+        std::env::var(key)
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+
+    if let Some(url) = env("TRANSCRIBE_URL") {
+        let Some(model) = env("TRANSCRIBE_MODEL") else {
+            eprintln!("audio transcription disabled (TRANSCRIBE_URL needs TRANSCRIBE_MODEL)");
+            return None;
+        };
+        let key = env("TRANSCRIBE_API_KEY");
+        let idle_sleep = match env("TRANSCRIBE_IDLE_SLEEP").map(|v| v.parse::<u64>()) {
+            None => None,
+            Some(Ok(secs)) => Some(Duration::from_secs(secs)),
+            Some(Err(_)) => {
+                eprintln!("audio transcription disabled (TRANSCRIBE_IDLE_SLEEP must be seconds)");
+                return None;
+            }
+        };
+        let service = OpenAiTranscriber::connect(&url, &model, key.as_deref(), idle_sleep).await;
+        return wired(service, &format!("{model} at {url}"));
+    }
+
+    let url = env("WHISPER_URL")?;
+    wired(
+        WhisperService::connect(&url).await,
+        &format!("whisper at {url}"),
+    )
+}
+
+fn wired<T: Transcriber + 'static>(
+    service: anyhow::Result<T>,
+    what: &str,
+) -> Option<Arc<dyn Transcriber>> {
+    match service {
         Ok(service) => {
-            println!("audio transcription: whisper at {url}");
+            println!("audio transcription: {what}");
             Some(Arc::new(service))
         }
         Err(e) => {
