@@ -95,7 +95,6 @@ const EdgeInsets kBadgePadding = EdgeInsets.symmetric(
 const double kSpaceMd = 12;
 const double kSpaceLg = 16;
 const double kCompactIconSize = 20;
-const double kStandardIconSize = 24;
 
 /// The edge every modal surface keeps: dialogs, bottom sheets, and the
 /// full-screen page a phone gets instead of a dialog. One number, because a

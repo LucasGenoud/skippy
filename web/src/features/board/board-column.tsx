@@ -15,7 +15,8 @@ import { RollingCount } from "@/components/common/rolling-count";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { L10n, useT } from "@/lib/i18n";
+import { useT } from "@/lib/i18n";
+import { columnTitle } from "@/lib/state/board-layout";
 import { openNote } from "@/features/editor/lib/morph";
 import { useComposeLabelIds, useNotesController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
@@ -40,10 +41,6 @@ export const COLUMN_WIDTH = 300;
 export const COLLAPSED_WIDTH = 52;
 
 export const columnDroppableId = (key: string): string => `column:${key}`;
-
-export function columnTitleOf(column: ColumnIds): string {
-  return column.stage?.name ?? L10n.current.unassigned;
-}
 
 /** Compose a note filed in [stageId] from birth, as composing into a label view does. */
 export function useAddNoteToStage(): (stageId: string | null, source: HTMLElement) => void {
@@ -93,7 +90,7 @@ export function BoardColumnView(props: BoardColumnProps) {
   return (
     <motion.section
       ref={setNodeRef}
-      aria-label={columnTitleOf(column)}
+      aria-label={columnTitle(column)}
       initial={false}
       animate={width === undefined ? undefined : { width }}
       transition={fade}
@@ -271,7 +268,7 @@ function SelectColumnButton({ column, selection, onToggle }: { column: ColumnIds
   const t = useT();
   const reduced = useReducedMotion();
   const all = selection === "all";
-  const title = columnTitleOf(column);
+  const title = columnTitle(column);
   const count = column.ids.length;
   return (
     <Tooltip>
@@ -302,7 +299,7 @@ function ColumnHeader(props: BoardColumnProps) {
   const { column, selection, onToggleSelection, handle, selectionMode } = props;
   const t = useT();
   const reduced = useReducedMotion();
-  const title = columnTitleOf(column);
+  const title = columnTitle(column);
   const stage = column.stage;
   const hasMenu = stage !== null || onToggleSelection !== null;
   const all = selection === "all";
@@ -391,7 +388,7 @@ function ColumnHeader(props: BoardColumnProps) {
 
 function CollapsedRail({ column, onExpand }: { column: ColumnIds; onExpand?: () => void }) {
   const t = useT();
-  const title = columnTitleOf(column);
+  const title = columnTitle(column);
   return (
     <Tooltip>
       <TooltipTrigger asChild>

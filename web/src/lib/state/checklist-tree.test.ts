@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChecklistItem } from "@/lib/models/note";
 import {
   canShiftDepth,
-  hasSubtasks,
   isFinished,
-  moveSubtree,
   normalizeDepths,
   removeItem,
   reopenWhereWritten,
@@ -43,8 +41,6 @@ describe("subtrees", () => {
     expect(subtreeEnd(trip, 1)).toBe(3);
     expect(subtreeEnd(trip, 2)).toBe(3);
     expect(subtreeEnd(trip, 4)).toBe(5);
-    expect(hasSubtasks(trip, 0)).toBe(true);
-    expect(hasSubtasks(trip, 2)).toBe(false);
     expect(rootIndexOf(trip, 2)).toBe(0);
     expect(rootIndexOf(trip, 4)).toBe(4);
   });
@@ -135,13 +131,5 @@ describe("re-adding from history", () => {
 
   it("a subtask ticked off in place comes back out to the composer", () => {
     expect(shape(reopenWhereWritten(list(["0:Trip", "1:*Socks", "1:Book"]), "i1"))).toEqual(["0:Trip", "1:Book", "1:Socks"]);
-  });
-});
-
-describe("moving", () => {
-  it("takes the subtree and lands somewhere drawable", () => {
-    const trip = list(["0:Trip", "1:Pack", "2:Socks", "0:Water"]);
-    expect(shape(moveSubtree(trip, "i0", 1))).toEqual(["0:Water", "0:Trip", "1:Pack", "2:Socks"]);
-    expect(shape(moveSubtree(trip, "i1", 0))).toEqual(["0:Pack", "1:Socks", "0:Trip", "0:Water"]);
   });
 });

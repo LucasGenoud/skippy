@@ -10,7 +10,7 @@ import { useT } from "@/lib/i18n";
 import { useNotesController } from "@/lib/store";
 import type { BoardExit } from "@/lib/store";
 import { normalizeHex } from "@/lib/theme/palette";
-import { columnTitleOf } from "./board-column";
+import { columnTitle } from "@/lib/state/board-layout";
 import { canDropOnStage, pageAt, type BoardExitKind, type ColumnIds } from "./board-drag";
 import { ExitTarget } from "./board-exits";
 import { chipId } from "./board-ids";
@@ -223,7 +223,7 @@ function StageChip({
       )}
     >
       <span aria-hidden className="size-2 rounded-xs" style={{ background: hex ?? "var(--on-surface-variant)" }} />
-      <span className="max-w-40 truncate">{columnTitleOf(column)}</span>
+      <span className="max-w-40 truncate">{columnTitle(column)}</span>
       <RollingCount count={column.totalCount} className="text-2xs text-on-surface-variant" />
     </button>
   );

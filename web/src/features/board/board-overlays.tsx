@@ -2,7 +2,8 @@
 
 import { NoteCard } from "@/features/notes/card/note-card";
 import { useT } from "@/lib/i18n";
-import { COLUMN_WIDTH, columnTitleOf } from "./board-column";
+import { columnTitle } from "@/lib/state/board-layout";
+import { COLUMN_WIDTH } from "./board-column";
 import { type ColumnIds } from "./board-drag";
 
 export function CardOverlay({ noteId, width, count }: { noteId: string; width: number; count: number }) {
@@ -28,7 +29,7 @@ export function StageOverlay({ column }: { column: ColumnIds | null }) {
       className="flex h-11 cursor-grabbing items-center gap-2 rounded-md border border-trough-border bg-surface px-3 shadow-raised"
       style={{ width: COLUMN_WIDTH }}
     >
-      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{columnTitleOf(column)}</span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-on-surface">{columnTitle(column)}</span>
       <span className="text-2xs text-on-surface-variant">{column.totalCount}</span>
     </div>
   );

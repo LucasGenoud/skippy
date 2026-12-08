@@ -136,9 +136,8 @@
   --ease-flourish-curve: linear(0, 0.406, 0.855, 1.161, 1.273, 1.234, 1.125, 1.017, 0.95, 0.931, 0.946, 0.975, 1, 1.014, 1.017, 1.012, 1.005, 0.999, 0.996, 0.996, 0.997, 0.999, 1, 1.001, 1);
 
   /* Menus (theme.dart menuTheme): rows 32px under a pointer (Flutter's
-     compact desktop density), 40px on touch; a 4px inset all round. */
+     compact desktop density), 40px on touch; a 4px inset all round (p-1). */
   --menu-row-height: 32px;
-  --menu-inset: 4px;
 
   --font-system: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-app: "Inter", var(--font-system);
@@ -286,7 +285,6 @@
   --spacing-row: 2px;
   --spacing-chip: 3px;
   --spacing-inline: 6px;
-  --spacing-menu: 4px;
   --spacing-modal-gap: 16px;
   --spacing-modal: 20px;
 

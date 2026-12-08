@@ -654,8 +654,6 @@ class NotesStore extends ChangeNotifier {
     return null;
   }
 
-  bool isDraft(String id) => _drafts.contains(id);
-
   bool get _hasLocalChangesInFlight =>
       _queue.isNotEmpty ||
       _drafts.isNotEmpty ||

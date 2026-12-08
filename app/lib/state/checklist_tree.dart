@@ -43,10 +43,6 @@ int subtreeEnd(List<ChecklistItem> items, int index) {
   return end;
 }
 
-/// Whether the row at [index] has anything nested under it.
-bool hasSubtasks(List<ChecklistItem> items, int index) =>
-    subtreeEnd(items, index) > index + 1;
-
 /// The top-level row the one at [index] belongs to (itself, when it is one).
 int rootIndexOf(List<ChecklistItem> items, int index) {
   var i = index;
@@ -196,28 +192,6 @@ List<ChecklistItem> removeItem(List<ChecklistItem> items, String itemId) {
           items[i].copyWith(depth: items[i].depth - 1)
         else
           items[i],
-  ]);
-}
-
-/// Move the subtree rooted at [itemId] so that it starts at [to], counted
-/// over the list with that subtree taken out. Depths are normalized after the
-/// move, so a subtask dropped where nothing can parent it comes up a level
-/// instead of dangling.
-List<ChecklistItem> moveSubtree(
-  List<ChecklistItem> items,
-  String itemId,
-  int to,
-) {
-  final index = items.indexWhere((item) => item.id == itemId);
-  if (index < 0) return items;
-  final end = subtreeEnd(items, index);
-  final block = items.sublist(index, end);
-  final rest = [...items]..removeRange(index, end);
-  final target = to.clamp(0, rest.length);
-  return normalizeDepths([
-    ...rest.sublist(0, target),
-    ...block,
-    ...rest.sublist(target),
   ]);
 }
 

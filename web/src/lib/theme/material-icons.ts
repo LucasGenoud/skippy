@@ -47,7 +47,6 @@ export const Bookmark = materialIcon("bookmark_outline");
 export const BookmarkCheck = materialIcon("bookmark_added_outlined");
 export const BookmarkPlus = materialIcon("bookmark_add_outlined");
 export const Bot = materialIcon("smart_toy_outlined");
-export const Braces = materialIcon("data_object");
 export const Brush = materialIcon("brush_outlined");
 export const CalendarClock = materialIcon("edit_calendar_outlined");
 export const CalendarDays = materialIcon("calendar_today_outlined");

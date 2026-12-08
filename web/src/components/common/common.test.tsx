@@ -8,7 +8,6 @@ import { MenuLabel } from "./menu-label";
 import { ProgressRing } from "./progress-ring";
 import { ReminderChip } from "./reminder-chip";
 import { reminderPresets } from "./reminder-format";
-import { SyncPill } from "./sync-pill";
 
 afterEach(cleanup);
 
@@ -49,11 +48,6 @@ describe("small parts", () => {
   it("says how far a checklist is", () => {
     render(<ProgressRing done={2} total={5} />);
     expect(screen.getByRole("img", { name: "2 of 5 tasks done" })).toBeTruthy();
-  });
-
-  it("labels the sync state", () => {
-    render(<SyncPill state="error" count={3} />);
-    expect(screen.getByRole("status", { name: "Sync status: Not synced" })).toBeTruthy();
   });
 
   it("never shows an empty error banner", () => {
