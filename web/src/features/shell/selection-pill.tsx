@@ -48,7 +48,7 @@ import { useBoardOpen, useSelectionModel } from "./selection-model";
 const RISE_PX = 16;
 
 /** The pill's height and a gap: what a toast shown meanwhile rises over. */
-const TOAST_CLEARANCE_PX = 48;
+const TOAST_CLEARANCE_PX = 76;
 
 /** Shows the pill while notes are selected on a wide window. */
 export function SelectionPillHost() {
@@ -63,7 +63,8 @@ export function SelectionPillHost() {
     return () => setToastBottomClearance(0);
   }, [selecting]);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4">
+    // A container: a notes area too narrow for the captions drops them (PillButton).
+    <div className="@container pointer-events-none absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex justify-center px-4">
       <AnimatePresence>
         {selecting ? (
           <motion.div
@@ -100,6 +101,8 @@ interface MenuAction {
   readonly key: string;
   readonly icon: ReactNode;
   readonly label: string;
+  /** The word under its icon when it stands alone in the pill. */
+  readonly caption: string;
   run(): void;
 }
 
@@ -111,12 +114,12 @@ function Pill({ visible }: { visible: readonly string[] }) {
   const everything = allSelected(visible, ids);
 
   // The rarer actions; one alone is shown inline rather than behind a menu.
-  const more: MenuAction[] = [{ key: "copy", icon: <Copy />, label: t.copyToClipboard, run: model.copy }];
+  const more: MenuAction[] = [{ key: "copy", icon: <Copy />, label: t.copyToClipboard, caption: t.copy, run: model.copy }];
   if (!inTrash) {
     more.push(
-      { key: "share", icon: <UserPlus />, label: t.share, run: model.share },
-      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: model.moveToCollection },
-      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: model.moveToWorkspace },
+      { key: "share", icon: <UserPlus />, label: t.share, caption: t.share, run: model.share },
+      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, caption: t.moveToCollection, run: model.moveToCollection },
+      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, caption: t.moveToWorkspace, run: model.moveToWorkspace },
     );
   }
   const [onlyMore] = more;
@@ -126,35 +129,35 @@ function Pill({ visible }: { visible: readonly string[] }) {
       role="toolbar"
       aria-label={t.selectedCount(ids.length)}
       className={cn(
-        "flex items-center gap-0.5 rounded-lg p-1 shadow-raised",
+        "flex items-center gap-1 rounded-xl p-1.5 shadow-raised @max-[37.5rem]:gap-0.5 @max-[37.5rem]:rounded-lg @max-[37.5rem]:p-1",
         "bg-inverse-surface text-inverse-on-surface",
         // Dark mode keeps the pill dark: an inverted light bar would glare over the canvas.
         "dark:border dark:border-outline/50 dark:bg-surface-container-highest dark:text-on-surface",
       )}
     >
-      <PillButton label={t.cancelSelection} onClick={model.done}>
+      <PillButton label={t.cancelSelection} caption={t.cancel} onClick={model.done}>
         <X />
       </PillButton>
       <CountChip count={ids.length} total={visible.length} everything={everything} onToggle={() => ui.toggleSelectAll(visible)} />
       <Divider />
       {board ? (
-        <PillButton label={t.moveSelectedToColumn} onClick={model.moveToStage}>
+        <PillButton label={t.moveSelectedToColumn} caption={t.column} onClick={model.moveToStage}>
           <Columns3 />
         </PillButton>
       ) : null}
       {inTrash ? null : (
         <NoteLabelPicker noteIds={[...ids]}>
-          <PillButton label={t.labelSelected}>
+          <PillButton label={t.labelSelected} caption={t.labels}>
             <Tag />
           </PillButton>
         </NoteLabelPicker>
       )}
       {inTrash ? null : (
         <>
-          <PillButton label={t.colorSelected} onClick={model.color}>
+          <PillButton label={t.colorSelected} caption={t.color} onClick={model.color}>
             <Palette />
           </PillButton>
-          <PillButton label={pins ? t.pinSelected : t.unpinSelected} onClick={model.setPinned}>
+          <PillButton label={pins ? t.pinSelected : t.unpinSelected} caption={pins ? t.pin : t.unpin} onClick={model.setPinned}>
             <Swap id={pins ? "pin" : "unpin"}>{pins ? <Pin /> : <PinOff />}</Swap>
           </PillButton>
         </>
@@ -162,24 +165,25 @@ function Pill({ visible }: { visible: readonly string[] }) {
       {offer.archive ? (
         <PillButton
           label={offer.archive === "archive" ? t.archiveSelected : t.unarchiveSelected}
+          caption={offer.archive === "archive" ? t.archiveAction : t.unarchive}
           onClick={() => model.setArchived(offer.archive === "archive")}
         >
           {offer.archive === "archive" ? <Archive /> : <ArchiveRestore />}
         </PillButton>
       ) : null}
       {offer.restore ? (
-        <PillButton label={t.restoreSelected} onClick={model.restore}>
+        <PillButton label={t.restoreSelected} caption={t.restore} onClick={model.restore}>
           <Undo2 />
         </PillButton>
       ) : null}
       {more.length === 1 && onlyMore ? (
-        <PillButton label={onlyMore.label} onClick={onlyMore.run}>
+        <PillButton label={onlyMore.label} caption={onlyMore.caption} onClick={onlyMore.run}>
           {onlyMore.icon}
         </PillButton>
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <PillButton label={t.moreSelectionActions}>
+            <PillButton label={t.moreSelectionActions} caption={t.more}>
               <EllipsisVertical />
             </PillButton>
           </DropdownMenuTrigger>
@@ -196,7 +200,7 @@ function Pill({ visible }: { visible: readonly string[] }) {
       {offer.trash ? (
         <>
           <Divider />
-          <PillButton label={t.trashSelected} onClick={model.trash} tone="danger">
+          <PillButton label={t.trashSelected} caption={t.trash} onClick={model.trash} tone="danger">
             <Trash2 />
           </PillButton>
         </>
@@ -222,7 +226,7 @@ function CountChip({ count, total, everything, onToggle }: { count: number; tota
           aria-label={`${text}, ${label}`}
           onClick={onToggle}
           className={cn(
-            "mx-1 inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm bg-primary-container pr-1.5 pl-2.5 text-sm font-semibold text-on-primary-container tabular-nums outline-none",
+            "mx-1 inline-flex h-10 shrink-0 items-center gap-2 rounded-full @max-[37.5rem]:h-7 @max-[37.5rem]:gap-1.5 @max-[37.5rem]:pr-2 @max-[37.5rem]:pl-3 @max-[37.5rem]:text-sm bg-primary-container pr-3 pl-4 text-base font-semibold text-on-primary-container tabular-nums outline-none",
             "transition-[filter] duration-150 ease-standard hover:brightness-95 active:brightness-90 focus-visible:ring-[3px] focus-visible:ring-ring/50",
           )}
         >
@@ -237,7 +241,7 @@ function CountChip({ count, total, everything, onToggle }: { count: number; tota
               </>
             )}
           </span>
-          <Swap id={everything ? "none" : "all"}>{everything ? <SquareDashed className="size-4" /> : <CheckCheck className="size-4" />}</Swap>
+          <Swap id={everything ? "none" : "all"}>{everything ? <SquareDashed className="size-[18px]" /> : <CheckCheck className="size-[18px]" />}</Swap>
         </button>
       </TooltipTrigger>
       <TooltipContent side="top">{label}</TooltipContent>
@@ -246,10 +250,17 @@ function CountChip({ count, total, everything, onToggle }: { count: number; tota
 }
 
 /**
- * A square button on the dark pill with a tooltip above it. Its props reach the
- * button itself, so a popover or menu trigger can wrap it with `asChild`.
+ * A button on the dark pill: its icon over a short caption, while the full
+ * action is its accessible name and tooltip. Its props reach the button itself, so a
+ * popover or menu trigger can wrap it with `asChild`.
  */
-function PillButton({ label, tone, children, ...props }: Omit<ComponentProps<"button">, "aria-label"> & { label: string; tone?: "danger" }) {
+function PillButton({
+  label,
+  caption,
+  tone,
+  children,
+  ...props
+}: Omit<ComponentProps<"button">, "aria-label"> & { label: string; caption: string; tone?: "danger" }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -258,7 +269,9 @@ function PillButton({ label, tone, children, ...props }: Omit<ComponentProps<"bu
           aria-label={label}
           {...props}
           className={cn(
-            "inline-flex size-8 shrink-0 items-center justify-center rounded-sm outline-none [&_svg:not([class*='size-'])]:size-[18px]",
+            "inline-flex h-13 min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-2 outline-none [&_svg:not([class*='size-'])]:size-5",
+            // In a notes area under 37.5rem (600px) the captions go and the buttons turn square.
+            "@max-[37.5rem]:size-8 @max-[37.5rem]:min-w-8 @max-[37.5rem]:rounded-sm @max-[37.5rem]:px-0 @max-[37.5rem]:[&_svg:not([class*='size-'])]:size-[18px]",
             "transition-colors duration-150 ease-standard focus-visible:ring-[3px] focus-visible:ring-ring/50",
             "hover:bg-inverse-on-surface/12 active:bg-inverse-on-surface/20 data-[state=open]:bg-inverse-on-surface/12",
             "dark:hover:bg-hover dark:active:bg-pressed dark:data-[state=open]:bg-hover",
@@ -266,6 +279,9 @@ function PillButton({ label, tone, children, ...props }: Omit<ComponentProps<"bu
           )}
         >
           {children}
+          <span aria-hidden className="text-2xs leading-none font-medium whitespace-nowrap @max-[37.5rem]:hidden">
+            {caption}
+          </span>
         </button>
       </TooltipTrigger>
       <TooltipContent side="top">{label}</TooltipContent>
@@ -274,7 +290,7 @@ function PillButton({ label, tone, children, ...props }: Omit<ComponentProps<"bu
 }
 
 function Divider() {
-  return <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-inverse-on-surface/20 dark:bg-outline-variant" />;
+  return <span aria-hidden className="mx-1 h-9 w-px shrink-0 @max-[37.5rem]:h-5 bg-inverse-on-surface/20 dark:bg-outline-variant" />;
 }
 
 /** An icon that pops between two states of one control. */

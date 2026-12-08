@@ -4240,7 +4240,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await gesture.moveBy(const Offset(-24, 0));
         await tester.pump();
-        await gesture.moveTo(tester.getCenter(find.text('Archive')));
+        // The sidebar's Archive, not the selection pill's caption.
+        await gesture.moveTo(
+          tester.getCenter(
+            find.descendant(
+              of: find.byType(AppSidebar),
+              matching: find.text('Archive'),
+            ),
+          ),
+        );
         await tester.pump();
         await gesture.up();
         await tester.pumpAndSettle();

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
-import '../util/platform.dart';
 import 'home_top_bar.dart' show SelectionActions;
 import 'menu_label.dart';
 import 'pin_icon.dart';
@@ -14,25 +13,43 @@ import 'rolling_count.dart';
 /// rather than across the window in the top bar.
 ///
 ///   [x] [3 of 12 ✓✓] | [column] [label] [colour] [pin] [archive] [⋮] | [trash]
+///   Cancel                Column   Labels  Color   Pin   Archive  More    Trash
+///
+/// Each button carries a short caption under its icon; its tooltip and
+/// accessible name keep the full action.
 ///
 /// The accent chip is the count and the select-all toggle at once, the pill's
 /// one coloured element. Phones keep the selection in the top bar.
+/// Whether the pill's buttons show their caption under the icon.
+enum PillCaptions { shown, hidden }
+
 class SelectionPill extends StatelessWidget {
   final SelectionActions actions;
+  final PillCaptions captions;
 
-  const SelectionPill({super.key, required this.actions});
+  const SelectionPill({
+    super.key,
+    required this.actions,
+    this.captions = PillCaptions.shown,
+  });
 
-  /// A button's square inside the pill; with [kSpaceXs] around it the pill is
-  /// 40 high and each hover shape keeps off its edge. A touch screen pads each
-  /// button out to a finger's target.
-  static const double _buttonSize = 32;
-  static const double _touchTarget = 48;
+  /// The narrowest room the captioned pill fits; below it the captions go.
+  static const double captionedMinWidth = 600;
 
-  /// The pill's height on this platform.
-  static double get height =>
-      (isTouchPrimaryPlatform ? _touchTarget : _buttonSize) + 2 * kSpaceXs;
-  static const double _iconSize = 18;
-  static const double _dividerHeight = 20;
+  /// A button's height and narrowest width: an icon over its caption, already
+  /// past a finger's target. With [kSpaceXs] around it the pill is 60 high and
+  /// each hover shape keeps off its edge.
+  static const double _buttonHeight = 52;
+  static const double _buttonMinWidth = 56;
+
+  /// A button without its caption: a square.
+  static const double _compactButtonSize = 32;
+
+  /// The pill's height.
+  static double get height => _buttonHeight + 2 * kSpaceXs;
+  static const double _iconSize = kCompactIconSize;
+  static const double _dividerHeight = 36;
+  static const double _compactDividerHeight = 20;
 
   /// How strongly the pill's own ink fills a hovered or pressed button.
   static const double _hoverAlpha = 0.12;
@@ -56,11 +73,13 @@ class SelectionPill extends StatelessWidget {
       _MoreAction(
         Icons.content_copy_outlined,
         context.l10n.copyToClipboard,
+        context.l10n.copy,
         a.onCopy,
       ),
       if (!a.canRestore)
         _MoreAction(
           Icons.person_add_alt_outlined,
+          context.l10n.share,
           context.l10n.share,
           a.onShare,
         ),
@@ -76,52 +95,50 @@ class SelectionPill extends StatelessWidget {
           border: light ? null : Border.all(color: scheme.outline),
           boxShadow: cardShadow(scheme, CardLift.raised),
         ),
-        child: IconButtonTheme(
-          data: IconButtonThemeData(
-            style: IconButton.styleFrom(
-              fixedSize: const Size.square(_buttonSize),
-              minimumSize: const Size.square(_buttonSize),
-              padding: EdgeInsets.zero,
-              tapTargetSize: isTouchPrimaryPlatform
-                  ? MaterialTapTargetSize.padded
-                  : MaterialTapTargetSize.shrinkWrap,
-              iconSize: _iconSize,
-              foregroundColor: ink.withValues(alpha: _iconAlpha),
-              shape: const RoundedRectangleBorder(
-                borderRadius: kSmallBorderRadius,
-              ),
-            ).copyWith(overlayColor: _overlay(ink)),
-          ),
+        child: _PillInk(
+          ink: ink,
+          captions: captions,
           child: Padding(
             padding: const EdgeInsets.all(kSpaceXs),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _button(Icons.close, context.l10n.cancelSelection, a.onCancel),
+                _PillButton(
+                  icon: const Icon(Icons.close),
+                  caption: context.l10n.cancel,
+                  tooltip: context.l10n.cancelSelection,
+                  onPressed: a.onCancel,
+                ),
                 _CountChip(actions: a),
                 _Divider(color: ink),
                 if (a.canMoveToStage)
-                  _button(
-                    Icons.view_kanban_outlined,
-                    context.l10n.moveSelectedToColumn,
-                    a.onMoveToStage,
+                  _PillButton(
+                    icon: const Icon(Icons.view_kanban_outlined),
+                    caption: context.l10n.column,
+                    tooltip: context.l10n.moveSelectedToColumn,
+                    onPressed: a.onMoveToStage,
                   ),
                 if (!a.canRestore) ...[
-                  _button(
-                    Icons.label_outline,
-                    context.l10n.labelSelected,
-                    a.onAddLabel,
+                  _PillButton(
+                    icon: const Icon(Icons.label_outline),
+                    caption: context.l10n.labels,
+                    tooltip: context.l10n.labelSelected,
+                    onPressed: a.onAddLabel,
                   ),
-                  _button(
-                    Icons.palette_outlined,
-                    context.l10n.colorSelected,
-                    a.onSetColor,
+                  _PillButton(
+                    icon: const Icon(Icons.palette_outlined),
+                    caption: context.l10n.color,
+                    tooltip: context.l10n.colorSelected,
+                    onPressed: a.onSetColor,
                   ),
-                  IconButton(
+                  _PillButton(
                     icon: _swap(
                       ValueKey(a.pinSelected),
                       PinIcon(pinned: !a.pinSelected, size: _iconSize),
                     ),
+                    caption: a.pinSelected
+                        ? context.l10n.pin
+                        : context.l10n.unpin,
                     tooltip: a.pinSelected
                         ? context.l10n.pinSelected
                         : context.l10n.unpinSelected,
@@ -129,32 +146,44 @@ class SelectionPill extends StatelessWidget {
                   ),
                 ],
                 if (a.canArchive)
-                  _button(
-                    a.archiveSelected
-                        ? Icons.archive_outlined
-                        : Icons.unarchive_outlined,
-                    a.archiveSelected
+                  _PillButton(
+                    icon: Icon(
+                      a.archiveSelected
+                          ? Icons.archive_outlined
+                          : Icons.unarchive_outlined,
+                    ),
+                    caption: a.archiveSelected
+                        ? context.l10n.archiveAction
+                        : context.l10n.unarchive,
+                    tooltip: a.archiveSelected
                         ? context.l10n.archiveSelected
                         : context.l10n.unarchiveSelected,
-                    a.onArchive,
+                    onPressed: a.onArchive,
                   ),
                 if (a.canRestore)
-                  _button(
-                    Icons.restore_outlined,
-                    context.l10n.restoreSelected,
-                    a.onRestore,
+                  _PillButton(
+                    icon: const Icon(Icons.restore_outlined),
+                    caption: context.l10n.restore,
+                    tooltip: context.l10n.restoreSelected,
+                    onPressed: a.onRestore,
                   ),
                 // One rarer action alone is shown as itself, not behind a menu.
                 if (more.length == 1)
-                  _button(more.single.icon, more.single.label, more.single.run)
+                  _PillButton(
+                    icon: Icon(more.single.icon),
+                    caption: more.single.caption,
+                    tooltip: more.single.label,
+                    onPressed: more.single.run,
+                  )
                 else
                   _MoreMenu(actions: more),
                 if (a.canTrash) ...[
                   _Divider(color: ink),
-                  IconButton(
+                  _PillButton(
                     icon: const Icon(Icons.delete_outline),
-                    color: danger,
+                    caption: context.l10n.trash,
                     tooltip: context.l10n.trashSelected,
+                    color: danger,
                     onPressed: a.onTrash,
                   ),
                 ],
@@ -165,21 +194,144 @@ class SelectionPill extends StatelessWidget {
       ),
     );
   }
+}
 
-  static Widget _button(
-    IconData icon,
-    String tooltip,
-    VoidCallback onPressed,
-  ) => IconButton(icon: Icon(icon), tooltip: tooltip, onPressed: onPressed);
+/// The pill's ink and caption choice, for the buttons inside it.
+class _PillInk extends InheritedWidget {
+  final Color ink;
+  final PillCaptions captions;
+
+  const _PillInk({
+    required this.ink,
+    required this.captions,
+    required super.child,
+  });
+
+  static _PillInk of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_PillInk>()!;
+
+  @override
+  bool updateShouldNotify(_PillInk old) =>
+      old.ink != ink || old.captions != captions;
+}
+
+/// An icon over its short caption, filled with the pill's ink on hover and
+/// press.
+class _PillButton extends StatelessWidget {
+  final Widget icon;
+  final String caption;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// The icon and caption colour; the pill's ink when null.
+  final Color? color;
+
+  const _PillButton({
+    required this.icon,
+    required this.caption,
+    required this.tooltip,
+    required this.onPressed,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _PillInk.of(context).ink;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        excludeSemantics: true,
+        child: _PillButtonFace(
+          icon: icon,
+          caption: caption,
+          color: color ?? ink.withValues(alpha: SelectionPill._iconAlpha),
+          ink: ink,
+          onTap: onPressed,
+        ),
+      ),
+    );
+  }
+}
+
+/// What a pill button draws; the "more" menu's trigger reuses it.
+class _PillButtonFace extends StatelessWidget {
+  final Widget icon;
+  final String caption;
+  final Color color;
+  final Color ink;
+
+  /// Null when an enclosing control handles the tap.
+  final VoidCallback? onTap;
+
+  const _PillButtonFace({
+    required this.icon,
+    required this.caption,
+    required this.color,
+    required this.ink,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
+      color: color,
+      fontWeight: FontWeight.w500,
+      height: 1,
+    );
+    final captioned = _PillInk.of(context).captions == PillCaptions.shown;
+    final face = ConstrainedBox(
+      constraints: captioned
+          ? const BoxConstraints(
+              minWidth: SelectionPill._buttonMinWidth,
+              minHeight: SelectionPill._buttonHeight,
+            )
+          : BoxConstraints.tight(
+              const Size.square(SelectionPill._compactButtonSize),
+            ),
+      child: Padding(
+        padding: captioned
+            ? const EdgeInsets.symmetric(horizontal: kSpaceSm)
+            : EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconTheme.merge(
+              data: IconThemeData(color: color, size: SelectionPill._iconSize),
+              child: icon,
+            ),
+            if (captioned) ...[
+              const SizedBox(height: kSpaceXs),
+              Text(caption, style: style, maxLines: 1, softWrap: false),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) {
+      return face;
+    }
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: kSmallBorderRadius,
+        overlayColor: _overlay(ink),
+        child: face,
+      ),
+    );
+  }
 
   static WidgetStateProperty<Color?> _overlay(Color ink) =>
       WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.pressed)) {
-          return ink.withValues(alpha: _pressAlpha);
+          return ink.withValues(alpha: SelectionPill._pressAlpha);
         }
         if (states.contains(WidgetState.hovered) ||
             states.contains(WidgetState.focused)) {
-          return ink.withValues(alpha: _hoverAlpha);
+          return ink.withValues(alpha: SelectionPill._hoverAlpha);
         }
         return null;
       });
@@ -204,8 +356,9 @@ class _CountChip extends StatelessWidget {
 
   const _CountChip({required this.actions});
 
-  static const double _height = 28;
-  static const double _iconSize = 16;
+  static const double _height = 40;
+  static const double _compactHeight = 28;
+  static const double _iconSize = 18;
   static const double _totalAlpha = 0.75;
 
   @override
@@ -214,31 +367,41 @@ class _CountChip extends StatelessWidget {
     final everything = actions.allSelected;
     final text = context.l10n.selectedOfTotal(actions.count, actions.total);
     final at = text.indexOf('${actions.count}');
-    final style = Theme.of(context).textTheme.labelLarge?.copyWith(
-      color: scheme.onPrimaryContainer,
-      fontWeight: FontWeight.w600,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
+    final captioned = _PillInk.of(context).captions == PillCaptions.shown;
+    final textTheme = Theme.of(context).textTheme;
+    final style = (captioned ? textTheme.titleMedium : textTheme.labelLarge)
+        ?.copyWith(
+          color: scheme.onPrimaryContainer,
+          fontWeight: FontWeight.w600,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
     final rest = at < 0 ? text : text.substring(at + '${actions.count}'.length);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: kSpaceXs),
       child: Tooltip(
         message: everything ? context.l10n.deselectAll : context.l10n.selectAll,
+        // Fully round: the one control that is a toggle, not an action.
         child: Material(
           color: scheme.primaryContainer,
-          borderRadius: kSmallBorderRadius,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
-            borderRadius: kSmallBorderRadius,
+            customBorder: const StadiumBorder(),
             onTap: actions.onToggleSelectAll,
             hoverColor: scheme.onPrimaryContainer.withValues(alpha: 0.06),
             highlightColor: scheme.onPrimaryContainer.withValues(alpha: 0.12),
             child: SizedBox(
-              height: _height,
+              height: captioned ? _height : _compactHeight,
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: kSpaceSm,
-                  end: kSpaceInline,
-                ),
+                padding: captioned
+                    ? const EdgeInsetsDirectional.only(
+                        start: kSpaceLg,
+                        end: kSpaceMd,
+                      )
+                    : const EdgeInsetsDirectional.only(
+                        start: kSpaceMd,
+                        end: kSpaceSm,
+                      ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -284,7 +447,9 @@ class _Divider extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: 1,
-    height: SelectionPill._dividerHeight,
+    height: _PillInk.of(context).captions == PillCaptions.shown
+        ? SelectionPill._dividerHeight
+        : SelectionPill._compactDividerHeight,
     margin: const EdgeInsets.symmetric(horizontal: kSpaceXs),
     color: color.withValues(alpha: _alpha),
   );
@@ -293,9 +458,12 @@ class _Divider extends StatelessWidget {
 class _MoreAction {
   final IconData icon;
   final String label;
+
+  /// The word under its icon when it stands alone in the pill.
+  final String caption;
   final VoidCallback run;
 
-  const _MoreAction(this.icon, this.label, this.run);
+  const _MoreAction(this.icon, this.label, this.caption, this.run);
 }
 
 class _MoreMenu extends StatelessWidget {
@@ -305,15 +473,20 @@ class _MoreMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ink = _PillInk.of(context).ink;
     return PopupMenuButton<_MoreAction>(
       popUpAnimationStyle: Motion.menuFor(context),
       tooltip: context.l10n.moreSelectionActions,
       // Opens upward: the pill sits on the bottom edge.
       position: PopupMenuPosition.over,
-      icon: const Icon(Icons.more_vert),
-      // The pill's own button shape, not the menu button's 48px default.
-      style: IconButtonTheme.of(context).style,
       padding: EdgeInsets.zero,
+      borderRadius: kSmallBorderRadius,
+      child: _PillButtonFace(
+        icon: const Icon(Icons.more_vert),
+        caption: context.l10n.more,
+        color: ink.withValues(alpha: SelectionPill._iconAlpha),
+        ink: ink,
+      ),
       onSelected: (action) async {
         await Motion.waitForMenuDismissal(context);
         action.run();

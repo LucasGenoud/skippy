@@ -1147,9 +1147,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           child: _showsSelectionPill
-              ? SelectionPill(
+              // A narrow notes area drops the captions, and past that
+              // shrinks the pill rather than clipping it.
+              ? LayoutBuilder(
                   key: const ValueKey('selection-pill'),
-                  actions: _selectionActions(store, view),
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SelectionPill(
+                      actions: _selectionActions(store, view),
+                      captions: box.maxWidth >= SelectionPill.captionedMinWidth
+                          ? PillCaptions.shown
+                          : PillCaptions.hidden,
+                    ),
+                  ),
                 )
               : const SizedBox.shrink(key: ValueKey('no-selection-pill')),
         ),
