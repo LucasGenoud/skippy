@@ -3,7 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { makeNote, type Stage } from "@/lib/models/note";
 import type { PublicShare } from "@/lib/models/misc";
 import { FakeApi } from "@/tests/fake-api";
-import { boardColumns, checklistPreview, gridColumnCount, masonryColumns } from "./public-layout";
+import { boardColumns, checklistPreview, gridColumnCount } from "./public-layout";
+import { PublicNoteCard } from "./public-note-card";
 import { PublicShareScreen } from "./public-share-screen";
 
 beforeAll(() => {
@@ -22,13 +23,6 @@ describe("layout rules", () => {
     expect(gridColumnCount(0)).toBe(1);
     expect(gridColumnCount(520)).toBe(2);
     expect(gridColumnCount(2000)).toBe(4);
-  });
-
-  it("deals each card into the shortest column", () => {
-    const tall = makeNote({ id: "tall", content: "x\n".repeat(12) });
-    const short = (id: string) => makeNote({ id, content: "hi" });
-    const columns = masonryColumns([tall, short("a"), short("b"), short("c")], 2);
-    expect(columns.map((c) => c.map((n) => n.id))).toEqual([["tall"], ["a", "b", "c"]]);
   });
 
   it("orders the board: unassigned first, stages by position, cards by stage position", () => {
@@ -56,6 +50,24 @@ describe("layout rules", () => {
     expect(full.hidden).toBe(0);
     expect(full.shown.at(-1)?.id).toBe("i0");
   });
+});
+
+it("renders a shared tracker summary and resolves inline pictures once without an account", async () => {
+  const api = new FakeApi();
+  const tracker = makeNote({ id: "tracker", kind: "tracker", content: '{"v":1,"style":"count","log":{"2020-01-01":3}}' });
+  const image = { id: "image", filename: "sample.png", mime: "image/png", size: 100, url: "/files/signed-image", ocrText: "" };
+  const markdown = makeNote({ id: "markdown", kind: "markdown", content: "![Inline image](attachment:image)", attachments: [image] });
+  const labels = new Map();
+  render(
+    <>
+      <PublicNoteCard note={tracker} api={api} labels={labels} extent="full" />
+      <PublicNoteCard note={markdown} api={api} labels={labels} extent="full" />
+    </>,
+  );
+  expect(screen.getByText("3 in all, 0 today")).toBeTruthy();
+  const inline = await screen.findByRole("img", { name: "Inline image" });
+  expect(inline.getAttribute("src")).toBe("http://fake.test/files/signed-image");
+  expect(screen.queryByRole("img", { name: "sample.png" })).toBeNull();
 });
 
 describe("PublicShareScreen", () => {

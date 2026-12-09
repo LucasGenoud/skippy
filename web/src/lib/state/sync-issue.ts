@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { asArray, asObject, num, str, type JsonObject } from "@/lib/util/json";
 import { parsePendingOp, pendingOpToJson, type PendingOp } from "./pending-operation";
 
@@ -54,7 +55,7 @@ export function parseSyncIssue(json: unknown): SyncIssue {
   const map = asObject(json) ?? {};
   return {
     operation: parsePendingOp(map.operation),
-    message: str(map.message, "Change was rejected"),
+    message: str(map.message, L10n.current.changeRejected),
     statusCode: Math.trunc(num(map.status, 400)),
     note: asObject(map.note),
   };

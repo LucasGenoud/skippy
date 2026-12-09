@@ -4,6 +4,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/l10n/l10n.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/util/app_fonts.dart';
@@ -30,6 +31,7 @@ void main() {
   test('defaults are sane before and after loading empty settings', () async {
     expect(settings.themeMode, ThemeMode.system);
     expect(settings.font, AppFont.system);
+    expect(settings.language, AppLanguage.system);
     expect(settings.dateFormat, AppDateFormat.dayFirst);
     expect(settings.use24hTime, isTrue);
     expect(settings.gridDensity, GridDensity.comfortable);
@@ -77,6 +79,7 @@ void main() {
     await settings.load();
     settings.setThemeMode(ThemeMode.dark);
     settings.setFont(AppFont.lora);
+    settings.setLanguage(AppLanguage.french);
     settings.setDateFormat(AppDateFormat.numericEU);
     settings.setUse24hTime(true);
     settings.setDefaultListMode(true);
@@ -93,6 +96,7 @@ void main() {
 
     expect(api.settings['theme'], 'dark');
     expect(api.settings['font'], 'lora');
+    expect(api.settings['language'], 'french');
     expect(api.settings['date_format'], 'numericEU');
     expect(api.settings['time_format'], '24h');
     expect(api.settings['default_view'], 'list');
@@ -112,6 +116,7 @@ void main() {
     await other.load();
     expect(other.themeMode, ThemeMode.dark);
     expect(other.font, AppFont.lora);
+    expect(other.language, AppLanguage.french);
     expect(other.dateFormat, AppDateFormat.numericEU);
     expect(other.use24hTime, isTrue);
     expect(other.defaultListMode, isTrue);
@@ -314,6 +319,7 @@ void main() {
     api.settings = {
       'theme': 'disco',
       'font': 'comic-sans',
+      'language': 'klingon',
       'date_format': 'whenever',
       'palette': [
         {'key': 'ok', 'name': 'OK', 'light': '#112233', 'dark': '#445566'},
@@ -324,6 +330,7 @@ void main() {
     await settings.load();
     expect(settings.themeMode, ThemeMode.system);
     expect(settings.font, AppFont.system);
+    expect(settings.language, AppLanguage.system);
     expect(settings.dateFormat, AppDateFormat.dayFirst);
     // Only the valid palette entry survives.
     expect(settings.palette.single.key, 'ok');

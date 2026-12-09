@@ -6,7 +6,6 @@ import { useNotesController, useUiController } from "@/lib/store";
 import { useNewNote } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
 import { isEditableTarget, shortcutFor, type ShortcutAction } from "./shortcuts";
-import { useToggleGridLayout } from "./top-bar-controls";
 
 /** A dialog, menu or popover is up: its own keys win. */
 function overlayOpen(): boolean {
@@ -24,7 +23,6 @@ export function useHomeShortcuts(): void {
   const notes = useNotesController();
   const dialogs = useShellDialogs();
   const newNote = useNewNote();
-  const toggleGrid = useToggleGridLayout();
   const home = route.name === "home";
 
   // Read through a ref so the listener is installed once per page, not per render.
@@ -40,18 +38,15 @@ export function useHomeShortcuts(): void {
       case "help":
         dialogs.open({ type: "shortcuts" });
         return true;
-      case "toggleLayout": {
-        if (toggleGrid) {
-          toggleGrid();
-          return true;
+      case "collectionSettings": {
+        // The layout is chosen there; with no collection it creates one.
+        const workspaceId = notes.activeWorkspaceId;
+        if (workspaceId === null) {
+          return false;
         }
-        // A board switches through its collection's settings.
         const collection = notes.activeCollection;
-        if (collection) {
-          dialogs.open({ type: "collection", workspaceId: collection.workspaceId, collectionId: collection.id });
-          return true;
-        }
-        return false;
+        dialogs.open(collection ? { type: "collection", workspaceId, collectionId: collection.id } : { type: "collection", workspaceId });
+        return true;
       }
       case "escape": {
         // Selection first (the more modal of the two), then the search.

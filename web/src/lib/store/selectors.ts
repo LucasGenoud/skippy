@@ -1,7 +1,17 @@
-import { generalCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
-import { hasReminder, type Label, type Note, type Stage } from "@/lib/models/note";
+import { filedCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
+import { labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
-import { filterNotes, scopeContains, scopeContainsWorkspace, selectNotes, sortModeFrom, type NoteSections, type SortMode, type ViewSelection, type WorkspaceScope } from "@/lib/state/note-collection";
+import {
+  filterNotes,
+  scopeContains,
+  scopeContainsWorkspace,
+  selectNotes,
+  sortModeFrom,
+  type NoteSections,
+  type SortMode,
+  type ViewSelection,
+  type WorkspaceScope,
+} from "@/lib/state/note-collection";
 import { scheduledReminders, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { filtersOnly, parseSearchQuery, queryMatches, queryText, searchContext } from "@/lib/util/search-query";
 import type { NotesState } from "./notes-store";
@@ -52,10 +62,16 @@ export function labelsOf(notes: NotesState, workspaceId: string | null): Label[]
   return notes.labels.filter((l) => scopeContainsWorkspace(scope, l.workspaceId));
 }
 
+/** Labels offered in the open collection: the workspace's own plus those limited to it. */
+export function collectionLabelsOf(notes: NotesState, ui: UiState): Label[] {
+  const collectionId = activeCollectionOf(notes, ui)?.id;
+  return labelsOf(notes, ui.activeWorkspaceId).filter((l) => labelFits(l, collectionId));
+}
+
 /** Columns of [collection], left to right. */
 export function stagesOfCollection(notes: NotesState, workspaceId: string | null, collectionId: string | null): Stage[] {
   const scope = scopeOf(notes, workspaceId);
-  return notes.stages.filter((s) => scopeContainsWorkspace(scope, s.workspaceId) && (s.collectionId ?? generalCollectionId(s.workspaceId)) === collectionId);
+  return notes.stages.filter((s) => scopeContainsWorkspace(scope, s.workspaceId) && filedCollectionId(s) === collectionId);
 }
 
 export function savedViewOf(notes: NotesState, ui: UiState, id: string): SavedView | null {
@@ -132,7 +148,9 @@ export function displayNotesOf(notes: NotesState): Note[] {
 /** Whether semantic ranking applies to the current view. */
 export function semanticActiveOf(notes: NotesState, ui: UiState, rankingWanted: boolean): boolean {
   const view = viewSelectionOf(notes, ui).view;
-  return rankingWanted && ui.semantic.available && queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" && (view === "notes" || view === "board");
+  return (
+    rankingWanted && ui.semantic.available && queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" && (view === "notes" || view === "board")
+  );
 }
 
 /** The grid's sections for the current navigation state. */
@@ -176,7 +194,7 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
     stages: stagesOfCollection(notes, ui.activeWorkspaceId, collection?.id ?? null),
     scope: scopeOf(notes, ui.activeWorkspaceId, collection?.id ?? null),
     query: effectiveQueryOf(notes, ui),
-    labels: labelsOf(notes, ui.activeWorkspaceId),
+    labels: collectionLabelsOf(notes, ui),
     sortMode: activeSortOf(notes, ui),
     showAllUnassigned,
     rankedIds: ranked === null ? null : new Set(ranked),
@@ -185,17 +203,15 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
 
 /** Stored reminders of the open workspace matching the search, soonest first. */
 export function remindersOf(notes: NotesState, ui: UiState): ReminderOccurrence[] {
-  const scope = scopeOf(notes, ui.activeWorkspaceId);
-  const query = parseSearchQuery(effectiveQueryOf(notes, ui));
-  const context = searchContext(labelsOf(notes, ui.activeWorkspaceId));
-  const visible = displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
-  return scheduledReminders(visible);
+  return scheduledReminders(reminderNotesOf(notes, ui));
 }
 
-/** Notes with any reminder in the open workspace (for counts and badges). */
-export function reminderCountOf(notes: NotesState, ui: UiState): number {
+/** The notes the Reminders view draws from: the open workspace's, live, matching the search. */
+export function reminderNotesOf(notes: NotesState, ui: UiState): Note[] {
   const scope = scopeOf(notes, ui.activeWorkspaceId);
-  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && hasReminder(n)).length;
+  const query = parseSearchQuery(effectiveQueryOf(notes, ui));
+  const context = searchContext(collectionLabelsOf(notes, ui));
+  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
 }
 
 /** Labels a note composed right now starts with: the label being viewed, so it stays in view. */
@@ -241,7 +257,9 @@ export function occurrencesEqual(a: readonly ReminderOccurrence[], b: readonly R
     a.length === b.length &&
     a.every((x, i) => {
       const y = b[i];
-      return y !== undefined && x.note === y.note && x.item === y.item && x.at.getTime() === y.at.getTime() && x.repeat === y.repeat && x.projected === y.projected;
+      return (
+        y !== undefined && x.note === y.note && x.item === y.item && x.at.getTime() === y.at.getTime() && x.repeat === y.repeat && x.projected === y.projected
+      );
     })
   );
 }

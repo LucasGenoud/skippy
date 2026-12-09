@@ -10,6 +10,13 @@ This file is the working map for agents modifying this repository. It applies to
 
 The product is named Skippy in the UI and packages; the repository is named `sticky_notes`. It is a Flutter web/iOS/Android/macOS/Windows client backed by a Rust axum API with SQLite persistence. The defining implementation constraints are optimistic client interactions, offline-capable writes, participant-scoped data access, and optional self-hosted AI services.
 
+Flutter (`app/`) and Next.js (`web/`) are both supported clients. For every
+shared product feature, UI adjustment, or behavior fix, implement and verify
+the equivalent change in both clients in the same task. Trace both entry points
+and use the same translations for shared strings. When a request explicitly
+targets one platform or the change is platform-specific, check the counterpart
+and keep the implementation in the applicable client.
+
 Before changing code:
 
 1. Read the root `README.md` for supported behavior and setup.
@@ -63,12 +70,14 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/note_conversion.dart`: conversion between text, markdown, and checklist content.
 - `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
+- `state/inline_images.dart`: the `![alt](attachment:id)` syntax that places a markdown note's own pictures in its text, and which pictures stay in the mosaic.
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
 - `state/starter_notes.dart`: the notes a just-created account opens on; `NotesStore` adds them after its first successful load.
 - `state/bulk_import.dart`: the awaited server writes behind backup restore and Keep import; `NotesStore` only decides when one may run.
 - `state/drawing.dart`, `state/tracker.dart`, `state/bookmark.dart`: drawing strokes, the counter/habit log, and when a note reads as a bookmark. Their widgets live in `widgets/drawing/` and `widgets/tracker/`; the bookmark card is in `widgets/link_preview.dart`.
+- `state/snapshot_reuse.dart`: keeps the previous instance of each record a refetch returned unchanged, so identity-based selectors skip what did not change.
 - `state/notes_cache_doc.dart`: encoding of the offline snapshot (notes, taxonomy, queue, sync issues); `state/sync_issue.dart`: a write the server refused for good.
 
 The WebSocket is a change nudge, not a stream of note patches. Multiple notifications are debounced and lead to a refetch. Last-write-wins remains the collaboration model.
@@ -98,7 +107,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 
 - `README.md`: concise project entry point and documentation link.
 - `mkdocs-material/docs/`: product, setup, deployment, API, and design documentation.
-- `Dockerfile`: builds Flutter web, compiles the Rust binary, and produces the full-stack runtime image.
+- `Dockerfile`: builds Flutter web and Next.js, compiles the Rust binary, and produces the full-stack runtime image. Next.js is the default web client. `FORCE_FLUTTER_WEB=true` selects Flutter.
 - `docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.all.yml`: three self-contained stacks, each run alone with `-f`: the app on disk storage; plus Whisper and Tesseract; plus Garage (its config inlined) for S3 storage. A change to the server service belongs in all three. None defines Watchtower.
 - `.forgejo/workflows/build.yml`: full-stack image build and registry push on the `homeserver-runner` label.
 - `mkdocs-material/docs/`: public overview and self-hosting setup guides.
@@ -144,13 +153,14 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/rate_limit.rs`: bounded in-process limiter for unauthenticated authentication attempts.
 - `backend/src/files.rs`: independent `FileStore` seam, disk and S3 implementations, signing helpers.
 - `backend/src/search.rs`: embeddings API client, sqlite-vec tables, indexing and search implementation.
-- `backend/src/transcribe.rs`: Whisper service interface and HTTP implementation.
+- `backend/src/transcribe.rs`: the transcription interface and its two HTTP clients, the Whisper web service and any OpenAI-compatible API. Its child module `transcribe/vllm_sleep.rs` puts an idle vLLM to sleep and wakes it for the next clip.
 - `backend/src/ocr.rs`: image text recognition interface, HTTP implementation, reply parsing, and which image types are worth reading.
 - `backend/src/assist/`: the pure LLM helpers, one file per feature: `settings.rs` (effective LLM settings, rewrite tasks), `labeling.rs`, `chat.rs` (routing, retrieval query, answer prompts) and `write_plan.rs` (chat write planning and its structured-output parsing). `mod.rs` re-exports them, so callers keep writing `assist::name`.
 - `backend/src/llm.rs`: OpenAI-compatible completion and streaming client.
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
   the ntfy/Telegram/SMTP connectors.
 - `backend/src/unfurl.rs`: outbound URL validation, SSRF protections, fetching, and metadata parsing.
+- `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
 - `backend/tests/api/main.rs`: modular API integration test entry point.
@@ -165,6 +175,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 ### Flutter client
 
 - `app/lib/main.dart`: dependency wiring, authentication gate, user-scoped stores, theme binding.
+- `app/lib/l10n/`: the interface's languages. `app_en.arb` is the template and `app_fr.arb` must carry every key (`test/l10n_test.dart` checks); `flutter gen-l10n` writes `app_localizations*.dart`, which are committed. Widgets read strings through `context.l10n`; stores, formatters and enum labels, which have no context, through `L10n.current`, which the app's builder keeps on the shown language. The language is the per-user `language` setting, the device's by default.
 - `app/lib/theme.dart`: the whole colour system. Surfaces follow one depth model: the canvas (`surfaceDim`) is the ground, surfaces (`surface`) rise off it for cards, chrome, dialogs, menus and toasts, and troughs (`boardColumnColor`) recess into it. Neutrals are the accent's hue at a fixed low saturation, so changing the accent retints the app. The accent has two roles: `primary` for text and icons that need contrast on a surface, `primaryContainer` for the accent as a fill, at full strength, with `onPrimaryContainer` chosen for legibility on it. Change colours here, not in individual widgets.
 - `app/lib/api/api_client.dart`: `Api` abstraction and feature-level HTTP implementation. `api_transport.dart` owns shared URL, auth, timeout, decode, and WebSocket transport. UI/state code should depend on `Api`, not directly on HTTP.
 - `app/lib/models/note.dart`: notes, checklist items, labels, collaborators, versions, attachments, settings-related value types.
@@ -192,7 +203,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI.
 - `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
-- `app/lib/widgets/journal/`: the calendar layout, a collection's notes filed by the day they were created or edited beside a month calendar. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
+- `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
 - `app/lib/widgets/glyph_picker.dart`: the inline icon picker and the searchable icon browser; the icon set itself (`kGlyphs`, keys never renamed) is in `util/label_style.dart`.
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.
@@ -218,6 +229,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/util/linkify.dart`, `highlight.dart`, `mime.dart`, `note_image.dart`: pure display/content helpers.
 - `app/lib/util/network_error.dart`: plain-language wording for requests that never reached the server. Paired with `ApiException.serverMessage`/`statusSummary`, these guarantee every failure the UI shows carries text, including empty bodies and proxy error pages.
 - `app/lib/util/motion.dart`, `snack.dart`, `label_style.dart`: shared UI conventions.
+- `app/lib/util/skippy_icons.dart`: icons Material lacks (the Markdown mark), from `assets/icons/SkippyIcons.ttf`, which `scripts/build-icon-font.py` builds. The web client draws the same outlines in `web/src/lib/theme/material-icons.ts`; change both together.
 - `app/lib/util/app_fonts.dart`: the selectable typefaces and their on-demand loader. The fonts are plain assets, not pubspec `fonts:`, because the web engine downloads every declared font before its first frame.
 - `app/test/fake_api.dart`: in-memory implementation of the full `Api` seam.
 - `app/test/notes_store_test.dart`, `settings_store_test.dart`: state and synchronization coverage.
@@ -241,6 +253,8 @@ SQLite repository queries are participant-scoped. A non-participant should norma
 
 Labels are a workspace's shared taxonomy, not personal state: every member sees and applies the same set. Someone who reached a note through a direct share is not in its workspace, so they see none of its labels and their `label_ids` patch is ignored rather than clearing what members attached. Pin, archive, reminder, color, and custom ordering are shared note state.
 
+A label is offered in its whole workspace (`labels.collection_id` NULL) or limited to one collection. A note only carries labels offered where it is filed: `set_note_labels` skips the others, `prune_foreign_labels` drops them when the note changes collection or workspace, narrowing a label strips it from notes elsewhere in the same transaction, and deleting a collection deletes its labels. Names stay unique across the workspace. A label PATCH without `collection_id` keeps the scope, so a client predating scopes cannot widen one; `null` widens it. On the client, `NotesStore.labels` is what the open collection offers and `labelsForNote` what a note may carry; `labelById` still resolves any label for display.
+
 Stages (board columns) belong to collections and inherit workspace membership, and are deliberately a separate system from labels: a note carries any number of labels via `note_labels` and at most one stage via `notes.stage_id`, so the exclusivity a board needs is a schema fact rather than a rule the client maintains. The two must stay independent. Do not merge `handlers/stages.rs` into `handlers/labels.rs` or introduce a shared "workspace taxonomy" abstraction, they read alike, and the duplication is the cheaper side of that trade. A patch carrying `stage_id` must never write `note_labels`, and one carrying `label_ids` must never write `stage_id`; `backend/tests/api/stages.rs` pins both directions. Shared code between the two is allowed only over primitives (both resolve a hex colour through `PaletteEntry.hexToColor`), never over each other's types.
 
 A note's stage must belong to the note's collection (and workspace). `prune_foreign_stage` is the single-stage counterpart of `prune_foreign_labels` and is what stops a stray or foreign stage id from sticking; a workspace move clears the stage for the same reason it drops the old labels. `stage_position` orders cards within a column and is separate from `position` on purpose, so arranging the board never reshuffles the grid. A move is one patch carrying both `stage_id` and `stage_position`, not a stage change chased by a reorder.
@@ -252,15 +266,17 @@ Recheck the entire permission matrix when adding a note-related endpoint. Do not
 Every note is filed in one collection inside its owning workspace. Collections
 share membership permissions; all members can change settings, move notes
 between collections, delete collections and duplicate workspaces. A collection
-move preserves labels and clears the stage. Deleting a collection tombstones
+move preserves workspace labels, drops labels limited to the old collection,
+and clears the stage. Deleting a collection tombstones
 it and sends its notes to workspace trash; restore requires a live destination.
 Workspace deletion and permanent note deletion retain their owner-only rules.
 General is an ordinary, renameable and deletable base collection. The upgrade
 files existing workspace notes and stages into General without rewriting IDs.
 
 Collection layout, icon, color and default sort are shared settings. Active
-collection and temporary sort choices are local navigation state. Labels and
-smart views remain workspace-wide definitions, applied within the collection.
+collection and temporary sort choices are local navigation state. Labels are
+workspace definitions, each offered everywhere or in one collection; smart
+views remain workspace-wide definitions, applied within the collection.
 Archive, reminders and trash retain workspace scope. Queued note creates keep
 their original filing fields so later moves cannot overtake collection creation.
 
@@ -309,6 +325,10 @@ Client-generated UUIDs allow offline creation. Empty drafts remain local until m
 ### Note links
 
 A note links to another by writing `[[id|Title]]` into its text or markdown body. The id is what the link follows; the title is only what shows where the live title is unknown (the editor source, exports, a note the reader cannot reach). The syntax belongs to the client (`state/note_links.dart`); the server only reads it (`note_links.rs`). Backlinks are computed on the client from notes it already holds, so they are participant-scoped for free and need no table. Anything that gives notes new ids must remap links between them: workspace duplication does it on the server, backup restore on the client. Readable exports drop the ids; JSON and backups keep them.
+
+### Inline images
+
+A markdown note places one of its own image attachments in its text as `![alt](attachment:id)`; the picture then renders there and leaves the mosaic. The attachment stays an ordinary attachment, so upload, signing, OCR and cleanup are unchanged. The syntax belongs to the client (`state/inline_images.dart`); the server only reads it (`inline_images.rs`). Like note links, anything that gives attachments new ids must remap the references: workspace duplication on the server, backup restore on the client (backups carry each attachment's old id for this). A note converted away from markdown shows every picture in the mosaic again.
 
 ### Single sign-on
 
@@ -415,6 +435,7 @@ A bug fix starts with the test. Write it, run it, watch it fail for the reason y
 - Preserve optimistic UI behavior: network calls should not move onto the direct interaction path without a deliberate product decision.
 - Keep `NotesStore`, large screens, and large handlers as coordinators. Extract pure transformations, focused widgets, repository helpers, or background helpers before adding another unrelated responsibility.
 - Prefer existing shared UI helpers such as `Motion`, `showAppSnack`, palette/label utilities, and settings section components.
+- Before writing or changing Flutter UI, read `.claude/skills/flutter-ui/SKILL.md`: tokens, alignment rules, and the visual check a UI change needs.
 - Return backend failures through `ApiError`; do not expose internal error chains, provider credentials, or managed secrets.
 - Treat WebSocket events as invalidation signals unless the protocol is explicitly redesigned on both sides.
 - Keep caches user-scoped. Clear or switch them correctly at logout/account/server changes.

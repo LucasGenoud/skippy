@@ -59,4 +59,26 @@ void main() {
     expect(settled, isTrue);
     expect(error, isNot(isA<TimeoutException>()));
   });
+
+  test('a free-text rewrite sends its instruction, not a task id', () async {
+    Object? sent;
+    final api = ApiClient(
+      baseUrl: 'http://skippy.test',
+      httpClient: MockClient((request) async {
+        sent = jsonDecode(request.body);
+        return http.Response('{}', 200);
+      }),
+    )..token = 't';
+
+    try {
+      await api.rewriteNote(
+        'n1',
+        const NoteRewriteTask.freeText('Make it rhyme'),
+      );
+    } catch (_) {
+      // An empty body is no note; only the request matters here.
+    }
+
+    expect(sent, {'instruction': 'Make it rhyme'});
+  });
 }

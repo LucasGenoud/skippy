@@ -1,7 +1,8 @@
+import { L10n } from "@/lib/i18n";
 import JSZip from "jszip";
 import type { NoteKind } from "@/lib/models/note";
 import { asArray, asObject, str } from "@/lib/util/json";
-import { MAX_BACKUP_ARCHIVE_BYTES } from "./backup";
+import { MAX_BACKUP_ARCHIVE_BYTES } from "./backup/format";
 import { MAX_UPLOAD_BYTES, mimeFromName } from "./mime";
 
 // Reads a Google Takeout export of Keep: a zip holding one JSON file per note
@@ -97,13 +98,13 @@ function time(microseconds: unknown): Date | null {
 
 export async function parseKeepArchive(bytes: Uint8Array): Promise<KeepArchive> {
   if (bytes.length === 0 || bytes.length > MAX_BACKUP_ARCHIVE_BYTES) {
-    throw new ImportFormatError("The export must be a zip under 512 MB");
+    throw new ImportFormatError(L10n.current.keepTooLarge);
   }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(bytes);
   } catch {
-    throw new ImportFormatError("This file is not a readable zip");
+    throw new ImportFormatError(L10n.current.notAZip);
   }
 
   // Files by folder, then name, so a note only picks up its own attachments.
@@ -126,7 +127,7 @@ export async function parseKeepArchive(bytes: Uint8Array): Promise<KeepArchive> 
   const account = (size: number): void => {
     expandedBytes += size;
     if (expandedBytes > MAX_BACKUP_ARCHIVE_BYTES) {
-      throw new ImportFormatError("The unpacked export is larger than 512 MB");
+      throw new ImportFormatError(L10n.current.keepUnpackedTooLarge);
     }
   };
 
@@ -140,7 +141,7 @@ export async function parseKeepArchive(bytes: Uint8Array): Promise<KeepArchive> 
       continue;
     }
     if (notes.length === MAX_NOTES) {
-      throw new ImportFormatError("The export has more than 10,000 notes");
+      throw new ImportFormatError(L10n.current.keepTooManyNotes);
     }
     const folder = folders.get(split(file.name)[0]) ?? new Map<string, JSZip.JSZipObject>();
     const attachments: KeepAttachment[] = [];
@@ -155,7 +156,7 @@ export async function parseKeepArchive(bytes: Uint8Array): Promise<KeepArchive> 
     notes.push(toNote(json, attachments));
   }
   if (notes.length === 0) {
-    throw new ImportFormatError("No Google Keep notes were found in this zip");
+    throw new ImportFormatError(L10n.current.keepNoNotes);
   }
   return { notes, missingFiles };
 }

@@ -120,6 +120,14 @@ async fn copy_contents(
         let old = label.id.clone();
         label.id = super::new_id();
         label.workspace_id = target.id.clone();
+        if let Some(collection) = &label.collection_id {
+            // Labels of a deleted collection went with it, so every scoped
+            // label's collection was copied above.
+            let Some(copy) = collections.get(collection) else {
+                continue;
+            };
+            label.collection_id = Some(copy.clone());
+        }
         state.repo.insert_label(&label).await?;
         labels.insert(old, label.id);
     }
@@ -179,7 +187,15 @@ async fn copy_contents(
             continue;
         };
         note.id = copy_ids[&view.note.id].clone();
+        // Attachment copies get their ids up front too, so pictures placed in
+        // the text point at the copies rather than the source's files.
+        let attachment_ids = view
+            .attachments
+            .iter()
+            .map(|a| (a.id.clone(), super::new_id()))
+            .collect::<HashMap<_, _>>();
         note.content = crate::note_links::remap(&note.content, &copy_ids);
+        note.content = crate::inline_images::remap(&note.content, &attachment_ids);
         note.workspace_id = target.id.clone();
         note.created_by = Some(user_id.into());
         note.last_editor_id = None;
@@ -225,7 +241,7 @@ async fn copy_contents(
                 ApiError::Conflict("an attachment could not be read; try again".into())
             })?;
             let mut attachment = old.clone();
-            attachment.id = super::new_id();
+            attachment.id = attachment_ids[&old.id].clone();
             attachment.url = None;
             // Metadata first makes even a partially written blob discoverable
             // by rollback and durable cleanup.

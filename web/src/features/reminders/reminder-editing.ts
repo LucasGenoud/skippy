@@ -1,10 +1,12 @@
-import { BellOff, CalendarDays, CircleCheck } from "lucide-react";
+import { BellOff, CalendarDays, CircleCheck, MapPinOff, MapPinX } from "@/lib/theme/material-icons";
 
+import type { PlaceChoice } from "@/components/common/reminder-picker";
+import type { ReminderValue } from "@/components/common/reminder-format";
 import { showAppSnack } from "@/components/common/snack";
 import { movedToDay, occurrenceTitle, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
-import type { NotesStore } from "@/lib/store";
-
-import { clearedLabel } from "./reminder-rules";
+import { L10n } from "@/lib/i18n";
+import { LOCATION_REMINDER_CAP, type LocationReminder } from "@/lib/models";
+import type { NotesStore, SettingsStore } from "@/lib/store";
 
 // What a reminder row can do to its reminder (`reminder_editing.dart`). The
 // same calls serve a note's own reminder and a checklist row's.
@@ -22,7 +24,7 @@ export function rescheduleReminder(notes: NotesStore, reminder: ReminderOccurren
 /** Removes [reminder], offering to put it back. */
 export function removeReminder(notes: NotesStore, reminder: ReminderOccurrence): void {
   rescheduleReminder(notes, reminder, null);
-  showAppSnack("Reminder removed", { icon: BellOff, undo: () => rescheduleReminder(notes, reminder, reminder.at) });
+  showAppSnack(L10n.current.reminderRemoved, { icon: BellOff, undo: () => rescheduleReminder(notes, reminder, reminder.at) });
 }
 
 /** Ticks off the row [reminder] belongs to. The server drops a checked row's reminder, so undo restores both. */
@@ -32,7 +34,7 @@ export function completeReminderItem(notes: NotesStore, reminder: ReminderOccurr
     return;
   }
   notes.setChecklistItemDone(reminder.note.id, item.id, true);
-  showAppSnack(`Checked off “${occurrenceTitle(reminder)}”`, {
+  showAppSnack(L10n.current.checkedOff(occurrenceTitle(reminder)), {
     icon: CircleCheck,
     undo: () => {
       notes.setChecklistItemDone(reminder.note.id, item.id, false);
@@ -44,7 +46,7 @@ export function completeReminderItem(notes: NotesStore, reminder: ReminderOccurr
 /** Carries [reminder] onto [day], keeping its time of day. */
 export function moveReminderToDay(notes: NotesStore, reminder: ReminderOccurrence, day: Date, dayLabel: string): void {
   rescheduleReminder(notes, reminder, movedToDay(reminder.at, day));
-  showAppSnack(`Moved to ${dayLabel}`, { icon: CalendarDays, undo: () => rescheduleReminder(notes, reminder, reminder.at) });
+  showAppSnack(L10n.current.movedToDate(dayLabel), { icon: CalendarDays, undo: () => rescheduleReminder(notes, reminder, reminder.at) });
 }
 
 /** Clears every reminder in [earlier], offering to put them all back. */
@@ -52,12 +54,47 @@ export function clearReminders(notes: NotesStore, earlier: readonly ReminderOccu
   for (const reminder of earlier) {
     rescheduleReminder(notes, reminder, null);
   }
-  showAppSnack(clearedLabel(earlier.length), {
+  showAppSnack(L10n.current.clearedPastReminders(earlier.length), {
     icon: BellOff,
     undo: () => {
       for (const reminder of earlier) {
         rescheduleReminder(notes, reminder, reminder.at);
       }
     },
+  });
+}
+
+// A note is reminded at a time or at a place, never both, so setting one
+// clears the other.
+
+/** Sets the note's time reminder, or with null removes whichever it has. */
+export function setNoteTimeReminder(notes: NotesStore, settings: SettingsStore, noteId: string, value: ReminderValue | null): void {
+  settings.removeLocationReminder(noteId);
+  notes.setReminder(noteId, value?.at ?? null, value?.repeat ?? null);
+}
+
+/** Sets the note's place reminder. False, with a snack saying why, at the cap. */
+export function setNotePlaceReminder(notes: NotesStore, settings: SettingsStore, noteId: string, choice: PlaceChoice): boolean {
+  if (!settings.setLocationReminder(noteId, choice.locationId, choice.trigger, choice.repeats)) {
+    showLocationReminderCap();
+    return false;
+  }
+  if (notes.noteById(noteId)?.reminderAt) {
+    notes.setReminder(noteId, null);
+  }
+  return true;
+}
+
+/** Says why a place reminder was refused. */
+export function showLocationReminderCap(): void {
+  showAppSnack(L10n.current.locationReminderCap(LOCATION_REMINDER_CAP), { icon: MapPinX, kind: "warning" });
+}
+
+/** Removes a note's place reminder, offering to put it back. */
+export function removePlaceReminder(settings: SettingsStore, reminder: LocationReminder): void {
+  settings.removeLocationReminder(reminder.noteId);
+  showAppSnack(L10n.current.reminderRemoved, {
+    icon: MapPinOff,
+    undo: () => settings.setLocationReminder(reminder.noteId, reminder.locationId, reminder.trigger, reminder.repeats),
   });
 }

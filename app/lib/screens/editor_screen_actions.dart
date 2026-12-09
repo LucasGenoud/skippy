@@ -81,7 +81,7 @@ extension _EditorNoteActions on _EditorScreenState {
     _history = EditorHistory(_currentSnapshot());
     _rebuild(() {});
     showAppSnack(
-      'Duplicated. You are now editing “${copy.title}”',
+      L10n.current.duplicatedEditing(copy.title),
       icon: Icons.copy_all_outlined,
     );
   }
@@ -181,11 +181,14 @@ extension _EditorNoteActions on _EditorScreenState {
       _restoring = false;
       _store.updateNoteContent(_noteId!, content: content);
       _afterChange(discrete: true);
-      showAppSnack('Page summary added', icon: Icons.auto_awesome_outlined);
+      showAppSnack(
+        L10n.current.pageSummaryAdded,
+        icon: Icons.auto_awesome_outlined,
+      );
     } catch (_) {
       if (mounted && !abort.isCompleted) {
         showAppSnack(
-          "Couldn't summarize page",
+          L10n.current.pageSummaryFailed,
           icon: Icons.error_outline,
           kind: SnackKind.danger,
         );

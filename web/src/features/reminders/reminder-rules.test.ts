@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { makeNote } from "@/lib/models/note";
 import { scheduledReminders } from "@/lib/state/reminder-agenda";
 
-import { clearedLabel, dayHeading, daysBetween, monthGridRange, reminderCountLabel, remindersSummary, weekStartsOn } from "./reminder-rules";
+import { dayHeading, daysBetween, emptyAgendaMessage, remindersSummary } from "./reminder-rules";
 
 const fmt = (d: Date, withYear: boolean): string => `${d.getDate()}/${d.getMonth() + 1}${withYear ? `/${d.getFullYear()}` : ""}`;
 
@@ -21,6 +21,7 @@ describe("remindersSummary", () => {
 
   it("says when nothing is coming", () => {
     expect(remindersSummary([], now)).toBe("Nothing coming up");
+    expect(remindersSummary([], now, undefined, 2)).toBe("2 at places");
   });
 });
 
@@ -48,27 +49,9 @@ describe("calendar arithmetic", () => {
     expect(daysBetween(new Date(2026, 2, 28, 23, 0), new Date(2026, 2, 30, 1, 0))).toBe(2);
   });
 
-  it("starts the week on Sunday where the month is written first", () => {
-    expect(weekStartsOn("monthFirst")).toBe(0);
-    expect(weekStartsOn("numericUS")).toBe(0);
-    expect(weekStartsOn("dayFirst")).toBe(1);
-    expect(weekStartsOn("iso")).toBe(1);
-  });
-
-  it("draws six weeks from the week holding the 1st", () => {
-    // November 2026 starts on a Sunday.
-    const monday = monthGridRange(new Date(2026, 10, 20), 1);
-    expect(monday.start).toEqual(new Date(2026, 9, 26));
-    expect(monday.end).toEqual(new Date(2026, 11, 7));
-    const sunday = monthGridRange(new Date(2026, 10, 1), 0);
-    expect(sunday.start).toEqual(new Date(2026, 10, 1));
-  });
-
-  it("words counts", () => {
-    expect(reminderCountLabel(0)).toBe("no reminders");
-    expect(reminderCountLabel(1)).toBe("1 reminder");
-    expect(reminderCountLabel(4)).toBe("4 reminders");
-    expect(clearedLabel(1)).toBe("Cleared 1 past reminder");
-    expect(clearedLabel(2)).toBe("Cleared 2 past reminders");
+  it("says why the agenda is empty", () => {
+    expect(emptyAgendaMessage(true)).toBe("No matching reminders");
+    expect(emptyAgendaMessage(false)).toBe("Notes with reminders appear here");
+    expect(emptyAgendaMessage(false, undefined, 1)).toBe("Nothing scheduled for a time");
   });
 });

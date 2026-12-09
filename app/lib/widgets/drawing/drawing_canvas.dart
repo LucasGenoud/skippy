@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../../util/motion.dart';
 import '../../util/snack.dart';
 import 'drawing_painter.dart';
+import '../../l10n/l10n.dart';
 
 /// Pen sizes, in drawing units.
 const List<double> _penWidths = [4, 8, 16];
@@ -133,7 +134,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
       Stroke(color: _color, width: _width, points: points),
     );
     if (next.encode().length > kMaxDrawingChars) {
-      showAppSnack('This drawing is full. Start another note.');
+      showAppSnack(L10n.current.drawingFull);
       return;
     }
     widget.onChanged?.call(next);
@@ -249,7 +250,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
             children: [
               for (final width in _penWidths)
                 _ToolButton(
-                  tooltip: 'Pen size ${_penWidths.indexOf(width) + 1}',
+                  tooltip: L10n.current.penSize(_penWidths.indexOf(width) + 1),
                   selected: pen && _width == width,
                   onPressed: () => setState(() {
                     _tool = _Tool.pen;
@@ -261,7 +262,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
               // stays in reach when a phone scrolls the tray.
               _divider(scheme),
               _ToolButton(
-                tooltip: 'Eraser',
+                tooltip: L10n.current.eraser,
                 selected: !pen,
                 onPressed: () => setState(() => _tool = _Tool.eraser),
                 child: Icon(
@@ -272,7 +273,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
               ),
               _divider(scheme),
               _ToolButton(
-                tooltip: 'Ink',
+                tooltip: L10n.current.ink,
                 selected: pen && _color == null,
                 onPressed: () => setState(() {
                   _tool = _Tool.pen;
@@ -282,7 +283,7 @@ class _DrawingCanvasState extends State<DrawingCanvas> {
               ),
               for (final color in _penColors)
                 _ToolButton(
-                  tooltip: 'Colour',
+                  tooltip: L10n.current.color,
                   selected: pen && _color == color,
                   onPressed: () => setState(() {
                     _tool = _Tool.pen;

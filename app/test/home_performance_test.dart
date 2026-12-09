@@ -10,9 +10,11 @@ import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/util/motion.dart';
 import 'package:skippy/widgets/app_drawer.dart';
 import 'package:skippy/widgets/masonry.dart';
+import 'package:skippy/widgets/measure_size.dart';
 import 'package:skippy/widgets/note_card.dart';
 
 import 'fake_api.dart';
+import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
 import 'widget_test.dart' show homeApp, flushTimers;
 
@@ -141,10 +143,10 @@ void main() {
           .onSelectionChanged!(true);
       await tester.pumpAndSettle();
       expect(secondCard(), same(before));
-      expect(find.text('1 selected'), findsOneWidget);
+      expect(findSelectionCount(1), findsOneWidget);
       await tester.tap(find.text('Second'));
       await tester.pump();
-      expect(find.text('2 selected'), findsOneWidget);
+      expect(findSelectionCount(2), findsOneWidget);
       expect(find.byType(EditorScreen), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -256,8 +258,8 @@ void main() {
       addTearDown(tester.view.reset);
     }
 
-    // Where each card sits within its own grid. The whole grid slides in when
-    // the view changes, on purpose; what must not move is a card inside it.
+    // Measure each slot outside the card's entrance transform. The card
+    // slides over its slot while the grid packs directly into place.
     Map<String, Rect> cardRects(WidgetTester tester, String prefix) => {
       for (var i = 0; i < 6; i++)
         '$prefix $i': () {
@@ -266,7 +268,10 @@ void main() {
             of: card,
             matching: find.byType(AnimatedMasonry),
           );
-          return tester.getRect(card).shift(-tester.getTopLeft(grid));
+          final slot = find
+              .ancestor(of: card, matching: find.byType(MeasureSize))
+              .first;
+          return tester.getRect(slot).shift(-tester.getTopLeft(grid));
         }(),
     };
 
@@ -291,7 +296,7 @@ void main() {
       await flushTimers(tester);
     });
 
-    testWidgets('a collection shown for the first time does not glide', (
+    testWidgets('a collection shown for the first time packs directly', (
       tester,
     ) async {
       desktopWindow(tester);
@@ -357,6 +362,77 @@ void main() {
       expect(tops, everyElement(lessThan(gridTop + screen)));
       await tester.pumpAndSettle();
       expect(mounted(), greaterThan(firstFrame));
+      await flushTimers(tester);
+    });
+
+    /// An Ideas collection of [count] cards, the first [pinned] of them pinned.
+    Future<NotesStore> manyIdeas({required int count, int pinned = 0}) async {
+      final api = FakeApi();
+      for (var i = 0; i < count; i++) {
+        api.notes['i$i'] = serverNote(
+          'i$i',
+          title: 'Idea $i',
+          position: i.toDouble(),
+          pinned: i < pinned,
+          workspaceId: 'w-default',
+        ).copyWith(collectionId: ideas);
+      }
+      final store = NotesStore(api: api, currentUserId: 'u-me');
+      await store.load();
+      store.saveCollection(
+        const NoteCollection(
+          id: ideas,
+          workspaceId: 'w-default',
+          name: 'Ideas',
+        ),
+      );
+      return store;
+    }
+
+    testWidgets('a grid below the pinned cards mounts only what shows', (
+      tester,
+    ) async {
+      final store = await manyIdeas(count: 40, pinned: 6);
+      addTearDown(store.dispose);
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+      final ideaCards = find.textContaining('Idea ', skipOffstage: false);
+
+      store.selectCollection(ideas);
+      await tester.pump();
+      final screen =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final tops = [
+        for (final card in ideaCards.evaluate())
+          (card.renderObject! as RenderBox).localToGlobal(Offset.zero).dy,
+      ];
+      // The grid of the rest starts below the pinned one, so a screen down
+      // from its own top would mount cards well past the bottom edge.
+      expect(tops, everyElement(lessThan(screen)));
+      await tester.pumpAndSettle();
+      await flushTimers(tester);
+    });
+
+    testWidgets('the outgoing grid fades out as it is, without rebuilding', (
+      tester,
+    ) async {
+      desktopWindow(tester);
+      final store = await twoCollections();
+      addTearDown(store.dispose);
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+      final outgoing = tester.state(find.byType(AnimatedMasonry));
+
+      store.selectCollection(ideas);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      // Remounting it would build every one of its cards again to fade out.
+      expect(
+        tester.stateList(find.byType(AnimatedMasonry, skipOffstage: false)),
+        contains(same(outgoing)),
+      );
+      await tester.pumpAndSettle();
       await flushTimers(tester);
     });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { AppLogo } from "@/components/common/app-logo";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";

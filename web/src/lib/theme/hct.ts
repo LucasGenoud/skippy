@@ -190,11 +190,7 @@ function areInCyclicOrder(a: number, b: number, c: number): boolean {
 
 function setCoordinate(source: Vec3, coordinate: number, target: Vec3, axis: 0 | 1 | 2): Vec3 {
   const t = (coordinate - source[axis]) / (target[axis] - source[axis]);
-  return [
-    source[0] + (target[0] - source[0]) * t,
-    source[1] + (target[1] - source[1]) * t,
-    source[2] + (target[2] - source[2]) * t,
-  ];
+  return [source[0] + (target[0] - source[0]) * t, source[1] + (target[1] - source[1]) * t, source[2] + (target[2] - source[2]) * t];
 }
 
 function isBounded(x: number): boolean {
@@ -319,11 +315,7 @@ function findResultByJ(hueRadians: number, chroma: number, y: number): Rgb | nul
     const rA = (460 * p2 + 451 * a + 288 * b) / 1403;
     const gA = (460 * p2 - 891 * a - 261 * b) / 1403;
     const bA = (460 * p2 - 220 * a - 6300 * b) / 1403;
-    const scaled: Vec3 = [
-      inverseChromaticAdaptation(rA),
-      inverseChromaticAdaptation(gA),
-      inverseChromaticAdaptation(bA),
-    ];
+    const scaled: Vec3 = [inverseChromaticAdaptation(rA), inverseChromaticAdaptation(gA), inverseChromaticAdaptation(bA)];
     const linrgb = multiply(scaled, LINRGB_FROM_SCALED_DISCOUNT);
     if (linrgb[0] < 0 || linrgb[1] < 0 || linrgb[2] < 0) {
       return null;

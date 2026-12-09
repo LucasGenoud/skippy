@@ -1,24 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { CircleAlert, Sparkles, Trash2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn } from "cn";
-
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
-import type { ReminderValue } from "@/components/common/reminder-picker";
+import type { PlaceOptions, ReminderValue } from "@/components/common/reminder-picker";
 import { REPEAT_LABELS } from "@/components/common/reminder-format";
-import { AbortedError } from "@/lib/api/errors";
-import { audioClip, makeNote, isTranscribing, transcriptFailed, type ChecklistItem, type Label, type Note, type NoteKind, type NotePattern, type NoteRewriteTask } from "@/lib/models/note";
-import { navigate } from "@/lib/router";
-import { normalizeDepths, removeItem, shiftDepth } from "@/lib/state/checklist-tree";
-import { EditorHistory, type EditKind, type EditorSnapshot } from "@/lib/state/editor-history";
-import { findNoteLinks, noteLinkTitle, noteLinkToken } from "@/lib/state/note-links";
+import { useT } from "@/lib/i18n";
+import {
+  audioClip,
+  holdsData,
+  isTranscribing,
+  transcriptFailed,
+  type Attachment,
+  type Label,
+  type Note,
+  type NoteKind,
+  type NotePattern,
+} from "@/lib/models/note";
 import {
   editedLabel,
   reminderLabel,
-  useApi,
   useBacklinkIds,
   useIsDraft,
   useIsRewriting,
@@ -26,29 +28,48 @@ import {
   useNoteAvailability,
   useNotesController,
   useNotesSelector,
+  usePlaceReminder,
   useSettings,
   useSettingsController,
 } from "@/lib/store";
-import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { newId } from "@/lib/util/id";
-import { mimeFromName, pastedFileName } from "@/lib/util/mime";
-import { AudioPlayer } from "@/features/notes/audio-player";
+import { navigate } from "@/lib/router";
+import { Drawing } from "@/lib/state/drawing";
+import { inlineImageToken, looseAttachments, placeAsParagraph } from "@/lib/state/inline-images";
+import { Tracker } from "@/lib/state/tracker";
+import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
+import { findNoteLinks, noteLinkTitle } from "@/lib/state/note-links";
+import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
+import { DURATION } from "@/lib/theme/motion";
 import { LinkSummaryIndicator } from "@/features/notes/link-summary-indicator";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
-import { filesWithinLimit, rewriteWithAi, toggleArchive } from "@/features/notes/note-actions";
-import { PresenceRow, StateCrossFade } from "@/features/notes/motion-kit";
-import { TranscribingIndicator, TranscriptFailed } from "@/features/notes/transcribing-indicator";
+import { StateCrossFade } from "@/components/common/motion-kit";
+import { useBrightness } from "@/lib/theme/use-brightness";
+import { dragHasFiles } from "@/lib/browser/data-transfer";
 import { ChecklistEditor } from "./checklist/checklist-editor";
-import { matchingRows } from "./checklist/checklist-view";
-import { findMatches } from "./lib/body-segments";
-import { useBrightness } from "./lib/hooks";
-import { applyMarkdownAction, setTaskLine, type MarkdownAction } from "./lib/markdown-format";
-import { AttachmentTiles, type PendingUpload } from "./parts/attachments";
+import { DrawingCanvas } from "./drawing/drawing-canvas";
+import { TrackerEditor } from "./tracker/tracker-editor";
+import { useChecklistEditing } from "./hooks/use-checklist-editing";
+import { readyToShare, useEditorActions } from "./hooks/use-editor-actions";
+import { useEditorHistory } from "./hooks/use-editor-history";
+import { useEditorUploads } from "./hooks/use-editor-uploads";
+import { useFindInNote } from "./hooks/use-find-in-note";
+import { useLinkSummaries } from "./hooks/use-link-summaries";
+import { useNoteLinkPicker } from "./hooks/use-note-link-picker";
+import { applyMarkdownAction, changedSpan, setTaskLine, type MarkdownAction } from "./lib/markdown-format";
+import { AudioContent } from "./parts/audio-content";
+import { AttachmentTiles } from "./parts/attachments";
 import { BodyField, type BodyFieldHandle } from "./parts/body-field";
 import { BottomBar } from "./parts/bottom-bar";
+import { EditorDropZone, UploadProgress } from "./parts/editor-overlays";
+import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
+import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
-import { LinkPreviews, MetaChips, linkPreviewUrls } from "./parts/note-extras";
+import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
+import { NO_NOTE_ACTIONS, NoteActionsButton } from "./parts/note-actions-button";
+import { useNoteHints } from "@/features/notes/menu/note-hints";
+import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
+import { LinkPreviews, MetaChips } from "./parts/note-extras";
 import { NoteLinkPicker, NoteLinksSection, type LinkedNoteRef } from "./parts/note-links";
+import { RewriteInstructionDialog } from "./parts/rewrite-instruction-dialog";
 import { TopBar } from "./parts/top-bar";
 import { ShareDialog } from "./share-dialog";
 
@@ -57,9 +78,13 @@ import { ShareDialog } from "./share-dialog";
 // here: the fields are uncontrolled, and each edit goes to the store at the
 // typing pace, which throttles notifications so the grid never re-renders per
 // key (the open card is frozen anyway).
+//
+// The first frame is kept light: what is off screen or not needed yet (the
+// rest of a long checklist or markdown note, links, dialogs)
+// is built once the open morph has settled.
 
-const TRASH_HINT = "Can't edit in Trash, restore the note first";
-const SUMMARY_ADDED = "Page summary added";
+/** Settles the editor if the shell never reports the morph finished. */
+const SETTLE_FALLBACK_MS = DURATION.slow * 2;
 
 /** Imperative hooks the surrounding shell needs. */
 export interface EditorBodyHandle {
@@ -71,51 +96,28 @@ export interface EditorBodyHandle {
   opened(): void;
 }
 
-function snapshotOf(note: Note): EditorSnapshot {
-  return { kind: note.kind, title: note.title, content: note.content, items: note.items };
-}
-
 function labelsEqual(a: readonly Label[], b: readonly Label[]): boolean {
   return a.length === b.length && a.every((l, i) => l === b[i]);
 }
 
-function fitTitle(element: HTMLTextAreaElement | null): void {
-  if (!element) {
-    return;
+/** The notes [note] links to, each once, with its live title where it is reachable. */
+function outgoingLinks(note: Note, liveTitle: (id: string) => string | null): LinkedNoteRef[] {
+  const out: LinkedNoteRef[] = [];
+  const seen = new Set<string>([note.id]);
+  for (const link of findNoteLinks(note.content)) {
+    if (seen.has(link.noteId)) {
+      continue;
+    }
+    seen.add(link.noteId);
+    const live = liveTitle(link.noteId);
+    out.push({ id: link.noteId, title: live ?? link.title, reachable: live !== null });
   }
-  element.style.height = "auto";
-  element.style.height = `${element.scrollHeight}px`;
+  return out;
 }
 
-/** The text that carries a note's links: title, body and rows. */
-function noteLinkText(note: Note): string {
-  return [note.title, note.content, ...note.items.map((i) => i.text)].join("\n");
-}
-
-export function EditorBody({
-  noteId,
-  wide,
-  onClose,
-  handleRef,
-}: {
-  noteId: string;
-  wide: boolean;
-  onClose(): void;
-  handleRef: Ref<EditorBodyHandle>;
-}) {
-  const notes = useNotesController();
-  const settingsStore = useSettingsController();
-  const api = useApi();
-  const note = useNote(noteId);
-  const can = useNoteAvailability(noteId);
-  const rewriting = useIsRewriting(noteId);
-  const isDraft = useIsDraft(noteId);
-  const use24h = useSettings((s) => s.use24hTime);
-  const palette = useSettings((s) => s.palette);
-  const brightness = useBrightness();
-  const backlinkIds = useBacklinkIds(noteId);
-  const reduced = useReducedMotion();
-  const labels = useNotesSelector(
+/** Labels on note [noteId], by name. */
+function useNoteLabels(noteId: string): readonly Label[] {
+  return useNotesSelector(
     (s) => {
       const n = s.notes[noteId];
       if (!n) {
@@ -126,6 +128,54 @@ export function EditorBody({
     labelsEqual,
     [noteId],
   );
+}
+
+/** False until the open morph has settled (or a fallback timer says it must have). */
+function useSettled(): [boolean, () => void] {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (settled) {
+      return;
+    }
+    const timer = setTimeout(() => setSettled(true), SETTLE_FALLBACK_MS);
+    return () => clearTimeout(timer);
+  }, [settled]);
+  return [settled, () => setSettled(true)];
+}
+
+export function EditorBody({
+  noteId,
+  wide,
+  fullScreen,
+  onToggleFullScreen,
+  onClose,
+  handleRef,
+  edgeGesture,
+}: {
+  noteId: string;
+  wide: boolean;
+  /** Whether the wide editor fills the window; null where it always does. */
+  fullScreen: boolean | null;
+  onToggleFullScreen(): void;
+  onClose(): void;
+  handleRef: Ref<EditorBodyHandle>;
+  edgeGesture: ReactNode;
+}) {
+  const t = useT();
+  const notes = useNotesController();
+  const settingsStore = useSettingsController();
+  const note = useNote(noteId);
+  const can = useNoteAvailability(noteId);
+  const rewriting = useIsRewriting(noteId);
+  const isDraft = useIsDraft(noteId);
+  const use24h = useSettings((s) => s.use24hTime);
+  const palette = useSettings((s) => s.palette);
+  const places = useSettings((s) => s.savedLocations);
+  const { reminder: place, location: placeLocation } = usePlaceReminder(noteId);
+  const brightness = useBrightness();
+  const backlinkIds = useBacklinkIds(noteId);
+  const transcriptionCapable = useSettings((s) => s.audioTranscriptionCapable);
+  const labels = useNoteLabels(noteId);
 
   const title = useRef<HTMLTextAreaElement>(null);
   const body = useRef<BodyFieldHandle>(null);
@@ -144,86 +194,63 @@ export function EditorBody({
   }, []);
   const imageInput = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
-  const restoring = useRef(false);
-  // Undo belongs to this editor session; it starts from the note as opened.
-  const [history] = useState(() => new EditorHistory(snapshotOf(notes.noteById(noteId) ?? makeNote({ id: noteId }))));
-  const [canUndo, setCanUndo] = useState(false);
-  const [canRedo, setCanRedo] = useState(false);
   const startedNew = useRef(isDraft);
   // Existing markdown opens rendered; a new markdown draft opens as source.
   const [preview, setPreview] = useState(() => note?.kind === "markdown" && !isDraft);
-  const [finding, setFinding] = useState(false);
-  const [findQuery, setFindQuery] = useState("");
-  const [findIndex, setFindIndex] = useState(0);
   const [bodyFocused, setBodyFocused] = useState(false);
-  const [linkQuery, setLinkQuery] = useState<string | null>(null);
-  const [linkActive, setLinkActive] = useState(0);
-  const [uploads, setUploads] = useState<readonly PendingUpload[]>([]);
-  const [summarizing, setSummarizing] = useState<ReadonlySet<string>>(() => new Set());
-  const summaryAborts = useRef(new Map<string, AbortController>());
   const [composerFocus, setComposerFocus] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  // Dialogs mount when first opened and stay, so their exit still animates.
+  const [shareMounted, setShareMounted] = useState(false);
+  const [moveTab, setMoveTab] = useState<NoteMoveTarget | null>(null);
+  const [customRewrite, setCustomRewrite] = useState(false);
   const [dropping, setDropping] = useState(false);
+  // The open morph has finished: what the first frame left out is built now.
+  const [settled, settle] = useSettled();
 
   const kind: NoteKind = note?.kind ?? "text";
   const trashed = note?.trashed ?? false;
   const readOnly = trashed || rewriting;
+  const latestNote = (): Note | null => notes.noteById(noteId);
 
-  // -- history ------------------------------------------------------------------
+  const history = useEditorHistory(noteId, { title, body });
+  const { record } = history;
+  const find = useFindInNote(note);
+  const links = useNoteLinkPicker(noteId, body, !readOnly);
+  const checklist = useChecklistEditing(noteId, record);
+  const actions = useEditorActions(noteId, { onClose, history, onConverted: () => setPreview(false) });
+  const hints = useNoteHints(noteId, actions.moveTargets);
+  const dialogs = useOptionalShellDialogs();
 
-  const latestNote = useCallback((): Note | null => notes.noteById(noteId), [notes, noteId]);
+  /** Writes [content] as the note's text and the field's, recorded as one edit. */
+  const writeBody = (content: string, caret?: number | "end"): void => {
+    body.current?.setText(content, caret);
+    notes.updateNoteContent(noteId, { content });
+    record("discrete");
+  };
 
-  const record = useCallback(
-    (editKind: EditKind): void => {
-      const current = latestNote();
-      if (restoring.current || !current || false) {
-        return;
-      }
-      history.record(snapshotOf(current), editKind);
-      setCanUndo(history.canUndo);
-      setCanRedo(history.canRedo);
+  const summaries = useLinkSummaries(noteId, (summary) => {
+    const current = (body.current?.getText() ?? latestNote()?.content ?? "").trimEnd();
+    writeBody(current === "" ? summary : `${current}\n\n${summary}`, "end");
+  });
+
+  const uploads = useEditorUploads(noteId, {
+    acceptsPaste: !trashed,
+    // Writes the picture into the markdown at the caret, on its own line.
+    placeInline: (attachment) => {
+      const field = body.current;
+      const focused = field !== null && document.activeElement === field.element();
+      const text = field?.getText() ?? latestNote()?.content ?? "";
+      const placed = placeAsParagraph(text, focused ? field.selection().start : -1, inlineImageToken(attachment.id));
+      writeBody(placed.text, placed.caret);
     },
-    [latestNote, history],
-  );
-
-  const applySnapshot = (snapshot: EditorSnapshot): void => {
-    restoring.current = true;
-    if (document.activeElement instanceof HTMLElement) {
-      document.activeElement.blur();
-    }
-    if (title.current) {
-      title.current.value = snapshot.title;
-      fitTitle(title.current);
-    }
-    body.current?.setText(snapshot.content);
-    notes.updateNoteContent(noteId, { kind: snapshot.kind, title: snapshot.title, content: snapshot.content, items: snapshot.items });
-    history.resetTo(snapshot);
-    restoring.current = false;
-    setCanUndo(history.canUndo);
-    setCanRedo(history.canRedo);
-  };
-
-  const undo = (): void => {
-    const current = latestNote();
-    const previous = current && history.undo(snapshotOf(current));
-    if (previous) {
-      applySnapshot(previous);
-    }
-  };
-
-  const redo = (): void => {
-    const current = latestNote();
-    const next = current && history.redo(snapshotOf(current));
-    if (next) {
-      applySnapshot(next);
-    }
-  };
+  });
 
   // -- text fields ----------------------------------------------------------------
 
   const onTitleInput = (value: string): void => {
     const current = latestNote();
-    if (restoring.current || !current || current.title === value) {
+    if (history.isRestoring() || !current || current.title === value) {
       return;
     }
     notes.updateNoteContent(noteId, { title: value, pace: "typing" });
@@ -232,7 +259,7 @@ export function EditorBody({
 
   const onBodyText = (value: string): void => {
     const current = latestNote();
-    if (restoring.current || !current || current.kind === "checklist" || current.content === value) {
+    if (history.isRestoring() || !current || current.kind === "checklist" || current.content === value) {
       return;
     }
     notes.updateNoteContent(noteId, { content: value, pace: "typing" });
@@ -247,7 +274,7 @@ export function EditorBody({
     const el = title.current;
     if (el && noteTitle !== undefined && document.activeElement !== el && el.value !== noteTitle) {
       el.value = noteTitle;
-      fitTitle(el);
+      syncGrow(el);
     }
   }, [noteTitle]);
   useEffect(() => {
@@ -259,139 +286,10 @@ export function EditorBody({
       field.setText(noteContent);
     }
   }, [noteContent]);
-  useLayoutEffect(() => fitTitle(title.current), []);
 
-  // -- checklist ------------------------------------------------------------------
-
-  const items = (): readonly ChecklistItem[] => latestNote()?.items ?? [];
-
-  const setItems = (next: readonly ChecklistItem[], editKind: EditKind = "discrete"): void => {
-    notes.updateNoteContent(noteId, { items: next, pace: editKind === "typing" ? "typing" : undefined });
-    record(editKind);
-  };
-
-  const checklist = {
-    add(text: string): string {
-      const current = items();
-      // A new row continues the list at the depth it left off.
-      const item: ChecklistItem = { id: newId(), text: text.trim(), done: false, depth: current[current.length - 1]?.depth ?? 0 };
-      setItems([...current, item]);
-      return item.id;
-    },
-    insertAfter(afterId: string): string {
-      const current = [...items()];
-      const index = current.findIndex((i) => i.id === afterId);
-      const item: ChecklistItem = { id: newId(), text: "", done: false, depth: index < 0 ? 0 : (current[index]?.depth ?? 0) };
-      current.splice(index < 0 ? current.length : index + 1, 0, item);
-      setItems(current);
-      return item.id;
-    },
-    text(itemId: string, text: string): void {
-      setItems(
-        items().map((i) => (i.id === itemId ? { ...i, text } : i)),
-        "typing",
-      );
-    },
-    toggle(itemId: string): void {
-      notes.toggleChecklistItem(noteId, itemId);
-      record("discrete");
-    },
-    remove(itemId: string): void {
-      // Subtasks are promoted rather than deleted with their task.
-      setItems(removeItem(items(), itemId));
-    },
-    clearChecked(): void {
-      setItems(normalizeDepths(items().filter((i) => !i.done)));
-    },
-    indent(itemId: string, delta: number): void {
-      setItems(shiftDepth(items(), itemId, delta));
-    },
-  };
-
-  // -- find -------------------------------------------------------------------------
-
-  const findMatchesNow = useMemo(() => {
-    if (!finding || !note) {
-      return { count: 0, rows: [] as string[] };
-    }
-    if (note.kind === "checklist") {
-      const rows = matchingRows(note.items, findQuery);
-      return { count: rows.length, rows };
-    }
-    return { count: findMatches(note.content, findQuery).length, rows: [] as string[] };
-  }, [finding, note, findQuery]);
-  const matchIndex = findMatchesNow.count === 0 ? 0 : Math.min(findIndex, findMatchesNow.count - 1);
-
-  const openFind = (): void => {
-    setFinding(true);
-    setFindIndex(0);
-  };
-  const closeFind = (): void => {
-    setFinding(false);
-    setFindQuery("");
-  };
-  const findStep = (step: 1 | -1): void => {
-    const count = findMatchesNow.count;
-    if (count > 0) {
-      setFindIndex((i) => (((Math.min(i, count - 1) + step) % count) + count) % count);
-    }
-  };
-
-  // -- note links -------------------------------------------------------------------
-
-  const linkCandidates = linkQuery === null || readOnly ? [] : notes.linkTargets(linkQuery, noteId);
-
-  const insertNoteLink = (target: Note): void => {
-    const field = body.current;
-    if (linkQuery === null || !field) {
-      return;
-    }
-    const caret = field.selection().start;
-    const start = caret - linkQuery.length - 2;
-    const token = noteLinkToken(target.id, noteLinkTitle(target));
-    const text = field.getText();
-    const inserted = text[caret] === " " ? token : `${token} `;
-    field.replaceRange(start, caret, inserted);
-    setLinkQuery(null);
-  };
-
-  const bodyKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (linkQuery === null || linkCandidates.length === 0 || event.nativeEvent.isComposing) {
-      return false;
-    }
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setLinkActive((i) => (i + step + linkCandidates.length) % linkCandidates.length);
-      return true;
-    }
-    if (event.key === "Enter" || event.key === "Tab") {
-      const target = linkCandidates[Math.min(linkActive, linkCandidates.length - 1)];
-      if (target) {
-        insertNoteLink(target);
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const openLinkedNote = (id: string): void => navigate({ name: "note", noteId: id });
-
-  const outgoing: LinkedNoteRef[] = [];
-  if (note) {
-    const seen = new Set<string>();
-    for (const link of findNoteLinks(note.content)) {
-      if (link.noteId === note.id || seen.has(link.noteId)) {
-        continue;
-      }
-      seen.add(link.noteId);
-      const live = notes.linkTitleFor(link.noteId);
-      outgoing.push({ id: link.noteId, title: live ?? link.title, reachable: live !== null });
-    }
-  }
-  const incoming: LinkedNoteRef[] = backlinkIds
-    .map((id) => notes.noteById(id))
-    .filter((n): n is Note => n !== null)
-    .map((n) => ({ id: n.id, title: noteLinkTitle(n), reachable: true }));
+  // Drawings and trackers are their content, read back as it changes.
+  const drawing = useMemo(() => (kind === "drawing" ? Drawing.parse(noteContent ?? "") : Drawing.empty), [kind, noteContent]);
+  const tracker = useMemo(() => (kind === "tracker" ? Tracker.parse(noteContent ?? "") : Tracker.empty), [kind, noteContent]);
 
   // -- markdown ---------------------------------------------------------------------
 
@@ -403,16 +301,8 @@ export function EditorBody({
     const sel = field.selection();
     const text = field.getText();
     const edit = applyMarkdownAction({ text, start: sel.start, end: sel.end }, action);
-    // Rewrite only the changed span, so the browser keeps the rest as typed.
-    let head = 0;
-    while (head < text.length && head < edit.text.length && text[head] === edit.text[head]) {
-      head++;
-    }
-    let tail = 0;
-    while (tail < text.length - head && tail < edit.text.length - head && text[text.length - 1 - tail] === edit.text[edit.text.length - 1 - tail]) {
-      tail++;
-    }
-    field.replaceRange(head, text.length - tail, edit.text.slice(head, edit.text.length - tail), { start: edit.start, end: edit.end });
+    const span = changedSpan(text, edit.text);
+    field.replaceRange(span.start, span.end, span.insert, { start: edit.start, end: edit.end });
   };
 
   const setMarkdownPreview = (next: boolean): void => {
@@ -424,196 +314,37 @@ export function EditorBody({
 
   const toggleTask = (lineIndex: number, done: boolean): void => {
     const current = latestNote();
-    if (!current || trashed) {
-      return;
+    if (current && !trashed) {
+      writeBody(setTaskLine(current.content, lineIndex, done));
     }
-    const content = setTaskLine(current.content, lineIndex, done);
-    body.current?.setText(content);
-    notes.updateNoteContent(noteId, { content });
-    record("discrete");
   };
 
-  // -- note actions -----------------------------------------------------------------
+  // -- reminders and sharing ------------------------------------------------------------
 
-  const convert = (target: NoteKind): void => {
-    notes.convertKind(noteId, target);
-    record("discrete");
-    setPreview(false);
-  };
-
-  const rewrite = async (task: NoteRewriteTask): Promise<void> => {
-    if (!can.canRewrite || rewriting) {
-      return;
-    }
-    if (!(await rewriteWithAi(notes, noteId, task))) {
-      return;
-    }
-    const updated = latestNote();
-    if (updated) {
-      restoring.current = true;
-      if (title.current) {
-        title.current.value = updated.title;
-        fitTitle(title.current);
-      }
-      if (updated.kind !== "checklist") {
-        body.current?.setText(updated.content);
-      }
-      restoring.current = false;
-    }
-    record("discrete");
-  };
-
-  const archive = (): void => {
-    const current = latestNote();
-    if (!current || !can.canArchive) {
-      return;
-    }
-    onClose();
-    toggleArchive(notes, current);
-  };
-
-  const restore = (): void => {
-    notes.restoreFromTrash(noteId);
-    onClose();
-  };
-
-  const deleteForever = (): void => {
-    onClose();
-    notes.deleteForever(noteId);
-    showAppSnack("Note deleted forever", { icon: Trash2, kind: "danger" });
+  const setReminder = (value: ReminderValue | null): void => setNoteTimeReminder(notes, settingsStore, noteId, value);
+  const placeOptions: PlaceOptions = {
+    places,
+    place,
+    onPlace: (choice) => void setNotePlaceReminder(notes, settingsStore, noteId, choice),
   };
 
   const share = (): void => {
-    const current = latestNote();
-    if (!current || (current.title.trim() === "" && current.content.trim() === "" && current.items.length === 0 && current.attachments.length === 0)) {
-      showAppSnack("Add some content before sharing");
-      return;
+    if (readyToShare(latestNote(), t.addContentBeforeSharing)) {
+      setShareMounted(true);
+      setShareOpen(true);
     }
-    setShareOpen(true);
-  };
-
-  const setReminder = (value: ReminderValue | null): void => {
-    notes.setReminder(noteId, value?.at ?? null, value?.repeat ?? null);
-  };
-
-  // -- files ------------------------------------------------------------------------
-
-  const uploadAll = async (files: readonly File[], failure: string): Promise<void> => {
-    const accepted = filesWithinLimit(files);
-    if (accepted.length === 0) {
-      return;
-    }
-    for (const file of accepted) {
-      const mime = file.type || mimeFromName(file.name);
-      const preview = mime.startsWith("image/") ? URL.createObjectURL(file) : null;
-      const pending: PendingUpload = { key: newId(), name: file.name, mime, size: file.size, previewUrl: preview };
-      setUploads((u) => [...u, pending]);
-      try {
-        await notes.uploadFile(noteId, file, mime, file.name);
-      } catch {
-        showAppSnack(failure, { icon: CircleAlert, kind: "danger" });
-        return;
-      } finally {
-        setUploads((u) => u.filter((x) => x !== pending));
-        if (preview) {
-          // After the tile has faded out.
-          setTimeout(() => URL.revokeObjectURL(preview), DURATION.slow * 2);
-        }
-      }
-    }
-  };
-
-  const uploadRef = useRef(uploadAll);
-  useLayoutEffect(() => {
-    uploadRef.current = uploadAll;
-  });
-
-  // Files on the clipboard attach to this note; a plain text paste is left alone.
-  useEffect(() => {
-    if (trashed) {
-      return;
-    }
-    const onPaste = (event: ClipboardEvent): void => {
-      const data = event.clipboardData;
-      if (!data) {
-        return;
-      }
-      let files = Array.from(data.files);
-      if (files.length === 0) {
-        files = Array.from(data.items)
-          .filter((item) => item.kind === "file")
-          .map((item) => item.getAsFile())
-          .filter((f): f is File => f !== null);
-      }
-      if (files.length === 0) {
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const named = files.map((f) => new File([f], pastedFileName(f.type || mimeFromName(f.name), f.name), { type: f.type }));
-      void uploadRef.current(named, "Couldn't upload the pasted files");
-    };
-    window.addEventListener("paste", onPaste, true);
-    return () => window.removeEventListener("paste", onPaste, true);
-  }, [trashed]);
-
-  // -- summaries ----------------------------------------------------------------------
-
-  useEffect(() => {
-    const aborts = summaryAborts.current;
-    return () => aborts.forEach((a) => a.abort());
-  }, []);
-
-  const summarize = async (url: string): Promise<void> => {
-    if (summaryAborts.current.has(url)) {
-      return;
-    }
-    const abort = new AbortController();
-    summaryAborts.current.set(url, abort);
-    setSummarizing(new Set(summaryAborts.current.keys()));
-    try {
-      const summary = (await api.summarizeUrl(url, { noteId, length: settingsStore.state.linkSummaryLength, signal: abort.signal })).trim();
-      if (abort.signal.aborted || summary === "") {
-        return;
-      }
-      const current = (body.current?.getText() ?? latestNote()?.content ?? "").trimEnd();
-      const content = current === "" ? summary : `${current}\n\n${summary}`;
-      body.current?.setText(content, "end");
-      notes.updateNoteContent(noteId, { content });
-      record("discrete");
-      showAppSnack(SUMMARY_ADDED, { icon: Sparkles });
-    } catch (error) {
-      if (!abort.signal.aborted && !(error instanceof AbortedError)) {
-        showAppSnack("Couldn't summarize page", { icon: CircleAlert, kind: "danger" });
-      }
-    } finally {
-      if (summaryAborts.current.get(url) === abort) {
-        summaryAborts.current.delete(url);
-      }
-      setSummarizing(new Set(summaryAborts.current.keys()));
-    }
-  };
-
-  const stopSummarizing = (url: string): void => {
-    const abort = summaryAborts.current.get(url);
-    if (!abort) {
-      return;
-    }
-    summaryAborts.current.delete(url);
-    abort.abort();
-    setSummarizing(new Set(summaryAborts.current.keys()));
   };
 
   // -- the shell's hooks ----------------------------------------------------------------
 
   useImperativeHandle(handleRef, () => ({
     escape() {
-      if (linkQuery !== null) {
-        setLinkQuery(null);
+      if (links.query !== null) {
+        links.dismiss();
         return true;
       }
-      if (finding) {
-        closeFind();
+      if (find.finding) {
+        find.close();
         return true;
       }
       return false;
@@ -625,24 +356,25 @@ export function EditorBody({
       }
       const key = event.key.toLowerCase();
       if (key === "f") {
-        openFind();
+        find.open();
         return true;
       }
-      const inFind = event.target instanceof HTMLElement && event.target.getAttribute("aria-label") === "Find in note";
+      const inFind = event.target instanceof HTMLElement && event.target.hasAttribute("data-find-field");
       if (inFind || trashed) {
         return false;
       }
       if (key === "z" && !event.shiftKey) {
-        undo();
+        history.undo();
         return true;
       }
       if ((key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey)) {
-        redo();
+        history.redo();
         return true;
       }
       return false;
     },
     opened() {
+      settle();
       // A brand-new note opens on its title, once the morph has settled.
       if (startedNew.current && !trashed) {
         title.current?.focus();
@@ -654,14 +386,24 @@ export function EditorBody({
     return null;
   }
 
+  const outgoing = outgoingLinks(note, (id) => notes.linkTitleFor(id));
+  const incoming: LinkedNoteRef[] = backlinkIds
+    .map((id) => notes.noteById(id))
+    .filter((n): n is Note => n !== null)
+    .map((n) => ({ id: n.id, title: noteLinkTitle(n), reachable: true }));
   const clip = audioClip(note);
+  const transcribe = !trashed && can.canEdit && clip !== null && !isTranscribing(note) && transcriptionCapable ? () => notes.retranscribe(noteId) : undefined;
+  // In the first frame, as on the card it opens from: arriving after the morph reads as a second step.
   const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
   const reminderText = note.reminderAt
     ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${REPEAT_LABELS[note.reminderRepeat]}` : ""}`
     : "";
-  const formatBar = kind === "markdown" && bodyFocused && !preview && !finding && !trashed;
-  const findQueryLive = finding ? findQuery : "";
+  const formatBar = kind === "markdown" && bodyFocused && !preview && !find.finding && !trashed;
+  const findQueryLive = find.finding ? find.query : "";
+  const dataKind = holdsData(kind);
+  const urlOf = (a: Attachment): string => notes.fileUrl(a);
+  const editable = !readOnly && can.canEdit;
 
   const tapBelow = (): void => {
     if (readOnly) {
@@ -674,55 +416,35 @@ export function EditorBody({
     }
   };
 
-  const bodyField = (markdown: boolean, placeholder: string) => (
+  const bodyField = (markdown: boolean) => (
     <BodyField
       key={markdown ? "markdown" : "text"}
       ref={bindBody}
       initialText={note.content}
       markdown={markdown}
       readOnly={readOnly}
-      placeholder={placeholder}
+      placeholder={t.shareTargetNote}
       findQuery={findQueryLive}
-      currentMatch={finding ? matchIndex : -1}
+      currentMatch={find.finding ? find.index : -1}
       onTextChange={onBodyText}
-      onLinkQuery={(q) => {
-        setLinkQuery(q);
-        setLinkActive(0);
-      }}
+      onLinkQuery={links.onQuery}
       onFocusChange={setBodyFocused}
-      onKeyDown={bodyKey}
-      onReadOnlyTap={() => trashed && showAppSnack(TRASH_HINT)}
+      onKeyDown={links.onKeyDown}
+      onReadOnlyTap={() => trashed && showAppSnack(t.cantEditInTrash)}
     />
   );
+
+  const writeContent = (encoded: string): void => {
+    notes.updateNoteContent(noteId, { content: encoded });
+    record("discrete");
+  };
 
   let content;
   if (kind === "audio") {
     content = (
-      <div className="flex flex-col">
-        {clip ? (
-          <div className="py-3">
-            <AudioPlayer noteId={noteId} attachmentId={clip.id} variant="editor" />
-          </div>
-        ) : null}
-        {/* Transcribing, failed and the transcript come and go as the server works; each grows in or out. */}
-        <AnimatePresence initial={false}>
-          {isTranscribing(note) ? (
-            <PresenceRow key="transcribing">
-              <div className="py-2">
-                <TranscribingIndicator />
-              </div>
-            </PresenceRow>
-          ) : null}
-          {!isTranscribing(note) && transcriptFailed(note) ? (
-            <PresenceRow key="failed">
-              <div className="py-1">
-                <TranscriptFailed onRetry={trashed ? undefined : () => notes.retranscribe(noteId)} />
-              </div>
-            </PresenceRow>
-          ) : null}
-          {!isTranscribing(note) ? <PresenceRow key="transcript">{bodyField(false, "Transcript")}</PresenceRow> : null}
-        </AnimatePresence>
-      </div>
+      <AudioContent noteId={noteId} attachmentId={clip?.id ?? null} transcribing={isTranscribing(note)} failed={transcriptFailed(note)} onRetry={transcribe}>
+        {bodyField(false)}
+      </AudioContent>
     );
   } else if (kind === "checklist") {
     content = (
@@ -731,9 +453,10 @@ export function EditorBody({
         reminders={note.itemReminders}
         readOnly={readOnly}
         findQuery={findQueryLive}
-        currentMatchId={finding ? (findMatchesNow.rows[matchIndex] ?? null) : null}
+        currentMatchId={find.currentRowId}
         use24h={use24h}
         composerFocus={composerFocus}
+        extent={settled ? "full" : "windowed"}
         suggestionsFor={(q, exclude) => notes.suggestionsFor(noteId, q, exclude)}
         latestText={(id) => latestNote()?.items.find((i) => i.id === id)?.text ?? null}
         onToggle={checklist.toggle}
@@ -742,45 +465,90 @@ export function EditorBody({
         onClearChecked={checklist.clearChecked}
         onAdd={checklist.add}
         onInsertAfter={checklist.insertAfter}
-        onReplace={(next) => setItems(next)}
+        onReplace={checklist.replace}
         onIndent={checklist.indent}
         onSetReminder={(itemId, value) => notes.setItemReminder(noteId, itemId, value?.at ?? null, value?.repeat ?? null)}
       />
     );
+  } else if (kind === "drawing") {
+    content = (
+      <div className="py-3">
+        <DrawingCanvas drawing={drawing} onChange={editable ? (next) => writeContent(next.encode()) : null} />
+      </div>
+    );
+  } else if (kind === "tracker") {
+    content = (
+      <div className="py-3">
+        <TrackerEditor tracker={tracker} today={new Date()} onChange={editable ? (next) => writeContent(next.encode()) : null} />
+      </div>
+    );
   } else if (kind === "markdown" && preview) {
     content = (
       <div
-        className="min-h-36 cursor-text py-3"
+        className="min-h-32 cursor-text py-3"
         onClick={(event) => {
-          // A tap on the rendered text goes back to its source; links and boxes keep theirs.
+          // A tap on the rendered text goes back to its source; links, boxes and pictures keep theirs.
           const target = event.target as HTMLElement;
-          if (!trashed && !target.closest("a, button, input, pre, code") && !window.getSelection()?.toString()) {
+          if (!trashed && !target.closest("a, button, input, pre, code, img") && !window.getSelection()?.toString()) {
             setMarkdownPreview(false);
           }
         }}
       >
-        {note.content.trim() === "" ? (
-          <p className="text-base text-on-surface-variant italic">Nothing to preview</p>
-        ) : (
-          <NoteMarkdown source={note.content} variant="editor" onToggleTask={trashed ? undefined : toggleTask} />
-        )}
+        <MarkdownPreview
+          source={note.content}
+          extent={settled ? "full" : "head"}
+          attachments={note.attachments}
+          urlOf={urlOf}
+          onToggleTask={trashed ? undefined : toggleTask}
+        />
       </div>
     );
   } else {
-    content = bodyField(kind === "markdown", "Note");
+    content = bodyField(kind === "markdown");
   }
 
   const onFiles = (list: FileList | null, failure: string): void => {
     if (list && list.length > 0) {
-      void uploadAll(Array.from(list), failure);
+      void uploads.upload(Array.from(list), failure);
     }
   };
+
+  const actionsMenu = (
+    <NoteActionsButton
+      {...NO_NOTE_ACTIONS}
+      kind={kind}
+      title={note.title}
+      isOwner={can.isOwner}
+      archived={note.archived}
+      rewriting={rewriting}
+      gridSpan={note.gridSpan}
+      rewriteTasks={can.rewriteTasks}
+      moveTargets={actions.moveTargets}
+      labelsHint={hints.labels}
+      placeHint={hints.place}
+      labelsNoteIds={can.canEdit ? [noteId] : null}
+      onManageLabels={dialogs ? () => dialogs.open({ type: "labels" }) : null}
+      onFind={dataKind ? null : find.open}
+      onCopy={can.canCopy ? actions.copyText : null}
+      onShare={can.canEdit ? share : null}
+      onArchive={!trashed && can.canArchive ? actions.archive : null}
+      onDelete={can.canTrash ? actions.moveToTrash : null}
+      onTranscribe={transcribe ?? null}
+      onMove={actions.moveTargets.length > 0 ? setMoveTab : null}
+      onHistory={can.canShowHistory ? () => navigate({ name: "history", noteId }) : null}
+      onDuplicate={can.canDuplicate ? actions.duplicate : null}
+      onConvert={can.canEdit ? actions.convert : null}
+      onRewrite={can.canRewrite ? actions.rewrite : null}
+      onCustomRewrite={can.canRewrite ? () => setCustomRewrite(true) : null}
+      onGridSpan={can.canSetGridSpan ? (span) => notes.setGridSpan(noteId, span) : null}
+    />
+  );
 
   return (
     <div
       className="relative flex min-h-0 flex-1 flex-col"
       onDragOver={(event) => {
-        if (trashed || !event.dataTransfer.types.includes("Files")) {
+        if (trashed || !dragHasFiles(event.dataTransfer)) {
           return;
         }
         event.preventDefault();
@@ -800,148 +568,126 @@ export function EditorBody({
         event.stopPropagation();
         event.nativeEvent.stopImmediatePropagation();
         setDropping(false);
-        onFiles(event.dataTransfer.files, "Couldn't upload the dropped files");
+        onFiles(event.dataTransfer.files, t.dropUploadFailed);
       }}
     >
-      <TopBar
-        noteId={noteId}
-        wide={wide}
-        onClose={onClose}
-        trashed={trashed}
-        pinned={note.pinned}
-        rewriting={rewriting}
-        finding={finding}
-        findQuery={findQuery}
-        matchCount={findMatchesNow.count}
-        matchIndex={matchIndex}
-        onFindQuery={(q) => {
-          setFindQuery(q);
-          setFindIndex(0);
-        }}
-        onFindStep={findStep}
-        onOpenFind={openFind}
-        onCloseFind={closeFind}
-        preview={kind === "markdown" ? preview : null}
-        onTogglePreview={() => setMarkdownPreview(!preview)}
-        onTogglePin={() => notes.togglePin(noteId)}
-        onArchive={can.canArchive ? archive : null}
-        onShare={can.canEdit ? share : null}
-        onRestore={restore}
-        onDeleteForever={deleteForever}
-        onConvert={can.canEdit ? convert : null}
-        onRewrite={can.canRewrite ? (task) => void rewrite(task) : null}
-      />
+      <div className="[opacity:var(--editor-chrome-opacity,1)]">
+        <TopBar
+          wide={wide}
+          onClose={onClose}
+          trashed={trashed}
+          pinned={note.pinned}
+          finding={find.finding}
+          findQuery={find.query}
+          matchCount={find.count}
+          onFindQuery={find.setQuery}
+          onFindStep={find.step}
+          onCloseFind={find.close}
+          preview={kind === "markdown" ? preview : null}
+          onTogglePreview={() => setMarkdownPreview(!preview)}
+          onTogglePin={() => notes.togglePin(noteId)}
+          onRestore={actions.restore}
+          onDeleteForever={actions.deleteForever}
+          fullScreen={fullScreen}
+          onToggleFullScreen={onToggleFullScreen}
+          actions={actionsMenu}
+        />
+      </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
-          <textarea
-            ref={title}
-            rows={1}
-            defaultValue={note.title}
-            readOnly={readOnly}
-            placeholder="Title"
-            aria-label="Title"
-            autoCapitalize="sentences"
-            enterKeyHint="next"
-            className="block w-full resize-none overflow-hidden bg-transparent py-2 text-xl leading-7 font-semibold text-on-surface outline-none placeholder:text-on-surface-variant/70"
-            onInput={(e) => {
-              fitTitle(e.currentTarget);
-              onTitleInput(e.currentTarget.value);
-            }}
-            onPointerDown={() => trashed && showAppSnack(TRASH_HINT)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                // Enter moves on to the body.
-                e.preventDefault();
-                tapBelow();
-              }
-            }}
-          />
-          {/* A new kind, or markdown's source and preview, cross-fade in place. */}
-          <StateCrossFade stateKey={kind === "markdown" ? `markdown-${preview}` : kind}>{content}</StateCrossFade>
-          <Reveal>
-            {note.summarizingLinks ? (
-              <div className="pt-3">
-                <LinkSummaryIndicator onCancel={() => void notes.cancelLinkSummaries(noteId)} />
-              </div>
-            ) : null}
-          </Reveal>
-          <div className="pt-2">
-            <AttachmentTiles
-              attachments={note.attachments}
-              uploading={uploads}
-              urlOf={(a) => notes.fileUrl(a)}
-              onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
+            <GrowingTextarea
+              ref={title}
+              defaultValue={note.title}
+              readOnly={readOnly}
+              placeholder={t.title}
+              aria-label={t.title}
+              autoCapitalize="sentences"
+              enterKeyHint="next"
+              boxClassName="py-2 text-2xl leading-8 font-semibold"
+              className="text-on-surface placeholder:text-on-surface-variant/70"
+              onInput={(e) => onTitleInput(e.currentTarget.value)}
+              onPointerDown={() => trashed && showAppSnack(t.cantEditInTrash)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  // Enter moves on to the body.
+                  e.preventDefault();
+                  tapBelow();
+                }
+              }}
             />
+            {/* A new kind, or markdown's source and preview, cross-fade in place. */}
+            <StateCrossFade stateKey={kind === "markdown" ? `markdown-${preview}` : kind}>{content}</StateCrossFade>
+            <Reveal>
+              {note.summarizingLinks ? (
+                <div className="pt-3">
+                  <LinkSummaryIndicator onCancel={() => void notes.cancelLinkSummaries(noteId)} />
+                </div>
+              ) : null}
+            </Reveal>
+            <div className="pt-2">
+              <AttachmentTiles
+                attachments={looseAttachments(kind, note.content, note.attachments)}
+                uploading={uploads.pending}
+                urlOf={urlOf}
+                onRemove={trashed ? null : (a) => notes.removeAttachment(noteId, a.id)}
+              />
+            </div>
+            <Reveal>
+              {reminder || (place && placeLocation) || labels.length > 0 ? (
+                <MetaChips
+                  noteId={noteId}
+                  reminder={reminder}
+                  reminderText={reminderText}
+                  labels={labels}
+                  readOnly={trashed}
+                  use24h={use24h}
+                  onReminder={setReminder}
+                  placeOptions={placeOptions}
+                  placeLocation={placeLocation}
+                  onRemovePlace={() => settingsStore.removeLocationReminder(noteId)}
+                  onRemoveLabel={(labelId) => notes.toggleLabelOnNote(noteId, labelId)}
+                />
+              ) : null}
+            </Reveal>
+            <Reveal>
+              {settled && (outgoing.length > 0 || incoming.length > 0) ? (
+                <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={(id) => navigate({ name: "note", noteId: id })} />
+              ) : null}
+            </Reveal>
+            <Reveal>
+              {urls.length > 0 ? (
+                <LinkPreviews
+                  noteId={noteId}
+                  urls={urls}
+                  summarizing={summaries.running}
+                  onSummarize={can.canSummarizeLinks ? summaries.start : null}
+                  onStopSummarize={summaries.stop}
+                />
+              ) : null}
+            </Reveal>
+            {/* A tap under the note carries on writing at its end, like a sheet of paper. */}
+            <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && !dataKind && "cursor-text")} onClick={tapBelow} />
           </div>
-          <Reveal>
-            {reminder || labels.length > 0 ? (
-              <MetaChips
-                noteId={noteId}
-                reminder={reminder}
-                reminderText={reminderText}
-                labels={labels}
-                readOnly={trashed}
-                use24h={use24h}
-                onReminder={setReminder}
-                onRemoveLabel={(labelId) => notes.toggleLabelOnNote(noteId, labelId)}
-              />
-            ) : null}
-          </Reveal>
-          <Reveal>
-            {outgoing.length > 0 || incoming.length > 0 ? <NoteLinksSection outgoing={outgoing} incoming={incoming} onOpen={openLinkedNote} /> : null}
-          </Reveal>
-          <Reveal>
-            {urls.length > 0 ? (
-              <LinkPreviews
-                noteId={noteId}
-                urls={urls}
-                summarizing={summarizing}
-                onSummarize={can.canSummarizeLinks ? (url) => void summarize(url) : null}
-                onStopSummarize={stopSummarizing}
-              />
-            ) : null}
-          </Reveal>
-          {/* A tap under the note carries on writing at its end, like a sheet of paper. */}
-          <div aria-hidden className={cn("min-h-12 flex-1", !readOnly && "cursor-text")} onClick={tapBelow} />
         </div>
+        {edgeGesture}
       </div>
 
       <Reveal>
-        {linkQuery !== null && !trashed ? (
-          <NoteLinkPicker notes={linkCandidates} query={linkQuery} active={linkActive} onPick={insertNoteLink} onHover={setLinkActive} />
+        {links.query !== null && !trashed ? (
+          <NoteLinkPicker notes={links.candidates} query={links.query} active={links.active} onPick={links.pick} onHover={links.setActive} />
         ) : null}
       </Reveal>
+      {/* The formatting tray rises out of the bottom bar while markdown source has the caret. */}
       <Reveal>{formatBar ? <MarkdownToolbar onAction={formatMarkdown} /> : null}</Reveal>
-      <div className="relative h-0.5 shrink-0 overflow-hidden" aria-hidden={uploads.length === 0}>
-        <AnimatePresence initial={false}>
-          {uploads.length > 0 ? (
-            <motion.span
-              key="uploading"
-              className="absolute inset-0"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={transitionFor(TRANSITION.fast, reduced)}
-            >
-              <motion.span
-                role="progressbar"
-                aria-label="Uploading"
-                className="absolute inset-y-0 w-1/3 bg-primary"
-                initial={{ x: "-100%" }}
-                animate={reduced ? { x: "100%" } : { x: ["-100%", "300%"] }}
-                transition={reduced ? { duration: 0 } : { duration: 1.1, ease: "easeInOut", repeat: Infinity }}
-              />
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-      </div>
-      <div className={cn(!wide && "border-t border-hairline")}>
+      <UploadProgress visible={uploads.busy} />
+      <div className={cn("[opacity:var(--editor-chrome-opacity,1)]", !wide && "border-t border-hairline")}>
         <BottomBar
           noteId={noteId}
           trashed={trashed}
           wide={wide}
-          editedStamp={`Edited ${editedLabel(note.updatedAt, settingsStore.state)}`}
+          editedStamp={t.editedStamp(editedLabel(note.updatedAt, settingsStore.state))}
           color={note.color}
           pattern={note.pattern}
           brightness={brightness}
@@ -951,10 +697,11 @@ export function EditorBody({
           reminder={reminder}
           use24h={use24h}
           onReminder={setReminder}
+          placeOptions={placeOptions}
           onImage={trashed ? null : () => imageInput.current?.click()}
           onAttach={trashed ? null : () => fileInput.current?.click()}
-          onUndo={!trashed && canUndo ? undo : null}
-          onRedo={!trashed && canRedo ? redo : null}
+          onUndo={!trashed && history.canUndo ? history.undo : null}
+          onRedo={!trashed && history.canRedo ? history.redo : null}
         />
       </div>
       <input
@@ -963,7 +710,7 @@ export function EditorBody({
         accept="image/*"
         hidden
         onChange={(e) => {
-          onFiles(e.currentTarget.files, "Couldn't upload the image");
+          onFiles(e.currentTarget.files, t.uploadImageFailed);
           e.currentTarget.value = "";
         }}
       />
@@ -973,27 +720,16 @@ export function EditorBody({
         multiple
         hidden
         onChange={(e) => {
-          onFiles(e.currentTarget.files, "Couldn't upload the file");
+          onFiles(e.currentTarget.files, t.uploadFileFailed);
           e.currentTarget.value = "";
         }}
       />
 
-      <AnimatePresence>
-        {dropping ? (
-          <motion.div
-            key="drop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={transitionFor(TRANSITION.fast, reduced)}
-            className="pointer-events-none absolute inset-2 z-40 flex items-center justify-center rounded-md border-2 border-dashed border-primary bg-surface/85 text-sm font-medium text-primary"
-          >
-            Drop files to attach
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      <EditorDropZone visible={dropping} />
 
-      <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} />
+      {shareMounted ? <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
+      <MoveNoteDialog noteId={noteId} targets={actions.moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
+      <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={actions.rewrite} />
     </div>
   );
 }

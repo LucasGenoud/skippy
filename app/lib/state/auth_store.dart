@@ -13,6 +13,7 @@ import '../util/network_error.dart';
 import '../util/sso_browser.dart' as sso;
 import 'local_cache.dart';
 import 'starter_notes.dart';
+import '../l10n/l10n.dart';
 
 enum AuthStatus { restoring, signedOut, signedIn }
 
@@ -248,7 +249,7 @@ class AuthStore extends ChangeNotifier {
     Future<({String token, AuthUser user})> Function() call, {
     AccountOrigin Function() origin = _existingAccount,
     StarterContent starter = StarterContent.welcome,
-    String rejected = 'Wrong email or password',
+    String? rejected,
   }) async {
     final generation = ++_authGeneration;
     final baseUrl = api.baseUrl;
@@ -289,8 +290,8 @@ class AuthStore extends ChangeNotifier {
       if (!isCurrent()) return false;
       errorStatus = e.statusCode;
       error = switch (e.statusCode) {
-        401 => rejected,
-        409 => 'That email is already registered',
+        401 => rejected ?? L10n.current.wrongCredentials,
+        409 => L10n.current.emailTaken,
         _ => e.serverMessage,
       };
       return false;
@@ -392,7 +393,7 @@ class AuthStore extends ChangeNotifier {
       _ => null,
     };
     if (verifier == null) {
-      error = 'This sign-in expired. Try again.';
+      error = L10n.current.signInExpired;
       notifyListeners();
       return false;
     }
@@ -403,7 +404,7 @@ class AuthStore extends ChangeNotifier {
     final code = back.queryParameters['sso_code'];
     if (code == null) {
       final reason =
-          back.queryParameters['sso_error'] ?? 'sign-in did not finish';
+          back.queryParameters['sso_error'] ?? L10n.current.signInUnfinished;
       error = _sentence(reason);
       errorStatus = null;
       notifyListeners();
@@ -417,7 +418,7 @@ class AuthStore extends ChangeNotifier {
         return (token: result.token, user: result.user);
       },
       origin: () => origin,
-      rejected: 'This sign-in expired. Try again.',
+      rejected: L10n.current.signInExpired,
     );
   }
 

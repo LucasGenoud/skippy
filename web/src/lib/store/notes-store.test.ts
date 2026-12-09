@@ -301,7 +301,11 @@ describe("item reminders", () => {
     ui.store.setState({ destination: "reminders" });
     expect(grid(store, ui).map((n) => n.id)).toEqual(["item-only", "later"]);
     ui.store.setState({ destination: "notes" });
-    expect(grid(store, ui, "has:reminder").map((n) => n.id).sort()).toEqual(["item-only", "later"]);
+    expect(
+      grid(store, ui, "has:reminder")
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(["item-only", "later"]);
   });
 });
 
@@ -620,7 +624,10 @@ describe("offline persistence", () => {
 
   it("refuses an ambiguous legacy cache on a fresh login, claims it on a restored one", async () => {
     const cache = new MemoryKeyValueStore();
-    await cache.write("u-me", { notes: [noteToJson(api.seedNote({ id: "legacy", title: "legacy" }))], queue: [{ kind: "patch", id: "legacy", data: { color: "teal" } }] });
+    await cache.write("u-me", {
+      notes: [noteToJson(api.seedNote({ id: "legacy", title: "legacy" }))],
+      queue: [{ kind: "patch", id: "legacy", data: { color: "teal" } }],
+    });
     api.notes.clear();
     const { store: fresh } = testStore(api, { cache, cacheNamespace: "http://server.test" });
     await fresh.load();
@@ -732,6 +739,23 @@ describe("stages", () => {
     expect(store.stages.map((s) => s.id)).toEqual([later.id, "todo", "done"]);
     await settle();
     expect(api.log.filter((l) => l.startsWith(`updateStage:${later.id}`))).toHaveLength(1);
+  });
+
+  it("keeps the columns apart through sixty drops into one gap", async () => {
+    await loadBoard();
+    ui.store.setState({ activeWorkspaceId: "w-default" });
+    store.createStage("Later");
+    // Each drop halves the same gap; about 50 exhaust a double.
+    for (let i = 0; i < 60; i++) {
+      const last = store.stages.at(-1);
+      if (last) {
+        store.moveStage(last.id, 1);
+      }
+    }
+    await settle();
+    const local = store.stages.map((s) => s.position);
+    expect(local.every((p, i) => i === 0 || p > (local[i - 1] ?? Infinity))).toBe(true);
+    expect(store.stages.map((s) => api.stages.get(s.id)?.position)).toEqual(local);
   });
 });
 

@@ -2,6 +2,7 @@ import '../models/note.dart';
 import '../util/search_query.dart';
 import 'note_collection.dart';
 import 'sparse_position.dart';
+import '../l10n/l10n.dart';
 
 /// One column of the board: a stage and the cards filed in it.
 ///
@@ -30,7 +31,7 @@ class BoardColumn {
   /// Cards held back by the unassigned cap.
   int get hiddenCount => totalCount - notes.length;
 
-  String get title => stage?.name ?? 'Unassigned';
+  String get title => stage?.name ?? L10n.current.unassigned;
 }
 
 /// A board: its columns, left to right.
@@ -126,7 +127,9 @@ Board buildBoard({
   ]);
 }
 
-/// Resolves the sparse position for a card reordered within one board column.
+/// Resolves the stage positions a card reordered within one board column
+/// writes, by note id: usually the moved card alone, its whole pinning group
+/// when the gap between its neighbours ran out.
 ///
 /// Pinned and unpinned cards are separate ordering groups: [stagePosition]
 /// orders cards only within a group, while pinning decides which group comes
@@ -135,7 +138,7 @@ Board buildBoard({
 ///
 /// Returns null when the dragged card did not change order relative to its own
 /// group, or when either ordering is incomplete.
-double? boardPositionForReorder({
+Map<String, double>? boardPositionsForReorder({
   required Note moved,
   required Iterable<Note> before,
   required Iterable<Note> after,
@@ -149,32 +152,52 @@ double? boardPositionForReorder({
       _sameOrder(beforeIds, afterIds)) {
     return null;
   }
-  return _positionOf(moved.id, afterPeers);
+  return _positionsOf(moved, afterPeers);
 }
 
-/// Resolves the sparse position for [moved] inserted into an ordered column.
+/// Resolves the stage positions [moved] inserted into an ordered column
+/// writes, by note id, as [boardPositionsForReorder] does.
 ///
 /// [ordered] must contain the incoming card at its intended visual slot. Cards
 /// from the other pinning group are deliberately ignored when choosing the
 /// numeric neighbours.
-double? boardPositionForInsertion({
+Map<String, double>? boardPositionsForInsertion({
   required Note moved,
   required Iterable<Note> ordered,
-}) => _positionOf(moved.id, _orderingPeers(moved, ordered));
+}) => _positionsOf(moved, _orderingPeers(moved, ordered));
 
 List<Note> _orderingPeers(Note moved, Iterable<Note> notes) => [
   for (final note in notes)
     if (note.pinned == moved.pinned) note,
 ];
 
-double? _positionOf(String movedId, List<Note> orderedPeers) {
-  final index = orderedPeers.indexWhere((note) => note.id == movedId);
-  if (index == -1) return null;
-  final above = index > 0 ? orderedPeers[index - 1] : null;
-  final below = index + 1 < orderedPeers.length
-      ? orderedPeers[index + 1]
-      : null;
-  return positionBetween(above?.stagePosition, below?.stagePosition);
+// The moved card always has an entry, so a caller never mistakes it for one
+// that should go to the end of the column.
+Map<String, double>? _positionsOf(Note moved, List<Note> orderedPeers) {
+  final index = orderedPeers.indexWhere((note) => note.id == moved.id);
+  if (index == -1) {
+    return null;
+  }
+
+  final others = [
+    for (final note in orderedPeers)
+      if (note.id != moved.id) note,
+  ];
+  if (others.isEmpty) {
+    return {moved.id: positionBetween(null, null)};
+  }
+
+  final positions = positionsAfterMove(
+    [for (final note in others) note.stagePosition],
+    index,
+    current: moved.stagePosition,
+  );
+  final placed = [...others]..insert(index, moved);
+  return {
+    for (var i = 0; i < placed.length; i++)
+      if (placed[i].id == moved.id || placed[i].stagePosition != positions[i])
+        placed[i].id: positions[i],
+  };
 }
 
 bool _sameOrder(List<String> a, List<String> b) {
@@ -198,5 +221,9 @@ int _compareCards(Note a, Note b, SortMode sortMode) {
     SortMode.edited => b.updatedAt.compareTo(a.updatedAt),
     SortMode.newest => b.createdAt.compareTo(a.createdAt),
     SortMode.oldest => a.createdAt.compareTo(b.createdAt),
+    SortMode.reminder => switch (compareByReminder(a, b)) {
+      0 => a.stagePosition.compareTo(b.stagePosition),
+      final order => order,
+    },
   };
 }

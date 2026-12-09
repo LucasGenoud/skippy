@@ -1,3 +1,4 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import { filterToString, parseSearchQuery, unknownFilters } from "@/lib/util/search-query";
 
 // Validation for the sidebar's editable lists (`LabelEditorDialog._validate`,
@@ -15,28 +16,28 @@ function clashes(name: string, existing: readonly Named[], selfId: string | null
 }
 
 /** The label name's problem, or null when it is valid. */
-export function labelNameProblem(name: string, labels: readonly Named[], selfId: string | null): string | null {
+export function labelNameProblem(name: string, labels: readonly Named[], selfId: string | null, t: Messages = L10n.current): string | null {
   if (name === "") {
-    return "Enter a name";
+    return t.enterName;
   }
-  return clashes(name, labels, selfId) ? `A label named "${name}" already exists` : null;
+  return clashes(name, labels, selfId) ? t.labelExists(name) : null;
 }
 
-export function smartViewNameProblem(name: string, views: readonly Named[], selfId: string | null): string | null {
+export function smartViewNameProblem(name: string, views: readonly Named[], selfId: string | null, t: Messages = L10n.current): string | null {
   if (name === "") {
-    return "Enter a name";
+    return t.enterName;
   }
-  return clashes(name, views, selfId) ? `A smart view named "${name}" already exists` : null;
+  return clashes(name, views, selfId) ? t.smartViewExists(name) : null;
 }
 
 /**
  * An empty query would pin a view that repeats the grid, and one made only of
  * unusable operators can never match, so neither is worth saving.
  */
-export function smartViewQueryProblem(query: string): string | null {
+export function smartViewQueryProblem(query: string, t: Messages = L10n.current): string | null {
   if (query === "") {
-    return "Enter a search";
+    return t.enterSearch;
   }
   const unknown = unknownFilters(parseSearchQuery(query));
-  return unknown.length === 0 ? null : `No such filter: ${unknown.map(filterToString).join(", ")}`;
+  return unknown.length === 0 ? null : t.noSuchFilter(unknown.map(filterToString).join(", "));
 }

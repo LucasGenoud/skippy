@@ -1,4 +1,4 @@
-import { isAudioAttachment, isChecklist, isImageAttachment, isNoteShared, hasReminder, NOTE_KINDS, type Label, type Note } from "@/lib/models/note";
+import { isAudioAttachment, isChecklist, isImageAttachment, isNoteShared, hasReminder, noteProse, NOTE_KINDS, type Label, type Note } from "@/lib/models/note";
 import { findUrls } from "./linkify";
 
 // Parsing for the search box, where `label:work is:pinned milk` narrows by
@@ -82,8 +82,6 @@ export interface SearchQuery {
 }
 
 export const EMPTY_QUERY: SearchQuery = { terms: [], filters: [] };
-
-export const isQueryEmpty = (q: SearchQuery): boolean => q.terms.length === 0 && q.filters.length === 0;
 
 /** The positive free text alone, for match highlighting. */
 export function queryText(q: SearchQuery): string {
@@ -336,7 +334,8 @@ function containsText(note: Note, needle: string, context: SearchContext): boole
   if (note.title.toLowerCase().includes(needle)) {
     return true;
   }
-  if (note.content.toLowerCase().includes(needle)) {
+  // A drawing's strokes or a tracker's log are data, never words.
+  if (noteProse(note).toLowerCase().includes(needle)) {
     return true;
   }
   if (note.items.some((item) => item.text.toLowerCase().includes(needle))) {

@@ -7,6 +7,44 @@ import 'package:skippy/widgets/masonry.dart';
 import 'notes_store_test.dart' show serverNote;
 
 void main() {
+  testWidgets('cards rise straight up on successive beats', (tester) async {
+    final notes = [
+      serverNote('first', title: 'First'),
+      serverNote('second', title: 'Second'),
+    ];
+    Widget grid({required bool reduced}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: Scaffold(
+          body: AnimatedMasonry(
+            notes: notes,
+            columns: 2,
+            entranceOffset: 0,
+            itemBuilder: (_, note) =>
+                SizedBox(height: 40, child: Text(note.title)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(grid(reduced: false));
+    final first = find.text('First');
+    final second = find.text('Second');
+    final firstStart = tester.getTopLeft(first);
+    final secondStart = tester.getTopLeft(second);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.getTopLeft(first).dx, firstStart.dx);
+    expect(tester.getTopLeft(second).dx, secondStart.dx);
+    expect(tester.getTopLeft(first).dy, lessThan(firstStart.dy));
+    expect(tester.getTopLeft(second).dy, secondStart.dy);
+
+    await tester.pumpWidget(grid(reduced: true));
+    expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+    expect(tester.getTopLeft(second).dy, lessThan(secondStart.dy));
+
+    await tester.pumpWidget(grid(reduced: false));
+    expect(tester.getTopLeft(first).dy, tester.getTopLeft(second).dy);
+  });
+
   testWidgets('selection rebuilds only the changed card', (tester) async {
     final notes = [
       for (var i = 0; i < 3; i++) serverNote('n$i', title: 'Card $i'),
@@ -55,6 +93,53 @@ void main() {
     expect(find.textContaining('Card ').evaluate().length, 20);
     await tester.pumpAndSettle();
     expect(find.textContaining('Card ').evaluate().length, notes.length);
+  });
+
+  testWidgets('the margin below the screen fills in a few cards a frame', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final notes = [
+      for (var i = 0; i < 60; i++) serverNote('n$i', title: 'Card $i'),
+    ];
+    // As tall as the grid guesses an unmeasured card is, so the first frame
+    // places every card where it stays.
+    const cardHeight = 120.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              SliverToBoxAdapter(
+                child: AnimatedMasonry(
+                  notes: notes,
+                  columns: 2,
+                  scrollController: controller,
+                  itemBuilder: (_, note) =>
+                      SizedBox(height: cardHeight, child: Text(note.title)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    final cards = find.textContaining('Card ', skipOffstage: false);
+    final mounted = [cards.evaluate().length];
+    for (var frame = 0; frame < 10; frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      mounted.add(cards.evaluate().length);
+    }
+
+    // The first frame builds the screen: five rows of two in 600 px.
+    expect(mounted.first, 10);
+    // Nobody sees the margin arrive, so no frame pays for all of it.
+    for (var frame = 1; frame < mounted.length; frame++) {
+      expect(mounted[frame] - mounted[frame - 1], lessThanOrEqualTo(3));
+    }
+    expect(mounted.last, greaterThan(mounted.first + 3));
   });
 
   testWidgets('cards are visible immediately on opening and switching views', (
@@ -141,7 +226,7 @@ void main() {
       expect(find.text('Kept'), findsOneWidget);
     });
 
-    testWidgets('a card added to a shown grid fades in; the rest stay put', (
+    testWidgets('a card added to a shown grid fades in and rises into place', (
       tester,
     ) async {
       notes = [serverNote('n0', title: 'Old')];
@@ -150,12 +235,18 @@ void main() {
 
       notes = [serverNote('n1', title: 'New'), ...notes];
       await tester.pumpWidget(grid());
+      final next = find.text('New');
+      final start = tester.getTopLeft(next);
       await tester.pump(Motion.base ~/ 3);
+      final midway = tester.getTopLeft(next);
       expect(opacityOf(tester, 'New'), inExclusiveRange(0, 1));
       expect(opacityOf(tester, 'Old'), 1);
 
       await tester.pumpAndSettle();
       expect(opacityOf(tester, 'New'), 1);
+      final end = tester.getTopLeft(next);
+      expect(midway.dx, end.dx);
+      expect(midway.dy, inExclusiveRange(end.dy, start.dy));
     });
 
     testWidgets('cards below a new one glide all the way to make room', (

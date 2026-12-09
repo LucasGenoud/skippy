@@ -34,7 +34,19 @@ export function RevocableList<T>({ items, keyOf, children }: { items: readonly T
  * dims it and holds its actions while a revoke is on its way, so the tap
  * shows it was heard before the row folds away.
  */
-export function DenseRow({ icon, title, meta, actions, state = "idle" }: { icon: ReactNode; title: string; meta: string; actions: ReactNode; state?: "idle" | "pending" }) {
+export function DenseRow({
+  icon,
+  title,
+  meta,
+  actions,
+  state = "idle",
+}: {
+  icon: ReactNode;
+  title: string;
+  meta: string;
+  actions: ReactNode;
+  state?: "idle" | "pending";
+}) {
   const pending = state === "pending";
   return (
     <div

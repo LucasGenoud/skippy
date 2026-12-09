@@ -23,7 +23,7 @@ class CheckMark extends StatelessWidget {
         borderRadius: kCheckBorderRadius,
         border: Border.all(
           color: checked ? scheme.primaryContainer : scheme.onSurfaceVariant,
-          width: 1.5,
+          width: kCheckBorderWidth,
         ),
       ),
       child: checked

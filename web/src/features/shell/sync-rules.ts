@@ -1,14 +1,7 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import type { SyncStatus } from "@/lib/store";
 
-// The sync indicator's words (`SyncPill._describe`, the avatar menu, the sync
-// sheet), decided in one place.
-
-export type PillState = "synced" | "syncing" | "connecting" | "offline" | "error";
-
-/** The design system's pill state for the store's status. */
-export function pillState(status: SyncStatus): PillState {
-  return status === "failed" ? "error" : status;
-}
+// Shared status wording for the avatar menu and sync details.
 
 export interface SyncFacts {
   readonly status: SyncStatus;
@@ -17,42 +10,41 @@ export interface SyncFacts {
   readonly cacheFailure: boolean;
 }
 
-export function issuesLabel(count: number): string {
-  return count === 1 ? "1 change needs attention" : `${count} changes need attention`;
+export function issuesLabel(count: number, t: Messages = L10n.current): string {
+  return t.changesNeedAttention(count);
 }
 
 /** The sheet's headline. */
-export function syncSummary(facts: SyncFacts): { text: string; tone: "normal" | "error" } {
+export function syncSummary(facts: SyncFacts, t: Messages = L10n.current): { text: string; tone: "normal" | "error" } {
   if (facts.issues > 0) {
-    return { text: issuesLabel(facts.issues), tone: "error" };
+    return { text: issuesLabel(facts.issues, t), tone: "error" };
   }
   if (facts.cacheFailure) {
-    return { text: "Offline copy was not saved", tone: "error" };
+    return { text: t.offlineCopyFailed, tone: "error" };
   }
   if (facts.status === "offline") {
-    return { text: "Offline. Changes will sync when you reconnect.", tone: "normal" };
+    return { text: t.offlineWillSync, tone: "normal" };
   }
   if (facts.pending === 0) {
-    return { text: "All changes saved", tone: "normal" };
+    return { text: t.allChangesSaved, tone: "normal" };
   }
-  return { text: facts.pending === 1 ? "1 pending change" : `${facts.pending} pending changes`, tone: "normal" };
+  return { text: t.pendingChanges(facts.pending), tone: "normal" };
 }
 
 /** The avatar menu's sync row. */
-export function syncMenuLabel(facts: SyncFacts): string {
+export function syncMenuLabel(facts: SyncFacts, t: Messages = L10n.current): string {
   if (facts.cacheFailure) {
-    return "Offline storage needs attention";
+    return t.offlineStorageAttention;
   }
   if (facts.issues > 0) {
-    return issuesLabel(facts.issues);
+    return issuesLabel(facts.issues, t);
   }
-  return `Sync status: ${STATUS_WORDS[facts.status]}`;
+  return t.syncStatusLine(t.syncStatusName(facts.status));
 }
 
-const STATUS_WORDS: Record<SyncStatus, string> = {
-  synced: "synced",
-  syncing: "saving",
-  connecting: "connecting",
-  offline: "offline",
-  failed: "not synced",
-};
+/** The avatar's accessible name: who, and how sync stands. */
+export function accountLabel(name: string, facts: SyncFacts, t: Messages = L10n.current): string {
+  const who = name === "" ? t.settingsAccount : name;
+  const how = facts.cacheFailure ? t.offlineStorageAttentionLower : facts.issues > 0 ? issuesLabel(facts.issues, t) : t.syncStatusName(facts.status);
+  return `${who}, ${how}`;
+}

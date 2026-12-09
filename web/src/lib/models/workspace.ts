@@ -5,11 +5,8 @@ import { parseUserRef, userRefToJson, type NoteRewriteTask, type UserRef } from 
 // from `models/workspace.dart`, `collection.dart` and `saved_view.dart`.
 
 /** Collection layouts, as stored on the wire. */
-export type CollectionLayout = "masonry" | "list" | "board";
-export type CollectionSort = "custom" | "edited" | "newest" | "oldest";
-
-export const COLLECTION_LAYOUTS: readonly CollectionLayout[] = ["masonry", "list", "board"];
-export const COLLECTION_SORTS: readonly CollectionSort[] = ["custom", "edited", "newest", "oldest"];
+export type CollectionLayout = "masonry" | "list" | "board" | "calendar";
+export type CollectionSort = "custom" | "edited" | "newest" | "oldest" | "reminder";
 
 /** A shared container inside a workspace; its layout is everyone's. */
 export interface NoteCollection {
@@ -27,6 +24,11 @@ export interface NoteCollection {
 /** Id of a workspace's base collection. */
 export function generalCollectionId(workspaceId: string): string {
   return `${workspaceId}-general`;
+}
+
+/** The collection [item] is filed in; one from before collections counts as filed in General. */
+export function filedCollectionId(item: { readonly collectionId: string | null; readonly workspaceId: string }): string {
+  return item.collectionId ?? generalCollectionId(item.workspaceId);
 }
 
 export function generalCollection(workspaceId: string, layout: string = "masonry"): NoteCollection {
@@ -162,13 +164,7 @@ export function aiSwitchesToJson(s: AiSwitches): JsonObject {
 }
 
 export function aiSwitchesEqual(a: AiSwitches, b: AiSwitches): boolean {
-  return (
-    a.enabled === b.enabled &&
-    a.labeling === b.labeling &&
-    a.chat === b.chat &&
-    a.writing === b.writing &&
-    a.assistantAccess === b.assistantAccess
-  );
+  return a.enabled === b.enabled && a.labeling === b.labeling && a.chat === b.chat && a.writing === b.writing && a.assistantAccess === b.assistantAccess;
 }
 
 /**

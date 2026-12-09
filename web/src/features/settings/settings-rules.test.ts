@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { NOTIFY_CHANNELS } from "@/lib/models";
-import { DEFAULT_SETTINGS } from "@/lib/store/settings-store";
+import { DEFAULT_SETTINGS } from "@/lib/store/settings-state";
 import { accountErrorText, validateAccountForm } from "./account/account-errors";
 import { providerSummary } from "./ai/ai-page";
 import { customTaskId } from "./ai/rewrite-tasks-dialog";
 import { gridPreviewShape } from "./appearance/grid-layout";
-import { importedMessage, partialMessage, progressText, restoredMessage } from "./data/data-messages";
+import { importedMessage, partialMessage, restoredMessage } from "./data/data-messages";
 import { initialKeepWorkspace } from "./data/keep-import-dialog";
-import { plural } from "./kit/files";
 import { settingsSummary } from "./pages";
 import { notifyFormValues, orList, resolvedChoice, trimmedValues } from "./reminders/notify-form";
 import { settingsLayout } from "./settings-screen";
@@ -90,19 +89,27 @@ describe("grid preview", () => {
 
 describe("wording", () => {
   it("counts things", () => {
-    expect(plural(1, "note")).toBe("1 note");
-    expect(plural(2, "note")).toBe("2 notes");
     expect(restoredMessage({ notes: 1, attachments: 0, workspaces: 2 })).toBe("Restored 1 note and 0 files across 2 workspaces");
     expect(importedMessage({ notes: 3, attachments: 1 })).toBe("Imported 3 notes and 1 file from Google Keep");
     expect(partialMessage("Stopped", 0, "restored")).toBe("Stopped");
     expect(partialMessage("Stopped", 4, "imported")).toBe("Stopped. 4 notes were imported before it stopped.");
-    expect(progressText("Restoring", 2, 5)).toBe("Restoring… 2 of 5");
+    expect(partialMessage("Stopped", 2, "restored")).toBe("Stopped. 2 notes were restored before it stopped.");
   });
 
   it("describes a token by scope and last use", () => {
     const token = { id: "t", name: "n", scope: "write" as const, createdAt: new Date(0), lastUsedAt: null };
     expect(tokenMeta(token, () => "x")).toBe("Read and add · never used");
     expect(tokenMeta({ ...token, scope: "read", lastUsedAt: new Date(0) }, () => "1 Jan")).toBe("Read only · last used 1 Jan");
+    // A token limited to one workspace names it, or says so when it is not one of yours.
+    const limited = { ...token, workspaceId: "w2" };
+    expect(
+      tokenMeta(
+        limited,
+        () => "x",
+        (id) => (id === "w2" ? "Family" : null),
+      ),
+    ).toBe("Read and add · Only Family · never used");
+    expect(tokenMeta(limited, () => "x")).toBe("Read and add · Only one workspace · never used");
   });
 
   it("mints custom task ids in microseconds, like the Dart client", () => {

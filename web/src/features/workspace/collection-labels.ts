@@ -1,24 +1,28 @@
-import { Columns3, LayoutDashboard, Rows3, type LucideIcon } from "lucide-react";
+import { CalendarDays, Columns3, LayoutDashboard, Rows3, type LucideIcon } from "@/lib/theme/material-icons";
+import { L10n, type Messages } from "@/lib/i18n";
 import type { CollectionLayout, CollectionSort } from "@/lib/models";
 
-// How collections are named in settings: layouts and default sorts.
+// How collections are named in settings: layouts and default sorts, in the
+// shown language (`_Layout` and `_sortLabels` in collection_settings.dart).
 
-export const LAYOUT_OPTIONS: readonly { value: CollectionLayout; label: string; icon: LucideIcon }[] = [
-  { value: "masonry", label: "Masonry", icon: LayoutDashboard },
-  { value: "list", label: "List", icon: Rows3 },
-  { value: "board", label: "Board", icon: Columns3 },
+export const LAYOUT_OPTIONS: readonly { value: CollectionLayout; label: (t: Messages) => string; icon: LucideIcon }[] = [
+  { value: "masonry", label: (t) => t.layoutMasonry, icon: LayoutDashboard },
+  { value: "list", label: (t) => t.layoutList, icon: Rows3 },
+  { value: "board", label: (t) => t.layoutBoard, icon: Columns3 },
+  { value: "calendar", label: (t) => t.layoutCalendar, icon: CalendarDays },
 ];
 
-export const SORT_OPTIONS: readonly { value: CollectionSort; label: string }[] = [
-  { value: "custom", label: "Custom order" },
-  { value: "edited", label: "Last edited" },
-  { value: "newest", label: "Newest first" },
-  { value: "oldest", label: "Oldest first" },
+export const SORT_OPTIONS: readonly { value: CollectionSort; label: (t: Messages) => string }[] = [
+  { value: "custom", label: (t) => t.sortCustom },
+  { value: "edited", label: (t) => t.statsLastEdited },
+  { value: "newest", label: (t) => t.sortNewestFirst },
+  { value: "oldest", label: (t) => t.sortOldest },
+  { value: "reminder", label: (t) => t.sortReminder },
 ];
 
 /** A stored layout's name; unknown layouts read as masonry, as they render. */
-export function layoutLabel(layout: string): string {
-  return LAYOUT_OPTIONS.find((o) => o.value === layout)?.label ?? "Masonry";
+export function layoutLabel(layout: string, t: Messages = L10n.current): string {
+  return (LAYOUT_OPTIONS.find((o) => o.value === layout) ?? LAYOUT_OPTIONS[0])?.label(t) ?? t.layoutMasonry;
 }
 
 /** Spacing between new collections' positions, as the Flutter client writes them. */

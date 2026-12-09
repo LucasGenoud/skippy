@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../state/reminder_agenda.dart';
 import '../month_calendar.dart';
+import '../../l10n/l10n.dart';
 
 /// A month of days, each marked with how many reminders fall on it. Swipe or
 /// use the arrows to change month; tap a day to see its reminders.
@@ -35,9 +36,7 @@ class ReminderCalendar extends StatelessWidget {
         entry.key: entry.value.length,
     },
     describe: (count) => switch (count) {
-      0 => 'no reminders',
-      1 => '1 reminder',
-      _ => '$count reminders',
+      _ => context.l10n.remindersCountLower(count),
     },
     wrapDay: (day, cell) => DragTarget<ReminderOccurrence>(
       onWillAcceptWithDetails: (details) => dayOf(details.data.at) != day,

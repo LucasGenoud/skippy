@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Layers } from "lucide-react";
+import { Layers } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n";
 import { useNotesController, useWorkspace } from "@/lib/store";
-import { FormDialog } from "@/features/settings/kit/form-dialog";
-import { useOpenKey } from "@/features/settings/kit/use-open-key";
+import { FormDialog } from "@/components/common/form-dialog";
+import { useOpenKey } from "@/hooks/use-open-key";
 
 export const MAX_WORKSPACE_NAME = 60;
 
@@ -54,6 +55,7 @@ function NameDialog({
   onOpenChange: (open: boolean) => void;
   onSubmit: (name: string) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(initial);
   const creating = mode === "create";
 
@@ -70,16 +72,16 @@ function NameDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={creating ? "New workspace" : "Rename workspace"}
+      title={creating ? t.newWorkspace : t.renameWorkspace}
       width="compact"
       onSubmit={submit}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button onClick={submit} disabled={!name.trim()}>
-            {creating ? "Create" : "Rename"}
+            {creating ? t.create : t.rename}
           </Button>
         </>
       }
@@ -87,10 +89,10 @@ function NameDialog({
       <div className="relative">
         <Layers aria-hidden className="pointer-events-none absolute top-2.5 left-3 size-4 text-on-surface-variant" />
         <Input
-          aria-label="Workspace name"
+          aria-label={t.workspaceName}
           autoFocus
           maxLength={MAX_WORKSPACE_NAME}
-          placeholder="Workspace name"
+          placeholder={t.workspaceName}
           className="pl-9"
           value={name}
           onChange={(e) => setName(e.target.value)}

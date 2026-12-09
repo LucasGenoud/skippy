@@ -44,9 +44,7 @@ extension NotesStoreWorkspaces on NotesStore {
     flushForBackground();
     await _drainQueue();
     if (_connectionDown || _queue.isNotEmpty) {
-      throw StateError(
-        'Connect and finish syncing before duplicating a workspace',
-      );
+      throw StateError(L10n.current.connectBeforeDuplicate);
     }
     final copy = await api.duplicateWorkspace(
       id,
@@ -91,20 +89,28 @@ extension NotesStoreWorkspaces on NotesStore {
     if (collection == null) return;
     final others = [
       for (final c in workspace.collections)
-        if (c.id != id) c.position,
+        if (c.id != id) c,
     ];
-    saveCollection(
-      NoteCollection(
-        id: collection.id,
-        workspaceId: collection.workspaceId,
-        name: collection.name,
-        icon: collection.icon,
-        color: collection.color,
-        layout: collection.layout,
-        sort: collection.sort,
-        position: positionAt(others, newIndex, current: collection.position),
-      ),
+    final writes = repositionAfterMove(
+      others,
+      collection,
+      newIndex,
+      (c) => c.position,
     );
+    for (final (c, position) in writes) {
+      saveCollection(
+        NoteCollection(
+          id: c.id,
+          workspaceId: c.workspaceId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          layout: c.layout,
+          sort: c.sort,
+          position: position,
+        ),
+      );
+    }
   }
 
   void deleteCollection(String id) {
@@ -124,10 +130,20 @@ extension NotesStoreWorkspaces on NotesStore {
         else
           w,
     ];
+    // Labels limited to the collection go with it, as on the server.
+    final gone = {
+      for (final l in _labels)
+        if (l.collectionId == id) l.id,
+    };
+    _labels.removeWhere((l) => gone.contains(l.id));
     _notes = [
       for (final n in _notes)
         if (n.collectionId == id)
-          n.copyWith(trashed: true, stageId: null)
+          n.copyWith(
+            trashed: true,
+            stageId: null,
+            labelIds: n.labelIds.difference(gone),
+          )
         else
           n,
     ];
@@ -147,10 +163,16 @@ extension NotesStoreWorkspaces on NotesStore {
     if (note == null || !_hasCollection(note.workspaceId, collectionId)) {
       return;
     }
-    _patch(noteId, note.copyWith(collectionId: collectionId, stageId: null), {
-      'collection_id': collectionId,
-      'stage_id': null,
-    });
+    // The server drops the labels limited to the collection the note left.
+    _patch(
+      noteId,
+      note.copyWith(
+        collectionId: collectionId,
+        stageId: null,
+        labelIds: _labelsKeptIn(note, note.workspaceId, collectionId),
+      ),
+      {'collection_id': collectionId, 'stage_id': null},
+    );
   }
 
   /// Files the note in [collectionId] as a live note: one waiting in the
@@ -170,6 +192,7 @@ extension NotesStoreWorkspaces on NotesStore {
       note.copyWith(
         collectionId: collectionId,
         stageId: null,
+        labelIds: _labelsKeptIn(note, note.workspaceId, collectionId),
         archived: false,
         trashed: false,
       ),
@@ -289,14 +312,12 @@ extension NotesStoreWorkspaces on NotesStore {
       return;
     }
     final view = next.removeAt(oldIndex);
-    final others = [for (final v in next) v.position];
-    _putSavedView(
-      view.copyWith(
-        position: positionAt(others, newIndex, current: view.position),
-        icon: view.icon,
-        color: view.color,
-      ),
-    );
+    final writes = repositionAfterMove(next, view, newIndex, (v) => v.position);
+    for (final (v, position) in writes) {
+      _putSavedView(
+        v.copyWith(position: position, icon: v.icon, color: v.color),
+      );
+    }
   }
 
   /// Create a workspace and switch to it. Optimistic like note creation: the
@@ -477,15 +498,12 @@ extension NotesStoreWorkspaces on NotesStore {
         workspaceById(workspaceId) == null) {
       return;
     }
-    final kept = {
-      for (final id in note.labelIds)
-        if (labelById(id)?.workspaceId == workspaceId) id,
-    };
     final collections = workspaceById(workspaceId)!.collections;
     if (collections.isEmpty) {
       return;
     }
     final collectionId = collections.first.id;
+    final kept = _labelsKeptIn(note, workspaceId, collectionId);
     _patch(
       noteId,
       note.copyWith(

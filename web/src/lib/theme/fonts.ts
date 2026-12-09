@@ -23,12 +23,6 @@ export const APP_FONTS: readonly AppFont[] = [
   { id: "jetBrainsMono", label: "JetBrains Mono", family: "JetBrainsMono" },
 ];
 
-/** The face globals.css starts in, before settings have loaded. */
-export const DEFAULT_UI_FONT: AppFontId = "inter";
-
-/** The face for code and monospace text. */
-export const MONO_FAMILY = "JetBrainsMono";
-
 // One file per weight the interface draws in.
 const WEIGHTS = [400, 500, 600, 700] as const;
 const SYSTEM_STACK = "var(--font-system)";

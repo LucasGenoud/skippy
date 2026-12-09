@@ -47,8 +47,6 @@ void main() {
       expect(subtreeEnd(trip, 1), 3);
       expect(subtreeEnd(trip, 2), 3);
       expect(subtreeEnd(trip, 4), 5);
-      expect(hasSubtasks(trip, 0), isTrue);
-      expect(hasSubtasks(trip, 2), isFalse);
       expect(rootIndexOf(trip, 2), 0);
       expect(rootIndexOf(trip, 4), 4);
     });
@@ -231,27 +229,6 @@ void main() {
         '0:Trip',
         '1:Book',
         '1:Socks',
-      ]);
-    });
-  });
-
-  group('moving', () {
-    test('takes the subtree and lands somewhere drawable', () {
-      final trip = list(['0:Trip', '1:Pack', '2:Socks', '0:Water']);
-      // The task and everything under it move as one block.
-      expect(shape(moveSubtree(trip, 'i0', 1)), [
-        '0:Water',
-        '0:Trip',
-        '1:Pack',
-        '2:Socks',
-      ]);
-      // A subtask dragged to the top has nothing to be a subtask of, so it
-      // comes up a level instead of dangling.
-      expect(shape(moveSubtree(trip, 'i1', 0)), [
-        '0:Pack',
-        '1:Socks',
-        '0:Trip',
-        '0:Water',
       ]);
     });
   });

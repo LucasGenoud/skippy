@@ -6,6 +6,8 @@
 /// enabled checks pick it up automatically.
 library;
 
+import '../l10n/l10n.dart';
+
 /// One fixed choice for a [NotifyField] rendered as a dropdown.
 class NotifyChoice {
   /// Stored verbatim in the settings document and read by the connector.
@@ -90,22 +92,22 @@ class NotifyChannelSpec {
       fields.every((field) => field.satisfiedBy(values));
 }
 
-const List<NotifyChannelSpec> kNotifyChannels = [
+/// Built on each read, so its labels follow the app's language.
+List<NotifyChannelSpec> get kNotifyChannels => [
   NotifyChannelSpec(
     key: 'ntfy',
     label: 'ntfy',
-    blurb:
-        'Subscribe to the same topic in the ntfy app (ntfy.sh or self-hosted).',
+    blurb: L10n.current.ntfyBlurb,
     fields: [
       NotifyField(
         key: 'ntfy_url',
-        label: 'Topic URL',
+        label: L10n.current.ntfyTopicUrl,
         hint: 'https://ntfy.sh/your-secret-topic',
       ),
       NotifyField(
         key: 'ntfy_token',
-        label: 'Access token',
-        helper: 'Only needed for protected topics',
+        label: L10n.current.ntfyAccessToken,
+        helper: L10n.current.ntfyAccessTokenHint,
         obscure: true,
         mandatory: false,
       ),
@@ -114,75 +116,72 @@ const List<NotifyChannelSpec> kNotifyChannels = [
   NotifyChannelSpec(
     key: 'telegram',
     label: 'Telegram',
-    blurb:
-        'Create a bot with @BotFather and send it /start so it can message you.',
+    blurb: L10n.current.telegramBlurb,
     fields: [
       NotifyField(
         key: 'telegram_bot_token',
-        label: 'Bot token',
+        label: L10n.current.telegramBotToken,
         hint: '123456:ABC-DEF…',
         obscure: true,
       ),
       NotifyField(
         key: 'telegram_chat_id',
-        label: 'Chat ID',
-        helper: 'Your numeric id (ask @userinfobot) or a @channelname',
+        label: L10n.current.telegramChatId,
+        helper: L10n.current.telegramChatIdHint,
       ),
     ],
   ),
   NotifyChannelSpec(
     key: 'email',
-    label: 'Email',
-    blurb:
-        'Send reminders through an SMTP account. Your server may already '
-        'provide one, in which case only the address below is yours to fill in.',
+    label: L10n.current.accountEmail,
+    blurb: L10n.current.emailBlurb,
     fields: [
       NotifyField(
         key: 'smtp_host',
-        label: 'SMTP server',
+        label: L10n.current.smtpServer,
         hint: 'smtp.example.com',
       ),
       NotifyField(
         key: 'smtp_security',
-        label: 'Security',
+        label: L10n.current.smtpSecurity,
         mandatory: false,
         options: [
           NotifyChoice('tls', 'TLS (port 465)'),
           NotifyChoice('starttls', 'STARTTLS (port 587)'),
-          NotifyChoice('none', 'None (port 25)'),
+          NotifyChoice('none', L10n.current.smtpNone),
         ],
       ),
       NotifyField(
         key: 'smtp_port',
-        label: 'Port',
-        helper: 'Leave empty to use the standard port for the security above',
+        label: L10n.current.smtpPort,
+        helper: L10n.current.smtpPortHint,
         mandatory: false,
         numeric: true,
       ),
       NotifyField(
         key: 'smtp_username',
-        label: 'Username',
-        helper: 'Usually the full email address',
+        label: L10n.current.smtpUsername,
+        helper: L10n.current.smtpUsernameHint,
         mandatory: false,
       ),
       NotifyField(
         key: 'smtp_password',
-        label: 'Password',
+        label: L10n.current.accountPassword,
         obscure: true,
         mandatory: false,
       ),
       NotifyField(
         key: 'smtp_from',
-        label: 'From address',
+        label: L10n.current.smtpFrom,
         hint: 'skippy@example.com',
-        helper: 'Defaults to the username',
+        helper: L10n.current.smtpFromHint,
         filledBy: 'smtp_username',
       ),
       NotifyField(
         key: 'smtp_to',
-        label: 'Send to',
+        label: L10n.current.smtpTo,
         hint: 'you@example.com',
-        helper: 'Where your reminders arrive',
+        helper: L10n.current.smtpToHint,
       ),
     ],
   ),

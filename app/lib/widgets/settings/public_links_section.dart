@@ -10,6 +10,7 @@ import '../../util/snack.dart';
 import '../animated_reveal.dart';
 import '../form_dialog.dart';
 import '../state_cross_fade.dart';
+import '../../l10n/l10n.dart';
 
 /// Every public link this account has published, with a way to take each one
 /// down.
@@ -57,7 +58,7 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Can't reach the server right now";
+        _error = context.l10n.serverUnreachableNow;
       });
     }
   }
@@ -67,19 +68,16 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: Text('Revoke the link to "${link.title}"?'),
-        content: const Text(
-          'The page stops working immediately for everyone holding it. '
-          'Nothing else about the notes changes.',
-        ),
+        title: Text(context.l10n.linkRevokeTitle(link.title)),
+        content: Text(context.l10n.linkRevokeBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
+            child: Text(context.l10n.revoke),
           ),
         ],
       ),
@@ -90,13 +88,13 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
       if (!mounted) return;
       setState(() => _revoked.add(link.token));
       showAppSnack(
-        'Public link revoked',
+        L10n.current.linkRevoked,
         icon: Icons.link_off,
         kind: SnackKind.danger,
       );
     } catch (_) {
       showAppSnack(
-        "Couldn't revoke the link",
+        L10n.current.linkRevokeFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -108,7 +106,7 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
     await Clipboard.setData(
       ClipboardData(text: publicShareUrl(api.baseUrl, link)),
     );
-    showAppSnack('Link copied', icon: Icons.content_copy);
+    showAppSnack(L10n.current.linkCopied, icon: Icons.content_copy);
   }
 
   int get _liveCount =>
@@ -136,20 +134,20 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
     final links = _links;
 
     if (_loading) {
-      return const ListTile(
+      return ListTile(
         leading: Icon(Icons.public),
-        title: Text('Public links'),
-        subtitle: Text('Loading…'),
+        title: Text(context.l10n.publicLinks),
+        subtitle: Text(context.l10n.loading),
       );
     }
     if (_error != null) {
       return ListTile(
         leading: Icon(Icons.public_off, color: scheme.error),
-        title: const Text('Public links'),
+        title: Text(context.l10n.publicLinks),
         subtitle: Text(_error!),
         trailing: IconButton(
           icon: const Icon(Icons.refresh),
-          tooltip: 'Try again',
+          tooltip: context.l10n.tryAgain,
           onPressed: _load,
         ),
       );
@@ -158,13 +156,11 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
     if (links == null || live == 0) {
       return ListTile(
         leading: const Icon(Icons.public),
-        title: const Text('Public links'),
-        subtitle: const Text(
-          'Nothing is shared publicly. Share a note or a view to create one.',
-        ),
+        title: Text(context.l10n.publicLinks),
+        subtitle: Text(context.l10n.publicLinksNone),
         trailing: IconButton(
           icon: const Icon(Icons.refresh),
-          tooltip: 'Refresh',
+          tooltip: context.l10n.refresh,
           onPressed: _load,
         ),
       );
@@ -176,14 +172,11 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
       children: [
         ListTile(
           leading: const Icon(Icons.public),
-          title: const Text('Public links'),
-          subtitle: Text(
-            '$live ${live == 1 ? 'link is' : 'links are'} '
-            'readable by anyone holding the URL',
-          ),
+          title: Text(context.l10n.publicLinks),
+          subtitle: Text(context.l10n.publicLinksLive(live)),
           trailing: IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: context.l10n.refresh,
             onPressed: _load,
           ),
         ),
@@ -206,10 +199,10 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
       title: Text(link.title, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         link.expiresAt == null
-            ? '${link.target.noun} · shared '
-                  '${settings.formatDate(link.createdAt)}'
-            : '${link.target.noun} · expires '
-                  '${settings.formatDate(link.expiresAt!)}',
+            ? '${link.target.noun} · '
+                  '${context.l10n.linkShared(settings.formatDate(link.createdAt))}'
+            : '${link.target.noun} · '
+                  '${context.l10n.linkExpires(settings.formatDate(link.expiresAt!))}',
         overflow: TextOverflow.ellipsis,
       ),
       trailing: Row(
@@ -217,12 +210,12 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
         children: [
           IconButton(
             icon: const Icon(Icons.content_copy, size: 18),
-            tooltip: 'Copy link',
+            tooltip: context.l10n.copyLink,
             onPressed: () => _copy(link),
           ),
           IconButton(
             icon: const Icon(Icons.link_off, size: 18),
-            tooltip: 'Revoke link',
+            tooltip: context.l10n.linkRevoke,
             onPressed: () => _revoke(link),
           ),
         ],

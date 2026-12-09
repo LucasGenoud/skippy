@@ -10,6 +10,7 @@ import '../form_dialog.dart';
 import '../form_error_banner.dart';
 import '../pick_image.dart';
 import '../user_avatar.dart';
+import '../../l10n/l10n.dart';
 
 enum _AccountField { name, email, password }
 
@@ -34,22 +35,24 @@ class AccountSection extends StatelessWidget {
                 ? const Icon(Icons.person_outline)
                 : Text(name.characters.first.toUpperCase()),
           ),
-          title: const Text('Picture'),
+          title: Text(context.l10n.accountPicture),
           subtitle: Text(
-            user.avatar == null ? 'Add a picture' : 'Change your picture',
+            user.avatar == null
+                ? context.l10n.accountAddPicture
+                : context.l10n.accountChangePicture,
           ),
           trailing: user.avatar == null
               ? const Icon(Icons.chevron_right)
               : IconButton(
                   icon: const Icon(Icons.close),
-                  tooltip: 'Remove picture',
+                  tooltip: context.l10n.accountRemovePicture,
                   onPressed: () => _removePicture(context),
                 ),
           onTap: () => _changePicture(context),
         ),
         ListTile(
           leading: const Icon(Icons.badge_outlined),
-          title: const Text('Name'),
+          title: Text(context.l10n.accountName),
           subtitle: Text(user.name),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _open(context, _AccountField.name),
@@ -58,7 +61,7 @@ class AccountSection extends StatelessWidget {
         // either change with; its address belongs to the identity provider.
         ListTile(
           leading: const Icon(Icons.email_outlined),
-          title: const Text('Email'),
+          title: Text(context.l10n.accountEmail),
           subtitle: Text(user.email),
           trailing: user.hasPassword ? const Icon(Icons.chevron_right) : null,
           onTap: user.hasPassword
@@ -68,8 +71,8 @@ class AccountSection extends StatelessWidget {
         if (user.hasPassword)
           ListTile(
             leading: const Icon(Icons.lock_outline),
-            title: const Text('Password'),
-            subtitle: const Text('Change your sign-in password'),
+            title: Text(context.l10n.accountPassword),
+            subtitle: Text(context.l10n.accountPasswordHint),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _open(context, _AccountField.password),
           ),
@@ -86,7 +89,10 @@ class AccountSection extends StatelessWidget {
 
     final png = await squareAvatarPng(picked.bytes);
     if (png == null) {
-      showAppSnack("That picture couldn't be read", kind: SnackKind.warning);
+      showAppSnack(
+        L10n.current.accountPictureUnreadable,
+        kind: SnackKind.warning,
+      );
       return;
     }
     try {
@@ -94,7 +100,10 @@ class AccountSection extends StatelessWidget {
     } on ApiException catch (e) {
       showAppSnack(e.serverMessage, kind: SnackKind.danger);
     } catch (_) {
-      showAppSnack("Couldn't save the picture", kind: SnackKind.danger);
+      showAppSnack(
+        L10n.current.accountPictureSaveFailed,
+        kind: SnackKind.danger,
+      );
     }
   }
 
@@ -104,7 +113,10 @@ class AccountSection extends StatelessWidget {
     } on ApiException catch (e) {
       showAppSnack(e.serverMessage, kind: SnackKind.danger);
     } catch (_) {
-      showAppSnack("Couldn't remove the picture", kind: SnackKind.danger);
+      showAppSnack(
+        L10n.current.accountPictureRemoveFailed,
+        kind: SnackKind.danger,
+      );
     }
   }
 
@@ -124,8 +136,11 @@ class DeleteAccountTile extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
-      title: Text('Delete account', style: TextStyle(color: scheme.error)),
-      subtitle: const Text('Permanently delete your notes and account'),
+      title: Text(
+        context.l10n.accountDelete,
+        style: TextStyle(color: scheme.error),
+      ),
+      subtitle: Text(context.l10n.accountDeleteHint),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => showFormDialog<void>(
         context,
@@ -160,7 +175,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
   Future<void> _delete() async {
     if (_asksPassword && _password.text.isEmpty) {
-      setState(() => _error = 'Enter your current password');
+      setState(() => _error = context.l10n.accountEnterCurrentPassword);
       return;
     }
     setState(() {
@@ -178,14 +193,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       setState(() {
         _busy = false;
         _error = e.statusCode == 403
-            ? 'Current password is incorrect'
+            ? context.l10n.accountCurrentPasswordWrong
             : e.serverMessage;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = "Couldn't delete your account";
+        _error = context.l10n.accountDeleteFailed;
       });
     }
   }
@@ -194,18 +209,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return FormDialog(
-      title: const Text('Delete account?'),
+      title: Text(context.l10n.accountDeleteTitle),
       width: kDialogWidth,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'This permanently deletes your account, every workspace you own, '
-            'and every note inside those workspaces, including notes created '
-            'by other people. Your other notes, attachments, settings, and '
-            'sessions are also deleted. This cannot be undone.',
-          ),
+          Text(context.l10n.accountDeleteBody),
           if (_asksPassword) ...[
             const SizedBox(height: kSpaceLg),
             TextField(
@@ -216,11 +226,13 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _delete(),
               decoration: InputDecoration(
-                labelText: 'Current password',
+                labelText: context.l10n.accountCurrentPassword,
                 border: kFieldBorder,
                 prefixIcon: const Icon(Icons.lock_outline),
                 suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Show password' : 'Hide password',
+                  tooltip: _obscure
+                      ? context.l10n.showPassword
+                      : context.l10n.hidePassword,
                   icon: Icon(
                     _obscure
                         ? Icons.visibility_outlined
@@ -240,7 +252,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -254,7 +266,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Delete account'),
+              : Text(context.l10n.accountDelete),
         ),
       ],
     );
@@ -299,9 +311,9 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
   }
 
   String get _title => switch (widget.field) {
-    _AccountField.name => 'Change name',
-    _AccountField.email => 'Change email',
-    _AccountField.password => 'Change password',
+    _AccountField.name => context.l10n.accountChangeName,
+    _AccountField.email => context.l10n.accountChangeEmail,
+    _AccountField.password => context.l10n.accountChangePassword,
   };
 
   Future<void> _save() async {
@@ -309,21 +321,21 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
     String? validation;
     switch (widget.field) {
       case _AccountField.name:
-        if (value.length < 2) validation = 'Enter your full name';
+        if (value.length < 2) validation = context.l10n.accountEnterFullName;
         break;
       case _AccountField.email:
-        if (!value.contains('@')) validation = 'Enter a valid email address';
+        if (!value.contains('@')) validation = context.l10n.enterValidEmail;
         if (_currentPassword.text.isEmpty) {
-          validation ??= 'Enter your current password';
+          validation ??= context.l10n.accountEnterCurrentPassword;
         }
         break;
       case _AccountField.password:
         if (_currentPassword.text.isEmpty) {
-          validation = 'Enter your current password';
+          validation = context.l10n.accountEnterCurrentPassword;
         } else if (value.length < 6) {
-          validation = 'Password must be at least 6 characters';
+          validation = context.l10n.passwordTooShort;
         } else if (value != _confirmPassword.text) {
-          validation = "Passwords don't match";
+          validation = context.l10n.passwordsDontMatch;
         }
         break;
     }
@@ -356,14 +368,14 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
       setState(() {
         _busy = false;
         _error = e.statusCode == 403
-            ? 'Current password is incorrect'
+            ? context.l10n.accountCurrentPasswordWrong
             : e.serverMessage;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = "Couldn't update your account";
+        _error = context.l10n.accountUpdateFailed;
       });
     }
   }
@@ -385,8 +397,8 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
               obscureText: _obscure,
               autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Current password',
+              decoration: InputDecoration(
+                labelText: context.l10n.accountCurrentPassword,
                 border: kFieldBorder,
                 prefixIcon: Icon(Icons.lock_outline),
               ),
@@ -416,9 +428,9 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
             },
             decoration: InputDecoration(
               labelText: switch (widget.field) {
-                _AccountField.name => 'Full name',
-                _AccountField.email => 'New email',
-                _AccountField.password => 'New password',
+                _AccountField.name => context.l10n.accountFullName,
+                _AccountField.email => context.l10n.accountNewEmail,
+                _AccountField.password => context.l10n.accountNewPassword,
               },
               border: kFieldBorder,
               prefixIcon: Icon(switch (widget.field) {
@@ -437,11 +449,13 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _save(),
               decoration: InputDecoration(
-                labelText: 'Confirm new password',
+                labelText: context.l10n.accountConfirmNewPassword,
                 border: kFieldBorder,
                 prefixIcon: const Icon(Icons.password_outlined),
                 suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Show passwords' : 'Hide passwords',
+                  tooltip: _obscure
+                      ? context.l10n.showPasswords
+                      : context.l10n.hidePasswords,
                   icon: Icon(
                     _obscure
                         ? Icons.visibility_outlined
@@ -461,7 +475,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
@@ -471,7 +485,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Save'),
+              : Text(context.l10n.save),
         ),
       ],
     );

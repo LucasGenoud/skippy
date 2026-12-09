@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'animated_reveal.dart';
 import 'form_dialog.dart';
 import 'form_error_banner.dart';
+import '../l10n/l10n.dart';
 
 class DuplicateWorkspaceDialog extends StatefulWidget {
   final Workspace workspace;
@@ -23,7 +24,7 @@ class DuplicateWorkspaceDialog extends StatefulWidget {
 
 class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
   late final _name = TextEditingController(
-    text: '${widget.workspace.name.characters.take(55)} copy',
+    text: L10n.current.copyOf('${widget.workspace.name.characters.take(55)}'),
   );
   WorkspaceCopyContent _content = WorkspaceCopyContent.structure;
   bool _reminders = false;
@@ -38,7 +39,7 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
 
   Future<void> _copy() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _nameError = 'Enter a name');
+      setState(() => _nameError = context.l10n.enterName);
       return;
     }
     setState(() {
@@ -59,8 +60,7 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error =
-              'Could not duplicate workspace. Check your connection and try again.';
+          _error = L10n.current.duplicateFailed;
         });
       }
     }
@@ -70,7 +70,7 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: FormDialog(
-      title: const Text('Duplicate workspace'),
+      title: Text(context.l10n.duplicateWorkspace),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,7 +81,7 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
             maxLength: 60,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Name',
+              labelText: context.l10n.paletteName,
               errorText: _nameError,
               isDense: true,
               border: kFieldBorder,
@@ -98,7 +98,7 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
             },
           ),
           const SizedBox(height: kSpaceLg),
-          const FormSectionLabel('Include'),
+          FormSectionLabel(context.l10n.include),
           const SizedBox(height: kSpaceSm),
           RadioGroup<WorkspaceCopyContent>(
             groupValue: _content,
@@ -114,20 +114,16 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
                   enabled: !_busy,
                   contentPadding: kModalRowPadding,
                   shape: kRoundedShape,
-                  title: const Text('Structure only'),
-                  subtitle: const Text(
-                    'Collections, layouts, columns, labels and smart views.',
-                  ),
+                  title: Text(context.l10n.structureOnly),
+                  subtitle: Text(context.l10n.structureOnlyHint),
                 ),
                 RadioListTile<WorkspaceCopyContent>(
                   value: WorkspaceCopyContent.notes,
                   enabled: !_busy,
                   contentPadding: kModalRowPadding,
                   shape: kRoundedShape,
-                  title: const Text('Structure and notes'),
-                  subtitle: const Text(
-                    'Also includes archived notes and attachments.',
-                  ),
+                  title: Text(context.l10n.structureAndNotes),
+                  subtitle: Text(context.l10n.structureAndNotesHint),
                 ),
               ],
             ),
@@ -136,16 +132,14 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
             SwitchListTile(
               contentPadding: kModalRowPadding,
               shape: kRoundedShape,
-              title: const Text('Copy reminders'),
-              subtitle: const Text(
-                'Keep scheduled reminders in the copied notes.',
-              ),
+              title: Text(context.l10n.copyReminders),
+              subtitle: Text(context.l10n.copyRemindersHint),
               value: _reminders,
               onChanged: _busy ? null : (v) => setState(() => _reminders = v),
             ),
           const Divider(height: 32),
           Text(
-            'You own the copy. Sharing, trash and version history stay in the original workspace.',
+            context.l10n.duplicateFootnote,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -167,11 +161,13 @@ class _DuplicateWorkspaceDialogState extends State<DuplicateWorkspaceDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _busy ? null : _copy,
-          child: Text(_busy ? 'Duplicating…' : 'Duplicate'),
+          child: Text(
+            _busy ? context.l10n.duplicating : context.l10n.duplicate,
+          ),
         ),
       ],
     ),

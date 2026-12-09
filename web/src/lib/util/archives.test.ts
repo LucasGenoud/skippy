@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeNote, makeWorkspace, type Label, type Note } from "@/lib/models";
 import { FakeApi } from "@/tests/fake-api";
 import { testStore } from "@/tests/helpers";
-import { BackupFormatError, backupFilename, createBackupArchive, parseBackupArchive } from "./backup";
+import { BackupFormatError, parseBackupArchive } from "./backup/read";
+import { backupFilename, createBackupArchive } from "./backup/write";
 import { ImportFormatError, parseKeepArchive } from "./keep-import";
 import { exportFilename, exportNotes, noteToPlainText } from "./note-export";
 
@@ -22,7 +23,11 @@ async function zip(files: Record<string, unknown>): Promise<Uint8Array> {
 
 describe("backup", () => {
   it("round-trips owned workspace data and attachment bytes", async () => {
-    const workspace = makeWorkspace({ id: "w-travel", name: "Travel", collections: [{ id: "reading", workspaceId: "w-travel", name: "Reading", icon: null, color: null, layout: "list", sort: "custom", position: 0 }] });
+    const workspace = makeWorkspace({
+      id: "w-travel",
+      name: "Travel",
+      collections: [{ id: "reading", workspaceId: "w-travel", name: "Reading", icon: null, color: null, layout: "list", sort: "custom", position: 0 }],
+    });
     const note = makeNote({
       id: "note-old",
       workspaceId: "w-travel",
@@ -70,7 +75,11 @@ describe("backup", () => {
 
   it("migrates a version 2 board-only workspace into General", async () => {
     const bytes = await zip({
-      "backup.json": { format: "skippy-backup", version: 2, workspaces: [{ id: "old", name: "Old", is_default: true, notes_enabled: false, board_enabled: true, notes: [], labels: [], stages: [] }] },
+      "backup.json": {
+        format: "skippy-backup",
+        version: 2,
+        workspaces: [{ id: "old", name: "Old", is_default: true, notes_enabled: false, board_enabled: true, notes: [], labels: [], stages: [] }],
+      },
     });
     const bundle = await parseBackupArchive(bytes);
     expect(bundle.workspaces[0]?.collections[0]).toMatchObject({ name: "General", layout: "board" });
@@ -82,7 +91,20 @@ describe("backup", () => {
         format: "skippy-backup",
         version: 1,
         labels: [{ id: "l", name: "L" }],
-        notes: [{ id: "n", kind: "text", title: "Hi", content: "", items: [], color: "default", created_at: created.toISOString(), updated_at: updated.toISOString(), label_ids: ["l", "missing"], attachments: [] }],
+        notes: [
+          {
+            id: "n",
+            kind: "text",
+            title: "Hi",
+            content: "",
+            items: [],
+            color: "default",
+            created_at: created.toISOString(),
+            updated_at: updated.toISOString(),
+            label_ids: ["l", "missing"],
+            attachments: [],
+          },
+        ],
       },
     });
     const bundle = await parseBackupArchive(bytes);
@@ -94,7 +116,12 @@ describe("backup", () => {
     await expect(parseBackupArchive(new Uint8Array([1, 2, 3]))).rejects.toBeInstanceOf(BackupFormatError);
     await expect(parseBackupArchive(await zip({ "backup.json": { format: "other", version: 3 } }))).rejects.toBeInstanceOf(BackupFormatError);
     await expect(
-      parseBackupArchive(await zip({ "backup.json": { format: "skippy-backup", version: 3, workspaces: [{ id: "a", name: "A", notes: [], labels: [], stages: [] }] }, "stray.txt": "x" })),
+      parseBackupArchive(
+        await zip({
+          "backup.json": { format: "skippy-backup", version: 3, workspaces: [{ id: "a", name: "A", notes: [], labels: [], stages: [] }] },
+          "stray.txt": "x",
+        }),
+      ),
     ).rejects.toThrow("unreferenced");
   });
 
@@ -110,8 +137,24 @@ describe("backup", () => {
       const { store } = testStore(api);
       await store.load();
       const bytes = await createBackupArchive({
-        workspaces: [makeWorkspace({ id: "w-default", name: "Home", isDefault: true, collections: [{ id: "c", workspaceId: "w-default", name: "General", icon: null, color: null, layout: "masonry", sort: "custom", position: 0 }] })],
-        notes: [makeNote({ id: "44444444-4444-4444-8444-444444444444", workspaceId: "w-default", collectionId: "c", title: "Restored", createdAt: created, updatedAt: updated })],
+        workspaces: [
+          makeWorkspace({
+            id: "w-default",
+            name: "Home",
+            isDefault: true,
+            collections: [{ id: "c", workspaceId: "w-default", name: "General", icon: null, color: null, layout: "masonry", sort: "custom", position: 0 }],
+          }),
+        ],
+        notes: [
+          makeNote({
+            id: "44444444-4444-4444-8444-444444444444",
+            workspaceId: "w-default",
+            collectionId: "c",
+            title: "Restored",
+            createdAt: created,
+            updatedAt: updated,
+          }),
+        ],
         labels: [],
         stages: [],
         readAttachment: async () => new Uint8Array(),
@@ -124,6 +167,100 @@ describe("backup", () => {
       expect(api.workspaces.get("w-default")?.name).toBe("Home");
       store.dispose();
     });
+  });
+});
+
+describe("backup restore of newer content", () => {
+  const general = (id: string, name = "General") => ({
+    id,
+    workspaceId: "w-default",
+    name,
+    icon: null,
+    color: null,
+    layout: "masonry",
+    sort: "custom",
+    position: 0,
+  });
+
+  async function restoreInto(api: FakeApi, bytes: Uint8Array): Promise<void> {
+    const { store } = testStore(api);
+    await store.load();
+    await store.restoreBackup(await parseBackupArchive(bytes));
+    store.dispose();
+  }
+
+  it("keeps nested checklists, drawings and trackers", async () => {
+    const drawing = '{"v":1,"s":[{"w":8,"p":[10,10,5,5]}]}';
+    const tracker = '{"v":1,"style":"habit","log":{"2026-11-01":1}}';
+    const base = { workspaceId: "w-default", collectionId: "c", createdAt: created, updatedAt: updated };
+    const bytes = await createBackupArchive({
+      workspaces: [makeWorkspace({ id: "w-default", name: "My notes", isDefault: true, collections: [general("c")] })],
+      notes: [
+        makeNote({
+          ...base,
+          id: "list",
+          title: "list",
+          kind: "checklist",
+          items: [
+            { id: "task", text: "Pack", done: false, depth: 0 },
+            { id: "sub", text: "Charger", done: false, depth: 1 },
+          ],
+        }),
+        makeNote({ ...base, id: "sketch", title: "sketch", kind: "drawing", content: drawing }),
+        makeNote({ ...base, id: "habit", title: "habit", kind: "tracker", content: tracker }),
+      ],
+      labels: [],
+      stages: [],
+      readAttachment: async () => new Uint8Array(),
+    });
+    const api = new FakeApi();
+    await restoreInto(api, bytes);
+    const restored = (title: string): Note | undefined => [...api.notes.values()].find((n) => n.title === title);
+    expect(restored("list")?.items.map((i) => i.depth)).toEqual([0, 1]);
+    expect(restored("sketch")).toMatchObject({ kind: "drawing", content: drawing });
+    expect(restored("habit")).toMatchObject({ kind: "tracker", content: tracker });
+  });
+
+  it("keeps a label limited to its collection, and points inline pictures at the re-uploaded file", async () => {
+    const bytes = await createBackupArchive({
+      workspaces: [
+        makeWorkspace({
+          id: "w-default",
+          name: "My notes",
+          isDefault: true,
+          collections: [general("old-general"), { ...general("old-reading", "Reading"), position: 1 }],
+        }),
+      ],
+      notes: [
+        makeNote({
+          id: "doc-note",
+          workspaceId: "w-default",
+          collectionId: "old-general",
+          kind: "markdown",
+          title: "Doc",
+          content: "see ![doc](attachment:old-doc)",
+          attachments: [{ id: "old-doc", mime: "image/png", filename: "doc.png", size: 3, url: null, ocrText: "" }],
+          createdAt: created,
+          updatedAt: updated,
+        }),
+      ],
+      labels: [
+        { id: "everywhere", workspaceId: "w-default", name: "Urgent", color: null, icon: null, position: 1 },
+        { id: "scoped", workspaceId: "w-default", name: "Fiction", color: null, icon: null, position: 2, collectionId: "old-reading" },
+      ],
+      stages: [],
+      readAttachment: async () => new Uint8Array([4, 5, 6]),
+    });
+    const api = new FakeApi();
+    await restoreInto(api, bytes);
+    const reading = [...api.workspaces.values()].flatMap((w) => w.collections).find((c) => c.name === "Reading");
+    const label = (name: string) => [...api.labels.values()].find((l) => l.name === name);
+    expect(label("Fiction")?.collectionId).toBe(reading?.id);
+    expect(label("Urgent")?.collectionId ?? null).toBeNull();
+    const doc = [...api.notes.values()].find((n) => n.title === "Doc");
+    const file = doc?.attachments[0];
+    expect(file?.id).not.toBe("old-doc");
+    expect(doc?.content).toBe(`see ![doc](attachment:${file?.id})`);
   });
 });
 
@@ -229,7 +366,18 @@ describe("Keep import", () => {
 
 describe("export", () => {
   const notes = [
-    makeNote({ id: "a", title: "Groceries", kind: "checklist", items: [{ id: "1", text: "Milk", done: true, depth: 0 }, { id: "2", text: "Oat", done: false, depth: 1 }], labelIds: ["l"], createdAt: created, updatedAt: updated }),
+    makeNote({
+      id: "a",
+      title: "Groceries",
+      kind: "checklist",
+      items: [
+        { id: "1", text: "Milk", done: true, depth: 0 },
+        { id: "2", text: "Oat", done: false, depth: 1 },
+      ],
+      labelIds: ["l"],
+      createdAt: created,
+      updatedAt: updated,
+    }),
     makeNote({ id: "b", title: "Idea", content: "see [[11111111-1111-4111-8111-111111111111|Groceries]]", createdAt: created, updatedAt: updated }),
   ];
   const labels: Label[] = [{ id: "l", workspaceId: "", name: "Home", color: null, icon: null, position: 0 }];

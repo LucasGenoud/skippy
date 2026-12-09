@@ -1,16 +1,37 @@
-//! Audio transcription: recorded clips are transcribed locally (no external
-//! AI services) by a self-hosted Whisper container. Optional and enabled the
-//! same way as [`crate::search`], set `WHISPER_URL` and the
-//! feature turns on; leave it unset and it stays off, gracefully, without
-//! affecting the rest of the app.
+//! Audio transcription: recorded clips are sent to a self-hosted speech
+//! service. Optional and enabled the same way as [`crate::search`]: set a URL
+//! and the feature turns on; leave it unset and it stays off, gracefully,
+//! without affecting the rest of the app.
 //!
-//! The reference service is `onerahmet/openai-whisper-asr-webservice`, which
-//! decodes with ffmpeg, so browser `audio/webm;opus` clips work as-is, and
-//! exposes `POST /asr`.
+//! Two request shapes are spoken:
+//!
+//! - [`WhisperService`]: `onerahmet/openai-whisper-asr-webservice` and its
+//!   `POST /asr`, enabled by `WHISPER_URL`. It decodes with ffmpeg, so browser
+//!   `audio/webm;opus` clips work as-is.
+//! - [`OpenAiTranscriber`]: `POST {base}/audio/transcriptions`, the
+//!   OpenAI-compatible shape served by vLLM (Cohere Transcribe) and hosted
+//!   APIs, enabled by `TRANSCRIBE_URL`. With `TRANSCRIBE_IDLE_SLEEP` it
+//!   also drives vLLM's sleep mode, so an idle model leaves the GPU.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use serde::Deserialize;
+
+mod vllm_sleep;
+
+use vllm_sleep::IdleSleep;
+
+/// A long clip can take a while to transcribe; keep the ceiling high.
+const TRANSCRIBE_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// How long the startup probe waits before only warning.
+const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// A transcript is small text; cap so a hostile service cannot stream
+/// gigabytes into memory.
+const MAX_TRANSCRIPT_BYTES: usize = 1_000_000;
 
 /// Audio bytes -> transcript text. A trait so tests can inject a deterministic
 /// fake instead of standing up a Whisper container.
@@ -32,18 +53,8 @@ impl WhisperService {
     /// is down fails and can be retried.
     pub async fn connect(url: &str) -> anyhow::Result<Self> {
         let base_url = url.trim_end_matches('/').to_string();
-        // Transcription of a long clip can take a while; keep the ceiling high.
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(600))
-            .build()?;
-        let probe = client
-            .get(&base_url)
-            .timeout(Duration::from_secs(5))
-            .send()
-            .await;
-        if let Err(e) = probe {
-            eprintln!("whisper not reachable yet at {base_url}: {e}");
-        }
+        let client = transcription_client()?;
+        probe(&client, &base_url).await;
         Ok(Self { base_url, client })
     }
 }
@@ -67,9 +78,98 @@ impl Transcriber for WhisperService {
             .send()
             .await?
             .error_for_status()?;
-        // A transcript is small text; cap so a hostile service cannot stream
-        // gigabytes into memory.
-        let body = crate::outbound::read_body_capped(response, 1_000_000).await?;
+        let body = crate::outbound::read_body_capped(response, MAX_TRANSCRIPT_BYTES).await?;
         Ok(String::from_utf8_lossy(&body).trim().to_string())
+    }
+}
+
+/// Talks to an OpenAI-compatible `audio/transcriptions` endpoint.
+pub struct OpenAiTranscriber {
+    endpoint: String,
+    model: String,
+    api_key: Option<String>,
+    client: reqwest::Client,
+    idle_sleep: Option<Arc<IdleSleep>>,
+}
+
+/// The `json` response format: just the text.
+#[derive(Deserialize)]
+struct TranscriptionReply {
+    text: String,
+}
+
+impl OpenAiTranscriber {
+    /// `base_url` includes the API version, like `EMBED_URL`:
+    /// `http://cohere:8000/v1`. Unreachable only warns, as for Whisper.
+    /// `idle_sleep` puts a vLLM server to sleep after that long without a
+    /// clip; `None` leaves the model loaded.
+    pub async fn connect(
+        base_url: &str,
+        model: &str,
+        api_key: Option<&str>,
+        idle_sleep: Option<Duration>,
+    ) -> anyhow::Result<Self> {
+        let base_url = base_url.trim_end_matches('/');
+        let client = transcription_client()?;
+        probe(&client, base_url).await;
+
+        let idle_sleep = match idle_sleep {
+            Some(idle) => Some(IdleSleep::start(base_url, idle, client.clone())?),
+            None => None,
+        };
+        Ok(Self {
+            endpoint: format!("{base_url}/audio/transcriptions"),
+            model: model.to_string(),
+            api_key: api_key.map(str::to_string),
+            client,
+            idle_sleep,
+        })
+    }
+
+    async fn send(&self, audio: Vec<u8>, filename: &str) -> anyhow::Result<String> {
+        let part = reqwest::multipart::Part::bytes(audio)
+            .file_name(filename.to_string())
+            .mime_str("application/octet-stream")?;
+        let form = reqwest::multipart::Form::new()
+            .text("model", self.model.clone())
+            .text("response_format", "json")
+            .part("file", part);
+
+        let mut request = self.client.post(&self.endpoint).multipart(form);
+        if let Some(key) = &self.api_key {
+            request = request.bearer_auth(key);
+        }
+        let response = request.send().await?.error_for_status()?;
+
+        let body = crate::outbound::read_body_capped(response, MAX_TRANSCRIPT_BYTES).await?;
+        let reply: TranscriptionReply = serde_json::from_slice(&body)?;
+        Ok(reply.text.trim().to_string())
+    }
+}
+
+#[async_trait]
+impl Transcriber for OpenAiTranscriber {
+    async fn transcribe(&self, audio: Vec<u8>, filename: &str) -> anyhow::Result<String> {
+        let Some(idle_sleep) = &self.idle_sleep else {
+            return self.send(audio, filename).await;
+        };
+
+        // Counts the clip out when dropped, even if this call is cancelled.
+        let _clip = idle_sleep.begin().await;
+        self.send(audio, filename).await
+    }
+}
+
+fn transcription_client() -> anyhow::Result<reqwest::Client> {
+    Ok(reqwest::Client::builder()
+        .timeout(TRANSCRIBE_TIMEOUT)
+        .build()?)
+}
+
+/// Warns only; see [`WhisperService::connect`].
+async fn probe(client: &reqwest::Client, base_url: &str) {
+    let result = client.get(base_url).timeout(PROBE_TIMEOUT).send().await;
+    if let Err(e) = result {
+        eprintln!("transcription service not reachable yet at {base_url}: {e}");
     }
 }

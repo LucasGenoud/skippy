@@ -1,22 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { FakeApi } from "@/tests/fake-api";
-import { AuthStore, type PreferenceStorage } from "./auth-store";
+import { AuthStore } from "./auth-store";
+import { MemoryPrefs } from "@/tests/helpers";
 
 // Ported from `app/test/auth_store_test.dart`.
-
-class MemoryPrefs implements PreferenceStorage {
-  readonly values = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.values.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.values.delete(key);
-  }
-}
 
 let api: FakeApi;
 let prefs: MemoryPrefs;
@@ -129,5 +117,67 @@ describe("server list", () => {
     auth.addUrl("http://other.test");
     expect(await login).toBe(false);
     expect(auth.state.status).toBe("signedOut");
+  });
+});
+
+describe("single sign-on", () => {
+  const leave = vi.fn<(start: string) => void>();
+  const sso = { returnTo: () => "https://app.test/sso", leave };
+
+  beforeEach(() => {
+    leave.mockReset();
+    auth = new AuthStore(api, prefs, undefined, sso);
+  });
+
+  async function startedVerifier(): Promise<string> {
+    await auth.signInWithSso();
+    const start = new URL(leave.mock.calls[0]![0]);
+    expect(start.searchParams.get("return_to")).toBe("https://app.test/sso");
+    expect(start.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    return (JSON.parse(prefs.getItem("sticky_notes_sso_pending") ?? "{}") as { verifier: string }).verifier;
+  }
+
+  it("leaves with a PKCE challenge and finishes with the code and verifier on return", async () => {
+    const verifier = await startedVerifier();
+    api.ssoCodes.set("code-1", verifier);
+    expect(await auth.completeSsoReturn(new URL("https://app.test/sso?sso_code=code-1"))).toBe(true);
+    expect(auth.state).toMatchObject({ status: "signedIn", accountOrigin: "justCreated" });
+    expect(auth.state.user?.hasPassword).toBe(false);
+    expect(api.token).toBe("sso-token");
+    expect(prefs.getItem("sticky_notes_sso_pending")).toBeNull();
+  });
+
+  it("reports the provider's refusal as a sentence", async () => {
+    await startedVerifier();
+    expect(await auth.completeSsoReturn(new URL("https://app.test/sso?sso_error=sign-in%20was%20cancelled"))).toBe(false);
+    expect(auth.state.error).toBe("Sign-in was cancelled");
+  });
+
+  it("refuses a return with no sign-in pending, or one started on another server", async () => {
+    expect(await auth.completeSsoReturn(new URL("https://app.test/sso?sso_code=x"))).toBe(false);
+    expect(auth.state.error).not.toBeNull();
+    await startedVerifier();
+    api.baseUrl = "https://elsewhere.test";
+    expect(await auth.completeSsoReturn(new URL("https://app.test/sso?sso_code=x"))).toBe(false);
+    expect(auth.state.status).not.toBe("signedIn");
+  });
+});
+
+describe("profile", () => {
+  it("adopts the account a picture change returns, here and in the offline copy", async () => {
+    await auth.signIn("me@example.test", "pw");
+    await auth.setAvatar(new Uint8Array([1, 2, 3]));
+    expect(auth.state.user?.avatar).toBe(1);
+    expect(JSON.parse(prefs.getItem("sticky_notes_user") ?? "{}")).toMatchObject({ avatar: 1 });
+    await auth.removeAvatar();
+    expect(auth.state.user?.avatar ?? null).toBeNull();
+  });
+
+  it("passes the register screen's demo choice on to the session", async () => {
+    await auth.registerAccount("Ada", "ada@example.test", "pw", { starter: "demo" });
+    expect(auth.state.starterContent).toBe("demo");
+    auth.signOut();
+    await auth.signIn("ada@example.test", "pw");
+    expect(auth.state.starterContent).toBe("welcome");
   });
 });

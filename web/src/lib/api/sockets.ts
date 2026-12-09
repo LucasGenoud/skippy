@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { isTerminalChatEvent, parseChatEvent, type ChatEvent } from "@/lib/models/misc";
 import type { ChatStream, Unsubscribe } from "./client";
 
@@ -34,12 +35,7 @@ function closeQuietly(socket: WebSocket | null): void {
  * frame received calls [listener]. One reconnect timer at a time: a failed
  * connection signals more than once, and each must not schedule its own retry.
  */
-export function connectChangeEvents(options: {
-  url: () => string;
-  token: () => string | null;
-  listener: () => void;
-  factory: WebSocketFactory;
-}): Unsubscribe {
+export function connectChangeEvents(options: { url: () => string; token: () => string | null; listener: () => void; factory: WebSocketFactory }): Unsubscribe {
   let closed = false;
   let attempt = 0;
   let socket: WebSocket | null = null;
@@ -191,13 +187,13 @@ export function openChatStream(options: {
     started = true;
     const sessionToken = options.token;
     if (sessionToken === null) {
-      emit({ type: "error", message: "sign in to use chat" });
+      emit({ type: "error", message: L10n.current.chatSignIn });
       return;
     }
     try {
       socket = options.factory(options.url);
     } catch {
-      emit({ type: "error", message: "could not reach the server" });
+      emit({ type: "error", message: L10n.current.probeUnreachable });
       return;
     }
     let opened = false;
@@ -209,7 +205,7 @@ export function openChatStream(options: {
       try {
         socket?.send(JSON.stringify(options.request(sessionToken)));
       } catch {
-        emit({ type: "error", message: "could not reach the server" });
+        emit({ type: "error", message: L10n.current.probeUnreachable });
       }
     };
     socket.onmessage = (frame: MessageEvent) => {
@@ -224,7 +220,7 @@ export function openChatStream(options: {
     };
     const lost = (): void => {
       if (!terminal) {
-        emit({ type: "error", message: opened ? "connection lost" : "could not reach the server" });
+        emit({ type: "error", message: opened ? L10n.current.connectionLost : L10n.current.probeUnreachable });
       }
     };
     socket.onerror = lost;

@@ -45,6 +45,31 @@ void main() {
       expect(result.others, isEmpty);
     });
 
+    test('reminder sort puts the soonest first, the rest in custom order', () {
+      final result = selectNotes(
+        notes: [
+          note('none-a').copyWith(position: 1),
+          note('later', reminderAt: DateTime(2026, 1, 3)).copyWith(position: 2),
+          note('none-b').copyWith(position: 3),
+          note(
+            'sooner',
+            reminderAt: DateTime(2026, 1, 2),
+          ).copyWith(position: 4),
+        ],
+        labels: const [],
+        selection: ViewSelection.notes,
+        query: '',
+        sortMode: SortMode.reminder,
+        currentUserId: 'me',
+      );
+      expect(result.others.map((n) => n.id), [
+        'sooner',
+        'later',
+        'none-a',
+        'none-b',
+      ]);
+    });
+
     test('orders reminders by due date and hides collaborators trash', () {
       final reminders = selectNotes(
         notes: [

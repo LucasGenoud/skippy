@@ -2,6 +2,8 @@
 // the server. Ported from `screens/login_screen.dart` and
 // `screens/reset_password_screen.dart`; pure so the rules are testable.
 
+import { L10n } from "@/lib/i18n";
+
 /** The server's own floor (`handlers/auth.rs`); checked here to save a round trip. */
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -29,23 +31,23 @@ export function validateLogin(mode: LoginMode, input: LoginInput): FieldErrors {
   const creating = mode === "create";
   const errors: FieldErrors = {};
   if (creating && input.name.trim() === "") {
-    errors.name = "Enter your name";
+    errors.name = L10n.current.loginEnterName;
   }
   if (input.email.trim() === "") {
-    errors.email = "Enter your email";
+    errors.email = L10n.current.loginEnterEmail;
   }
   if (input.password === "") {
-    errors.password = "Enter your password";
+    errors.password = L10n.current.loginEnterPassword;
   }
   if (Object.keys(errors).length > 0 || !creating) {
     return errors;
   }
 
   if (input.password.length < MIN_PASSWORD_LENGTH) {
-    return { password: `Use at least ${MIN_PASSWORD_LENGTH} characters` };
+    return { password: L10n.current.resetTooShort };
   }
   if (input.password !== input.confirm) {
-    return { confirm: "Passwords don't match" };
+    return { confirm: L10n.current.passwordsDontMatch };
   }
   return {};
 }
@@ -74,13 +76,13 @@ export type ResetField = "password" | "confirm";
 /** The reset form's checks: a password at the server's floor, typed twice. */
 export function validateReset(password: string, confirm: string): Partial<Record<ResetField, string>> {
   if (password === "") {
-    return { password: "Choose a password" };
+    return { password: L10n.current.resetChoosePassword };
   }
   if (password.length < MIN_PASSWORD_LENGTH) {
-    return { password: `Use at least ${MIN_PASSWORD_LENGTH} characters` };
+    return { password: L10n.current.resetTooShort };
   }
   if (password !== confirm) {
-    return { confirm: "Passwords don't match" };
+    return { confirm: L10n.current.passwordsDontMatch };
   }
   return {};
 }

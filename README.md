@@ -35,6 +35,7 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - Offline edits with automatic synchronization when the connection returns
 - Semantic search, optional transcription, OCR, and OpenAI-compatible AI tools
 - Share-sheet intake, keyboard shortcuts, dark mode, exports, and home-screen widgets
+- English and French, chosen per account under Settings > Account
 - New notes from Siri, Shortcuts, Control Center and the Action Button on iOS,
   and from a quick-settings tile or the app icon's shortcuts on Android
 - Import from Google Keep through a Google Takeout export
@@ -109,7 +110,7 @@ them from `.env`. Leave one unset to keep its feature off.
 | AI provider | `LLM_*` | One provider for every user; labeling, chat, and writing switches |
 | Semantic search | `EMBED_*` | OpenAI-compatible embeddings |
 | Email | `SMTP_*` | Email reminders, password reset |
-| Voice notes | `WHISPER_URL` | Transcription |
+| Voice notes | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
 | Image text | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | Attachment storage | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Disk or S3 |
 | Private network | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |
@@ -150,13 +151,19 @@ cd ../app
 flutter run -d chrome --dart-define=API_BASE=http://localhost:8787
 ```
 
-For a single-binary web deployment, build the Flutter web client first. The
-backend serves `app/build/web` when it contains `index.html`:
+The Docker image serves the Next.js client at the site root. To serve the
+Flutter web client instead, set `FORCE_FLUTTER_WEB=true` in the server environment
+or in the Compose `.env` file.
+
+To build and serve the Next.js client locally with the Rust backend:
 
 ```sh
-cd app && flutter build web --release
+cd web && npm ci && npm run build
 cd ../backend && cargo run
 ```
+
+The backend looks for `web/out` first and falls back to `app/build/web` if
+only the Flutter bundle is available.
 
 ## Tests
 

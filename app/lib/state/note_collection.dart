@@ -6,7 +6,7 @@ import '../util/search_query.dart';
 /// that collection. Reminders, archive and trash span the current workspace.
 enum NoteView { notes, board, reminders, archive, trash, label, smart }
 
-enum SortMode { custom, edited, newest, oldest }
+enum SortMode { custom, edited, newest, oldest, reminder }
 
 class ViewSelection {
   final NoteView view;
@@ -242,5 +242,21 @@ void _sortNotes(List<Note> notes, SortMode mode) {
       notes.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     case SortMode.oldest:
       notes.sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    case SortMode.reminder:
+      notes.sort((a, b) {
+        final byReminder = compareByReminder(a, b);
+        return byReminder != 0 ? byReminder : a.position.compareTo(b.position);
+      });
   }
+}
+
+/// Soonest reminder first, of either kind; notes without one after. Ties are
+/// left to the caller's own order.
+int compareByReminder(Note a, Note b) {
+  final at = a.nextReminderAt;
+  final bt = b.nextReminderAt;
+  if (at == null || bt == null) {
+    return (at == null ? 1 : 0) - (bt == null ? 1 : 0);
+  }
+  return at.compareTo(bt);
 }

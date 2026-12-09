@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/note.dart';
 import '../../state/note_links.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 const _pickerMaxHeight = 220.0;
 
@@ -42,8 +43,8 @@ class NoteLinkPicker extends StatelessWidget {
                   ),
                   child: Text(
                     query.trim().isEmpty
-                        ? 'No notes to link to'
-                        : 'No notes match "${query.trim()}"',
+                        ? L10n.current.noNotesToLink
+                        : L10n.current.noNotesMatch(query.trim()),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -153,9 +154,10 @@ class NoteLinksSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (outgoing.isNotEmpty) group('Links', Icons.north_east, outgoing),
+        if (outgoing.isNotEmpty)
+          group(L10n.current.links, Icons.north_east, outgoing),
         if (incoming.isNotEmpty)
-          group('Linked from', Icons.south_west, incoming),
+          group(L10n.current.linkedFrom, Icons.south_west, incoming),
       ],
     );
   }

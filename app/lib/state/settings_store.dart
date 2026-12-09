@@ -8,6 +8,7 @@ import '../models/notify_channels.dart';
 import '../models/note.dart';
 import '../models/saved_location.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 import '../util/app_fonts.dart';
 
 /// One entry in the user's note-color palette.
@@ -45,6 +46,17 @@ class PaletteEntry {
     final value = int.tryParse(cleaned, radix: 16);
     if (value == null) return null;
     return Color(0xFF000000 | value);
+  }
+
+  /// The name to show: a stock colour still under its stock name is shown in
+  /// the app's language, one the user renamed as they wrote it.
+  String get label {
+    for (final stock in kDefaultPalette) {
+      if (stock.key == key && stock.name == name) {
+        return L10n.current.colorName(key);
+      }
+    }
+    return name;
   }
 
   /// The colour to draw this entry as in [brightness]. The stock colours are
@@ -151,15 +163,33 @@ const List<PaletteEntry> kDefaultPalette = [
 ];
 
 enum AppDateFormat {
-  monthFirst(label: 'Month day year', example: 'Jul 15, 2026'),
-  dayFirst(label: 'Day month year', example: '15 Jul 2026'),
-  numericUS(label: 'Month/day/year', example: '07/15/2026'),
-  numericEU(label: 'Day.month.year', example: '15.07.2026'),
-  iso(label: 'Year-month-day', example: '2026-07-15');
+  monthFirst,
+  dayFirst,
+  numericUS,
+  numericEU,
+  iso;
 
-  final String label;
-  final String example;
-  const AppDateFormat({required this.label, required this.example});
+  String get label {
+    final l10n = L10n.current;
+    return switch (this) {
+      AppDateFormat.monthFirst => l10n.dateFormatMonthFirst,
+      AppDateFormat.dayFirst => l10n.dateFormatDayFirst,
+      AppDateFormat.numericUS => l10n.dateFormatNumericUs,
+      AppDateFormat.numericEU => l10n.dateFormatNumericEu,
+      AppDateFormat.iso => l10n.dateFormatIso,
+    };
+  }
+
+  String get example {
+    final jul = L10n.current.monthShortNames[6];
+    return switch (this) {
+      AppDateFormat.monthFirst => '$jul 15, 2026',
+      AppDateFormat.dayFirst => '15 $jul 2026',
+      AppDateFormat.numericUS => '07/15/2026',
+      AppDateFormat.numericEU => '15.07.2026',
+      AppDateFormat.iso => '2026-07-15',
+    };
+  }
 }
 
 /// How tightly the note grid packs cards. Drives the auto-column layout in the
@@ -169,35 +199,32 @@ enum AppDateFormat {
 /// reproduces the app's original layout, so nothing changes until a preset is
 /// picked.
 enum GridDensity {
-  compact(
-    label: 'Compact',
-    blurb: 'More, smaller cards',
-    targetWidth: 200,
-    maxColumns: 8,
-  ),
-  comfortable(
-    label: 'Comfortable',
-    blurb: 'The default balance',
-    targetWidth: 250,
-    maxColumns: 6,
-  ),
-  spacious(
-    label: 'Spacious',
-    blurb: 'Fewer, larger cards',
-    targetWidth: 320,
-    maxColumns: 5,
-  );
+  compact(targetWidth: 200, maxColumns: 8),
+  comfortable(targetWidth: 250, maxColumns: 6),
+  spacious(targetWidth: 320, maxColumns: 5);
 
-  final String label;
-  final String blurb;
   final double targetWidth;
   final int maxColumns;
-  const GridDensity({
-    required this.label,
-    required this.blurb,
-    required this.targetWidth,
-    required this.maxColumns,
-  });
+
+  String get label {
+    final l10n = L10n.current;
+    return switch (this) {
+      GridDensity.compact => l10n.gridCompact,
+      GridDensity.comfortable => l10n.gridComfortable,
+      GridDensity.spacious => l10n.gridSpacious,
+    };
+  }
+
+  String get blurb {
+    final l10n = L10n.current;
+    return switch (this) {
+      GridDensity.compact => l10n.gridCompactHint,
+      GridDensity.comfortable => l10n.gridComfortableHint,
+      GridDensity.spacious => l10n.gridSpaciousHint,
+    };
+  }
+
+  const GridDensity({required this.targetWidth, required this.maxColumns});
 }
 
 /// How wide the centered note grid is allowed to grow on large displays. The
@@ -205,14 +232,23 @@ enum GridDensity {
 /// the cap so the grid spreads edge-to-edge. [medium] (1400px) matches the
 /// app's original fixed width.
 enum GridWidth {
-  narrow(label: 'Narrow', maxWidth: 1100),
-  medium(label: 'Medium', maxWidth: 1400),
-  wide(label: 'Wide', maxWidth: 1800),
-  full(label: 'Full', maxWidth: double.infinity);
+  narrow(maxWidth: 1100),
+  medium(maxWidth: 1400),
+  wide(maxWidth: 1800),
+  full(maxWidth: double.infinity);
 
-  final String label;
   final double maxWidth;
-  const GridWidth({required this.label, required this.maxWidth});
+  const GridWidth({required this.maxWidth});
+
+  String get label {
+    final l10n = L10n.current;
+    return switch (this) {
+      GridWidth.narrow => l10n.gridNarrow,
+      GridWidth.medium => l10n.gridMedium,
+      GridWidth.wide => l10n.gridWide,
+      GridWidth.full => l10n.gridFull,
+    };
+  }
 }
 
 /// Per-user preferences, synced to the server as an opaque JSON document so
@@ -224,6 +260,10 @@ class SettingsStore extends ChangeNotifier {
   ThemeMode themeMode = ThemeMode.system;
   Color accentColor = kDefaultAccent;
   AppFont font = AppFont.system;
+
+  /// The language the app is shown in, the device's by default.
+  AppLanguage language = AppLanguage.system;
+
   AppDateFormat dateFormat = AppDateFormat.dayFirst;
 
   /// The day calendars open their weeks on. Countries that write the month
@@ -471,6 +511,8 @@ class SettingsStore extends ChangeNotifier {
     accentColor =
         PaletteEntry.hexToColor(json['accent'] as String?) ?? kDefaultAccent;
     font = AppFont.values.asNameMap()[json['font']] ?? AppFont.system;
+    language =
+        AppLanguage.values.asNameMap()[json['language']] ?? AppLanguage.system;
     dateFormat =
         AppDateFormat.values.asNameMap()[json['date_format']] ??
         AppDateFormat.dayFirst;
@@ -597,6 +639,7 @@ class SettingsStore extends ChangeNotifier {
     },
     'accent': PaletteEntry.colorToHex(accentColor),
     'font': font.name,
+    'language': language.name,
     'date_format': dateFormat.name,
     'time_format': use24hTime ? '24h' : '12h',
     'default_view': defaultListMode ? 'list' : 'grid',
@@ -679,6 +722,7 @@ class SettingsStore extends ChangeNotifier {
   void setThemeMode(ThemeMode mode) => _mutate(() => themeMode = mode);
   void setAccentColor(Color color) => _mutate(() => accentColor = color);
   void setFont(AppFont value) => _mutate(() => font = value);
+  void setLanguage(AppLanguage value) => _mutate(() => language = value);
 
   /// Cycle every top-bar theme option, including following the host system.
   void cycleThemeMode() => _mutate(() {
@@ -885,7 +929,7 @@ class SettingsStore extends ChangeNotifier {
       ...palette,
       PaletteEntry(
         key: key,
-        name: name.trim().isEmpty ? 'Custom' : name.trim(),
+        name: name.trim().isEmpty ? L10n.current.colorCustom : name.trim(),
         light: light,
         dark: dark,
       ),
@@ -933,20 +977,8 @@ class SettingsStore extends ChangeNotifier {
 
   // -- date & time formatting -------------------------------------------------
 
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
+  /// Abbreviated month names in the app's language, January first.
+  static List<String> get _months => L10n.current.monthShortNames;
 
   String formatClock(DateTime t) {
     final m = t.minute.toString().padLeft(2, '0');
@@ -975,9 +1007,10 @@ class SettingsStore extends ChangeNotifier {
     final day = DateTime(t.year, t.month, t.day);
     final today = DateTime(now.year, now.month, now.day);
     final delta = day.difference(today).inDays;
-    if (delta == 0) return 'Today ${formatClock(t)}';
-    if (delta == 1) return 'Tomorrow ${formatClock(t)}';
-    if (delta == -1) return 'Yesterday ${formatClock(t)}';
+    final l10n = L10n.current;
+    if (delta == 0) return l10n.whenToday(formatClock(t));
+    if (delta == 1) return l10n.whenTomorrow(formatClock(t));
+    if (delta == -1) return l10n.whenYesterday(formatClock(t));
     return '${formatDate(t, withYear: t.year != now.year)}, ${formatClock(t)}';
   }
 
@@ -985,8 +1018,10 @@ class SettingsStore extends ChangeNotifier {
   String editedLabel(DateTime t) {
     final now = DateTime.now();
     final diff = now.difference(t);
-    if (diff.inSeconds < 60) return 'just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inSeconds < 60) return L10n.current.editedJustNow;
+    if (diff.inMinutes < 60) {
+      return L10n.current.editedMinutesAgo(diff.inMinutes);
+    }
     if (diff.inHours < 24 && now.day == t.day) return formatClock(t);
     return formatDate(t, withYear: t.year != now.year);
   }

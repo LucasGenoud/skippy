@@ -23,6 +23,7 @@ void main() {
   test('a note that is only a link is a bookmark', () {
     expect(of('https://example.com/a?b=1'), (
       url: 'https://example.com/a?b=1',
+      title: '',
       body: '',
     ));
     expect(of('  \nwww.example.com  \n')?.url, 'https://www.example.com');
@@ -33,8 +34,30 @@ void main() {
   test('text under the link stays the bookmark body', () {
     expect(of('https://example.com\n\nA page about examples.'), (
       url: 'https://example.com',
+      title: '',
       body: 'A page about examples.',
     ));
+  });
+
+  test('a title that is only a link is a bookmark, its text the body', () {
+    expect(of('', title: 'https://example.com/a'), (
+      url: 'https://example.com/a',
+      title: '',
+      body: '',
+    ));
+    expect(of('A page about examples.', title: '  www.example.com/a '), (
+      url: 'https://www.example.com/a',
+      title: '',
+      body: 'A page about examples.',
+    ));
+    expect(
+      of('', title: 'https://example.com', kind: NoteKind.markdown),
+      isNotNull,
+    );
+  });
+
+  test("a link in the text leads with the note's own title", () {
+    expect(of('https://example.com', title: 'Read later')?.title, 'Read later');
   });
 
   test('anything else is an ordinary note', () {
@@ -42,6 +65,12 @@ void main() {
     expect(of('https://example.com and more'), isNull);
     expect(of('https://a.com\nhttps://b.com'), isNull);
     expect(of('https://a.com', title: 'from https://b.com'), isNull);
+    expect(of('', title: 'read https://example.com'), isNull);
+    expect(of('see https://b.com', title: 'https://a.com'), isNull);
+    expect(
+      of('', title: 'https://example.com', kind: NoteKind.checklist),
+      isNull,
+    );
     expect(of('just words'), isNull);
     expect(of(''), isNull);
     expect(of('https://example.com', kind: NoteKind.checklist), isNull);

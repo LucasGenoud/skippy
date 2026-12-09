@@ -101,6 +101,7 @@ void main() {
     await setViewport(tester, const Size(1800, 900));
     api.notes['archive-me'] = serverNote('archive-me', title: 'Archive me');
     api.notes['trash-me'] = serverNote('trash-me', title: 'Trash me');
+    api.notes['stay'] = serverNote('stay', title: 'Keep on board');
     await store.load();
     await tester.pumpWidget(boardApp(store));
     await tester.pumpAndSettle();
@@ -125,7 +126,21 @@ void main() {
       await gesture.moveTo(tester.getCenter(find.text(target)));
       await tester.pump();
       await gesture.up();
+      await tester.pump();
+      expect(find.text(card), findsNothing);
+      final iconScale = find.ancestor(
+        of: find.byIcon(
+          target == 'Archive' ? Icons.archive_outlined : Icons.delete_outline,
+        ),
+        matching: find.byType(ScaleTransition),
+      );
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(
+        tester.widget<ScaleTransition>(iconScale).scale.value,
+        lessThan(1),
+      );
       await tester.pumpAndSettle();
+      expect(tester.widget<ScaleTransition>(iconScale).scale.value, 1);
     }
 
     expect(store.noteById('archive-me')!.archived, isTrue);
@@ -351,9 +366,13 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.text('Doing')));
     await tester.pump();
     await gesture.up();
+    await tester.pump();
+    expect(find.text('card one'), findsOneWidget);
+    final droppedAt = tester.getTopLeft(find.text('card one'));
     await tester.pumpAndSettle();
 
     expect(store.noteById('n1')!.stageId, 'doing');
+    expect(tester.getTopLeft(find.text('card one')), droppedAt);
     await flushTimers(tester);
   });
 
@@ -785,6 +804,53 @@ void main() {
     });
   });
 
+  group('dropping a card on a sidebar collection', () {
+    for (final (column, stageId) in [('Unassigned', null), ('Todo', 'todo')]) {
+      testWidgets(
+        'moves it there from $column',
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+        (tester) async {
+          await setViewport(tester, const Size(1400, 900));
+          api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+            collections: [
+              NoteCollection.general('w-default', layout: 'board'),
+              const NoteCollection(
+                id: 'reading',
+                workspaceId: 'w-default',
+                name: 'Reading',
+              ),
+            ],
+          );
+          api.notes['n1'] = serverNote(
+            'n1',
+            title: 'card one',
+            workspaceId: 'w-default',
+          ).copyWith(stageId: stageId);
+          await store.load();
+          await tester.pumpWidget(homeApp(store));
+          await tester.pumpAndSettle();
+          expect(find.byType(BoardView), findsOneWidget);
+
+          final gesture = await tester.startGesture(
+            tester.getCenter(find.text('card one')),
+          );
+          await tester.pump(const Duration(milliseconds: 400));
+          await gesture.moveBy(const Offset(-24, 0));
+          await tester.pump();
+          await gesture.moveTo(tester.getCenter(find.text('Reading')));
+          await tester.pump();
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(store.noteById('n1')!.collectionId, 'reading');
+          expect(store.noteById('n1')!.stageId, isNull);
+          await flushTimers(tester);
+          expect(api.notes['n1']!.collectionId, 'reading');
+        },
+      );
+    }
+  });
+
   group('selection', () {
     /// Selection was dead on the board: cards were built without any of the
     /// selection props, so the top bar's action row had nothing to act on.
@@ -889,7 +955,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('card b'));
         await tester.pumpAndSettle();
-        expect(find.text('2 selected'), findsOneWidget);
+        expect(findSelectionCount(2), findsOneWidget);
 
         final target = find.descendant(
           of: find.byType(BoardView),
@@ -908,7 +974,7 @@ void main() {
             ? store.noteById('a')!.trashed && store.noteById('b')!.trashed
             : store.noteById('a')!.archived && store.noteById('b')!.archived;
         expect(moved, isTrue);
-        expect(find.text('2 selected'), findsNothing);
+        expect(findSelectionCount(2), findsNothing);
         expect(findAction('Cancel selection'), findsNothing);
         await flushTimers(tester);
       });

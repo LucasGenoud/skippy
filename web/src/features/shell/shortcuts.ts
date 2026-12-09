@@ -1,3 +1,4 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
 
 // The notes screen's keyboard shortcuts (`_homeShortcuts` in
@@ -8,9 +9,11 @@ import type { NoteKind } from "@/lib/models/note";
 // has focus: the letter is typed instead. Chords and Escape fire while typing.
 
 export type ShortcutAction =
-  | { readonly type: "newNote"; readonly kind: NoteKind }
+  /** A null kind starts the user's default kind. */
+  | { readonly type: "newNote"; readonly kind: NoteKind | null }
   | { readonly type: "focusSearch" }
-  | { readonly type: "toggleLayout" }
+  /** Opens the open collection's settings, where its layout is chosen. */
+  | { readonly type: "collectionSettings" }
   | { readonly type: "escape" }
   | { readonly type: "help" };
 
@@ -27,17 +30,19 @@ export interface ShortcutKey {
 export type FocusContext = "typing" | "idle";
 
 const CHARACTER_SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
-  c: { type: "newNote", kind: "text" },
-  n: { type: "newNote", kind: "text" },
+  c: { type: "newNote", kind: null },
+  n: { type: "newNote", kind: null },
   l: { type: "newNote", kind: "checklist" },
   m: { type: "newNote", kind: "markdown" },
+  d: { type: "newNote", kind: "drawing" },
+  t: { type: "newNote", kind: "tracker" },
   "/": { type: "focusSearch" },
   "?": { type: "help" },
 };
 
 const CHORD_SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   k: { type: "focusSearch" },
-  g: { type: "toggleLayout" },
+  g: { type: "collectionSettings" },
 };
 
 /** The action [event] asks for, or null to let the key through. */
@@ -87,46 +92,36 @@ export function modifierName(platform: string): "Cmd" | "Ctrl" {
 }
 
 /** The rows of the shortcut reference (`shortcut_help.dart`). */
-export function shortcutSections(mod: string): readonly { title: string; rows: readonly { keys: readonly string[]; description: string }[] }[] {
+export function shortcutSections(
+  mod: string,
+  t: Messages = L10n.current,
+): readonly { title: string; rows: readonly { keys: readonly string[]; description: string }[] }[] {
   return [
     {
-      title: "Notes screen",
+      title: t.shortcutsNotesScreen,
       rows: [
-        { keys: ["C", "N"], description: "New note" },
-        { keys: ["L"], description: "New checklist" },
-        { keys: ["M"], description: "New markdown note" },
-        { keys: ["/", `${mod} K`], description: "Search" },
-        { keys: ["Esc"], description: "Exit selection / clear search" },
-        { keys: [`${mod} G`], description: "Switch grid / list" },
-        { keys: ["?"], description: "Show this help" },
+        { keys: ["C", "N"], description: t.newNote },
+        { keys: ["L"], description: t.newChecklist },
+        { keys: ["M"], description: t.newMarkdownNote },
+        { keys: ["D"], description: t.newDrawing },
+        { keys: ["T"], description: t.newTracker },
+        { keys: ["/", `${mod} K`], description: t.settingsSearch },
+        { keys: ["Esc"], description: t.shortcutsExitSelection },
+        { keys: [`${mod} G`], description: t.collectionSettings },
+        { keys: ["?"], description: t.shortcutsShowHelp },
       ],
     },
     {
-      title: "Focused card",
+      title: t.shortcutsEditor,
       rows: [
-        { keys: ["← → ↑ ↓"], description: "Move between cards" },
-        { keys: ["Enter"], description: "Open" },
-        { keys: ["Space"], description: "Select" },
-        { keys: ["P"], description: "Pin or unpin" },
-        { keys: ["E"], description: "Archive" },
-        { keys: ["Delete", "Backspace"], description: "Move to trash (workspace owner)" },
+        { keys: [`${mod} Z`], description: t.undo },
+        { keys: [`Shift ${mod} Z`], description: t.redo },
+        { keys: ["Esc"], description: t.closeAndSave },
       ],
     },
     {
-      title: "Editor",
-      rows: [
-        { keys: [`${mod} Z`], description: "Undo" },
-        { keys: [`Shift ${mod} Z`], description: "Redo" },
-        { keys: ["Esc"], description: "Close and save" },
-      ],
-    },
-    {
-      title: "Quick add",
-      rows: [{ keys: ["Esc"], description: "Save and close" }],
-    },
-    {
-      title: "Settings, workspace and chat pages",
-      rows: [{ keys: ["Esc"], description: "Go back" }],
+      title: t.quickAdd,
+      rows: [{ keys: ["Esc"], description: t.saveAndClose }],
     },
   ];
 }

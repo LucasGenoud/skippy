@@ -10,6 +10,7 @@ import '../util/motion.dart';
 import '../util/workspace_stats.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/staggered_entrance.dart';
+import '../l10n/l10n.dart';
 import 'workspace_settings_screen.dart' show SectionHeader;
 
 /// What a workspace holds, counted: how many notes and of what kind, how the
@@ -36,10 +37,10 @@ class WorkspaceStatsScreen extends StatelessWidget {
 
     if (workspace == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Statistics')),
-        body: const EmptyState(
+        appBar: AppBar(title: Text(context.l10n.statistics)),
+        body: EmptyState(
           icon: Icons.insights_outlined,
-          message: 'This workspace is gone.',
+          message: context.l10n.workspaceGone,
         ),
       );
     }
@@ -53,10 +54,10 @@ class WorkspaceStatsScreen extends StatelessWidget {
 
     if (stats.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Statistics')),
-        body: const EmptyState(
+        appBar: AppBar(title: Text(context.l10n.statistics)),
+        body: EmptyState(
           icon: Icons.insights_outlined,
-          message: 'Nothing to count yet. Add a note and come back.',
+          message: context.l10n.statsNothing,
         ),
       );
     }
@@ -75,7 +76,7 @@ class WorkspaceStatsScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Statistics'),
+            Text(context.l10n.statistics),
             Text(
               workspace.name,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -95,35 +96,35 @@ class WorkspaceStatsScreen extends StatelessWidget {
               staggered(_Overview(stats: stats)),
               if (stats.byKind.isNotEmpty) ...[
                 const Divider(height: 32),
-                const SectionHeader('Content'),
+                SectionHeader(context.l10n.statsContent),
                 staggered(_ContentMix(stats: stats)),
               ],
               if (stats.checklistItems > 0) ...[
                 const Divider(height: 32),
-                const SectionHeader('Checklists'),
+                SectionHeader(context.l10n.statsChecklists),
                 staggered(_Checklists(stats: stats)),
               ],
               const Divider(height: 32),
-              const SectionHeader('Activity'),
+              SectionHeader(context.l10n.statsActivity),
               staggered(_Activity(stats: stats, settings: settings)),
               if (stats.labelCount > 0) ...[
                 const Divider(height: 32),
-                const SectionHeader('Labels'),
+                SectionHeader(context.l10n.labels),
                 staggered(_Labels(stats: stats)),
               ],
               if (stats.byStage.isNotEmpty) ...[
                 const Divider(height: 32),
-                const SectionHeader('Board'),
+                SectionHeader(context.l10n.layoutBoard),
                 staggered(_Board(stats: stats)),
               ],
               if (stats.byAuthor.isNotEmpty) ...[
                 const Divider(height: 32),
-                const SectionHeader('People'),
+                SectionHeader(context.l10n.people),
                 staggered(_People(stats: stats)),
               ],
               if (stats.attachmentCount > 0) ...[
                 const Divider(height: 32),
-                const SectionHeader('Attachments'),
+                SectionHeader(context.l10n.attachments),
                 staggered(_Attachments(stats: stats)),
               ],
             ],
@@ -163,26 +164,26 @@ class _Overview extends StatelessWidget {
           width: width,
           icon: Icons.sticky_note_2_outlined,
           value: stats.activeNotes,
-          label: 'Notes',
+          label: context.l10n.shareTargetNotes,
           emphasized: true,
         ),
         _StatCard(
           width: width,
           icon: Icons.archive_outlined,
           value: stats.archived,
-          label: 'Archived',
+          label: context.l10n.statsArchived,
         ),
         _StatCard(
           width: width,
           icon: Icons.delete_outline,
           value: stats.trashed,
-          label: 'In trash',
+          label: context.l10n.statsInTrash,
         ),
         _StatCard(
           width: width,
           icon: Icons.notifications_none,
           value: stats.withReminders,
-          label: 'Reminders',
+          label: context.l10n.settingsReminders,
         ),
       ],
     );
@@ -194,12 +195,12 @@ class _ContentMix extends StatelessWidget {
   const _ContentMix({required this.stats});
 
   static String _label(NoteKind kind) => switch (kind) {
-    NoteKind.text => 'Text',
-    NoteKind.checklist => 'Checklists',
-    NoteKind.markdown => 'Markdown',
-    NoteKind.audio => 'Audio',
-    NoteKind.drawing => 'Drawings',
-    NoteKind.tracker => 'Trackers',
+    NoteKind.text => L10n.current.settingsKindText,
+    NoteKind.checklist => L10n.current.statsChecklists,
+    NoteKind.markdown => L10n.current.kindMarkdown,
+    NoteKind.audio => L10n.current.kindAudio,
+    NoteKind.drawing => L10n.current.statsDrawings,
+    NoteKind.tracker => L10n.current.statsTrackers,
   };
 
   @override
@@ -236,7 +237,10 @@ class _Checklists extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${stats.checklistDone} of ${stats.checklistItems} items ticked',
+                  context.l10n.statsItemsTicked(
+                    stats.checklistDone,
+                    stats.checklistItems,
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
               ),
@@ -262,8 +266,8 @@ class _Checklists extends StatelessWidget {
           const SizedBox(height: kSpaceSm),
           Text(
             stats.completedLists == 0
-                ? 'No list is finished yet'
-                : '${stats.completedLists} ${stats.completedLists == 1 ? 'list is' : 'lists are'} fully ticked off',
+                ? context.l10n.statsNoListFinished
+                : context.l10n.statsListsFinished(stats.completedLists),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -293,7 +297,7 @@ class _Activity extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Notes created each month',
+            context.l10n.statsPerMonth,
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -319,13 +323,13 @@ class _Activity extends StatelessWidget {
           if (created != null)
             _FactRow(
               icon: Icons.flag_outlined,
-              label: 'First note',
+              label: context.l10n.statsFirstNote,
               value: settings.formatDate(created),
             ),
           if (edited != null)
             _FactRow(
               icon: Icons.edit_outlined,
-              label: 'Last edited',
+              label: context.l10n.statsLastEdited,
               value: settings.editedLabel(edited),
             ),
         ],
@@ -348,9 +352,13 @@ class _Labels extends StatelessWidget {
         children: [
           Text(
             stats.unusedLabels == 0
-                ? '${stats.labelCount} ${stats.labelCount == 1 ? 'label' : 'labels'}, all in use'
-                : '${stats.labelCount} ${stats.labelCount == 1 ? 'label' : 'labels'}, '
-                      '${stats.unusedLabels} on no note',
+                ? context.l10n.statsLabelsAllUsed(
+                    context.l10n.labelsCount(stats.labelCount),
+                  )
+                : context.l10n.statsLabelsUnused(
+                    context.l10n.labelsCount(stats.labelCount),
+                    stats.unusedLabels,
+                  ),
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           if (stats.topLabels.isNotEmpty) ...[
@@ -390,7 +398,7 @@ class _Board extends StatelessWidget {
       slices: [
         for (final (i, slice) in stats.byStage.indexed)
           _BarSlice(
-            label: slice.value?.name ?? 'Unassigned',
+            label: slice.value?.name ?? context.l10n.unassigned,
             count: slice.count,
             color: slice.value == null
                 ? scheme.outlineVariant
@@ -420,7 +428,7 @@ class _People extends StatelessWidget {
           ),
       ],
       total: stats.byAuthor.fold(0, (sum, slice) => sum + slice.count),
-      countLabel: 'notes written',
+      countLabel: context.l10n.statsNotesWritten,
     );
   }
 }
@@ -438,26 +446,26 @@ class _Attachments extends StatelessWidget {
         children: [
           _FactRow(
             icon: Icons.attachment_outlined,
-            label: 'Files',
+            label: context.l10n.statsFiles,
             value:
                 '${stats.attachmentCount} · ${formatBytes(stats.attachmentBytes)}',
           ),
           if (stats.imageCount > 0)
             _FactRow(
               icon: Icons.image_outlined,
-              label: 'Pictures',
+              label: context.l10n.statsPictures,
               value: '${stats.imageCount}',
             ),
           if (stats.audioCount > 0)
             _FactRow(
               icon: Icons.graphic_eq,
-              label: 'Recordings',
+              label: context.l10n.statsRecordings,
               value: '${stats.audioCount}',
             ),
           if (stats.fileCount > 0)
             _FactRow(
               icon: Icons.insert_drive_file_outlined,
-              label: 'Documents',
+              label: context.l10n.statsDocuments,
               value: '${stats.fileCount}',
             ),
         ],

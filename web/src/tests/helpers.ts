@@ -1,6 +1,7 @@
 import { vi } from "vitest";
+import type { PreferenceStorage } from "@/lib/browser/storage";
 import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache";
-import type { AccountOrigin } from "@/lib/state/starter-notes";
+import type { AccountOrigin, StarterContent } from "@/lib/state/starter-notes";
 import { NotesStore } from "@/lib/store/notes-store";
 import { UiController } from "@/lib/store/ui-store";
 import type { FakeApi } from "./fake-api";
@@ -19,7 +20,15 @@ export interface TestStore {
 
 export function testStore(
   api: FakeApi,
-  options: { cache?: KeyValueStore; cacheNamespace?: string; migrateLegacyCache?: boolean; accountOrigin?: AccountOrigin; onRemoteChange?: () => void; userId?: string } = {},
+  options: {
+    cache?: KeyValueStore;
+    cacheNamespace?: string;
+    migrateLegacyCache?: boolean;
+    accountOrigin?: AccountOrigin;
+    starterContent?: StarterContent;
+    onRemoteChange?: () => void;
+    userId?: string;
+  } = {},
 ): TestStore {
   const ui = new UiController();
   const cache = options.cache ?? new MemoryKeyValueStore();
@@ -31,6 +40,7 @@ export function testStore(
     cacheNamespace: options.cacheNamespace ?? "",
     migrateLegacyCache: options.migrateLegacyCache,
     accountOrigin: options.accountOrigin,
+    starterContent: options.starterContent,
     onRemoteChange: options.onRemoteChange,
     offlineGraceMs: TEST_OFFLINE_GRACE_MS,
   });
@@ -45,4 +55,18 @@ export async function settle(ms = 600): Promise<void> {
 /** Drain pending microtasks and zero-delay work. */
 export async function flushMicrotasks(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
+}
+
+/** Preferences held in a map, for an auth store under test. */
+export class MemoryPrefs implements PreferenceStorage {
+  readonly values = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
 }

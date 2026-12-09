@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'animated_reveal.dart';
+import '../l10n/l10n.dart';
 
 /// A soft error banner shown above a form's submit button. Used by the sign-in
 /// form and the password reset form, which are the two places someone meets a
@@ -14,7 +15,7 @@ class FormErrorBanner extends StatelessWidget {
   /// (`ApiException.serverMessage`, `describeConnectionFailure`) already
   /// guarantee text, but a red box with nothing in it tells someone their
   /// sign-in failed and then refuses to say how, so the fallback stays.
-  static const _fallback = 'Something went wrong. Try again in a moment.';
+  static String get _fallback => L10n.current.somethingWentWrong;
 
   @override
   Widget build(BuildContext context) {

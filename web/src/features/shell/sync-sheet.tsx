@@ -1,10 +1,11 @@
 "use client";
 
-import { CircleAlert, CloudCheck, CloudOff, Copy, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleAlert, CloudCheck, CloudOff, Copy, LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { isConflictIssue, syncIssueCopyText, syncIssueLabel } from "@/lib/state/sync-issue";
+import { useT } from "@/lib/i18n";
 import { useNotesController, useNotesSelector, useSyncIssues } from "@/lib/store";
 import { AdaptiveSurface } from "./adaptive-surface";
 import { syncSummary } from "./sync-rules";
@@ -15,21 +16,22 @@ import { syncSummary } from "./sync-rules";
  * out, retry, load the server's version, or let it go.
  */
 export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const notes = useNotesController();
   const issues = useSyncIssues();
   const status = useNotesSelector((s) => s.syncStatus);
   const pending = useNotesSelector((s) => s.pendingChanges);
   const cacheFailure = useNotesSelector((s) => s.cacheFailure);
   const refreshing = useNotesSelector((s) => s.refreshing);
-  const summary = syncSummary({ status, pending, issues: issues.length, cacheFailure: cacheFailure !== null });
+  const summary = syncSummary({ status, pending, issues: issues.length, cacheFailure: cacheFailure !== null }, t);
   const Icon = summary.tone === "error" ? CircleAlert : status === "offline" ? CloudOff : CloudCheck;
 
   const copy = async (text: string): Promise<void> => {
     try {
       await navigator.clipboard.writeText(text);
-      showAppSnack("Edit copied", { icon: Copy });
+      showAppSnack(t.editCopied, { icon: Copy });
     } catch {
-      showAppSnack("Couldn't copy the edit", { kind: "danger", icon: CircleAlert });
+      // The clipboard refused (no permission): the text stays in the sheet.
     }
   };
 
@@ -37,11 +39,11 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
     <AdaptiveSurface
       open={open}
       onOpenChange={onOpenChange}
-      title="Sync status"
+      title={t.syncStatus}
       footer={
         <Button variant="outline" size="sm" disabled={refreshing} onClick={() => void notes.refresh()}>
-          {refreshing ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-          Refresh now
+          {refreshing ? <LoaderCircle className="animate-spin-pulse" /> : <RefreshCw />}
+          {t.refresh}
         </Button>
       }
     >
@@ -52,9 +54,9 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
         </p>
         {cacheFailure !== null ? (
           <div className="flex flex-col items-start gap-2 rounded-md bg-error-container p-3 text-[13px] leading-5 text-on-error-container">
-            This device could not save its offline copy. Keep the app open until changes reach the server.
+            {t.offlineCopyFailedHint}
             <Button variant="outline" size="sm" onClick={() => notes.retryCacheWrite()}>
-              Retry offline save
+              {t.retryOfflineSave}
             </Button>
           </div>
         ) : null}
@@ -66,16 +68,14 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
             <div key={i} className="flex flex-col gap-2">
               <Separator className="bg-hairline" />
               <div>
-                <p className="text-sm font-medium text-on-surface">{label === "" ? "Untitled note" : label}</p>
-                <p className="text-xs text-on-surface-variant">
-                  {conflict ? "This note changed elsewhere. Copy your edit before loading the server version." : issue.message}
-                </p>
+                <p className="text-sm font-medium text-on-surface">{label === "" ? t.untitledNote : label}</p>
+                <p className="text-xs text-on-surface-variant">{conflict ? t.syncConflictHint : issue.message}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {copyText ? (
                   <Button variant="ghost" size="sm" onClick={() => void copy(copyText)}>
                     <Copy />
-                    Copy edit
+                    {t.copyEdit}
                   </Button>
                 ) : null}
                 {conflict ? (
@@ -86,15 +86,15 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
                       void notes.refresh().then(() => onOpenChange(false));
                     }}
                   >
-                    Load server version
+                    {t.loadServerVersion}
                   </Button>
                 ) : (
                   <Button variant="ghost" size="sm" onClick={() => notes.retrySyncIssue(issue)}>
-                    Retry
+                    {t.retry}
                   </Button>
                 )}
                 <Button variant="ghost" size="sm" onClick={() => notes.dismissSyncIssue(issue)}>
-                  Dismiss
+                  {t.dismiss}
                 </Button>
               </div>
             </div>

@@ -75,6 +75,26 @@
       "port": 8794
     },
     {
+      "name": "bench-flutter",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "ADDR=0.0.0.0:8796 DB=/private/tmp/claude-502/-Users-lucas-genoud--claude-spares-spare-Q0LSiU/56e7b922-88d9-40c7-90c8-328e7a946562/scratchpad/bench.db PUBLIC_URL=http://localhost:8796 WEB=../app/build/web ./target/debug/sticky-notes-server"
+      ],
+      "cwd": "backend",
+      "port": 8796
+    },
+    {
+      "name": "bench-next",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "ADDR=0.0.0.0:8797 DB=/private/tmp/claude-502/-Users-lucas-genoud--claude-spares-spare-Q0LSiU/56e7b922-88d9-40c7-90c8-328e7a946562/scratchpad/bench.db PUBLIC_URL=http://localhost:8797 WEB=../web/out ./target/debug/sticky-notes-server"
+      ],
+      "cwd": "backend",
+      "port": 8797
+    },
+    {
       "name": "next-dev",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

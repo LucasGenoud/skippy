@@ -1,30 +1,25 @@
 "use client";
 
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { DURATION } from "@/lib/theme/motion";
 import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 import { DuplicateWorkspaceDialog } from "@/features/workspace/duplicate-workspace-dialog";
 import { CreateWorkspaceDialog, RenameWorkspaceDialog } from "@/features/workspace/workspace-dialogs";
 import { MoveToStageDialog } from "@/features/board/move-to-stage-dialog";
+import { LabelsDialog, LabelEditorDialog } from "./labels-dialog";
+import { CollectionsDialog } from "./collections-dialog";
+import { SmartViewsDialog, SavedViewDialog } from "./smart-view-dialogs";
+import { ShortcutHelpDialog } from "./shortcut-help";
+import { SyncSheet } from "./sync-sheet";
+import { SearchFiltersSurface } from "./search-filters";
+import { RecordingDialog } from "./recording-dialog";
+import { BulkColorSurface, BulkShareSurface, MoveToCollectionSurface, MoveToWorkspaceSurface, RestorePickerSurface } from "./bulk-dialogs";
+import { ConfirmDialog } from "./confirm-dialog";
 
 // The shell's dialogs, held above the sidebar drawer so closing the drawer
 // never unmounts a dialog it opened. Dialogs stack: the labels list opens a
-// label's editor on top of itself.
-
-const LabelsDialog = lazy(() => import("./labels-dialog").then((m) => ({ default: m.LabelsDialog })));
-const CollectionsDialog = lazy(() => import("./collections-dialog").then((m) => ({ default: m.CollectionsDialog })));
-const LabelEditorDialog = lazy(() => import("./labels-dialog").then((m) => ({ default: m.LabelEditorDialog })));
-const SmartViewsDialog = lazy(() => import("./smart-view-dialogs").then((m) => ({ default: m.SmartViewsDialog })));
-const SavedViewDialog = lazy(() => import("./smart-view-dialogs").then((m) => ({ default: m.SavedViewDialog })));
-const ShortcutHelpDialog = lazy(() => import("./shortcut-help").then((m) => ({ default: m.ShortcutHelpDialog })));
-const SyncSheet = lazy(() => import("./sync-sheet").then((m) => ({ default: m.SyncSheet })));
-const SearchFiltersSurface = lazy(() => import("./search-filters").then((m) => ({ default: m.SearchFiltersSurface })));
-const RecordingDialog = lazy(() => import("./recording-dialog").then((m) => ({ default: m.RecordingDialog })));
-const BulkColorSurface = lazy(() => import("./bulk-dialogs").then((m) => ({ default: m.BulkColorSurface })));
-const MoveToCollectionSurface = lazy(() => import("./bulk-dialogs").then((m) => ({ default: m.MoveToCollectionSurface })));
-const MoveToWorkspaceSurface = lazy(() => import("./bulk-dialogs").then((m) => ({ default: m.MoveToWorkspaceSurface })));
-const RestorePickerSurface = lazy(() => import("./bulk-dialogs").then((m) => ({ default: m.RestorePickerSurface })));
-const ConfirmDialog = lazy(() => import("./confirm-dialog").then((m) => ({ default: m.ConfirmDialog })));
+// label's editor on top of itself. Import the dialogs with the signed-in shell
+// so a first click can open one immediately.
 
 export type ShellDialog =
   | { readonly type: "labels" }
@@ -41,6 +36,7 @@ export type ShellDialog =
   | { readonly type: "filters" }
   | { readonly type: "recording"; readonly labelIds: readonly string[] }
   | { readonly type: "bulkColor"; readonly noteIds: readonly string[] }
+  | { readonly type: "bulkShare"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToCollection"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToWorkspace"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToStage"; readonly noteIds: readonly string[] }
@@ -75,6 +71,11 @@ export function useShellDialogs(): ShellDialogsApi {
   return api;
 }
 
+/** The same, or null outside the shell (a component rendered on its own in a test). */
+export function useOptionalShellDialogs(): ShellDialogsApi | null {
+  return useContext(DialogsContext);
+}
+
 /** How long a closed dialog stays mounted so its exit animation can play. */
 const EXIT_MS = DURATION.fast + 50;
 
@@ -98,11 +99,9 @@ export function ShellDialogsProvider({ children }: { children: ReactNode }) {
   return (
     <DialogsContext.Provider value={api}>
       {children}
-      <Suspense fallback={null}>
-        {entries.map((entry) => (
-          <DialogFor key={entry.key} dialog={entry.dialog} open={entry.open} onOpenChange={(next) => (next ? undefined : close(entry.key))} />
-        ))}
-      </Suspense>
+      {entries.map((entry) => (
+        <DialogFor key={entry.key} dialog={entry.dialog} open={entry.open} onOpenChange={(next) => (next ? undefined : close(entry.key))} />
+      ))}
     </DialogsContext.Provider>
   );
 }
@@ -138,6 +137,8 @@ function DialogFor({ dialog, open, onOpenChange }: { dialog: ShellDialog; open: 
       return <RecordingDialog {...props} labelIds={dialog.labelIds} />;
     case "bulkColor":
       return <BulkColorSurface {...props} noteIds={dialog.noteIds} />;
+    case "bulkShare":
+      return <BulkShareSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToCollection":
       return <MoveToCollectionSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToWorkspace":

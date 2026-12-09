@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show Icons;
 
 import 'location_geofences.dart';
 import 'snack.dart';
+import '../l10n/l10n.dart';
 
 /// Asks this device for what a location reminder needs of it, which on most
 /// of them is nothing at all.
@@ -22,8 +23,7 @@ Future<bool> ensureLocationReminderGrants() async {
     return true;
   }
   showAppSnack(
-    'Allow notifications and “all the time” location access so this '
-    'reminder can fire while Skippy is closed.',
+    L10n.current.locationGrantsNeeded,
     icon: Icons.location_disabled_outlined,
     kind: SnackKind.warning,
   );

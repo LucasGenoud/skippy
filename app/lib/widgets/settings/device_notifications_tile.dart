@@ -5,6 +5,7 @@ import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/local_notifications.dart';
 import '../../util/snack.dart';
+import '../../l10n/l10n.dart';
 
 /// Toggle for reminders scheduled by this device's OS, with the caveat spelled
 /// out rather than buried: unlike the server-pushed channels above, a
@@ -65,8 +66,7 @@ class _DeviceNotificationsTileState extends State<DeviceNotificationsTile> {
       // Leave the switch off: claiming it's on while the OS drops every
       // notification would be the worst of both worlds.
       showAppSnack(
-        'Notifications are blocked for Skippy. Allow them in your system '
-        'settings, then try again.',
+        L10n.current.deviceNotificationsBlocked,
         icon: Icons.notifications_off_outlined,
         kind: SnackKind.warning,
       );
@@ -86,15 +86,13 @@ class _DeviceNotificationsTileState extends State<DeviceNotificationsTile> {
       children: [
         SwitchListTile(
           secondary: const Icon(Icons.phone_iphone_outlined),
-          title: const Text('Reminders on this device'),
+          title: Text(context.l10n.deviceReminders),
           subtitle: Text(
             enabled
                 ? (_inexact
-                      ? 'On, may be delayed a few minutes until exact alarms '
-                            'are allowed in system settings'
-                      : 'On, fires without a network or a channel')
-                : 'Let this device raise the notification itself, no channel '
-                      'needed',
+                      ? context.l10n.deviceRemindersInexact
+                      : context.l10n.deviceRemindersOn)
+                : context.l10n.deviceRemindersOff,
           ),
           value: enabled,
           onChanged: _requesting ? null : _onChanged,
@@ -129,12 +127,7 @@ class _SyncDisclaimer extends StatelessWidget {
             const SizedBox(width: kSpaceMd),
             Expanded(
               child: Text(
-                'This device can only ring for reminders it already knows '
-                'about. A reminder you set on another device arrives the next '
-                'time Skippy syncs here, so if this app stays closed until '
-                'after it was due, it will not ring. Add a notification '
-                'channel above for delivery that does not depend on this '
-                'device.',
+                context.l10n.deviceRemindersCaveat,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

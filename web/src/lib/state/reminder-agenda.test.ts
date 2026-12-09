@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type ChecklistItem, type Note } from "@/lib/models/note";
-import { agendaFor, dayOf, movedToDay, occurrenceKey, occurrencesBetween, remindersByDay, scheduledReminders, snoozeAfter } from "./reminder-agenda";
+import {
+  agendaFor,
+  dayOf,
+  movedToDay,
+  occurrenceKey,
+  occurrencesBetween,
+  placeName,
+  placeReminders,
+  remindersByDay,
+  scheduledReminders,
+  snoozeAfter,
+} from "./reminder-agenda";
 
 // Ported from `app/test/reminder_agenda_test.dart`.
 
@@ -69,5 +80,22 @@ describe("agenda", () => {
     expect(snoozeAfter("tomorrow", now)).toEqual(new Date(2026, 4, 11, 9));
     expect(snoozeAfter("nextWeek", now)).toEqual(new Date(2026, 4, 17, 9));
     expect(movedToDay(new Date(2026, 0, 1, 7, 30), new Date(2026, 5, 2))).toEqual(new Date(2026, 5, 2, 7, 30));
+  });
+});
+
+describe("placeReminders", () => {
+  const home = { id: "home", name: "Home", latitude: 1, longitude: 2, radiusMeters: 150 };
+  const work = { id: "work", name: "work", latitude: 3, longitude: 4, radiusMeters: 150 };
+  const at = (noteId: string, locationId: string) => ({ noteId, locationId, trigger: "arrive" as const, repeats: false });
+
+  it("joins notes and places, by place then title, leaving out unseen and trashed notes", () => {
+    const notes = [note("b"), note("a"), note("c"), note("bin", { trashed: true })];
+    const found = placeReminders(notes, [at("c", "work"), at("b", "home"), at("a", "home"), at("bin", "home"), at("gone", "home")], [home, work]);
+    expect(found.map((r) => `${placeName(r)}:${r.note.id}`)).toEqual(["Home:a", "Home:b", "work:c"]);
+  });
+
+  it("names a missing place", () => {
+    const [found] = placeReminders([note("a")], [at("a", "nowhere")], []);
+    expect(found && placeName(found)).toBe("Unknown place");
   });
 });

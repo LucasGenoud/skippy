@@ -1,4 +1,5 @@
-import type { Note } from "@/lib/models/note";
+import { L10n } from "@/lib/i18n";
+import { noteProse, type Note } from "@/lib/models/note";
 import { noteDisplayTitle } from "./display-title";
 
 // Links between notes, written into a note's text as `[[id|Title]]`. The id
@@ -50,7 +51,7 @@ export function noteLinkToken(noteId: string, title: string): string {
     clean = clean.slice(0, MAX_TITLE_LENGTH).trim();
   }
   if (!clean) {
-    clean = "Untitled note";
+    clean = L10n.current.untitledNote;
   }
   return `[[${noteId}|${clean}]]`;
 }
@@ -113,7 +114,7 @@ export function linkCandidates(notes: Iterable<Note>, query: string, excludeId?:
     if (note.trashed || note.id === excludeId) {
       continue;
     }
-    if (!needle || note.title.toLowerCase().includes(needle) || note.content.toLowerCase().includes(needle)) {
+    if (!needle || note.title.toLowerCase().includes(needle) || noteProse(note).toLowerCase().includes(needle)) {
       matches.push(note);
     }
   }

@@ -57,14 +57,14 @@ class NoteAvailability {
   bool get canMoveToStage =>
       _live && _hasContent && _store.stagesForNote(_note).isNotEmpty;
 
-  /// AI editing follows the note's workspace: its switch, its owner's tasks.
+  /// AI editing follows the note's workspace switch. A free-text instruction
+  /// is always on offer, so it needs none of the owner's saved tasks.
   bool get canRewrite =>
       _live &&
       _hasContent &&
       !(_note?.isAudio ?? false) &&
       !(_note?.kind.holdsData ?? false) &&
-      _ai.allows(AiFeature.writing) &&
-      _ai.rewriteTasks.isNotEmpty;
+      _ai.allows(AiFeature.writing);
 
   List<NoteRewriteTask> get rewriteTasks => _ai.rewriteTasks;
 

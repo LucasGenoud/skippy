@@ -144,7 +144,7 @@ impl Taxonomy {
             labels: self
                 .labels
                 .iter()
-                .filter(|l| l.workspace_id == workspace_id)
+                .filter(|l| l.workspace_id == workspace_id && l.fits(collection_id))
                 .map(|l| l.name.clone())
                 .collect(),
         }

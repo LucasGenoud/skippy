@@ -71,6 +71,7 @@ mod tests {
             color: None,
             icon: None,
             position: 0.0,
+            collection_id: None,
         }
     }
 

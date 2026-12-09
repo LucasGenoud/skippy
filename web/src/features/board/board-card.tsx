@@ -6,11 +6,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { motion, useReducedMotion, type Variants } from "motion/react";
 import { cn } from "cn";
 
-import { NoteCard } from "@/features/notes/note-card";
+import { NoteCard } from "@/features/notes/card/note-card";
 import { useUiController } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
 
-import { swallowNextClick } from "./swallow-click";
+import { swallowNextClick } from "@/lib/browser/swallow-click";
 
 // One card on the board: a dnd-kit sortable around the shared NoteCard.
 //
@@ -22,14 +22,15 @@ import { swallowNextClick } from "./swallow-click";
 // fight. While a card is in the air, cards moving between columns appear and
 // disappear at once: the drag itself is the animation.
 
-const ENTER_SCALE = 0.96;
+const EXIT_SCALE = 0.96;
+const RISE_PX = 10;
 /** A touch held this long selects a card that cannot be dragged (`onStationaryLongPress`). */
 const LONG_PRESS_MS = 500;
 
 const presence: Variants = {
-  hidden: (dragging: boolean) => (dragging ? { opacity: 1, scale: 1 } : { opacity: 0, scale: ENTER_SCALE }),
-  shown: { opacity: 1, scale: 1 },
-  gone: (dragging: boolean) => (dragging ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: ENTER_SCALE }),
+  hidden: { opacity: 0, y: RISE_PX },
+  shown: { opacity: 1, y: 0, scale: 1 },
+  gone: (dragging: boolean) => (dragging ? { opacity: 0, transition: { duration: 0 } } : { opacity: 0, scale: EXIT_SCALE }),
 };
 
 export const BoardCard = memo(function BoardCard({
@@ -64,18 +65,12 @@ export const BoardCard = memo(function BoardCard({
       layout={reduced ? false : "position"}
       custom={dragging}
       variants={presence}
-      initial="hidden"
+      initial={dragging || reduced ? false : "hidden"}
       animate="shown"
       exit="gone"
       transition={transitionFor(TRANSITION.base, reduced)}
     >
-      <div
-        ref={setNodeRef}
-        style={style}
-        data-board-card={noteId}
-        {...longPress}
-        className="relative touch-manipulation"
-      >
+      <div ref={setNodeRef} style={style} data-board-card={noteId} {...longPress} className="relative touch-manipulation">
         <div className={cn("transition-opacity duration-150 ease-standard", isDragging ? "opacity-0" : dimmed && "opacity-40")}>
           <NoteCard noteId={noteId} variant="board" dragHandleProps={handle} />
         </div>

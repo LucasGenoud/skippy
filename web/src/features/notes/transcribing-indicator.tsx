@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 
 /**
  * Transcription normally takes seconds. A note stuck pending (the Whisper
@@ -19,6 +20,7 @@ const BARS = [0, 1, 2, 3];
  * (`transcribing_indicator.dart`). Pure CSS animation, capped in time.
  */
 export function TranscribingIndicator({ compact = false }: { compact?: boolean }) {
+  const t = useT();
   const [animating, setAnimating] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setAnimating(false), ANIMATION_CAP_MS);
@@ -27,7 +29,7 @@ export function TranscribingIndicator({ compact = false }: { compact?: boolean }
   const widths = compact ? ["100%", "60%"] : ["100%", "92%", "50%"];
   const state = animating ? "running" : "paused";
   return (
-    <div role="status" aria-label="Transcribing" className="flex flex-col gap-2">
+    <div role="status" aria-label={t.transcribing} className="flex flex-col gap-2">
       <div className="flex items-center gap-2.5">
         <span aria-hidden className={cn("flex items-center gap-[3px]", compact ? "h-3.5" : "h-[18px]")}>
           {BARS.map((bar) => (
@@ -38,7 +40,7 @@ export function TranscribingIndicator({ compact = false }: { compact?: boolean }
             />
           ))}
         </span>
-        <span className="text-xs font-medium text-on-surface-variant">Transcribing…</span>
+        <span className="text-xs font-medium text-on-surface-variant">{t.transcribing}</span>
       </div>
       <div aria-hidden className={cn("flex flex-col", compact ? "gap-[9px]" : "gap-[9px] pt-1")}>
         {widths.map((width) => (
@@ -64,13 +66,14 @@ const KEYFRAMES = `
 
 /** Shown when transcription failed, with an optional Retry. */
 export function TranscriptFailed({ compact = false, onRetry }: { compact?: boolean; onRetry?: () => void }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-2">
       <CircleAlert aria-hidden className={cn("shrink-0 text-error", compact ? "size-4" : "size-[18px]")} />
-      <span className="flex-1 text-xs text-on-surface-variant">Couldn&apos;t transcribe this recording</span>
+      <span className="flex-1 text-xs text-on-surface-variant">{t.transcribeFailed}</span>
       {onRetry ? (
         <Button variant="ghost" size="xs" onClick={onRetry}>
-          Retry
+          {t.retry}
         </Button>
       ) : null}
     </div>

@@ -14,6 +14,7 @@ import '../note_card.dart';
 import '../note_zoom.dart';
 import '../rolling_count.dart';
 import 'stage_editor.dart';
+import '../../l10n/l10n.dart';
 
 /// One column of the board: a header and the cards filed in it.
 ///
@@ -48,6 +49,8 @@ class BoardColumnView extends StatefulWidget {
 
   /// Whether cards in this column can be picked up.
   final bool dragEnabled;
+  final Set<String> droppedIds;
+  final ValueChanged<Iterable<String>> onDropCards;
 
   /// Selection state, owned by the home screen so the top bar's action row
   /// works over the board exactly as it does over the grid.
@@ -69,6 +72,8 @@ class BoardColumnView extends StatefulWidget {
     this.onShowAll,
     this.showHeader = true,
     this.dragEnabled = true,
+    required this.droppedIds,
+    required this.onDropCards,
     this.selectionMode = false,
     this.selectedIds = const {},
     this.onSelectionChanged,
@@ -157,35 +162,42 @@ class _BoardColumnViewState extends State<BoardColumnView> {
     if (moved == null) return;
     final index = _incomingIndex;
     _clearIncoming();
+    final ids = _draggedIds(noteId);
+    widget.onDropCards(ids);
     // No confirmation snack here: the card visibly glides into its new slot,
     // which is the confirmation. A toast on top of a drag you just watched
     // happen is noise, not information.
-    for (final id in _draggedIds(noteId)) {
+    final positions = index == null
+        ? const <String, double>{}
+        : _positionsForIncoming(moved, index) ?? const {};
+    for (final id in ids) {
       final note = store.noteById(id);
       if (note == null || note.stageId == _stageId) continue;
-      store.setNoteStage(
-        id,
-        _stageId,
-        position: id == noteId && index != null
-            ? _positionForIncoming(moved, index)
-            : null,
-      );
+      store.setNoteStage(id, _stageId, position: positions[id]);
+    }
+
+    // Cards already here that a crowded gap respaced.
+    for (final MapEntry(key: id, value: position) in positions.entries) {
+      if (ids.contains(id)) {
+        continue;
+      }
+      store.setNoteStage(id, _stageId, position: position);
     }
   }
 
   /// Inserts [moved] into the visual slot and lets the board's ordering policy
-  /// resolve the numeric position inside its pinning group.
-  double? _positionForIncoming(Note moved, int index) {
+  /// resolve the numeric positions inside its pinning group.
+  Map<String, double>? _positionsForIncoming(Note moved, int index) {
     final ordered = List<Note>.from(widget.column.notes);
     var safeIndex = index;
     if (safeIndex < 0) safeIndex = 0;
     if (safeIndex > ordered.length) safeIndex = ordered.length;
     ordered.insert(safeIndex, moved);
-    return boardPositionForInsertion(moved: moved, ordered: ordered);
+    return boardPositionsForInsertion(moved: moved, ordered: ordered);
   }
 
-  /// A drag inside the column: exactly one card moved, so write exactly one
-  /// position, the midpoint between where it now sits.
+  /// A drag inside the column: exactly one card moved, so write one position,
+  /// the midpoint between where it now sits, unless that gap ran out.
   MasonryReorderDecision _reorderWithin(MasonryReorder reorder) {
     final store = context.read<NotesStore>();
     final moved = store.noteById(reorder.draggedId);
@@ -203,15 +215,21 @@ class _BoardColumnViewState extends State<BoardColumnView> {
       for (final id in reorder.orderedIds)
         if (store.noteById(id) case final Note note) note,
     ];
-    final position = boardPositionForReorder(
+    final positions = boardPositionsForReorder(
       moved: moved,
       before: widget.column.notes,
       after: after,
     );
-    if (position == null || position == moved.stagePosition) {
+    final unchanged =
+        positions != null &&
+        positions.length == 1 &&
+        positions[moved.id] == moved.stagePosition;
+    if (positions == null || unchanged) {
       return MasonryReorderDecision.restore;
     }
-    store.setNoteStage(moved.id, _stageId, position: position);
+    for (final MapEntry(key: id, value: position) in positions.entries) {
+      store.setNoteStage(id, _stageId, position: position);
+    }
     return MasonryReorderDecision.keep;
   }
 
@@ -255,12 +273,12 @@ class _BoardColumnViewState extends State<BoardColumnView> {
               : _Trough(
                   key: const ValueKey('expanded'),
                   // One surface for the whole column, header included: the
-                  // stage's colour caps it, the title sits on it, the cards
-                  // below.
+                  // stage's colour washes its top, the title sits on it, the
+                  // cards below.
+                  column: widget.column,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _StageRule(column: widget.column),
                       if (widget.showHeader)
                         _BoardColumnHeader(
                           column: widget.column,
@@ -308,7 +326,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
                             ),
                             onPressed: () => addCardToStage(context, _stageId),
                             icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Add note'),
+                            label: Text(context.l10n.addNote),
                           ),
                         ),
                       ),
@@ -322,8 +340,7 @@ class _BoardColumnViewState extends State<BoardColumnView> {
   }
 
   Widget _body() {
-    if (widget.column.notes.isEmpty) return _EmptyColumn(column: widget.column);
-    return SingleChildScrollView(
+    final cards = SingleChildScrollView(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
       child: Column(
@@ -336,10 +353,11 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             columns: 1,
             spacing: 8,
             dragEnabled: widget.dragEnabled,
+            skipPresenceIds: widget.droppedIds,
             draggableIds: widget.selectionMode ? widget.selectedIds : null,
             dragFeedbackLabel:
                 widget.selectionMode && widget.selectedIds.length > 1
-                ? 'Move ${widget.selectedIds.length} cards'
+                ? context.l10n.moveCards(widget.selectedIds.length)
                 : null,
             scrollController: _scrollController,
             onReorder: _reorderWithin,
@@ -370,6 +388,15 @@ class _BoardColumnViewState extends State<BoardColumnView> {
             ),
         ],
       ),
+    );
+    // Keep the grid mounted so it can animate the first card to arrive.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        cards,
+        if (widget.column.notes.isEmpty)
+          IgnorePointer(child: _EmptyColumn(column: widget.column)),
+      ],
     );
   }
 }
@@ -474,9 +501,13 @@ class _SelectColumnButton extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final all = selection == _ColumnSelection.all;
     final duration = Motion.reduced(context) ? Duration.zero : Motion.fast;
-    final label = all ? 'All $count · Clear' : 'Select $count';
+    final label = all
+        ? context.l10n.allCountClear(count)
+        : context.l10n.selectCount(count);
     return Tooltip(
-      message: all ? 'Deselect all in $title' : 'Select all in $title',
+      message: all
+          ? context.l10n.deselectAllIn(title)
+          : context.l10n.selectAllIn(title),
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
@@ -562,7 +593,7 @@ class _BoardColumnHeader extends StatelessWidget {
               if (onToggleCollapsed != null)
                 IconButton(
                   icon: const Icon(Icons.keyboard_double_arrow_left, size: 20),
-                  tooltip: 'Collapse ${column.title}',
+                  tooltip: context.l10n.collapseThing(column.title),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(
                     width: 36,
@@ -570,6 +601,10 @@ class _BoardColumnHeader extends StatelessWidget {
                   ),
                   onPressed: onToggleCollapsed,
                 ),
+              Padding(
+                padding: const EdgeInsets.only(right: kSpaceSm),
+                child: _StageMark(column: column),
+              ),
               Expanded(
                 child: Text(
                   column.title,
@@ -603,7 +638,7 @@ class _BoardColumnHeader extends StatelessWidget {
               if (_hasMenu)
                 IconButton(
                   icon: const Icon(Icons.more_vert, size: 18),
-                  tooltip: '${column.title} options',
+                  tooltip: context.l10n.thingOptions(column.title),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints.tightFor(
                     width: 36,
@@ -632,19 +667,19 @@ class _BoardColumnHeader extends StatelessWidget {
             if (onToggleSelection != null && selection != _ColumnSelection.all)
               ListTile(
                 leading: const Icon(Icons.select_all),
-                title: const Text('Select all cards'),
+                title: Text(context.l10n.selectAllCards),
                 onTap: () => Navigator.pop(context, _ColumnAction.selectAll),
               ),
             if (stage != null) ...[
               ListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: const Text('Rename column'),
+                title: Text(context.l10n.renameColumn),
                 onTap: () => Navigator.pop(context, _ColumnAction.rename),
               ),
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Delete column'),
-                subtitle: const Text('Its notes go back to Unassigned'),
+                title: Text(context.l10n.deleteColumn),
+                subtitle: Text(context.l10n.deleteColumnHint),
                 onTap: () => Navigator.pop(context, _ColumnAction.delete),
               ),
             ],
@@ -677,16 +712,16 @@ class _CollapsedColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: 'Expand ${column.title}',
+      message: context.l10n.expandThing(column.title),
       child: InkWell(
         onTap: onExpand,
         mouseCursor: SystemMouseCursors.click,
         hoverColor: Colors.transparent,
         splashColor: Colors.transparent,
         child: _Trough(
+          column: column,
           child: Column(
             children: [
-              _StageRule(column: column),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -696,6 +731,8 @@ class _CollapsedColumn extends StatelessWidget {
                       size: 20,
                       color: scheme.onSurfaceVariant,
                     ),
+                    const SizedBox(height: kSpaceSm),
+                    _StageMark(column: column),
                     const SizedBox(height: kSpaceSm),
                     RotatedBox(
                       quarterTurns: 3,
@@ -710,7 +747,7 @@ class _CollapsedColumn extends StatelessWidget {
                     RotatedBox(
                       quarterTurns: 3,
                       child: Text(
-                        'Expand',
+                        context.l10n.expand,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -730,9 +767,10 @@ class _CollapsedColumn extends StatelessWidget {
 /// The recessed region a column is: the trough of the depth model in
 /// `theme.dart`, holding the column's header as well as its cards.
 class _Trough extends StatelessWidget {
+  final BoardColumn column;
   final Widget child;
 
-  const _Trough({super.key, required this.child});
+  const _Trough({super.key, required this.column, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -743,33 +781,78 @@ class _Trough extends StatelessWidget {
         borderRadius: kBorderRadius,
         border: Border.all(color: boardColumnBorderColor(scheme)),
       ),
-      // The stage rule runs to the trough's edge, so the corners cut it.
+      // The stage wash runs to the trough's edge, so the corners cut it.
       clipBehavior: Clip.antiAlias,
-      child: child,
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _StageWash(column: column),
+          ),
+          Positioned.fill(child: child),
+        ],
+      ),
     );
   }
 }
 
-/// The stage's colour, capping the column above its title.
-///
-/// Promoted from the 8px dot the header used to carry: at board zoom that dot
-/// was the smallest mark on the screen, and it was the only thing telling two
-/// columns apart. Uncolored stages, and Unassigned, which is not a stage at
-/// all, draw the rule in the column's own border colour, so every column is
-/// capped the same way and only the ones you have coloured stand out.
-class _StageRule extends StatelessWidget {
+/// The stage's colour as a wash fading down from the top of the trough, so
+/// a column reads as coloured from across the board without a hard band
+/// across its edge. Uncoloured stages, and Unassigned, draw none.
+class _StageWash extends StatelessWidget {
   final BoardColumn column;
 
-  const _StageRule({required this.column});
+  const _StageWash({required this.column});
+
+  static const _height = 96.0;
+  static const _alpha = 0.22;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final color = PaletteEntry.hexToColor(column.stage?.color);
+    if (color == null) {
+      return const SizedBox.shrink();
+    }
+    return IgnorePointer(
+      child: Container(
+        height: _height,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              color.withValues(alpha: _alpha),
+              color.withValues(alpha: 0),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The stage's colour beside its title, the same square the phone's column
+/// chips carry. Uncoloured stages show it in the outline colour.
+class _StageMark extends StatelessWidget {
+  final BoardColumn column;
+
+  const _StageMark({required this.column});
+
+  static const _size = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      height: 3,
-      color:
-          PaletteEntry.hexToColor(column.stage?.color) ??
-          boardColumnBorderColor(scheme),
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        color:
+            PaletteEntry.hexToColor(column.stage?.color) ??
+            Theme.of(context).colorScheme.outline,
+        borderRadius: const BorderRadius.all(Radius.circular(kRadiusXs)),
+      ),
     );
   }
 }
@@ -815,14 +898,27 @@ class _EmptyColumn extends StatelessWidget {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
-        child: Text(
-          column.isUnassigned
-              ? 'Notes you have not placed yet appear here'
-              : 'Drop notes here',
-          textAlign: TextAlign.center,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              column.isUnassigned
+                  ? Icons.inbox_outlined
+                  : Icons.move_to_inbox_outlined,
+              size: 28,
+              color: scheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              column.isUnassigned
+                  ? context.l10n.unplacedNotesHere
+                  : context.l10n.dropNotesHere,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );
@@ -849,7 +945,7 @@ class _ShowAllTile extends StatelessWidget {
           side: BorderSide(color: hairlineColor(scheme)),
           shape: const RoundedRectangleBorder(borderRadius: kBorderRadius),
         ),
-        child: Text('Show $hidden more'),
+        child: Text(context.l10n.showMore(hidden)),
       ),
     );
   }

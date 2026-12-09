@@ -11,6 +11,7 @@ import '../screens/editor_screen.dart';
 import '../state/bookmark.dart';
 import '../state/drawing.dart';
 import '../state/note_availability.dart';
+import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/tracker.dart';
 import '../state/notes_store.dart';
@@ -28,6 +29,7 @@ import 'animated_reveal.dart';
 import 'board/move_to_stage_sheet.dart';
 import 'checklist/check_mark.dart';
 import 'collection_settings.dart';
+import 'inline_note_image.dart';
 import 'color_picker.dart';
 import 'drawing/drawing_painter.dart';
 import 'image_mosaic.dart';
@@ -50,6 +52,8 @@ import 'tracker/tracker_card.dart';
 import 'workspace_menu.dart';
 import 'note_markdown.dart';
 import 'note_pattern.dart';
+import 'roll_switcher.dart';
+import '../l10n/l10n.dart';
 
 part 'note_card/actions.dart';
 part 'note_card/content.dart';
@@ -60,6 +64,9 @@ part 'note_card/labels.dart';
 const double _edgeInkLight = 0.09;
 const double _edgeInkDark = 0.10;
 const double _edgeInkHover = 0.16;
+
+/// How far a card left out of a selection steps back.
+const double _leftOutOpacity = 0.5;
 
 /// A note in the grid. Narrow layouts use [NoteZoom] to morph into the
 /// fullscreen editor; wide layouts open their own modal from the card.
@@ -236,7 +243,7 @@ class _NoteTileState extends State<NoteTile> {
       }
     } catch (_) {
       showAppSnack(
-        "Couldn't upload the image",
+        L10n.current.uploadImageFailed,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );
@@ -250,9 +257,9 @@ class _NoteTileState extends State<NoteTile> {
     // you are looking, so name it and offer the way in. Opening it outright
     // would get in the way of duplicating a few notes in a row.
     showAppSnack(
-      'Duplicated as “${copy.title}”',
+      L10n.current.duplicatedAs(copy.title),
       icon: Icons.copy_all_outlined,
-      actionLabel: 'Open',
+      actionLabel: L10n.current.open,
       onAction: () {
         if (!mounted) return;
         openNoteEditor(
@@ -305,9 +312,11 @@ class _NoteTileState extends State<NoteTile> {
     final desktopActions = actionsSlot && !_selectionModeNow;
     // The compact control is for mouse users. Touch enters selection with a
     // long press anywhere on the card, which is much easier to hit.
-    Widget selectionBadge(bool mode) => _SelectionButton(
+    // Only the picked cards carry their badge; the rest show it under the
+    // pointer, to pick them too.
+    final selectionBadge = _SelectionButton(
       selected: widget.selected,
-      visible: !isTouchPrimaryPlatform && (mode || _hovered),
+      visible: !isTouchPrimaryPlatform && (widget.selected || _hovered),
       onPressed: () => widget.onSelectionChanged?.call(!widget.selected),
     );
     // The popup lives in an overlay, so a pointer travelling from the card to
@@ -471,11 +480,20 @@ class _NoteTileState extends State<NoteTile> {
       child: surface,
     );
 
+    // While selecting, the cards left out step back so the picked ones stand
+    // out; the pointer brings one forward to pick it.
     Widget cardSemantics(bool mode) => Semantics(
       button: true,
-      label:
-          '${mode ? (widget.selected ? 'Deselect' : 'Select') : 'Open'} ${note.title.isEmpty ? 'untitled note' : note.title}',
-      child: cardContent,
+      label: L10n.current.cardSemantics(
+        mode ? (widget.selected ? 'unpick' : 'pick') : 'open',
+        note.title.isEmpty ? L10n.current.untitledNoteLower : note.title,
+      ),
+      child: AnimatedOpacity(
+        opacity: mode && !widget.selected && !_hovered ? _leftOutOpacity : 1,
+        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+        curve: Motion.standard,
+        child: cardContent,
+      ),
     );
 
     final card = AnimatedSize(
@@ -494,19 +512,7 @@ class _NoteTileState extends State<NoteTile> {
     final tile = MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          card,
-          if (widget.selectionModeListenable case final listenable?)
-            ValueListenableBuilder<bool>(
-              valueListenable: listenable,
-              builder: (_, mode, _) => selectionBadge(mode),
-            )
-          else
-            selectionBadge(widget.selectionMode),
-        ],
-      ),
+      child: Stack(clipBehavior: Clip.none, children: [card, selectionBadge]),
     );
 
     // Kept in place while lent, so the grid holds its slot for the note to
@@ -627,7 +633,9 @@ class _PinButton extends StatelessWidget {
               iconSize: 18,
               icon: PinIcon(pinned: note.pinned, size: 18),
               color: scheme.onSurfaceVariant,
-              tooltip: note.pinned ? 'Unpin note' : 'Pin note',
+              tooltip: note.pinned
+                  ? L10n.current.unpinNote
+                  : L10n.current.pinNote,
               onPressed: () => context.read<NotesStore>().togglePin(note.id),
             ),
           ),
@@ -681,7 +689,9 @@ class _SelectionButton extends StatelessWidget {
           child: _BuiltOnceShown(
             shown: visible,
             child: Tooltip(
-              message: selected ? 'Deselect note' : 'Select note',
+              message: selected
+                  ? L10n.current.deselectNote
+                  : L10n.current.selectNote,
               child: Material(
                 // Opaque: the badge overlaps the canvas as well as the card, so
                 // it has to read as one solid dot over both.
@@ -761,7 +771,7 @@ class _NoteRewriteProgress extends StatelessWidget {
       top: 11,
       right: 11,
       child: Semantics(
-        label: 'AI editing note',
+        label: L10n.current.aiEditingNote,
         child: SizedBox(
           key: const ValueKey('note-rewrite-progress'),
           width: 18,

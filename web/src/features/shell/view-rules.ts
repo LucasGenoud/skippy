@@ -1,3 +1,5 @@
+import { WIDE_MIN_WIDTH } from "@/hooks/use-media-query";
+import { L10n, type Messages } from "@/lib/i18n";
 import type { ViewSelection } from "@/lib/state/note-collection";
 
 // What the open view is called and what it says when it is empty
@@ -9,21 +11,21 @@ export interface ViewNames {
   readonly smartView: string | null;
 }
 
-export function viewTitle(selection: ViewSelection, names: ViewNames): string {
+export function viewTitle(selection: ViewSelection, names: ViewNames, t: Messages = L10n.current): string {
   switch (selection.view) {
     case "notes":
     case "board":
-      return names.collection ?? "Collections";
+      return names.collection ?? t.collections;
     case "reminders":
-      return "Reminders";
+      return t.settingsReminders;
     case "archive":
-      return "Archive";
+      return t.archive;
     case "trash":
-      return "Trash";
+      return t.trash;
     case "label":
       return names.label ?? "";
     case "smart":
-      return names.smartView ?? "Smart view";
+      return names.smartView ?? t.smartView;
   }
 }
 
@@ -38,30 +40,48 @@ export interface EmptyCopy {
 }
 
 /** The empty state of [selection]; [searching] when the box holds a query. */
-export function emptyCopy(selection: ViewSelection, searching: boolean): EmptyCopy {
+export function emptyCopy(selection: ViewSelection, searching: boolean, t: Messages = L10n.current): EmptyCopy {
   if (searching) {
-    return { icon: "search", message: "No matching notes", action: null, mark: "icon" };
+    return { icon: "search", message: t.noMatchingNotes, action: null, mark: "icon" };
   }
   switch (selection.view) {
     case "notes":
-      return { icon: "notes", message: "Notes you add appear here", action: "create", mark: "logo" };
+      return { icon: "notes", message: t.emptyNotes, action: "create", mark: "logo" };
     case "board":
-      return { icon: "board", message: "Notes you add appear here", action: "create", mark: "icon" };
+      return { icon: "board", message: t.emptyNotes, action: "create", mark: "icon" };
     case "reminders":
-      return { icon: "reminders", message: "Notes with reminders appear here", action: "create", mark: "icon" };
+      return { icon: "reminders", message: t.emptyReminders, action: "create", mark: "icon" };
     case "archive":
-      return { icon: "archive", message: "Your archived notes appear here", action: "browse", mark: "icon" };
+      return { icon: "archive", message: t.emptyArchive, action: "browse", mark: "icon" };
     case "trash":
-      return { icon: "trash", message: "No notes in Trash", action: "browse", mark: "icon" };
+      return { icon: "trash", message: t.emptyTrashView, action: "browse", mark: "icon" };
     case "label":
-      return { icon: "label", message: "No notes with this label yet", action: "create", mark: "icon" };
+      return { icon: "label", message: t.emptyLabel, action: "create", mark: "icon" };
     case "smart":
-      return { icon: "smart", message: "No notes match this smart view", action: "browse", mark: "icon" };
+      return { icon: "smart", message: t.emptySmartView, action: "browse", mark: "icon" };
   }
 }
 
-/** Trash's standing notice. */
-export const TRASH_NOTICE = "Notes in Trash are deleted after 7 days";
+/**
+ * Whether the view opens with the quick-add bar (`_showsQuickAdd`): a wide
+ * grid you compose into (all notes, or a label), or a journal on a wide
+ * window. Never while searching, never on a board. [width] is the content
+ * area's.
+ */
+export function showsQuickAdd(selection: ViewSelection, layout: string | null, searching: boolean, width: number, wideWindow: boolean): boolean {
+  if (searching) {
+    return false;
+  }
+  const collectionView = selection.view === "notes" || selection.view === "label" || selection.view === "smart" || selection.view === "board";
+  const shared = collectionView ? layout : null;
+  if (shared === "board") {
+    return false;
+  }
+  if (shared === "calendar") {
+    return wideWindow;
+  }
+  return width >= WIDE_MIN_WIDTH && (selection.view === "notes" || selection.view === "label");
+}
 
 /** What "Share this view" publishes: the request, its name and what a reader can see. */
 export interface ViewLink {
@@ -86,7 +106,7 @@ export interface ViewLinkContext {
  * publishable (`_shareViewTarget`). Archive, trash, reminders and smart views
  * stay private, and only the workspace's owner may publish its views.
  */
-export function viewLink(selection: ViewSelection, { workspace, collection, label }: ViewLinkContext): ViewLink | null {
+export function viewLink(selection: ViewSelection, { workspace, collection, label }: ViewLinkContext, t: Messages = L10n.current): ViewLink | null {
   if (!workspace?.owned) {
     return null;
   }
@@ -96,20 +116,20 @@ export function viewLink(selection: ViewSelection, { workspace, collection, labe
       return {
         request: { target: "notes", workspaceId: workspace.id, collectionId: collection?.id ?? null },
         title: where,
-        scope: `Anyone with the link can read every live note in "${where}", including notes other members wrote. Archived and trashed notes stay private.`,
+        scope: t.publicScopeNotes(where),
       };
     case "board":
       return {
         request: { target: "board", workspaceId: workspace.id, collectionId: collection?.id ?? null },
-        title: `${where} board`,
-        scope: `Anyone with the link can read the board of "${where}": its columns and the cards in them, including cards other members wrote.`,
+        title: t.boardOf(where),
+        scope: t.publicScopeBoard(where),
       };
     case "label":
       return label
         ? {
             request: { target: "label", labelId: label.id, collectionId: collection?.id ?? null },
             title: label.name,
-            scope: `Anyone with the link can read every live note labelled "${label.name}" in this collection, including notes other members wrote.`,
+            scope: t.publicScopeLabel(label.name),
           }
         : null;
     default:

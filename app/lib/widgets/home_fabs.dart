@@ -9,9 +9,11 @@ import '../screens/editor_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../util/motion.dart';
+import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'note_zoom.dart';
 import 'recording_sheet.dart';
+import '../l10n/l10n.dart';
 
 /// The note-creation button. One button at rest, so nothing covers the grid;
 /// tapping it unfolds the kinds of note above it:
@@ -24,6 +26,9 @@ import 'recording_sheet.dart';
 ///
 /// Each kind grows into its editor from where it sits. The kinds stay mounted
 /// while folded, so a note closing back into its button has somewhere to land.
+///
+/// It offers every kind, even beside the quick-add bar, so one button always
+/// starts any note.
 class NewNoteFabs extends StatefulWidget {
   /// Labels every note these buttons create, set when a label view is open,
   /// so writing a note there keeps it in the view you wrote it in. This is the
@@ -158,15 +163,38 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           onRecord: () => _setOpen(false),
         ),
       if (offers(NoteKind.tracker))
-        _noteKind(Icons.track_changes_outlined, 'Tracker', NoteKind.tracker),
+        _noteKind(
+          Icons.track_changes_outlined,
+          context.l10n.kindTrackerShort,
+          NoteKind.tracker,
+        ),
       if (offers(NoteKind.drawing))
-        _noteKind(Icons.draw_outlined, 'Drawing', NoteKind.drawing),
+        _noteKind(
+          Icons.draw_outlined,
+          context.l10n.kindDrawing,
+          NoteKind.drawing,
+        ),
       if (offers(NoteKind.markdown))
-        _noteKind(Icons.article_outlined, 'Markdown', NoteKind.markdown),
+        _noteKind(
+          SkippyIcons.markdown,
+          context.l10n.kindMarkdown,
+          NoteKind.markdown,
+        ),
       if (offers(NoteKind.checklist))
-        _noteKind(Icons.check_box_outlined, 'Checklist', NoteKind.checklist),
-      _noteKind(Icons.edit_outlined, 'Note', NoteKind.text),
+        _noteKind(
+          Icons.check_box_outlined,
+          context.l10n.kindChecklist,
+          NoteKind.checklist,
+        ),
+      _noteKind(
+        Icons.edit_outlined,
+        context.l10n.shareTargetNote,
+        NoteKind.text,
+      ),
     ];
+    if (kinds.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return TapRegion(
       onTapOutside: (_) => _setOpen(false),
@@ -174,30 +202,39 @@ class _NewNoteFabsState extends State<NewNoteFabs>
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          IgnorePointer(
-            ignoring: !_open,
-            child: ExcludeSemantics(
-              excluding: !_open,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (var i = 0; i < kinds.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: kSpaceSm),
-                      child: _unfolding(
-                        kinds.length - 1 - i,
-                        kinds.length,
-                        kinds[i],
-                      ),
-                    ),
-                ],
+          // A short window (a phone on its side) scrolls the kinds rather
+          // than overflowing, anchored on the button. Unclipped, so their
+          // shadows still show; folded, drags pass through to the grid.
+          Flexible(
+            child: IgnorePointer(
+              ignoring: !_open,
+              child: ExcludeSemantics(
+                excluding: !_open,
+                child: SingleChildScrollView(
+                  reverse: true,
+                  clipBehavior: Clip.none,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < kinds.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: kSpaceSm),
+                          child: _unfolding(
+                            kinds.length - 1 - i,
+                            kinds.length,
+                            kinds[i],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(height: kSpaceXs),
           Tooltip(
-            message: _open ? 'Close' : 'New note',
+            message: _open ? context.l10n.close : context.l10n.newNote,
             child: _HoverLift(
               child: Material(
                 color: scheme.primaryContainer,
@@ -295,7 +332,7 @@ class _AudioNoteFab extends StatelessWidget {
       labelIds: labelIds,
       transcriptionAvailable: transcriptionAvailable,
     );
-    if (id == null) showAppSnack("Couldn't save the recording");
+    if (id == null) showAppSnack(L10n.current.recordingSaveFailed);
   }
 
   @override
@@ -308,7 +345,7 @@ class _AudioNoteFab extends StatelessWidget {
       shape: kRoundedShape,
       child: InkWell(
         onTap: () => _record(context),
-        child: const _KindFace(icon: Icons.mic_none, label: 'Audio'),
+        child: _KindFace(icon: Icons.mic_none, label: context.l10n.kindAudio),
       ),
     );
   }

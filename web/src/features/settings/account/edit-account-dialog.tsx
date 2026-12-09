@@ -1,20 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT, type Messages } from "@/lib/i18n";
 import { useAuth, useAuthController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { PasswordInput } from "../kit/password-input";
 import { accountErrorText, validateAccountForm, type AccountField } from "./account-errors";
 
-const TITLES: Record<AccountField, string> = { name: "Change name", email: "Change email", password: "Change password" };
-const VALUE_LABELS: Record<AccountField, string> = { name: "Full name", email: "New email", password: "New password" };
+const TITLES: Record<AccountField, (t: Messages) => string> = {
+  name: (t) => t.accountChangeName,
+  email: (t) => t.accountChangeEmail,
+  password: (t) => t.accountChangePassword,
+};
+const VALUE_LABELS: Record<AccountField, (t: Messages) => string> = {
+  name: (t) => t.accountFullName,
+  email: (t) => t.accountNewEmail,
+  password: (t) => t.accountNewPassword,
+};
 
 /** Edits one account field; email and password need the current password. */
 export function EditAccountDialog({ field, open, onOpenChange }: { field: AccountField; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   const auth = useAuthController();
   const user = useAuth((s) => s.user);
   const [value, setValue] = useState(field === "name" ? (user?.name ?? "") : field === "email" ? (user?.email ?? "") : "");
@@ -43,7 +53,7 @@ export function EditAccountDialog({ field, open, onOpenChange }: { field: Accoun
       }
       onOpenChange(false);
     } catch (e) {
-      setError(accountErrorText(e, "Couldn't update your account"));
+      setError(accountErrorText(e, t.accountUpdateFailed));
     } finally {
       setBusy(false);
     }
@@ -53,29 +63,29 @@ export function EditAccountDialog({ field, open, onOpenChange }: { field: Accoun
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={TITLES[field]}
+      title={TITLES[field](t)}
       width="compact"
       busy={busy}
       onSubmit={() => void save()}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button onClick={() => void save()} disabled={busy}>
             {busy ? <LoaderCircle aria-hidden className="animate-spin" /> : null}
-            Save
+            {t.save}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         {needsCurrent ? (
-          <Field label="Current password" htmlFor="account-current">
+          <Field label={t.accountCurrentPassword} htmlFor="account-current">
             <PasswordInput id="account-current" autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
           </Field>
         ) : null}
-        <Field label={VALUE_LABELS[field]} htmlFor="account-value">
+        <Field label={VALUE_LABELS[field](t)} htmlFor="account-value">
           {field === "password" ? (
             <PasswordInput id="account-value" autoComplete="new-password" value={value} onChange={(e) => setValue(e.target.value)} />
           ) : (
@@ -91,7 +101,7 @@ export function EditAccountDialog({ field, open, onOpenChange }: { field: Accoun
           )}
         </Field>
         {field === "password" ? (
-          <Field label="Confirm new password" htmlFor="account-confirm">
+          <Field label={t.accountConfirmNewPassword} htmlFor="account-confirm">
             <PasswordInput id="account-confirm" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </Field>
         ) : null}

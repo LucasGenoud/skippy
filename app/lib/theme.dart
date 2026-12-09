@@ -54,6 +54,9 @@ const BorderRadius kCheckBorderRadius = BorderRadius.all(
   Radius.circular(kRadiusXs),
 );
 
+/// The outline shared by editable checklist boxes and their previews.
+const double kCheckBorderWidth = 2;
+
 /// Shared layout rhythm for the compact controls built outside Material
 /// components. Keeping these values together prevents individual features
 /// from slowly drifting into slightly different spacings and icon sizes.
@@ -92,7 +95,6 @@ const EdgeInsets kBadgePadding = EdgeInsets.symmetric(
 const double kSpaceMd = 12;
 const double kSpaceLg = 16;
 const double kCompactIconSize = 20;
-const double kStandardIconSize = 24;
 
 /// The edge every modal surface keeps: dialogs, bottom sheets, and the
 /// full-screen page a phone gets instead of a dialog. One number, because a
@@ -340,7 +342,7 @@ const double _neutralTintDark = 0.05;
 /// under white surfaces, and edges are one quiet line; the separation between
 /// a card and the canvas comes from that edge more than from the fill.
 enum _Neutral {
-  canvas(0.975, 0.045),
+  canvas(0.955, 0.035),
   surface(1, 0.1),
   surfaceBright(1, 0.17),
   surfaceContainerLowest(1, 0.03),
@@ -348,12 +350,12 @@ enum _Neutral {
   surfaceContainer(0.962, 0.13),
   surfaceContainerHigh(0.945, 0.15),
   surfaceContainerHighest(0.915, 0.17),
-  trough(0.945, 0.07),
-  troughBorder(0.905, 0.095),
+  trough(0.92, 0.06),
+  troughBorder(0.88, 0.085),
   onSurface(0.06, 0.96),
   onSurfaceVariant(0.40, 0.66),
   outline(0.66, 0.44),
-  outlineVariant(0.9, 0.18);
+  outlineVariant(0.875, 0.18);
 
   final double light;
   final double dark;

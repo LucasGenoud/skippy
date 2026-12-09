@@ -1,22 +1,25 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BookmarkCheck, Bookmark, Plus, Trash2 } from "lucide-react";
+import { BookmarkCheck, Bookmark, Plus, Trash2 } from "@/lib/theme/material-icons";
 import { GlyphPicker } from "@/components/common/glyph-picker";
 import { IconButton } from "@/components/common/icon-button";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { useT } from "@/lib/i18n";
 import { useNotesController, useSavedViews, useUiController } from "@/lib/store";
-import { GlyphBadge, ManageRow, TextField } from "./form-bits";
+import { GlyphBadge, ManageRow, TextField } from "@/components/common/form-bits";
 import { Grip } from "./labels-dialog";
+import { SearchFilterChips } from "./search-filter-chips";
 import { useShellDialogs } from "./shell-dialogs";
 import { SortableRows } from "./sortable-rows";
 import { smartViewNameProblem, smartViewQueryProblem } from "./taxonomy-rules";
 
 /** The open workspace's smart views: create, reorder, edit, delete (`EditSmartViewsDialog`). */
 export function SmartViewsDialog({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const views = useSavedViews();
   const notes = useNotesController();
   const dialogs = useShellDialogs();
@@ -25,20 +28,24 @@ export function SmartViewsDialog({ open, onOpenChange }: { open: boolean; onOpen
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[min(640px,calc(100dvh-2rem))] flex-col">
         <DialogHeader>
-          <DialogTitle>Edit smart views</DialogTitle>
-          <DialogDescription>A smart view is a saved search everyone in the workspace sees.</DialogDescription>
+          <DialogTitle>{t.editSmartViews}</DialogTitle>
+          <DialogDescription className="sr-only">{t.smartViews}</DialogDescription>
         </DialogHeader>
         <div className="-mx-2 flex min-h-0 flex-1 flex-col overflow-y-auto px-2">
           <Button variant="ghost" className="justify-start" onClick={() => dialogs.open({ type: "savedView", savedViewId: null })}>
             <Plus />
-            Create new smart view
+            {t.createNewSmartView}
           </Button>
           <Separator className="my-1.5" />
-          {views.length === 0 ? <p className="px-2 py-4 text-sm text-on-surface-variant">No smart views yet.</p> : null}
           <SortableRows
             items={views}
             idOf={(v) => v.id}
-            onMove={(id, index) => notes.reorderSavedViews(views.findIndex((v) => v.id === id), index)}
+            onMove={(id, index) =>
+              notes.reorderSavedViews(
+                views.findIndex((v) => v.id === id),
+                index,
+              )
+            }
             entrance="staggered"
           >
             {(view, handle) => (
@@ -49,14 +56,14 @@ export function SmartViewsDialog({ open, onOpenChange }: { open: boolean; onOpen
                 title={view.name}
                 subtitle={view.query}
                 onOpen={() => dialogs.open({ type: "savedView", savedViewId: view.id })}
-                trailing={<IconButton size="sm" label="Delete smart view" icon={<Trash2 />} onClick={() => notes.removeSavedView(view.id)} />}
+                trailing={<IconButton size="sm" label={t.deleteSmartView} icon={<Trash2 />} onClick={() => notes.removeSavedView(view.id)} />}
               />
             )}
           </SortableRows>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Done
+            {t.done}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -82,6 +89,7 @@ export function SavedViewDialog({
   initialQuery: string;
   afterSave: "open" | "stay";
 }) {
+  const t = useT();
   const notes = useNotesController();
   const ui = useUiController();
   const views = useSavedViews();
@@ -99,18 +107,19 @@ export function SavedViewDialog({
   const creating = savedViewId === null;
 
   // The workspace switched, or the view was deleted on another device.
-  const gone = (): boolean => setup.workspaceId === null || notes.activeWorkspaceId !== setup.workspaceId || (!creating && notes.savedViewById(savedViewId) === null);
+  const gone = (): boolean =>
+    setup.workspaceId === null || notes.activeWorkspaceId !== setup.workspaceId || (!creating && notes.savedViewById(savedViewId) === null);
 
   const save = (event: FormEvent): void => {
     event.preventDefault();
     if (gone()) {
-      setNameError("This smart view is no longer available");
+      setNameError(t.smartViewGone);
       return;
     }
     const trimmedName = name.trim();
     const trimmedQuery = query.trim();
-    const nameProblem = smartViewNameProblem(trimmedName, views, savedViewId);
-    const queryProblem = smartViewQueryProblem(trimmedQuery);
+    const nameProblem = smartViewNameProblem(trimmedName, views, savedViewId, t);
+    const queryProblem = smartViewQueryProblem(trimmedQuery, t);
     if (nameProblem || queryProblem) {
       setNameError(nameProblem);
       setQueryError(queryProblem);
@@ -126,7 +135,7 @@ export function SavedViewDialog({
     onOpenChange(false);
     if (afterSave === "open") {
       ui.selectDestination({ smartView: id });
-      showAppSnack("Smart view saved", { icon: BookmarkCheck });
+      showAppSnack(t.smartViewSaved, { icon: BookmarkCheck });
     }
   };
 
@@ -136,9 +145,9 @@ export function SavedViewDialog({
     }
     dialogs.open({
       type: "confirm",
-      title: `Delete "${name.trim()}"?`,
-      description: "The smart view goes away. The notes it showed are untouched.",
-      confirmLabel: "Delete",
+      title: t.deleteThingTitle(name.trim()),
+      description: t.smartViewDeleteBody,
+      confirmLabel: t.delete,
       tone: "destructive",
       onConfirm: () => {
         if (notes.activeWorkspaceId === setup.workspaceId) {
@@ -151,14 +160,14 @@ export function SavedViewDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(760px,calc(100dvh-2rem))]">
+      <DialogContent className="max-h-[min(760px,calc(100dvh-2rem))] sm:max-w-[480px]">
         <form onSubmit={save} className="flex flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{creating ? "New smart view" : "Edit smart view"}</DialogTitle>
-            <DialogDescription className="sr-only">Name, search, colour and icon</DialogDescription>
+            <DialogTitle>{creating ? t.newSmartView : t.editSmartView}</DialogTitle>
+            <DialogDescription className="sr-only">{t.sameFiltersAsSearch}</DialogDescription>
           </DialogHeader>
           <TextField
-            label="Name"
+            label={t.paletteName}
             autoFocus={creating}
             value={name}
             error={nameError}
@@ -167,12 +176,20 @@ export function SavedViewDialog({
               setNameError(null);
             }}
           />
+          {/* The search sheet's chips, tapped on and off; the field under them reads back the query and takes free words. */}
+          <SearchFilterChips
+            query={query}
+            onChange={(next) => {
+              setQuery(next);
+              setQueryError(null);
+            }}
+          />
           <TextField
-            label="Search"
+            label={t.settingsSearch}
             value={query}
             className="[&_input]:font-mono [&_input]:text-[13px]"
             placeholder="label:work is:pinned hasnot:reminder"
-            hint="Same filters as the search box"
+            hint={t.sameFiltersAsSearch}
             error={queryError}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -183,13 +200,13 @@ export function SavedViewDialog({
           <DialogFooter className="items-center">
             {creating ? null : (
               <Button type="button" variant="ghost" className="mr-auto text-error hover:text-error" onClick={remove}>
-                Delete
+                {t.delete}
               </Button>
             )}
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
-            <Button type="submit">{creating ? "Save" : "Done"}</Button>
+            <Button type="submit">{creating ? t.save : t.done}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

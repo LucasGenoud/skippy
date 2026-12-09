@@ -1,18 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { BellRing, Lock } from "lucide-react";
+import { BellRing, Lock } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ProbeResult } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { NOTIFY_CHANNELS, channelConfiguredIn, isChoiceField, type NotifyField } from "@/lib/models";
 import { useApi, useSettings, useSettingsController } from "@/lib/store";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 import { ProbeRow, runSettingsProbe } from "../kit/probe-row";
 import { notifyFormValues, trimmedValues } from "./notify-form";
-
-const SECRET_PLACEHOLDER = "•••••• (set by the server)";
 
 /**
  * Every channel in the registry, field by field, with a delivery probe that
@@ -20,6 +19,7 @@ const SECRET_PLACEHOLDER = "•••••• (set by the server)";
  * a pinned secret is never sent to the client, so it shows a masked hint.
  */
 export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   const api = useApi();
   const settings = useSettingsController();
   const stored = useSettings((s) => s.notifyValues);
@@ -48,16 +48,23 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Notification channels"
+      title={t.notifyChannels}
       onSubmit={save}
       footer={
         <div className="flex w-full flex-col gap-3">
-          <ProbeRow testing={testing} result={result} onTest={anyConfigured ? () => void test() : undefined} icon={BellRing} label="Send test" successText="Sent, check your device" />
+          <ProbeRow
+            testing={testing}
+            result={result}
+            onTest={anyConfigured ? () => void test() : undefined}
+            icon={BellRing}
+            label={t.notifySendTest}
+            successText={t.notifyTestSent}
+          />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => onOpenChange(false)}>
-              Cancel
+              {t.cancel}
             </Button>
-            <Button onClick={save}>Save</Button>
+            <Button onClick={save}>{t.save}</Button>
           </div>
         </div>
       }
@@ -70,7 +77,13 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <p className="text-xs text-on-surface-variant">{channel.blurb}</p>
             </div>
             {channel.fields.map((field) => (
-              <NotifyFieldControl key={field.key} field={field} value={values[field.key] ?? ""} locked={field.key in managed} onChange={(v) => set(field.key, v)} />
+              <NotifyFieldControl
+                key={field.key}
+                field={field}
+                value={values[field.key] ?? ""}
+                locked={field.key in managed}
+                onChange={(v) => set(field.key, v)}
+              />
             ))}
           </section>
         ))}
@@ -80,9 +93,10 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 }
 
 function NotifyFieldControl({ field, value, locked, onChange }: { field: NotifyField; value: string; locked: boolean; onChange: (value: string) => void }) {
+  const t = useT();
   const id = `notify-field-${field.key}`;
-  const helper = locked ? "Set by the server" : field.helper;
-  const lock = locked ? <Lock aria-label="Set by the server" className="size-3.5 text-on-surface-variant" /> : null;
+  const helper = locked ? t.setByServer : field.helper;
+  const lock = locked ? <Lock aria-label={t.setByServer} className="size-3.5 text-on-surface-variant" /> : null;
   if (isChoiceField(field)) {
     return (
       <Field label={field.label} htmlFor={id} helper={helper} trailing={lock}>
@@ -101,7 +115,7 @@ function NotifyFieldControl({ field, value, locked, onChange }: { field: NotifyF
       </Field>
     );
   }
-  const label = field.mandatory === false ? `${field.label} (optional)` : field.label;
+  const label = field.mandatory === false ? t.optionalField(field.label) : field.label;
   return (
     <Field label={label} htmlFor={id} helper={helper} trailing={lock}>
       <Input
@@ -111,7 +125,7 @@ function NotifyFieldControl({ field, value, locked, onChange }: { field: NotifyF
         type={field.obscure && !locked ? "password" : "text"}
         autoComplete="off"
         inputMode={field.numeric ? "numeric" : undefined}
-        placeholder={locked && field.obscure ? SECRET_PLACEHOLDER : field.hint}
+        placeholder={locked && field.obscure ? t.llmApiKeyManaged : field.hint}
         onChange={(e) => onChange(field.numeric ? e.target.value.replace(/\D/g, "") : e.target.value)}
       />
     </Field>

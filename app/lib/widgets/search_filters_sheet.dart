@@ -6,7 +6,9 @@ import '../theme.dart';
 import '../util/motion.dart';
 import '../util/search_query.dart';
 import 'form_dialog.dart';
+import 'roll_switcher.dart';
 import 'search_query_controller.dart';
+import '../l10n/l10n.dart';
 
 /// What the sheet asked the search box to do once it closes. Filter toggling
 /// is not in here: the sheet edits the query directly and stays open, so
@@ -67,19 +69,10 @@ class SearchFiltersSheet extends StatelessWidget {
     );
   }
 
-  void _cycle(String token) {
-    final next = cycleSearchFilter(controller.text, token);
-    controller.setQuery(next);
-    onChanged(next);
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Only labels of the open workspace: a `label:` chip for a name that isn't
-    // in this workspace would insert a filter that matches nothing.
-    final labels = context.watch<NotesStore>().labels;
 
     return SafeArea(
       top: false,
@@ -92,76 +85,22 @@ class SearchFiltersSheet extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const ModalHeader(
+              ModalHeader(
                 icon: Icons.tune,
-                title: 'Search filters',
-                subtitle:
-                    'Tap to match, again to exclude, again to clear. Every '
-                    'filter you pick narrows the search further, and typing '
-                    'words narrows it more.',
+                title: context.l10n.searchFilters,
+                subtitle: context.l10n.searchFiltersHint,
               ),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
                   padding: modalBodyPadding(hasFooter: true),
                   children: [
-                    if (labels.isNotEmpty)
-                      _Group(
-                        title: 'Labels',
-                        tokens: [
-                          for (final label in labels)
-                            _quoted('label', label.name),
-                        ],
-                        query: query,
-                        onCycle: _cycle,
-                      ),
-                    _Group(
-                      title: 'State',
-                      tokens: const [
-                        'is:pinned',
-                        'is:archived',
-                        'is:trashed',
-                        'is:shared',
-                        'is:open',
-                        'is:done',
-                      ],
+                    SearchFilterChips(
                       query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: 'Contents',
-                      tokens: const [
-                        'has:reminder',
-                        'has:attachment',
-                        'has:image',
-                        'has:audio',
-                        'has:link',
-                        'has:label',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: 'Kind',
-                      tokens: const [
-                        'kind:text',
-                        'kind:checklist',
-                        'kind:markdown',
-                        'kind:audio',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
-                    ),
-                    _Group(
-                      title: 'Color',
-                      tokens: const [
-                        'color:red',
-                        'color:yellow',
-                        'color:green',
-                        'color:blue',
-                      ],
-                      query: query,
-                      onCycle: _cycle,
+                      onChanged: (next) {
+                        controller.setQuery(next);
+                        onChanged(next);
+                      },
                     ),
                   ],
                 ),
@@ -174,7 +113,7 @@ class SearchFiltersSheet extends StatelessWidget {
                     // query it is editing has to be visible from in here.
                     child: Text(
                       query.trim().isEmpty
-                          ? 'Build a search to save it as a smart view'
+                          ? context.l10n.buildSearchToSave
                           : query.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -192,7 +131,7 @@ class SearchFiltersSheet extends StatelessWidget {
                             context,
                           ).pop(const SaveAsSmartView()),
                     icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                    label: const Text('Save as smart view'),
+                    label: Text(context.l10n.saveAsSmartView),
                   ),
                 ],
               ),
@@ -200,6 +139,84 @@ class SearchFiltersSheet extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class SearchFilterChips extends StatelessWidget {
+  final String query;
+  final ValueChanged<String> onChanged;
+
+  const SearchFilterChips({
+    super.key,
+    required this.query,
+    required this.onChanged,
+  });
+
+  void _cycle(String token) => onChanged(cycleSearchFilter(query, token));
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = context.watch<NotesStore>().labels;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (labels.isNotEmpty)
+          _Group(
+            title: context.l10n.labels,
+            tokens: [for (final label in labels) _quoted('label', label.name)],
+            query: query,
+            onCycle: _cycle,
+          ),
+        _Group(
+          title: context.l10n.filterState,
+          tokens: const [
+            'is:pinned',
+            'is:archived',
+            'is:trashed',
+            'is:shared',
+            'is:open',
+            'is:done',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.filterContents,
+          tokens: const [
+            'has:reminder',
+            'has:attachment',
+            'has:image',
+            'has:audio',
+            'has:link',
+            'has:label',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.filterKind,
+          tokens: const [
+            'kind:text',
+            'kind:checklist',
+            'kind:markdown',
+            'kind:audio',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+        _Group(
+          title: context.l10n.color,
+          tokens: const [
+            'color:red',
+            'color:yellow',
+            'color:green',
+            'color:blue',
+          ],
+          query: query,
+          onCycle: _cycle,
+        ),
+      ],
     );
   }
 
@@ -306,24 +323,21 @@ class _FilterCycleChip extends StatelessWidget {
           duration: duration,
           curve: Motion.standard,
           alignment: Alignment.centerLeft,
-          child: AnimatedSwitcher(
-            duration: duration,
-            switchInCurve: Motion.standard,
-            switchOutCurve: Motion.standard,
-            child: Text(
-              shown,
-              key: ValueKey(shown),
-              // Read out as words: a screen reader saying "hasnot colon link"
-              // explains nothing.
-              semanticsLabel: excluding ? 'Excluding $token' : token,
-            ),
+          // Each tap moves the chip on through its cycle, so it rolls up.
+          child: RollingText(
+            label: shown,
+            // Read out as words: a screen reader saying "hasnot colon link"
+            // explains nothing.
+            semanticsLabel: excluding
+                ? context.l10n.excludingThing(token)
+                : token,
           ),
         ),
         labelStyle: theme.textTheme.bodySmall,
         tooltip: switch (state) {
-          _Cycle.off => 'Match $token',
-          _Cycle.matching => 'Exclude instead',
-          _Cycle.excluding => 'Clear',
+          _Cycle.off => context.l10n.matchThing(token),
+          _Cycle.matching => context.l10n.excludeInstead,
+          _Cycle.excluding => context.l10n.clear,
         },
         visualDensity: VisualDensity.compact,
         selected: state != _Cycle.off,

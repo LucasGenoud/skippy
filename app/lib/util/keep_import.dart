@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import '../models/note.dart';
 import 'backup.dart' show maxBackupArchiveBytes;
 import 'mime.dart';
+import '../l10n/l10n.dart';
 
 /// Reads a Google Takeout export of Keep: a zip holding one JSON file per
 /// note, next to the files attached to it.
@@ -94,13 +95,13 @@ class KeepArchive {
 
 KeepArchive parseKeepArchive(Uint8List bytes) {
   if (bytes.isEmpty || bytes.length > maxBackupArchiveBytes) {
-    throw const FormatException('The export must be a zip under 512 MB');
+    throw FormatException(L10n.current.keepTooLarge);
   }
   final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes, verify: true);
   } catch (_) {
-    throw const FormatException('This file is not a readable zip');
+    throw FormatException(L10n.current.notAZip);
   }
 
   // Files by folder, then name, so a note only picks up its own attachments.
@@ -113,7 +114,7 @@ KeepArchive parseKeepArchive(Uint8List bytes) {
     }
     expandedBytes += entry.size;
     if (expandedBytes > maxBackupArchiveBytes) {
-      throw const FormatException('The unpacked export is larger than 512 MB');
+      throw FormatException(L10n.current.keepUnpackedTooLarge);
     }
     final (folder, name) = _split(entry.name);
     (folders[folder] ??= {})[name] = entry;
@@ -130,7 +131,7 @@ KeepArchive parseKeepArchive(Uint8List bytes) {
       continue;
     }
     if (notes.length == _maxNotes) {
-      throw const FormatException('The export has more than 10,000 notes');
+      throw FormatException(L10n.current.keepTooManyNotes);
     }
     final folder = folders[_split(file.name).$1] ?? const {};
     final attachments = <KeepAttachment>[];
@@ -145,7 +146,7 @@ KeepArchive parseKeepArchive(Uint8List bytes) {
     notes.add(_note(json, attachments));
   }
   if (notes.isEmpty) {
-    throw const FormatException('No Google Keep notes were found in this zip');
+    throw FormatException(L10n.current.keepNoNotes);
   }
   return KeepArchive(notes: notes, missingFiles: missingFiles);
 }

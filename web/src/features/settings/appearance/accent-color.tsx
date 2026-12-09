@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { Palette, Plus } from "lucide-react";
+import { Palette, Plus } from "@/lib/theme/material-icons";
 import { Swatch, SwatchCheck } from "@/components/common/swatch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/lib/i18n";
 import { useSettings, useSettingsController } from "@/lib/store";
 import { ACCENT_BOARD, ACCENT_PRESETS, accentPreview } from "@/lib/theme/accent";
 import { hexToRgb, isDarkColor } from "@/lib/theme/color";
 import { normalizeHex } from "@/lib/theme/palette";
-import { FormDialog } from "../kit/form-dialog";
+import { FormDialog } from "@/components/common/form-dialog";
 import { useBrightness } from "@/lib/theme/use-brightness";
-import { useDialog } from "../kit/use-dialog";
+import { useDialog } from "@/hooks/use-dialog";
 
 const checkColor = (hex: string): string => {
   const rgb = hexToRgb(hex);
@@ -22,6 +23,7 @@ const sameHex = (a: string, b: string): boolean => a.toUpperCase() === b.toUpper
 
 /** Preset seeds plus a custom slot; a non-preset accent sits in the custom slot, selected. */
 export function AccentColorRow() {
+  const t = useT();
   const accent = useSettings((s) => s.accentColor);
   const settings = useSettingsController();
   const custom = useDialog();
@@ -31,8 +33,8 @@ export function AccentColorRow() {
     <div className="flex items-start gap-4 px-3 py-2.5">
       <Palette aria-hidden className="mt-0.5 size-5 shrink-0 text-on-surface-variant" />
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <span className="text-sm text-on-surface">Accent color</span>
-        <div role="radiogroup" aria-label="Accent color" className="flex flex-wrap gap-2.5">
+        <span className="text-sm text-on-surface">{t.accentColor}</span>
+        <div role="radiogroup" aria-label={t.accentColor} className="flex flex-wrap gap-2.5">
           {ACCENT_PRESETS.map(({ hex, name }) => {
             const selected = sameHex(hex, accent);
             return (
@@ -42,7 +44,7 @@ export function AccentColorRow() {
             );
           })}
           <Swatch
-            label="Custom…"
+            label={t.accentCustomEllipsis}
             size="sm"
             ring="strong"
             fill={isPreset ? "var(--surface-container-highest)" : accent}
@@ -60,6 +62,7 @@ export function AccentColorRow() {
 
 /** Any accent by swatch or hex, with a preview of the toned accent it produces. */
 function CustomAccentDialog({ initial, open, onOpenChange }: { initial: string; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   const settings = useSettingsController();
   const brightness = useBrightness();
   const [color, setColor] = useState(normalizeHex(initial) ?? initial);
@@ -79,15 +82,15 @@ function CustomAccentDialog({ initial, open, onOpenChange }: { initial: string; 
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Custom accent"
+      title={t.accentCustom}
       width="compact"
       onSubmit={apply}
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
-          <Button onClick={apply}>Use color</Button>
+          <Button onClick={apply}>{t.accentUseColor}</Button>
         </>
       }
     >
@@ -100,9 +103,9 @@ function CustomAccentDialog({ initial, open, onOpenChange }: { initial: string; 
           >
             <Plus className="size-5" />
           </span>
-          <span className="text-xs text-on-surface-variant">Preview of the accent this seed produces.</span>
+          <span className="text-xs text-on-surface-variant">{t.accentPreview}</span>
         </div>
-        <div role="radiogroup" aria-label="Colors" className="flex flex-wrap gap-2">
+        <div role="radiogroup" aria-label={t.accentCustom} className="flex flex-wrap gap-2">
           {ACCENT_BOARD.map((c) => (
             <Swatch key={c} label={c} size="sm" ring="strong" fill={c} selected={sameHex(c, color)} onSelect={() => select(c)}>
               {sameHex(c, color) ? <SwatchCheck className="size-4" color={checkColor(c)} /> : null}
@@ -110,7 +113,7 @@ function CustomAccentDialog({ initial, open, onOpenChange }: { initial: string; 
           ))}
         </div>
         <Input
-          aria-label="Hex"
+          aria-label={t.customHex}
           className="w-36 font-mono text-xs"
           value={hex}
           placeholder="#RRGGBB"

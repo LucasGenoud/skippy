@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Archive, Bell, Bookmark, CloudOff, Kanban, LoaderCircle, SearchX, StickyNote, Tag, Trash2, type LucideIcon } from "lucide-react";
+import { Archive, Bell, CloudOff, Funnel, Kanban, LoaderCircle, SearchX, StickyNote, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
 import {
   semanticSearchAvailable,
+  useActiveLayout,
   useNotesController,
   useNotesLoading,
   useNotesSelector,
@@ -24,10 +26,7 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useTitledBar } from "./responsive";
 import { useNewNote, useOpenDestination } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
-import { TRASH_NOTICE, emptyCopy, type EmptyIcon } from "./view-rules";
-
-/** Which views the shell frames: the grid ones (the board and reminders lay out their own). */
-export type GridFrame = "grid" | "other";
+import { emptyCopy, type EmptyIcon } from "./view-rules";
 
 /**
  * The block a destination opens with (`_ViewHeader`). Wide, the top bar
@@ -35,19 +34,22 @@ export type GridFrame = "grid" | "other";
  * notice and "Empty trash".
  */
 export function ViewHeader() {
+  const t = useT();
   const selection = useViewSelection();
   const titled = useTitledBar();
   const views = useSavedViews();
-  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [selection.labelId]);
+  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [
+    selection.labelId,
+  ]);
   const reduced = useReducedMotion();
 
   let header: { key: string; title?: string; subtitle?: string; trailing?: React.ReactNode } | null = null;
   switch (selection.view) {
     case "trash":
-      header = { key: "trash", title: titled ? undefined : "Trash", subtitle: TRASH_NOTICE, trailing: <EmptyTrashButton /> };
+      header = { key: "trash", title: titled ? undefined : t.trash, subtitle: t.trashAutoDelete, trailing: <EmptyTrashButton /> };
       break;
     case "archive":
-      header = titled ? null : { key: "archive", title: "Archive" };
+      header = titled ? null : { key: "archive", title: t.archive };
       break;
     case "label":
       header = titled || label === null ? null : { key: `label-${selection.labelId}`, title: label };
@@ -79,6 +81,7 @@ export function ViewHeader() {
 }
 
 function EmptyTrashButton() {
+  const t = useT();
   const notes = useNotesController();
   const dialogs = useShellDialogs();
   const { others } = useVisibleNoteIds();
@@ -94,19 +97,19 @@ function EmptyTrashButton() {
             onClick={() =>
               dialogs.open({
                 type: "confirm",
-                title: "Empty trash?",
-                description: "All notes in Trash will be permanently deleted.",
-                confirmLabel: "Empty trash",
+                title: t.emptyTrashTitle,
+                description: t.emptyTrashBody,
+                confirmLabel: t.emptyTrash,
                 tone: "destructive",
                 onConfirm: () => {
                   notes.emptyTrash();
-                  showAppSnack("Trash emptied", { icon: Trash2, kind: "danger" });
+                  showAppSnack(t.trashEmptied, { icon: Trash2, kind: "danger" });
                 },
               })
             }
           >
             <Trash2 />
-            Empty trash
+            {t.emptyTrash}
           </Button>
         </motion.span>
       ) : null}
@@ -120,6 +123,7 @@ function EmptyTrashButton() {
  * going on- or offline grows and shrinks it instead of jolting the grid.
  */
 export function OfflineBanner() {
+  const t = useT();
   const offline = useNotesSelector((s) => s.offline);
   const notes = useNotesController();
   const [retrying, setRetrying] = useState(false);
@@ -150,10 +154,10 @@ export function OfflineBanner() {
         >
           <div role="status" className="mt-2 flex items-center gap-3 rounded-md bg-surface-container-highest px-4 py-1.5">
             <CloudOff aria-hidden className="size-5 shrink-0 text-on-surface-variant" />
-            <p className="min-w-0 flex-1 text-xs text-on-surface-variant">Can&apos;t reach the server, showing your saved notes. Changes sync when the connection is back.</p>
-            <Button variant="ghost" size="sm" disabled={retrying} onClick={() => void retry()} aria-label={retrying ? "Retrying" : "Retry"}>
+            <p className="min-w-0 flex-1 text-xs text-on-surface-variant">{t.offlineBanner}</p>
+            <Button variant="ghost" size="sm" disabled={retrying} onClick={() => void retry()} aria-label={t.retry}>
               <CrossFade stateKey={retrying} className="justify-items-center">
-                {retrying ? <LoaderCircle className="size-4 animate-spin" /> : "Retry"}
+                {retrying ? <LoaderCircle className="size-4 animate-spin-pulse" /> : t.retry}
               </CrossFade>
             </Button>
           </div>
@@ -171,7 +175,7 @@ const EMPTY_ICONS: Record<EmptyIcon, LucideIcon> = {
   archive: Archive,
   trash: Trash2,
   label: Tag,
-  smart: Bookmark,
+  smart: Funnel,
 };
 
 /**
@@ -180,7 +184,9 @@ const EMPTY_ICONS: Record<EmptyIcon, LucideIcon> = {
  * is still on its way, when the grid shows skeletons instead.
  */
 export function ViewEmptyState() {
+  const t = useT();
   const selection = useViewSelection();
+  const layout = useActiveLayout();
   const { pinned, others } = useVisibleNoteIds();
   const loading = useNotesLoading();
   const query = useUi((s) => s.query);
@@ -193,13 +199,15 @@ export function ViewEmptyState() {
   const reduced = useReducedMotion();
 
   const waitingForRanking = ranking && semanticActive && rankedPending;
-  const empty = !(loading || waitingForRanking || pinned.length + others.length > 0);
-  const copy = emptyCopy(selection, query.trim() !== "");
+  // A journal draws its own empty days, so the calendar layout has none here.
+  const journal = (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
+  const empty = !(journal || loading || waitingForRanking || pinned.length + others.length > 0);
+  const copy = emptyCopy(selection, query.trim() !== "", t);
   const action =
     copy.action === "browse"
-      ? { label: "Browse notes", icon: StickyNote, run: () => open("notes") }
+      ? { label: t.browseNotes, icon: StickyNote, run: () => open("notes") }
       : copy.action === "create"
-        ? { label: "Create note", icon: undefined, run: () => newNote("text") }
+        ? { label: t.createNote, icon: undefined, run: () => newNote(null) }
         : null;
   // The first note to arrive fades the empty state out (lifted out of the
   // flow, so the grid does not wait under it) instead of cutting it.

@@ -40,7 +40,7 @@ feature agent; typecheck, lint, and tests are enough. The integrator builds.
 ## Deployment
 
 `next build` writes a static site to `web/out`. The Rust server serves it
-when started with `WEB=../web/out`, exactly as it serves the Flutter build:
+at the site root by default (override the directory with `WEB_NEXT`):
 static files, unknown paths fall back to `index.html`, and when `PUBLIC_URL`
 is set the server injects `window.stickyNotesApiBase = "<url>"` before
 `</head>`.

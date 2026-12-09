@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { L10n } from "@/lib/i18n";
 import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 
 // A tiny client router over `window.history`. The static export serves one
@@ -9,14 +10,50 @@ import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 // whatever precedes the first recognised segment, and it is kept on navigate.
 
 /** The settings pages, as `SettingsPage` in `widgets/settings/settings_pages.dart`. */
+// Titles are getters so they follow the shown language.
 export const SETTINGS_PAGES = [
-  { id: "account", title: "Account" },
-  { id: "appearance", title: "Appearance" },
-  { id: "reminders", title: "Reminders" },
-  { id: "ai", title: "AI & search" },
-  { id: "sharing", title: "Sharing & access" },
-  { id: "data", title: "Backup & import" },
-  { id: "about", title: "About" },
+  {
+    id: "account",
+    get title(): string {
+      return L10n.current.settingsAccount;
+    },
+  },
+  {
+    id: "appearance",
+    get title(): string {
+      return L10n.current.settingsAppearance;
+    },
+  },
+  {
+    id: "reminders",
+    get title(): string {
+      return L10n.current.settingsReminders;
+    },
+  },
+  {
+    id: "ai",
+    get title(): string {
+      return L10n.current.settingsAi;
+    },
+  },
+  {
+    id: "sharing",
+    get title(): string {
+      return L10n.current.settingsSharing;
+    },
+  },
+  {
+    id: "data",
+    get title(): string {
+      return L10n.current.settingsData;
+    },
+  },
+  {
+    id: "about",
+    get title(): string {
+      return L10n.current.settingsAbout;
+    },
+  },
 ] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 
@@ -115,7 +152,16 @@ export function routePath(route: Route): string {
 // -- live location ----------------------------------------------------------------
 
 /** Marks history entries this app pushed, so closing can go back to them. */
-const PUSHED = { skippy: true } as const;
+interface RouteHistory {
+  skippy?: true;
+  parents?: string[];
+}
+
+/** Pages the current note or history was opened over, oldest first. */
+export function routeParents(): Route[] {
+  const state = typeof window === "undefined" ? null : (window.history.state as RouteHistory | null);
+  return Array.isArray(state?.parents) ? state.parents.map(parseRoute) : [];
+}
 
 const listeners = new Set<() => void>();
 let popstateAttached = false;
@@ -171,10 +217,16 @@ export function navigate(to: string | Route, options: { replace?: boolean } = {}
   if (target === window.location.pathname) {
     return;
   }
+  const next = typeof to === "string" ? parseRoute(path) : to;
+  const overlay = next.name === "note" || next.name === "history";
+  const prior = window.history.state as RouteHistory | null;
   if (options.replace) {
-    window.history.replaceState(window.history.state, "", target);
+    window.history.replaceState(overlay ? prior : { ...prior, parents: [] }, "", target);
   } else {
-    window.history.pushState(PUSHED, "", target);
+    const from = currentRoute();
+    const parent = from.name === "note" || from.name === "chat";
+    const parents = overlay && parent ? [...(prior?.parents ?? []), routePath(from)] : [];
+    window.history.pushState({ skippy: true, parents } satisfies RouteHistory, "", target);
   }
   emit();
 }

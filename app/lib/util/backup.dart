@@ -8,6 +8,7 @@ import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/workspace.dart';
 import 'mime.dart';
+import '../l10n/l10n.dart';
 
 const _backupFormat = 'skippy-backup';
 const _backupVersion = 3;
@@ -110,12 +111,17 @@ class BackupLabel {
   final String? icon;
   final double position;
 
+  /// The collection the label is limited to, or null for every collection.
+  /// Absent in backups written before labels could be limited.
+  final String? collectionId;
+
   const BackupLabel({
     required this.id,
     required this.name,
     this.color,
     this.icon,
     this.position = 0,
+    this.collectionId,
   });
 }
 
@@ -205,11 +211,15 @@ class BackupChecklistItem {
 }
 
 class BackupAttachment {
+  /// The attachment's id when backed up, so a restore can point pictures
+  /// placed in the text at the re-uploaded file. Empty in older backups.
+  final String id;
   final String filename;
   final String mime;
   final Uint8List bytes;
 
   const BackupAttachment({
+    this.id = '',
     required this.filename,
     required this.mime,
     required this.bytes,
@@ -277,6 +287,7 @@ Future<Uint8List> createBackupArchive({
             '$attachmentIndex-${_safeName(attachment.filename)}';
         archive.addFile(ArchiveFile.bytes(path, bytes));
         attachmentDocs.add({
+          'id': attachment.id,
           'path': path,
           'filename': attachment.filename,
           'mime': attachment.mime,
@@ -338,6 +349,7 @@ Future<Uint8List> createBackupArchive({
             'color': label.color,
             'icon': label.icon,
             'position': label.position,
+            'collection_id': label.collectionId,
           },
       ],
       'stages': [
@@ -366,14 +378,14 @@ Future<Uint8List> createBackupArchive({
 
 BackupBundle parseBackupArchive(Uint8List bytes) {
   if (bytes.isEmpty || bytes.length > maxBackupArchiveBytes) {
-    throw const FormatException('Backup must be a non-empty zip under 512 MB');
+    throw FormatException(L10n.current.backupTooLarge);
   }
 
   final Archive archive;
   try {
     archive = ZipDecoder().decodeBytes(bytes, verify: true);
   } catch (_) {
-    throw const FormatException('This file is not a readable Skippy backup');
+    throw FormatException(L10n.current.backupUnreadable);
   }
 
   final entries = <String, ArchiveFile>{};
@@ -402,7 +414,7 @@ BackupBundle parseBackupArchive(Uint8List bytes) {
     throw const FormatException('Backup manifest is invalid');
   }
   if (manifest['format'] != _backupFormat) {
-    throw const FormatException('Unsupported Skippy backup version');
+    throw FormatException(L10n.current.backupUnsupported);
   }
 
   final version = manifest['version'];
@@ -410,7 +422,7 @@ BackupBundle parseBackupArchive(Uint8List bytes) {
     return _parseLegacyBackup(manifest, entries);
   }
   if (version != 2 && version != _backupVersion) {
-    throw const FormatException('Unsupported Skippy backup version');
+    throw FormatException(L10n.current.backupUnsupported);
   }
 
   final rawWorkspaces = _list(manifest['workspaces'], 'workspaces');
@@ -545,7 +557,7 @@ BackupBundle _parseLegacyBackup(
     workspaces: [
       BackupWorkspace(
         id: 'legacy-default',
-        name: 'My notes',
+        name: L10n.current.myNotes,
         isDefault: true,
         labels: parsed.labels,
         stages: const [],
@@ -581,6 +593,7 @@ BackupWorkspace _parseWorkspaceContents(
         color: _optionalString(label['color'], max: 32),
         icon: _optionalString(label['icon'], max: 64),
         position: _number(label['position'], legacy ? 0.0 : null),
+        collectionId: _optionalString(label['collection_id'], max: 200),
       ),
     );
   }
@@ -640,6 +653,7 @@ BackupWorkspace _parseWorkspaceContents(
       }
       attachments.add(
         BackupAttachment(
+          id: _optionalString(attachment['id'], max: 200) ?? '',
           filename: _requiredString(attachment, 'filename', max: 255),
           mime: _requiredString(attachment, 'mime', max: 200),
           bytes: entry.content,
@@ -822,7 +836,13 @@ List<NoteCollection> _readCollections(
             c.name.trim().isEmpty ||
             c.name.length > 60 ||
             !['masonry', 'list', 'board', 'calendar'].contains(c.layout) ||
-            !['custom', 'edited', 'newest', 'oldest'].contains(c.sort) ||
+            ![
+              'custom',
+              'edited',
+              'newest',
+              'oldest',
+              'reminder',
+            ].contains(c.sort) ||
             !c.position.isFinite) {
           throw const FormatException('Invalid collection settings');
         }

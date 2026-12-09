@@ -1,32 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, X } from "lucide-react";
+import { CalendarDays, MapPin, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ReminderPicker, type ReminderValue } from "@/components/common/reminder-picker";
+import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceOptions, type ReminderValue } from "@/components/common/reminder-picker";
+import { locationReminderLabel, type SavedLocation } from "@/lib/models";
 import type { Label } from "@/lib/models/note";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { findUrls } from "@/lib/util/linkify";
 import { LinkPreviewCard } from "@/features/notes/link-preview-card";
+import { useT } from "@/lib/i18n";
 import { NoteLabelPicker } from "../label-picker";
 
 // What sits under the note's text: reminder and label chips, and previews of
 // the links it holds (`_metaChips`, `_linkPreviews` in editor_screen.dart).
 
-/** Most link previews one note shows (`kMaxLinkPreviewCards`). */
-export const MAX_LINK_PREVIEWS = 5;
-
-/** The distinct URLs in [text] that get a preview card, first five. */
-export function linkPreviewUrls(text: string): string[] {
-  return [...new Set(findUrls(text).map((m) => m.url))].slice(0, MAX_LINK_PREVIEWS);
-}
-
-const CHIP =
-  "inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border text-xs font-medium transition-colors duration-150 ease-standard";
+const CHIP = "inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-md border text-xs font-medium transition-colors duration-150 ease-standard";
 
 function ChipRemove({ label, onRemove }: { label: string; onRemove(): void }) {
   return (
@@ -49,6 +41,9 @@ export function MetaChips({
   readOnly,
   use24h,
   onReminder,
+  placeOptions,
+  placeLocation,
+  onRemovePlace,
   onRemoveLabel,
 }: {
   noteId: string;
@@ -58,9 +53,16 @@ export function MetaChips({
   readOnly: boolean;
   use24h: boolean;
   onReminder(value: ReminderValue | null): void;
+  placeOptions: PlaceOptions;
+  /** The place the note's place reminder watches; no chip without one. */
+  placeLocation: SavedLocation | null;
+  onRemovePlace(): void;
   onRemoveLabel(labelId: string): void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const place = placeOptions.place;
   const [openedAt] = useState(Date.now);
   const reduced = useReducedMotion();
   const transition = transitionFor(TRANSITION.fast, reduced);
@@ -77,18 +79,53 @@ export function MetaChips({
                   <span className={cn("truncate", reminder.at.getTime() < openedAt && "line-through")}>{reminderText}</span>
                 </button>
               </PopoverTrigger>
-              <PopoverContent className="w-[360px]" align="start">
+              <PopoverContent className={REMINDER_POPOVER_CLASS} align="start">
                 <ReminderPicker
+                  title={t.setReminder}
                   value={reminder}
                   use24h={use24h}
+                  {...placeOptions}
                   onChange={(value) => {
                     onReminder(value);
+                    setOpen(false);
+                  }}
+                  onPlace={(choice) => {
+                    placeOptions.onPlace(choice);
                     setOpen(false);
                   }}
                 />
               </PopoverContent>
             </Popover>
-            {readOnly ? null : <ChipRemove label="Remove reminder" onRemove={() => onReminder(null)} />}
+            {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={() => onReminder(null)} />}
+          </motion.span>
+        ) : null}
+        {place && placeLocation ? (
+          <motion.span key="place" layout {...chipMotion} className={cn(CHIP, "border-outline-variant bg-on-surface/6 pr-2 pl-2 text-on-surface-variant")}>
+            <Popover open={placeOpen} onOpenChange={setPlaceOpen}>
+              <PopoverTrigger asChild disabled={readOnly}>
+                <button type="button" className="inline-flex min-w-0 items-center gap-1.5 outline-none">
+                  <MapPin aria-hidden className="size-3.5 shrink-0" />
+                  <span className="truncate">{`${locationReminderLabel(place)} · ${placeLocation.name}`}</span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className={REMINDER_POPOVER_CLASS} align="start">
+                <ReminderPicker
+                  title={t.setReminder}
+                  value={reminder}
+                  use24h={use24h}
+                  {...placeOptions}
+                  onChange={(value) => {
+                    onReminder(value);
+                    setPlaceOpen(false);
+                  }}
+                  onPlace={(choice) => {
+                    placeOptions.onPlace(choice);
+                    setPlaceOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+            {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={onRemovePlace} />}
           </motion.span>
         ) : null}
         {labels.map((label) => (
@@ -106,7 +143,7 @@ export function MetaChips({
                 </button>
               </NoteLabelPicker>
             )}
-            {readOnly ? null : <ChipRemove label={`Remove label ${label.name}`} onRemove={() => onRemoveLabel(label.id)} />}
+            {readOnly ? null : <ChipRemove label={t.removeThing(label.name)} onRemove={() => onRemoveLabel(label.id)} />}
           </motion.span>
         ))}
       </AnimatePresence>

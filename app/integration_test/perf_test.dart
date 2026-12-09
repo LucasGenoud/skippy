@@ -44,7 +44,8 @@ void main() {
               ).join(' '),
         items: kind == NoteKind.checklist
             ? [
-                for (var j = 0; j < 6; j++)
+                // The first checklist is a long one, the kind typing lags in.
+                for (var j = 0; j < (i == 2 ? 30 : 6); j++)
                   ChecklistItem(
                     id: 'i$i-$j',
                     text: 'item $j',
@@ -117,6 +118,31 @@ void main() {
         await t.tap(find.byType(PopCheckbox).first);
         await t.pumpAndSettle();
       }
+    });
+    await watch('type_checklist_item', () async {
+      // Live sync on, so a save is followed by the server's nudge back to
+      // this same device, as it is in the app.
+      store.startSync();
+      final field = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text == 'item 3',
+      );
+      await t.tap(field);
+      await t.pumpAndSettle();
+      final ctrl = t.widget<EditableText>(field).controller;
+      final row = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller == ctrl,
+      );
+      for (final word in [' buy some', ' fresh milk', ' and bread']) {
+        for (final ch in word.split('')) {
+          await t.enterText(row, ctrl.text + ch);
+          await t.pump(const Duration(milliseconds: 120));
+        }
+        // A pause between words: the save goes out and the server answers.
+        await t.pump(const Duration(milliseconds: 500));
+        api.pushChangeEvent();
+        await t.pump(const Duration(milliseconds: 500));
+      }
+      await t.pumpAndSettle();
     });
     await watch('close_checklist_note', back);
 

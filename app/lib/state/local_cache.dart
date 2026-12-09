@@ -24,6 +24,13 @@ String navigationCacheKey(String notesKey) => '$notesKey::navigation';
 abstract class LocalCache {
   Future<Map<String, dynamic>?> read(String key);
   Future<void> write(String key, Map<String, dynamic> doc);
+
+  /// [write] for a document already encoded as JSON text, so a caller that
+  /// can encode incrementally (see `NotesCacheDoc.encode`) is not made to
+  /// rebuild the whole document as maps first.
+  Future<void> writeEncoded(String key, String json) =>
+      write(key, (jsonDecode(json) as Map).cast<String, dynamic>());
+
   Future<void> clear(String key);
 }
 
@@ -51,8 +58,11 @@ class PrefsLocalCache implements LocalCache {
   }
 
   @override
-  Future<void> write(String key, Map<String, dynamic> doc) async {
-    final json = jsonEncode(doc);
+  Future<void> write(String key, Map<String, dynamic> doc) =>
+      writeEncoded(key, jsonEncode(doc));
+
+  @override
+  Future<void> writeEncoded(String key, String json) async {
     if (_lastWrites[key] == json) {
       return;
     }
@@ -74,7 +84,7 @@ class PrefsLocalCache implements LocalCache {
 
 /// In-memory cache: the default when none is injected. Persists nothing across
 /// launches, so the store behaves exactly as it did before offline support.
-class MemoryLocalCache implements LocalCache {
+class MemoryLocalCache extends LocalCache {
   final Map<String, Map<String, dynamic>> _store = {};
 
   @override

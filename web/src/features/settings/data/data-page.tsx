@@ -1,6 +1,6 @@
 "use client";
 
-import { SettingsSection } from "../kit/rows";
+import { SettingsSection } from "@/components/common/settings-rows";
 import { ExportSection } from "./export-section";
 
 export function DataPage() {

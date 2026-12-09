@@ -5,6 +5,7 @@ import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
 import '../form_dialog.dart';
+import '../../l10n/l10n.dart';
 
 /// A handful of pleasant seeds to pick from, the amber ([kDefaultAccent])
 /// first so the out-of-the-box state reads as selected. Any hex is reachable
@@ -36,7 +37,7 @@ class AccentColorTile extends StatelessWidget {
     final isPreset = kAccentPresets.any((c) => c == selected);
     return ListTile(
       leading: const Icon(Icons.palette_outlined),
-      title: const Text('Accent color'),
+      title: Text(context.l10n.accentColor),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Wrap(
@@ -132,7 +133,9 @@ class _AccentDot extends StatelessWidget {
     );
     // Tooltip asserts on a null message, so only wrap the custom slot (the one
     // dot whose purpose isn't obvious from its color).
-    return custom ? Tooltip(message: 'Custom…', child: dot) : dot;
+    return custom
+        ? Tooltip(message: context.l10n.accentCustomEllipsis, child: dot)
+        : dot;
   }
 }
 
@@ -202,7 +205,7 @@ class _AccentCustomDialogState extends State<_AccentCustomDialog> {
       brightness: Theme.of(context).brightness,
     ).primary;
     return FormDialog(
-      title: const Text('Custom accent'),
+      title: Text(context.l10n.accentCustom),
       width: kDialogWidth,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -228,7 +231,7 @@ class _AccentCustomDialogState extends State<_AccentCustomDialog> {
               const SizedBox(width: kSpaceMd),
               Expanded(
                 child: Text(
-                  'Preview of the accent this seed produces.',
+                  context.l10n.accentPreview,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -283,14 +286,14 @@ class _AccentCustomDialogState extends State<_AccentCustomDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: () {
             context.read<SettingsStore>().setAccentColor(_color);
             Navigator.of(context).pop();
           },
-          child: const Text('Use color'),
+          child: Text(context.l10n.accentUseColor),
         ),
       ],
     );

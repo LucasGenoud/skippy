@@ -6,6 +6,7 @@ import '../models/saved_location.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// The result of editing a reminder. A null result means the picker was
 /// dismissed; [at] being null means the existing reminder should be removed.
@@ -77,21 +78,29 @@ List<ReminderPreset> reminderPresets(DateTime now) {
   return [
     ReminderPreset(
       id: 'tomorrow-morning',
-      label: 'Tomorrow morning',
+      label: L10n.current.presetTomorrowMorning,
       at: DateTime(now.year, now.month, now.day + 1, 9),
     ),
     ReminderPreset(
       id: 'tomorrow-noon',
-      label: 'Tomorrow at noon',
+      label: L10n.current.presetTomorrowNoon,
       at: DateTime(now.year, now.month, now.day + 1, 12),
     ),
     ReminderPreset(
       id: 'tomorrow-evening',
-      label: 'Tomorrow evening',
+      label: L10n.current.presetTomorrowEvening,
       at: DateTime(now.year, now.month, now.day + 1, 18),
     ),
-    ReminderPreset(id: 'next-week', label: 'Next week', at: nextMonday),
-    ReminderPreset(id: 'in-seven-days', label: 'In 7 days', at: inSevenDays),
+    ReminderPreset(
+      id: 'next-week',
+      label: L10n.current.presetNextWeek,
+      at: nextMonday,
+    ),
+    ReminderPreset(
+      id: 'in-seven-days',
+      label: L10n.current.presetInSevenDays,
+      at: inSevenDays,
+    ),
   ];
 }
 
@@ -241,16 +250,14 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           .where((l) => l.id == location.locationId)
           .map((l) => l.name)
           .firstOrNull;
-      // The chip's own wording ("When I arrive"), turned around to describe
-      // the note rather than speak for the reader, and lowercased so it
-      // continues the sentence it is now the tail of.
-      final what = location.label
-          .replaceFirst(' I ', ' you ')
-          .replaceRange(0, 1, location.label[0].toLowerCase());
-      return name == null ? 'Currently $what' : 'Currently $what at $name';
+      // Describes the note rather than speaking for the reader.
+      final kind = '${location.trigger.wire}${location.repeats ? 'Every' : ''}';
+      return name == null
+          ? L10n.current.currentlyPlace(kind)
+          : L10n.current.currentlyPlaceAt(kind, name);
     }
     final at = widget.current;
-    return at == null ? null : 'Currently ${_whenLabel(at)}';
+    return at == null ? null : L10n.current.currentlyAt(_whenLabel(at));
   }
 
   void _selectTime(DateTime value) {
@@ -273,7 +280,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_customValue),
-      helpText: 'Remind me at',
+      helpText: context.l10n.remindMeAt,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
@@ -297,16 +304,16 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     padding: const EdgeInsets.only(bottom: 16),
     child: SegmentedButton<_ReminderKind>(
       key: const ValueKey('reminder-kind'),
-      segments: const [
+      segments: [
         ButtonSegment(
           value: _ReminderKind.time,
           icon: Icon(Icons.schedule_outlined),
-          label: Text('At a time'),
+          label: Text(context.l10n.atATime),
         ),
         ButtonSegment(
           value: _ReminderKind.place,
           icon: Icon(Icons.location_on_outlined),
-          label: Text('At a place'),
+          label: Text(context.l10n.atAPlace),
         ),
       ],
       selected: {_kind},
@@ -318,12 +325,12 @@ class _ReminderSheetState extends State<_ReminderSheet> {
   Widget _repeatControl() => DropdownButtonFormField<ReminderRepeat?>(
     key: const ValueKey('reminder-repeat'),
     initialValue: _repeat,
-    decoration: const InputDecoration(labelText: 'Repeat'),
-    hint: const Text('Does not repeat'),
+    decoration: InputDecoration(labelText: context.l10n.repeat),
+    hint: Text(context.l10n.doesNotRepeat),
     items: [
-      const DropdownMenuItem<ReminderRepeat?>(
+      DropdownMenuItem<ReminderRepeat?>(
         value: null,
-        child: Text('Does not repeat'),
+        child: Text(context.l10n.doesNotRepeat),
       ),
       for (final repeat in ReminderRepeat.values)
         DropdownMenuItem<ReminderRepeat?>(
@@ -369,7 +376,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           key: const ValueKey('custom-reminder-time'),
           onPressed: _pickCustomTime,
           icon: const Icon(Icons.schedule_outlined),
-          label: Text('At ${_timeLabel(_customValue)}'),
+          label: Text(context.l10n.atTime(_timeLabel(_customValue))),
         ),
         const SizedBox(height: kSpaceXs),
         CalendarDatePicker(
@@ -404,7 +411,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           key: const ValueKey('custom-reminder-toggle'),
           onPressed: () => setState(() => _showCustom = false),
           icon: const Icon(Icons.arrow_back),
-          label: const Text('Quick reminder options'),
+          label: Text(context.l10n.quickReminderOptions),
         ),
         const SizedBox(height: kSpaceSm),
         _customPicker(theme, scheme),
@@ -483,7 +490,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       key: const ValueKey('quick-reminder-content'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Quick add', style: theme.textTheme.titleSmall),
+        Text(context.l10n.quickAdd, style: theme.textTheme.titleSmall),
         const SizedBox(height: kSpaceMd),
         _presets(theme, scheme, presets),
         const SizedBox(height: kSpaceMd),
@@ -491,7 +498,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           key: const ValueKey('custom-reminder-toggle'),
           onPressed: () => setState(() => _showCustom = true),
           icon: const Icon(Icons.calendar_month_outlined),
-          label: const Text('Custom date & time'),
+          label: Text(context.l10n.customDateTime),
         ),
       ],
     );
@@ -530,16 +537,16 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       const SizedBox(height: kSpaceSm),
       SegmentedButton<bool>(
         key: const ValueKey('location-reminder-repeats'),
-        segments: const [
+        segments: [
           ButtonSegment(
             value: false,
             icon: Icon(Icons.looks_one_outlined),
-            label: Text('Once'),
+            label: Text(context.l10n.once),
           ),
           ButtonSegment(
             value: true,
             icon: Icon(Icons.repeat),
-            label: Text('Every time'),
+            label: Text(context.l10n.everyTime),
           ),
         ],
         selected: {_locationRepeats},
@@ -550,8 +557,8 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       const SizedBox(height: kSpaceXs),
       Text(
         _locationRepeats
-            ? 'Stays on the note and reminds you on every visit.'
-            : 'Comes off the note once it has reminded you.',
+            ? context.l10n.placeRepeatsHint
+            : context.l10n.placeOnceHint,
         style: theme.textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
@@ -568,7 +575,9 @@ class _ReminderSheetState extends State<_ReminderSheet> {
               RadioListTile<String>(
                 value: location.id,
                 title: Text(location.name),
-                subtitle: Text('${location.radiusMeters.round()} m radius'),
+                subtitle: Text(
+                  context.l10n.placeRadius(location.radiusMeters.round()),
+                ),
               ),
           ],
         ),
@@ -585,8 +594,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
             const SizedBox(width: kSpaceSm),
             Expanded(
               child: Text(
-                'Watched for by Skippy on your phone, so the reminder '
-                'arrives there.',
+                context.l10n.placeWatchedOnPhone,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -609,14 +617,14 @@ class _ReminderSheetState extends State<_ReminderSheet> {
         key: const ValueKey('save-location-reminder'),
         onPressed: _locationId == null ? null : _selectPlace,
         icon: const Icon(Icons.location_on_outlined),
-        label: const Text('Save location reminder'),
+        label: Text(context.l10n.saveLocationReminder),
       ),
       // The presets commit themselves; only the custom date needs a button.
       _ReminderKind.time when _showCustom => FilledButton.icon(
         key: const ValueKey('save-custom-reminder'),
         onPressed: () => _selectTime(_customValue),
         icon: const Icon(Icons.notifications_active_outlined),
-        label: const Text('Save reminder'),
+        label: Text(context.l10n.saveReminder),
       ),
       _ReminderKind.time => null,
     };
@@ -634,7 +642,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
             onPressed: () =>
                 Navigator.of(context).pop(const ReminderSelection.clear()),
             icon: const Icon(Icons.alarm_off),
-            label: const Text('Remove reminder'),
+            label: Text(context.l10n.removeReminder),
           ),
         ],
       ],
@@ -649,7 +657,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
 
     final actions = _actions(scheme);
     final header = ModalHeader(
-      title: 'Set reminder',
+      title: context.l10n.setReminder,
       subtitle: currentLabel,
       onClose: () => Navigator.of(context).pop(),
     );

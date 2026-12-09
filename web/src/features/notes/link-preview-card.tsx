@@ -1,13 +1,14 @@
 "use client";
 
 import { memo, useEffect, useState } from "react";
-import { ExternalLink, Globe, Sparkles, Square } from "lucide-react";
+import { ExternalLink, Globe, Sparkles, Square } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
 import { CrossFade } from "@/components/common/reveal";
 import { previewHasRichContent, previewHost, type LinkPreview } from "@/lib/models/misc";
 import { useLinkPreviews } from "@/lib/store";
 import { safeLinkHref } from "@/lib/util/linkify";
+import { useT } from "@/lib/i18n";
 
 import { Spinner } from "./link-summary-indicator";
 
@@ -20,7 +21,7 @@ export interface LinkPreviewCardProps {
   url: string;
   /**
    * "card": a full-bleed strip under a hairline, continuing the note surface.
-   * "editor": a bordered strip; stack several inside a rounded group.
+   * "editor": a square-cornered strip inside a rounded group.
    */
   variant: "card" | "editor";
   /** Editor only: offers "Summarize page" beside the link. */
@@ -68,6 +69,7 @@ function usePreview(url: string): LinkPreview | null {
  * While metadata loads, or when the site exposes none, it shows just the host.
  */
 export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onSummarize, onStopSummarize, summarizing = false }: LinkPreviewCardProps) {
+  const t = useT();
   const preview = usePreview(url);
   const host = preview ? previewHost(preview) || hostOf(url) : hostOf(url);
   const rich = preview ? previewHasRichContent(preview) : false;
@@ -86,7 +88,7 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onS
     <div
       role="link"
       tabIndex={0}
-      aria-label={`Open ${title}`}
+      aria-label={`${t.open} ${title}`}
       onClick={(event) => {
         event.stopPropagation();
         open();
@@ -99,7 +101,7 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onS
       }}
       className={cn(
         "flex cursor-pointer items-center bg-on-surface/[0.045] transition-colors duration-150 ease-standard outline-none hover:bg-on-surface/[0.07] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
-        variant === "card" ? "border-t border-on-surface/8" : "overflow-hidden rounded-md border border-outline-variant",
+        variant === "card" && "border-t border-on-surface/8",
       )}
       style={{ height: LINK_PREVIEW_HEIGHT }}
     >
@@ -115,8 +117,8 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onS
       {summary ? (
         <button
           type="button"
-          aria-label={summarizing ? "Stop summarizing" : "Summarize page"}
-          title={summarizing ? "Stop summarizing" : "Summarize page"}
+          aria-label={summarizing ? t.stopSummarizing : t.summarizePage}
+          title={summarizing ? t.stopSummarizing : t.summarizePage}
           className="mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
           onClick={(event) => {
             event.stopPropagation();
@@ -177,5 +179,91 @@ function Thumb({ preview }: { preview: LinkPreview | null }) {
         <Globe aria-hidden className="size-[22px] text-on-surface-variant" />
       )}
     </div>
+  );
+}
+
+const BOOKMARK_IMAGE_ASPECT = 1.91;
+
+/**
+ * A note that is only a link, drawn as the page it saves (`BookmarkCard` in
+ * `link_preview.dart`): the page's picture across the top, its title (or the
+ * note's own, which leads when set), what was written under the link or the
+ * page's description, and the site. The host gives way to the page title
+ * once it is known.
+ */
+export const BookmarkCard = memo(function BookmarkCard({ url, noteTitle, body }: { url: string; noteTitle: string; body: string }) {
+  const t = useT();
+  const preview = usePreview(url);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const host = preview ? previewHost(preview) || hostOf(url) : hostOf(url);
+  const image = !imageFailed ? preview?.image : null;
+  const pageTitle = preview?.title ?? null;
+  const description = body !== "" ? body : (preview?.description ?? null);
+  const title = noteTitle !== "" ? noteTitle : (pageTitle ?? host);
+  const subtitle = noteTitle !== "" ? pageTitle : null;
+  const href = safeLinkHref(url);
+
+  return (
+    <div className="flex flex-col">
+      {image ? (
+        <div className="overflow-hidden bg-on-surface/6" style={{ aspectRatio: BOOKMARK_IMAGE_ASPECT }}>
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable={false}
+            onLoad={() => setImageLoaded(true)}
+            onError={() => setImageFailed(true)}
+            className={cn("size-full object-cover transition-opacity duration-240 ease-standard", imageLoaded ? "opacity-100" : "opacity-0")}
+          />
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1 px-4 pt-3">
+        <CrossFade stateKey={title}>
+          <h3 className="line-clamp-3 text-base leading-[1.3] font-semibold">{title}</h3>
+        </CrossFade>
+        {subtitle ? <p className="line-clamp-2 text-sm">{subtitle}</p> : null}
+        {description ? <p className="line-clamp-4 text-sm leading-[1.4] text-on-surface-variant">{description}</p> : null}
+        <div className="flex items-center gap-1.5">
+          <Favicon favicon={preview?.favicon ?? null} />
+          <span className="min-w-0 flex-1 truncate text-xs text-on-surface-variant">{host}</span>
+          {href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t.openLink}
+              title={t.openLink}
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+              className="-mr-2 inline-flex size-8 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <ExternalLink aria-hidden className="size-[18px]" />
+            </a>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function Favicon({ favicon }: { favicon: string | null }) {
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  if (!favicon || failed) {
+    return <Globe aria-hidden className="size-4 shrink-0 text-on-surface-variant" />;
+  }
+  return (
+    <img
+      src={favicon}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onLoad={() => setLoaded(true)}
+      onError={() => setFailed(true)}
+      className={cn("size-4 shrink-0 object-contain transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
+    />
   );
 }

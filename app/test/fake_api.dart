@@ -114,9 +114,14 @@ class FakeApi implements Api {
           collections: w.collections.where((c) => c.id != id).toList(),
         );
         stages.removeWhere((_, stage) => stage.collectionId == id);
+        labels.removeWhere((_, label) => label.collectionId == id);
         for (final n in notes.values.toList()) {
           if (n.collectionId == id) {
-            notes[n.id] = n.copyWith(trashed: true, stageId: null);
+            notes[n.id] = n.copyWith(
+              trashed: true,
+              stageId: null,
+              labelIds: n.labelIds.where(labels.containsKey).toSet(),
+            );
           }
         }
       });
@@ -595,6 +600,12 @@ class FakeApi implements Api {
         stagePosition: (fields['stage_position'] as num?)?.toDouble(),
         updatedAt: DateTime.now(),
       );
+      // Like the server, a note keeps only the labels offered where it is
+      // filed now.
+      final patched = notes[id]!;
+      notes[id] = patched.copyWith(
+        labelIds: _fitting(patched.labelIds, _collectionOf(patched)),
+      );
       // The server prunes an item reminder in the same write that removes or
       // checks off its item; the fake has to, or store tests would see a
       // reminder the real backend would already have dropped.
@@ -854,6 +865,7 @@ class FakeApi implements Api {
     String id,
     String name, {
     required String workspaceId,
+    String? collectionId,
     String? color,
     String? icon,
     double? position,
@@ -865,6 +877,7 @@ class FakeApi implements Api {
       color: (color ?? '').isEmpty ? null : color,
       icon: (icon ?? '').isEmpty ? null : icon,
       position: position ?? _nextLabelPosition(workspaceId),
+      collectionId: collectionId,
     );
   });
 
@@ -885,17 +898,35 @@ class FakeApi implements Api {
     String? color,
     String? icon,
     double? position,
+    LabelScope? scope,
   }) => _run('updateLabel:$id', () {
     final existing = labels[id];
-    labels[id] = Label(
+    final label = Label(
       id: id,
       workspaceId: existing?.workspaceId ?? '',
       name: name,
       color: (color ?? '').isEmpty ? null : color,
       icon: (icon ?? '').isEmpty ? null : icon,
       position: position ?? existing?.position ?? 0,
+      collectionId: scope == null ? existing?.collectionId : scope.collectionId,
     );
+    labels[id] = label;
+    // Narrowing a label takes it off the notes filed elsewhere.
+    for (final n in notes.values.toList()) {
+      if (n.labelIds.contains(id) && !label.fits(_collectionOf(n))) {
+        notes[n.id] = n.copyWith(labelIds: {...n.labelIds}..remove(id));
+      }
+    }
   });
+
+  static String _collectionOf(Note note) =>
+      note.collectionId ?? NoteCollection.generalId(note.workspaceId);
+
+  /// [labelIds] without the labels a note in [collectionId] may not carry.
+  Set<String> _fitting(Iterable<String> labelIds, String collectionId) => {
+    for (final id in labelIds)
+      if (labels[id]?.fits(collectionId) ?? true) id,
+  };
 
   @override
   Future<void> deleteLabel(String id) => _run('deleteLabel:$id', () {

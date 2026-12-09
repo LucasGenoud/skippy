@@ -4,6 +4,7 @@ import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import '../util/snack.dart';
 import 'paste_events.dart';
+import '../l10n/l10n.dart';
 
 /// Rich content the Android keyboard can hand a field. Kept to the image
 /// types the note surfaces render inline; anything else the keyboard offers
@@ -116,7 +117,7 @@ class _PasteFileAreaState extends State<PasteFileArea> {
     final file = pastedContentFile(content);
     if (file == null) {
       showAppSnack(
-        "Couldn't read the pasted image",
+        L10n.current.pastedImageUnreadable,
         icon: Icons.error_outline,
         kind: SnackKind.danger,
       );

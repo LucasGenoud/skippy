@@ -1,17 +1,18 @@
 "use client";
 
-import { Archive, ArchiveArrowUp, CircleAlert, CopyPlus, Trash2, WandSparkles } from "lucide-react";
+import { Archive, ArchiveArrowUp, CircleAlert, Copy, CopyPlus, Trash2, WandSparkles } from "@/lib/theme/material-icons";
 
 import { showAppSnack } from "@/components/common/snack";
+import { L10n } from "@/lib/i18n";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import type { DroppedFile } from "@/lib/models/misc";
-import type { Note, NoteRewriteTask } from "@/lib/models/note";
+import { isNoteEmpty, type Note, type NoteRewriteTask } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
 import type { NotesStore } from "@/lib/store";
 import { MAX_UPLOAD_BYTES } from "@/lib/util/mime";
 import { noteToPlainText } from "@/lib/util/note-export";
 
-import { rewriteFailureSentence } from "./card-rules";
+import { rewriteFailureSentence } from "./card/card-rules";
 
 // What the card, the editor and the home screen all do to a note, written
 // once so they cannot drift apart: each changes the store and says what
@@ -23,7 +24,7 @@ const BYTES_PER_MEGABYTE = 1024 * 1024;
 export function toggleArchive(store: NotesStore, note: Note): void {
   const wasArchived = note.archived;
   store.setArchived(note.id, !wasArchived);
-  showAppSnack(wasArchived ? "Note unarchived" : "Note archived", {
+  showAppSnack(wasArchived ? L10n.current.noteUnarchived : L10n.current.noteArchived, {
     icon: wasArchived ? ArchiveArrowUp : Archive,
     undo: () => store.setArchived(note.id, wasArchived),
   });
@@ -32,15 +33,34 @@ export function toggleArchive(store: NotesStore, note: Note): void {
 /** Moves the note to Trash, offering an undo. */
 export function trashNote(store: NotesStore, id: string): void {
   store.moveToTrash(id);
-  showAppSnack("Note moved to Trash", { icon: Trash2, kind: "danger", undo: () => store.restoreFromTrash(id) });
+  showAppSnack(L10n.current.noteMovedToTrash, { icon: Trash2, kind: "danger", undo: () => store.restoreFromTrash(id) });
 }
 
 /** Puts [note] on the clipboard as plain text, labels left out like the Dart client. */
 export async function copyNoteText(note: Note): Promise<void> {
+  await writeNoteClipboard(noteToPlainText(note).trimEnd());
+}
+
+export async function copyNotesText(notes: readonly Note[]): Promise<void> {
+  const copyable = notes.filter((note) => !isNoteEmpty(note));
+  if (copyable.length === 0) {
+    showAppSnack(L10n.current.nothingToCopy);
+    return;
+  }
+
+  const text = copyable.map((note) => noteToPlainText(note).trimEnd()).join("\n\n");
+  if (await writeNoteClipboard(text)) {
+    showAppSnack(L10n.current.notesCopied(copyable.length), { icon: Copy });
+  }
+}
+
+async function writeNoteClipboard(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(noteToPlainText(note).trimEnd());
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    showAppSnack("Couldn't copy the note", { icon: CircleAlert, kind: "danger" });
+    showAppSnack(L10n.current.copyNoteFailed, { icon: CircleAlert, kind: "danger" });
+    return false;
   }
 }
 
@@ -52,9 +72,9 @@ export function duplicateNote(store: NotesStore, id: string): Note | null {
   }
   // The copy lands at the front, which is not necessarily where you are
   // looking; opening it outright would get in the way of duplicating a few.
-  showAppSnack(`Duplicated as “${copy.title}”`, {
+  showAppSnack(L10n.current.duplicatedAs(copy.title), {
     icon: CopyPlus,
-    action: { label: "Open", onClick: () => navigate({ name: "note", noteId: copy.id }) },
+    action: { label: L10n.current.open, onClick: () => navigate({ name: "note", noteId: copy.id }) },
   });
   return copy;
 }
@@ -65,10 +85,10 @@ export async function rewriteWithAi(store: NotesStore, id: string, task: NoteRew
     await store.rewriteNote(id, task);
   } catch (error) {
     const reason = error instanceof ApiError ? error.serverMessage : errorMessage(error);
-    showAppSnack(`Couldn't rewrite the note. ${rewriteFailureSentence(reason)}`, { icon: CircleAlert, kind: "danger" });
+    showAppSnack(L10n.current.rewriteFailed(rewriteFailureSentence(reason)), { icon: CircleAlert, kind: "danger" });
     return false;
   }
-  showAppSnack(`${task.name} complete`, { icon: WandSparkles });
+  showAppSnack(L10n.current.taskComplete(task.name), { icon: WandSparkles });
   return true;
 }
 
@@ -76,7 +96,7 @@ export async function rewriteWithAi(store: NotesStore, id: string, task: NoteRew
 export function filesWithinLimit<T extends { readonly size: number }>(files: readonly T[]): T[] {
   const accepted = files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
   if (accepted.length !== files.length) {
-    showAppSnack(`Files are limited to ${MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE} MB`, { icon: CircleAlert, kind: "warning" });
+    showAppSnack(L10n.current.filesLimited(MAX_UPLOAD_BYTES / BYTES_PER_MEGABYTE), { icon: CircleAlert, kind: "warning" });
   }
   return accepted;
 }
@@ -92,7 +112,7 @@ export async function uploadFiles(store: NotesStore, noteId: string, files: read
     try {
       await store.uploadFile(noteId, file, file.type || "application/octet-stream", file.name || "file");
     } catch {
-      showAppSnack(`Couldn't upload ${file.name || "the file"}`, { icon: CircleAlert, kind: "danger" });
+      showAppSnack(file.name ? L10n.current.uploadNamedFailed(file.name) : L10n.current.uploadFileFailed, { icon: CircleAlert, kind: "danger" });
     }
   }
 }

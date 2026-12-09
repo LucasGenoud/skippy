@@ -5,8 +5,10 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   Archive,
   ArchiveRestore,
+  ArrowRightLeft,
   CheckCheck,
   Columns3,
+  Copy,
   EllipsisVertical,
   FolderInput,
   Palette,
@@ -16,180 +18,80 @@ import {
   Tag,
   Trash2,
   Undo2,
+  UserPlus,
   X,
-  ArrowRightLeft,
-} from "lucide-react";
+} from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { RollingCount } from "@/components/common/rolling-count";
-import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
-import type { Note } from "@/lib/models/note";
-import { useActiveLayout, useBoard, useNotesController, useNotesSelector, useSelectedIds, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
+import { useT } from "@/lib/i18n";
+import { useBoard, useUiController, useVisibleNoteIds } from "@/lib/store";
 import { EASE, DURATION } from "@/lib/theme/motion";
-import { allSelected, pinsSelection, selectionOffer, trashMessage, trashPlan } from "./selection-rules";
-import { useShellDialogs } from "./shell-dialogs";
-
-function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
-  return a.length === b.length && a.every((n, i) => n === b[i]);
-}
+import { allSelected } from "./selection-rules";
+import { useBoardOpen, useSelectionModel } from "./selection-model";
 
 /**
- * The top bar while notes are selected (`_SelectionBar`): the count, select
- * all, and what the open view lets you do to them. Controls drop in from
- * above, staggered left to right, once per stint in selection mode.
+ * The phone's top bar while notes are selected (`_SelectionBar`): the count,
+ * select all, archive or restore, trash, and the rest in a menu. Controls drop
+ * in from above, staggered left to right, once per stint in selection mode. A
+ * wide window leaves the top bar alone and floats [SelectionPill] over the
+ * notes instead.
  */
-export function SelectionBar({ variant }: { variant: "wide" | "compact" }) {
-  const layout = useActiveLayout();
-  const destination = useUi((s) => s.destination);
-  const board = destination === "notes" && layout === "board";
-  return board ? <BoardSelection variant={variant} /> : <GridSelection variant={variant} />;
+export function SelectionBar() {
+  const board = useBoardOpen();
+  return board ? <BoardSelection /> : <GridSelection />;
 }
 
-function GridSelection({ variant }: { variant: "wide" | "compact" }) {
+function GridSelection() {
   const { pinned, others } = useVisibleNoteIds();
-  return <Bar variant={variant} visible={[...pinned, ...others]} board={false} />;
+  return <Bar visible={[...pinned, ...others]} />;
 }
 
-function BoardSelection({ variant }: { variant: "wide" | "compact" }) {
+function BoardSelection() {
   const board = useBoard();
-  const visible = board.columns.flatMap((c) => c.notes.map((n) => n.id));
-  return <Bar variant={variant} visible={visible} board />;
+  return <Bar visible={board.columns.flatMap((c) => c.notes.map((n) => n.id))} />;
 }
 
-function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible: readonly string[]; board: boolean }) {
+function Bar({ visible }: { visible: readonly string[] }) {
+  const t = useT();
   const ui = useUiController();
-  const notes = useNotesController();
-  const dialogs = useShellDialogs();
-  const selectedIds = useSelectedIds();
-  const destination = useUi((s) => s.destination);
-  const selected = useNotesSelector((s) => selectedIds.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [selectedIds.join("|")]);
-  const offer = selectionOffer(destination);
+  const model = useSelectionModel();
+  const { ids: selectedIds, offer, pins, inTrash, board } = model;
   const everything = allSelected(visible, selectedIds);
-  const pins = pinsSelection(selected);
   const none = selectedIds.length === 0;
-  const inTrash = destination === "trash";
-  const ids = [...selectedIds];
-
-  const done = (): void => ui.clearSelection();
-
-  const setPinned = (): void => {
-    for (const note of selected) {
-      if (note.pinned !== pins) {
-        notes.togglePin(note.id);
-      }
-    }
-  };
-
-  const setArchived = (archived: boolean): void => {
-    for (const note of selected) {
-      if (note.archived !== archived) {
-        notes.setArchived(note.id, archived);
-      }
-    }
-    done();
-  };
-
-  const trash = (): void => {
-    const plan = trashPlan(selected, (id) => notes.canTrash(id));
-    for (const note of plan.trash) {
-      notes.moveToTrash(note.id);
-    }
-    done();
-    const message = trashMessage(plan.trash.length, plan.skipped);
-    if (!message) {
-      return;
-    }
-    const moved = plan.trash.map((n) => n.id);
-    showAppSnack(message.text, {
-      icon: message.kind === "danger" ? Trash2 : undefined,
-      kind: message.kind,
-      undo: moved.length > 0 ? () => moved.forEach((id) => notes.restoreFromTrash(id)) : undefined,
-    });
-  };
-
-  // A note whose collection is gone needs a new home picked before it can come back.
-  const restore = (): void => {
-    const homeless: Note[] = [];
-    for (const note of selected.filter((n) => n.trashed)) {
-      const workspace = notes.workspaceById(note.workspaceId);
-      const exists = workspace?.collections.some((c) => c.id === note.collectionId) ?? false;
-      if (exists) {
-        notes.restoreFromTrash(note.id);
-      } else {
-        homeless.push(note);
-      }
-    }
-    done();
-    const first = homeless[0];
-    if (first) {
-      dialogs.open({ type: "restorePicker", noteIds: homeless.filter((n) => n.workspaceId === first.workspaceId).map((n) => n.id), workspaceId: first.workspaceId });
-    }
-  };
-
-  const deleteForever = (): void => {
-    const deletable = selected.filter((n) => notes.canTrash(n.id));
-    const count = deletable.length;
-    if (count === 0) {
-      showAppSnack("Only note owners can delete notes forever", { kind: "warning" });
-      return;
-    }
-    dialogs.open({
-      type: "confirm",
-      title: count === 1 ? "Delete this note forever?" : `Delete ${count} notes forever?`,
-      description: "They are removed with their attachments. This cannot be undone.",
-      confirmLabel: "Delete forever",
-      tone: "destructive",
-      onConfirm: () => {
-        deletable.forEach((n) => notes.deleteForever(n.id));
-        done();
-      },
-    });
-  };
-
-  const openThenClear = (open: () => void): void => {
-    open();
-    done();
-  };
-
-  const labelButton = inTrash ? null : (
-    <NoteLabelPicker noteIds={ids}>
-      {/* A plain button: the picker's trigger needs a DOM element, which a tooltip root is not. */}
-      <Button variant="ghost" size="icon" aria-label="Add label to selected notes" title="Add label" disabled={none}>
-        <Tag />
-      </Button>
-    </NoteLabelPicker>
-  );
 
   const actions: { key: string; node: ReactNode }[] = [];
   const overflow: { key: string; icon: ReactNode; label: string; run(): void }[] = [];
 
   if (board) {
-    const item = { key: "stage", icon: <Columns3 />, label: "Move to column", run: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds: ids })) };
-    if (variant === "wide") {
-      actions.push({ key: item.key, node: <IconButton label="Move selected notes to a column" icon={item.icon} disabled={none} onClick={item.run} /> });
-    } else {
-      overflow.push(item);
-    }
-  }
-  if (labelButton) {
-    actions.push({ key: "label", node: labelButton });
+    overflow.push({ key: "stage", icon: <Columns3 />, label: t.moveToColumn, run: model.moveToStage });
   }
   if (!inTrash) {
-    const color = { key: "color", icon: <Palette />, label: "Change color", run: () => dialogs.open({ type: "bulkColor", noteIds: ids }) };
-    const pin = { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? "Pin notes" : "Unpin notes", run: setPinned };
-    const collection = { key: "collection", icon: <FolderInput />, label: "Move to collection", run: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds: ids })) };
-    const workspace = { key: "workspace", icon: <ArrowRightLeft />, label: "Move to workspace", run: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds: ids })) };
-    if (variant === "wide") {
-      actions.push({ key: "color", node: <IconButton label="Change selected note colors" icon={color.icon} disabled={none} onClick={color.run} /> });
-      actions.push({ key: "pin", node: <IconButton label={pins ? "Pin selected notes" : "Unpin selected notes"} icon={pin.icon} disabled={none} onClick={pin.run} /> });
-      overflow.push(collection, workspace);
-    } else {
-      overflow.push(pin, color, collection, workspace);
-    }
+    actions.push({
+      key: "label",
+      node: (
+        <NoteLabelPicker noteIds={[...selectedIds]}>
+          {/* A plain button: the picker's trigger needs a DOM element, which a tooltip root is not. */}
+          <Button variant="ghost" size="icon" aria-label={t.labelSelected} title={t.addLabel} disabled={none}>
+            <Tag />
+          </Button>
+        </NoteLabelPicker>
+      ),
+    });
+  }
+  overflow.push({ key: "copy", icon: <Copy />, label: t.copyToClipboard, run: model.copy });
+  if (!inTrash) {
+    overflow.push(
+      { key: "share", icon: <UserPlus />, label: t.share, run: model.share },
+      { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? t.pinNotes : t.unpinNotes, run: model.setPinned },
+      { key: "color", icon: <Palette />, label: t.changeColor, run: model.color },
+      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: model.moveToCollection },
+      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: model.moveToWorkspace },
+    );
   }
   if (offer.archive) {
     const archiving = offer.archive === "archive";
@@ -197,61 +99,56 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
       key: "archive",
       node: (
         <IconButton
-          label={archiving ? "Archive selected notes" : "Unarchive selected notes"}
+          label={archiving ? t.archiveSelected : t.unarchiveSelected}
           icon={archiving ? <Archive /> : <ArchiveRestore />}
           disabled={none}
-          onClick={() => setArchived(archiving)}
+          onClick={() => model.setArchived(archiving)}
         />
       ),
     });
   }
   if (offer.restore) {
-    actions.push({ key: "restore", node: <IconButton label="Restore selected notes" icon={<Undo2 />} disabled={none} onClick={restore} /> });
-  }
-  if (offer.deleteForever) {
-    actions.push({ key: "forever", node: <IconButton label="Delete selected notes forever" icon={<Trash2 className="text-error" />} disabled={none} onClick={deleteForever} /> });
+    actions.push({ key: "restore", node: <IconButton label={t.restoreSelected} icon={<Undo2 />} disabled={none} onClick={model.restore} /> });
   }
   if (offer.trash) {
-    actions.push({ key: "trash", node: <IconButton label="Move selected notes to Trash" icon={<Trash2 className="text-error" />} disabled={none} onClick={trash} /> });
+    actions.push({ key: "trash", node: <IconButton label={t.trashSelected} icon={<Trash2 className="text-error" />} disabled={none} onClick={model.trash} /> });
   }
-  if (overflow.length > 0) {
-    actions.push({
-      key: "more",
-      node: (
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild disabled={none}>
-                <button
-                  type="button"
-                  aria-label="More actions for selected notes"
-                  className="inline-flex size-9 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 data-[state=open]:bg-hover"
-                >
-                  <EllipsisVertical className="size-5" />
-                </button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>More actions</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="end">
-            {overflow.map((item) => (
-              <DropdownMenuItem key={item.key} onSelect={item.run}>
-                {item.icon}
-                <MenuLabel label={item.label} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ),
-    });
-  }
+  actions.push({
+    key: "more",
+    node: (
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <DropdownMenuTrigger asChild disabled={none}>
+              <button
+                type="button"
+                aria-label={t.moreSelectionActions}
+                className="inline-flex size-9 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 data-[state=open]:bg-hover"
+              >
+                <EllipsisVertical className="size-5" />
+              </button>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>{t.moreSelectionActions}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end">
+          {overflow.map((item) => (
+            <DropdownMenuItem key={item.key} onSelect={item.run}>
+              {item.icon}
+              <MenuLabel label={item.label} />
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ),
+  });
 
   const all = [
     {
       key: "all",
       node: (
         <IconButton
-          label={everything ? "Deselect all" : "Select all"}
+          label={everything ? t.deselectAll : t.selectAll}
           icon={everything ? <SquareDashed /> : <CheckCheck />}
           onClick={() => ui.toggleSelectAll(visible)}
         />
@@ -263,7 +160,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
   return (
     <div className="flex h-full min-w-0 flex-1 items-center gap-1">
       <DropIn index={0} count={all.length + 1}>
-        <IconButton label="Cancel selection" icon={<X />} onClick={done} />
+        <IconButton label={t.cancelSelection} icon={<X />} onClick={model.done} />
       </DropIn>
       <motion.span
         className="min-w-0 flex-1 truncate pl-1 text-base font-semibold text-on-surface"
@@ -272,11 +169,7 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
         transition={{ duration: DURATION.base / 1000, ease: EASE.standard }}
         aria-live="polite"
       >
-        {selectedIds.length === 0 ? "Select notes" : (
-          <>
-            <RollingCount count={selectedIds.length} /> selected
-          </>
-        )}
+        {none ? t.selectNotes : <CountLabel count={selectedIds.length} text={t.selectedCount(selectedIds.length)} />}
       </motion.span>
       {all.map((action, i) => (
         <DropIn key={action.key} index={i + 1} count={all.length + 1}>
@@ -284,6 +177,21 @@ function Bar({ variant, visible, board }: { variant: "wide" | "compact"; visible
         </DropIn>
       ))}
     </div>
+  );
+}
+
+/** [text] with its number rolling as it changes ("3 selected", "3 sélectionnées"). */
+function CountLabel({ count, text }: { count: number; text: string }) {
+  const at = text.indexOf(String(count));
+  if (at < 0) {
+    return <>{text}</>;
+  }
+  return (
+    <>
+      {text.slice(0, at)}
+      <RollingCount count={count} />
+      {text.slice(at + String(count).length)}
+    </>
   );
 }
 
@@ -304,4 +212,3 @@ function DropIn({ index, count, children }: { index: number; count: number; chil
     </motion.span>
   );
 }
-

@@ -1,11 +1,12 @@
 "use client";
 
 import { forwardRef, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { Eye, EyeOff, LockKeyhole, type LucideIcon } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useT } from "@/lib/i18n";
 
 // One input of the sign-in and reset forms (`widgets/login_field.dart`): a
 // label, a leading icon, an inline error that grows in, and an optional
@@ -57,17 +58,19 @@ export const LoginField = forwardRef<HTMLInputElement, LoginFieldProps>(function
   );
 });
 
+type PasswordFieldProps = Omit<LoginFieldProps, "icon" | "type"> & {
+  shown: boolean;
+  ref?: ComponentProps<"input">["ref"];
+};
+
+export function PasswordField({ shown, ...props }: PasswordFieldProps) {
+  return <LoginField {...props} icon={LockKeyhole} type={shown ? "text" : "password"} />;
+}
+
 /** The show/hide toggle a password field carries. */
 export function RevealPasswordButton({ shown, onToggle }: { shown: boolean; onToggle(): void }) {
-  return (
-    <IconButton
-      type="button"
-      size="sm"
-      label={shown ? "Hide password" : "Show password"}
-      icon={shown ? <EyeOff /> : <Eye />}
-      onClick={onToggle}
-    />
-  );
+  const t = useT();
+  return <IconButton type="button" size="sm" label={shown ? t.hidePassword : t.showPassword} icon={shown ? <EyeOff /> : <Eye />} onClick={onToggle} />;
 }
 
 /** Password visibility shared by the fields of one form. */

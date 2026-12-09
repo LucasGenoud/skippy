@@ -49,6 +49,28 @@ void main() {
       expect(findUrls('email me at foo@bar.com'), isEmpty);
     });
 
+    test('splits a markdown link whose label is its own URL', () {
+      const text = '[https://github.com/a/b](https://github.com/a/b)';
+      final urls = findUrls(text);
+      expect(urls.map((u) => u.url).toList(), [
+        'https://github.com/a/b',
+        'https://github.com/a/b',
+      ]);
+      expect(urls.map((u) => text.substring(u.start, u.end)).toList(), [
+        'https://github.com/a/b',
+        'https://github.com/a/b',
+      ]);
+    });
+
+    test('stops at the end of a markdown link target', () {
+      expect(
+        findUrls(
+          'Kept : [site](https://github.com/x/kept) and more',
+        ).map((u) => u.url).toList(),
+        ['https://github.com/x/kept'],
+      );
+    });
+
     test('start/end index back into the source text', () {
       const text = 'x https://example.com y';
       final u = findUrls(text).single;

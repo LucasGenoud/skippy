@@ -1,9 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { BASE_PATH } from "@/lib/util/base-path";
+import { FONT_FACE_CSS, MATERIAL_FONT_URL } from "./font-faces";
 
 export const metadata: Metadata = {
   title: "Skippy",
   description: "Notes, checklists, and boards",
+  manifest: `${BASE_PATH}/manifest.webmanifest`,
+  appleWebApp: { capable: true, title: "Skippy", statusBarStyle: "black-translucent" },
+  icons: {
+    icon: { url: `${BASE_PATH}/logo.svg`, type: "image/svg+xml" },
+    apple: `${BASE_PATH}/icons/Icon-192.png`,
+  },
 };
 
 export const viewport: Viewport = {
@@ -26,8 +34,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: SCHEME_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: FONT_FACE_CSS }} />
+        <link rel="preload" href={MATERIAL_FONT_URL} as="font" type="font/woff" crossOrigin="anonymous" />
         {PRELOADED_FONTS.map((name) => (
-          <link key={name} rel="preload" href={`/fonts/Inter/${name}.ttf`} as="font" type="font/ttf" crossOrigin="anonymous" />
+          <link key={name} rel="preload" href={`${BASE_PATH}/fonts/Inter/${name}.ttf`} as="font" type="font/ttf" crossOrigin="anonymous" />
         ))}
       </head>
       <body>{children}</body>

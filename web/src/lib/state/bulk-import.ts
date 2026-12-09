@@ -1,10 +1,19 @@
 import type { Api } from "@/lib/api/client";
+import { L10n } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/errors";
 import { makeNote, type ChecklistItem, type ItemReminder, type Label, type Note, type Stage, type UserRef } from "@/lib/models/note";
 import { aiSwitchesEqual, DEFAULT_AI_SWITCHES, generalCollection, type Workspace } from "@/lib/models/workspace";
-import { BackupRestoreError, workspaceAttachmentCount, type BackupNote, type BackupProgress, type BackupRestoreResult, type BackupWorkspace } from "@/lib/util/backup";
+import {
+  BackupRestoreError,
+  workspaceAttachmentCount,
+  type BackupNote,
+  type BackupProgress,
+  type BackupRestoreResult,
+  type BackupWorkspace,
+} from "@/lib/util/backup/model";
 import { newId } from "@/lib/util/id";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
+import { remapInlineImages } from "./inline-images";
 import { remapNoteLinks } from "./note-links";
 import { POSITION_GAP } from "./sparse-position";
 
@@ -23,6 +32,15 @@ export interface RestoreReplacement {
   readonly otherWorkspaces: readonly Workspace[];
 }
 
+/** What a restore has written so far, for its result and its error. */
+interface Tally {
+  workspaces: number;
+  notes: number;
+  attachments: number;
+  labels: number;
+  stages: number;
+}
+
 export class BulkImporter {
   constructor(
     private readonly api: Api,
@@ -30,7 +48,7 @@ export class BulkImporter {
   ) {}
 
   private get owner(): UserRef | null {
-    return this.currentUserId === null ? null : { id: this.currentUserId, name: "" };
+    return this.currentUserId === null ? null : { id: this.currentUserId, name: "", avatar: null };
   }
 
   /** Delete what [replacing] describes, then recreate [selected] under fresh ids. */
@@ -49,11 +67,7 @@ export class BulkImporter {
     let completed = 0;
     const step = (): void => onProgress?.(++completed, totalSteps);
 
-    let restoredNotes = 0;
-    let restoredAttachments = 0;
-    let restoredLabels = 0;
-    let restoredStages = 0;
-    let restoredWorkspaces = 0;
+    const tally: Tally = { workspaces: 0, notes: 0, attachments: 0, labels: 0, stages: 0 };
 
     try {
       // Individually owned notes first; deleting the other workspaces then
@@ -100,71 +114,116 @@ export class BulkImporter {
         } else {
           const created = await this.api.createWorkspace(newId(), backupWorkspace.name);
           targetWorkspaceId = created.id;
-          restoredWorkspaces++;
+          tally.workspaces++;
           step();
         }
-        await this.restoreSettings(backupWorkspace, targetWorkspaceId);
-        const collectionMap = await this.restoreCollections(backupWorkspace, targetWorkspaceId);
-        const firstCollection = Object.values(collectionMap)[0] ?? null;
-        for (const view of backupWorkspace.savedViews) {
-          await this.api.putSavedView(targetWorkspaceId, view);
-        }
-
-        const labelMap: Record<string, string> = {};
-        for (const label of backupWorkspace.labels) {
-          const id = newId();
-          await this.api.createLabel(id, label.name, { workspaceId: targetWorkspaceId, color: label.color, icon: label.icon, position: label.position });
-          labelMap[label.id] = id;
-          restoredLabels++;
-          step();
-        }
-
-        const stageMap: Record<string, string> = {};
-        for (const stage of backupWorkspace.stages) {
-          const id = newId();
-          await this.api.createStage(id, stage.name, {
-            collectionId: (stage.collectionId !== null ? collectionMap[stage.collectionId] : undefined) ?? firstCollection,
-            workspaceId: targetWorkspaceId,
-            color: stage.color,
-            position: stage.position,
-          });
-          stageMap[stage.id] = id;
-          restoredStages++;
-          step();
-        }
-
-        for (const backupNote of backupWorkspace.notes) {
-          const note = this.restoredNote(backupNote, {
-            id: restoredIds[backupNote.id] ?? newId(),
-            workspaceId: targetWorkspaceId,
-            collectionId: (backupNote.collectionId !== null ? collectionMap[backupNote.collectionId] : undefined) ?? firstCollection,
-            noteIds: restoredIds,
-            labelIds: labelMap,
-            stageIds: stageMap,
-          });
-          await this.api.createNote(note, { preserveTimestamps: true });
-          restoredNotes++;
-          step();
-          for (const attachment of backupNote.attachments) {
-            await this.api.uploadAttachment(note.id, attachment.bytes, attachment.mime, attachment.filename);
-            restoredAttachments++;
-            step();
-          }
-        }
+        await this.fillWorkspace(backupWorkspace, targetWorkspaceId, restoredIds, tally, step);
       }
 
       return {
-        workspaces: restoredWorkspaces + (selected.some((w) => w.isDefault) ? 1 : 0),
-        notes: restoredNotes,
-        attachments: restoredAttachments,
-        labels: restoredLabels,
-        stages: restoredStages,
+        workspaces: tally.workspaces + (selected.some((w) => w.isDefault) ? 1 : 0),
+        notes: tally.notes,
+        attachments: tally.attachments,
+        labels: tally.labels,
+        stages: tally.stages,
       };
     } catch (error) {
-      const message =
-        error instanceof ApiError ? error.serverMessage : error instanceof BackupRestoreError ? error.message : "Restore could not be completed";
-      throw new BackupRestoreError(`${message}. Some owned workspace data may already have been replaced`, restoredNotes);
+      const message = error instanceof ApiError ? error.serverMessage : error instanceof BackupRestoreError ? error.message : L10n.current.restoreIncomplete;
+      throw new BackupRestoreError(`${message}. Some owned workspace data may already have been replaced`, tally.notes);
     }
+  }
+
+  /** Create [workspace] as a new workspace beside the account's others, replacing nothing. Resolves to its id. */
+  async addWorkspace(workspace: BackupWorkspace): Promise<string> {
+    const created = await this.api.createWorkspace(newId(), workspace.name);
+    const ids: Record<string, string> = {};
+    for (const note of workspace.notes) {
+      ids[note.id] = newId();
+    }
+    await this.fillWorkspace(workspace, created.id, ids, { workspaces: 0, notes: 0, attachments: 0, labels: 0, stages: 0 }, () => undefined);
+    return created.id;
+  }
+
+  /**
+   * Recreate [backup]'s collections, views, labels, stages and notes in
+   * [targetId]. [noteIds] maps each backup note id to its new one.
+   */
+  private async fillWorkspace(backup: BackupWorkspace, targetId: string, noteIds: Record<string, string>, tally: Tally, step: () => void): Promise<void> {
+    await this.restoreSettings(backup, targetId);
+    const collectionMap = await this.restoreCollections(backup, targetId);
+    const firstCollection = Object.values(collectionMap)[0] ?? null;
+    for (const view of backup.savedViews) {
+      await this.api.putSavedView(targetId, view);
+    }
+
+    const labelMap: Record<string, string> = {};
+    for (const label of backup.labels) {
+      const id = newId();
+      // A label limited to a collection the backup lacks is offered across
+      // the workspace rather than lost.
+      const scope = label.collectionId == null ? undefined : collectionMap[label.collectionId];
+      await this.api.createLabel(id, label.name, {
+        workspaceId: targetId,
+        collectionId: scope ?? null,
+        color: label.color,
+        icon: label.icon,
+        position: label.position,
+      });
+      labelMap[label.id] = id;
+      tally.labels++;
+      step();
+    }
+
+    const stageMap: Record<string, string> = {};
+    for (const stage of backup.stages) {
+      const id = newId();
+      await this.api.createStage(id, stage.name, {
+        collectionId: (stage.collectionId !== null ? collectionMap[stage.collectionId] : undefined) ?? firstCollection,
+        workspaceId: targetId,
+        color: stage.color,
+        position: stage.position,
+      });
+      stageMap[stage.id] = id;
+      tally.stages++;
+      step();
+    }
+
+    for (const backupNote of backup.notes) {
+      const note = this.restoredNote(backupNote, {
+        id: noteIds[backupNote.id] ?? newId(),
+        workspaceId: targetId,
+        collectionId: (backupNote.collectionId !== null ? collectionMap[backupNote.collectionId] : undefined) ?? firstCollection,
+        noteIds,
+        labelIds: labelMap,
+        stageIds: stageMap,
+      });
+      await this.api.createNote(note, { preserveTimestamps: true });
+      tally.notes++;
+      step();
+
+      const attachmentIds: Record<string, string> = {};
+      for (const attachment of backupNote.attachments) {
+        const uploaded = await this.api.uploadAttachment(note.id, attachment.bytes, attachment.mime, attachment.filename);
+        if (attachment.id) {
+          attachmentIds[attachment.id] = uploaded.id;
+        }
+        tally.attachments++;
+        step();
+      }
+      await this.pointInlineImages(note, attachmentIds);
+    }
+  }
+
+  /**
+   * Pictures placed in the text name attachment ids, which a restore only
+   * knows once the files are uploaded, so the text follows afterwards.
+   */
+  private async pointInlineImages(note: Note, ids: Record<string, string>): Promise<void> {
+    const content = remapInlineImages(note.content, ids);
+    if (content === note.content) {
+      return;
+    }
+    await this.api.patchNote(note.id, { content });
   }
 
   /** Workspace switches that differ from a new workspace's defaults. */
@@ -213,7 +272,7 @@ export class BulkImporter {
     const items: ChecklistItem[] = backup.items.map((item) => {
       const id = item.id === "" ? newId() : item.id;
       itemIdMap[item.id] = id;
-      return { id, text: item.text, done: item.done, depth: 0 };
+      return { id, text: item.text, done: item.done, depth: item.depth ?? 0 };
     });
     const itemReminders: Record<string, ItemReminder> = {};
     for (const reminder of backup.itemReminders) {
@@ -265,9 +324,7 @@ export class BulkImporter {
     },
   ): Promise<KeepImportResult> {
     // Oldest first, each ahead of the last, so the most recent ends up in front.
-    const notes = archive.notes
-      .filter((n) => options.trash === "include" || !n.trashed)
-      .sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
+    const notes = archive.notes.filter((n) => options.trash === "include" || !n.trashed).sort((a, b) => a.updatedAt.getTime() - b.updatedAt.getTime());
     const total = notes.reduce((n, note) => n + 1 + note.attachments.length, 0);
     const labelIds = new Map(options.existingLabels.map((l) => [l.name.toLowerCase(), l.id]));
     let position = options.frontPosition;
@@ -321,7 +378,7 @@ export class BulkImporter {
       }
       return { notes: importedNotes, attachments: importedAttachments, labels: createdLabels };
     } catch (error) {
-      const message = error instanceof ApiError ? error.serverMessage : "Import could not be completed";
+      const message = error instanceof ApiError ? error.serverMessage : L10n.current.importIncomplete;
       throw new BackupRestoreError(message, importedNotes);
     }
   }

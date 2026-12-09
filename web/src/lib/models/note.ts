@@ -1,62 +1,75 @@
+import { L10n } from "@/lib/i18n";
 import { asArray, asObject, bool, clamp, num, optNum, optStr, parseDate, str, strings, type JsonObject } from "@/lib/util/json";
 
 // Domain types for notes and their parts, with the wire parsers and
 // serializers. Ported from `app/lib/models/note.dart`; the wire semantics
 // (omitted vs null, clamps, fallbacks) are kept exactly.
 
-export const NOTE_KINDS = ["text", "checklist", "markdown", "audio"] as const;
+/**
+ * `drawing` keeps its strokes and `tracker` its day log in `content`, encoded
+ * by `state/drawing` and `state/tracker` (see [holdsData]).
+ */
+export const NOTE_KINDS = ["text", "checklist", "markdown", "audio", "drawing", "tracker"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
 
 /** Unknown kinds read as text, as in Dart. */
 export function noteKindFromWire(value: unknown): NoteKind {
-  switch (value) {
-    case "checklist":
-    case "markdown":
-    case "audio":
-      return value;
-    default:
-      return "text";
-  }
+  return NOTE_KINDS.find((k) => k === value) ?? "text";
 }
 
-/** The texture drawn under a note, chosen beside its colour. */
-export const NOTE_PATTERNS = [
-  { id: "none", label: "Plain" },
-  { id: "dots", label: "Dots" },
-  { id: "grid", label: "Grid" },
-  { id: "lines", label: "Lines" },
-  { id: "diagonal", label: "Diagonal" },
-  { id: "checks", label: "Checks" },
-  { id: "airplanes", label: "Airplanes" },
-  { id: "cars", label: "Cars" },
-  { id: "notes", label: "Notes" },
-  { id: "ideas", label: "Ideas" },
-  { id: "hearts", label: "Hearts" },
-  { id: "stars", label: "Stars" },
-  { id: "coffee", label: "Coffee" },
-  { id: "leaves", label: "Leaves" },
-  { id: "weather", label: "Weather" },
-  { id: "music", label: "Music" },
-  { id: "paws", label: "Paws" },
-  { id: "space", label: "Space" },
-  { id: "sea", label: "Sea" },
-  { id: "food", label: "Food" },
+/**
+ * Whether a kind's `content` is data it encodes rather than text, so it is
+ * never searched, exported, rewritten or converted as words.
+ */
+export const holdsData = (kind: NoteKind): boolean => kind === "drawing" || kind === "tracker";
+
+const PATTERN_IDS = [
+  "none",
+  "dots",
+  "grid",
+  "lines",
+  "diagonal",
+  "checks",
+  "airplanes",
+  "cars",
+  "notes",
+  "ideas",
+  "hearts",
+  "stars",
+  "coffee",
+  "leaves",
+  "weather",
+  "music",
+  "paws",
+  "space",
+  "sea",
+  "food",
 ] as const;
-export type NotePattern = (typeof NOTE_PATTERNS)[number]["id"];
+export type NotePattern = (typeof PATTERN_IDS)[number];
+
+/** The texture drawn under a note, chosen beside its colour. `label` is in the shown language. */
+export const NOTE_PATTERNS: readonly { readonly id: NotePattern; readonly label: string }[] = PATTERN_IDS.map((id) => ({
+  id,
+  get label() {
+    return L10n.current.patternName(id);
+  },
+}));
 
 /** An unknown value, from a newer client, draws plain rather than failing. */
 export function notePatternFromWire(value: unknown): NotePattern {
   return NOTE_PATTERNS.find((p) => p.id === value)?.id ?? "none";
 }
 
-/** Optional cadence for a reminder; null means one-shot. */
-export const REMINDER_REPEATS = [
-  { id: "daily", label: "Every day" },
-  { id: "weekly", label: "Every week" },
-  { id: "monthly", label: "Every month" },
-  { id: "yearly", label: "Every year" },
-] as const;
-export type ReminderRepeat = (typeof REMINDER_REPEATS)[number]["id"];
+const REPEAT_IDS = ["daily", "weekly", "monthly", "yearly"] as const;
+export type ReminderRepeat = (typeof REPEAT_IDS)[number];
+
+/** Optional cadence for a reminder; null means one-shot. `label` is in the shown language. */
+export const REMINDER_REPEATS: readonly { readonly id: ReminderRepeat; readonly label: string }[] = REPEAT_IDS.map((id) => ({
+  id,
+  get label() {
+    return L10n.current.repeatName(id);
+  },
+}));
 
 export function reminderRepeatFromWire(value: unknown): ReminderRepeat | null {
   return REMINDER_REPEATS.find((r) => r.id === value)?.id ?? null;
@@ -83,20 +96,42 @@ export function parseRewriteTask(json: unknown): NoteRewriteTask | null {
   return { id, name, prompt };
 }
 
+/** The empty id no parsed task has, so a free-text task meets no saved one. */
+const FREE_TEXT_TASK_ID = "";
+
+/** An instruction written for one rewrite rather than saved in settings. */
+export function freeTextRewriteTask(instruction: string): NoteRewriteTask {
+  return { id: FREE_TEXT_TASK_ID, name: instruction, prompt: instruction };
+}
+
+export function isFreeTextTask(task: NoteRewriteTask): boolean {
+  return task.id === FREE_TEXT_TASK_ID;
+}
+
 export const DEFAULT_REWRITE_TASKS: readonly NoteRewriteTask[] = [
   {
     id: "concise",
     name: "Make concise",
-    prompt:
-      "Clean up this note and make it concise. Preserve every important fact, intent, and task; do not add new information.",
+    prompt: "Clean up this note and make it concise. Preserve every important fact, intent, and task; do not add new information.",
   },
   {
     id: "grammar",
     name: "Fix grammar",
-    prompt:
-      "Fix grammar, spelling, punctuation, and syntax only. Do not summarize, rephrase for style, add information, remove information, or change tone.",
+    prompt: "Fix grammar, spelling, punctuation, and syntax only. Do not summarize, rephrase for style, add information, remove information, or change tone.",
   },
 ];
+
+/**
+ * The name to show: a stock task still under its stock name in the shown
+ * language, one the user renamed as they wrote it.
+ */
+export function rewriteTaskLabel(task: NoteRewriteTask): string {
+  if (isFreeTextTask(task)) {
+    return L10n.current.rewriteCustomDone;
+  }
+  const stock = DEFAULT_REWRITE_TASKS.some((t) => t.id === task.id && t.name === task.name);
+  return stock ? L10n.current.rewriteTaskName(task.id) : task.name;
+}
 
 /** Deepest a checklist row may be nested (three levels). Mirrors the backend. */
 export const MAX_ITEM_DEPTH = 2;
@@ -179,16 +214,26 @@ export function itemRemindersToJson(reminders: Readonly<Record<string, ItemRemin
 export interface UserRef {
   readonly id: string;
   readonly name: string;
+  /** Version of the person's profile picture; null (or absent) when they have none. */
+  readonly avatar?: number | null;
+}
+
+function avatarVersion(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : null;
 }
 
 export function parseUserRef(json: unknown): UserRef {
   const map = asObject(json) ?? {};
   // Old caches carried `username`.
-  return { id: str(map.id), name: str(map.name, str(map.username)) };
+  return { id: str(map.id), name: str(map.name, str(map.username)), avatar: avatarVersion(map.avatar) };
 }
 
 export function userRefToJson(user: UserRef): JsonObject {
-  return { id: user.id, name: user.name };
+  const json: JsonObject = { id: user.id, name: user.name };
+  if (user.avatar != null) {
+    json.avatar = user.avatar;
+  }
+  return json;
 }
 
 export interface Attachment {
@@ -389,7 +434,11 @@ export function noteToJson(note: Note): JsonObject {
 // Derived facts, ported from the Dart getters.
 
 export const isChecklist = (note: Note): boolean => note.kind === "checklist";
-export const isAudioNote = (note: Note): boolean => note.kind === "audio";
+/**
+ * The part of `content` that reads as words: none of it for a kind that
+ * [holdsData], which search, exports and previews must never show.
+ */
+export const noteProse = (note: Pick<Note, "kind" | "content">): string => (holdsData(note.kind) ? "" : note.content);
 export const isTranscribing = (note: Note): boolean => note.transcriptStatus === "pending";
 export const transcriptFailed = (note: Note): boolean => note.transcriptStatus === "failed";
 
@@ -400,12 +449,7 @@ export function audioClip(note: Note): Attachment | null {
 
 /** Whether the note has no user-authored content. */
 export function isNoteEmpty(note: Note): boolean {
-  return (
-    note.title.trim() === "" &&
-    note.content.trim() === "" &&
-    note.items.every((i) => i.text.trim() === "") &&
-    note.attachments.length === 0
-  );
+  return note.title.trim() === "" && note.content.trim() === "" && note.items.every((i) => i.text.trim() === "") && note.attachments.length === 0;
 }
 
 /** Its own reminder, or one of its items'. */
@@ -484,6 +528,12 @@ export interface Label {
   /** Key into the curated icon set, or null. */
   readonly icon: string | null;
   readonly position: number;
+  /**
+   * The one collection the label is offered in, or null for every collection
+   * of its workspace (absent reads as null). A note filed elsewhere never
+   * carries it.
+   */
+  readonly collectionId?: string | null;
 }
 
 export function parseLabel(json: unknown): Label {
@@ -495,7 +545,21 @@ export function parseLabel(json: unknown): Label {
     color: optStr(map.color),
     icon: optStr(map.icon),
     position: num(map.position),
+    collectionId: optStr(map.collection_id),
   };
+}
+
+/** Whether a note filed in [collectionId] may carry [label]. */
+export function labelFits(label: Label, collectionId: string | null | undefined): boolean {
+  return label.collectionId == null || label.collectionId === collectionId;
+}
+
+/**
+ * A label's new scope on update: one collection, or the whole workspace when
+ * `collectionId` is null. Passing no scope leaves the label's as it is.
+ */
+export interface LabelScope {
+  readonly collectionId: string | null;
 }
 
 export function labelToJson(label: Label): JsonObject {
@@ -507,6 +571,9 @@ export function labelToJson(label: Label): JsonObject {
     json.icon = label.icon;
   }
   json.position = label.position;
+  if (label.collectionId != null) {
+    json.collection_id = label.collectionId;
+  }
   return json;
 }
 
@@ -550,13 +617,32 @@ export interface AuthUser {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  /**
+   * False for an account made by single sign-on: it has no password to
+   * confirm an email change or a deletion with.
+   */
+  readonly hasPassword: boolean;
+  /** Version of the profile picture; null (or absent) when there is none. */
+  readonly avatar?: number | null;
 }
 
 export function parseAuthUser(json: unknown): AuthUser {
   const map = asObject(json) ?? {};
-  return { id: str(map.id), name: str(map.name, str(map.username)), email: str(map.email) };
+  return {
+    id: str(map.id),
+    name: str(map.name, str(map.username)),
+    email: str(map.email),
+    // Absent from servers older than single sign-on, and from older caches;
+    // every account had a password then.
+    hasPassword: map.has_password !== false,
+    avatar: avatarVersion(map.avatar),
+  };
 }
 
 export function authUserToJson(user: AuthUser): JsonObject {
-  return { id: user.id, name: user.name, email: user.email };
+  const json: JsonObject = { id: user.id, name: user.name, email: user.email, has_password: user.hasPassword };
+  if (user.avatar != null) {
+    json.avatar = user.avatar;
+  }
+  return json;
 }

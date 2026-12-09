@@ -1,17 +1,22 @@
 "use client";
 
 import { Component, useState, type ReactNode } from "react";
-import { Check, Paperclip } from "lucide-react";
+import { Check, Paperclip } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { LabelChip } from "@/components/common/label-chip";
 import { NotePattern } from "@/components/common/note-pattern";
 import type { Api } from "@/lib/api/client";
+import { useT } from "@/lib/i18n";
 import { isAudioAttachment, isImageAttachment, type Attachment, type Label, type Note } from "@/lib/models/note";
 import { plainNoteLinks } from "@/lib/state/note-links";
 import { noteBackground } from "@/lib/theme/palette";
 import { formatBytes } from "@/lib/util/mime";
-import { LinkedText } from "@/features/notes/linked-text";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
+import { LinkedText } from "@/features/notes/markdown/linked-text";
+import { Drawing } from "@/lib/state/drawing";
+import { Tracker } from "@/lib/state/tracker";
+import { mosaicImages } from "@/lib/state/inline-images";
+import { DrawingPreview } from "@/features/notes/card/drawing-preview";
+import { NoteMarkdown } from "@/features/notes/markdown/note-markdown";
 import { checklistPreview } from "./public-layout";
 import { useBrightness } from "@/lib/theme/use-brightness";
 
@@ -24,11 +29,12 @@ import { useBrightness } from "@/lib/theme/use-brightness";
 export type CardExtent = "full" | "preview";
 
 export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api: Api; labels: ReadonlyMap<string, Label>; extent: CardExtent }) {
+  const t = useT();
   const brightness = useBrightness();
   // The stock palette: the publisher's own is a private setting the share does not carry.
   const background = noteBackground(note.color, brightness);
   const full = extent === "full";
-  const images = note.attachments.filter(isImageAttachment);
+  const images = mosaicImages(note.kind, note.content, note.attachments);
   const audio = note.attachments.filter(isAudioAttachment);
   const files = note.attachments.filter((a) => !isImageAttachment(a) && !isAudioAttachment(a));
   const noteLabels = note.labelIds.map((id) => labels.get(id)).filter((l): l is Label => l !== undefined);
@@ -43,9 +49,13 @@ export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api:
         ) : null}
         {note.kind === "checklist" ? (
           <PublicChecklist note={note} extent={extent} />
+        ) : note.kind === "drawing" ? (
+          <DrawingPreview drawing={Drawing.parse(note.content)} />
+        ) : note.kind === "tracker" ? (
+          <p className="text-sm text-on-surface">{Tracker.parse(note.content).summary(new Date())}</p>
         ) : note.kind === "markdown" ? (
           <MarkdownBoundary fallback={<p className="text-sm whitespace-pre-wrap">{content}</p>}>
-            <NoteMarkdown source={content} variant={full ? "editor" : "card"} />
+            <NoteMarkdown source={content} variant={full ? "editor" : "card"} attachments={note.attachments} attachmentUrl={(attachment) => api.attachmentUrl(attachment)} />
           </MarkdownBoundary>
         ) : content.trim() !== "" ? (
           <p className={cn("text-sm text-on-surface", !full && "line-clamp-[12]")}>
@@ -54,7 +64,7 @@ export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api:
         ) : null}
         {audio.map((a) => (
           // Native controls: the app's player reads the signed-in store.
-          <audio key={a.id} controls preload="metadata" src={api.attachmentUrl(a)} className="mt-1 h-9 w-full" aria-label={a.filename || "Audio"} />
+          <audio key={a.id} controls preload="metadata" src={api.attachmentUrl(a)} className="mt-1 h-9 w-full" aria-label={a.filename || t.kindAudio} />
         ))}
         {files.length > 0 ? (
           <ul className="mt-1 flex flex-col gap-1">
@@ -80,6 +90,7 @@ export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api:
 }
 
 function PublicChecklist({ note, extent }: { note: Note; extent: CardExtent }) {
+  const t = useT();
   const { shown, hidden } = checklistPreview(note.items, extent);
   return (
     <ul className="flex flex-col gap-1">
@@ -88,19 +99,19 @@ function PublicChecklist({ note, extent }: { note: Note; extent: CardExtent }) {
           <span
             aria-hidden
             className={cn(
-              "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-check border",
+              "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-check border-2",
               item.done ? "border-transparent bg-primary-container text-on-primary-container" : "border-outline",
             )}
           >
             {item.done ? <Check className="size-3" strokeWidth={3} /> : null}
           </span>
           <span className={cn("min-w-0 break-words", item.done ? "text-on-surface-variant line-through" : "text-on-surface")}>
-            <span className="sr-only">{item.done ? "Done: " : "To do: "}</span>
+            <span className="sr-only">{item.done ? t.itemDonePrefix : t.itemToDoPrefix} </span>
             {item.text}
           </span>
         </li>
       ))}
-      {hidden > 0 ? <li className="pt-1 text-2xs font-medium text-on-surface-variant">+{hidden} more</li> : null}
+      {hidden > 0 ? <li className="pt-1 text-2xs font-medium text-on-surface-variant">{t.moreCount(hidden)}</li> : null}
     </ul>
   );
 }
@@ -112,7 +123,7 @@ function PublicImage({ src, alt }: { src: string; alt: string }) {
   }
   return (
     // Signed attachment URLs on another origin; next/image adds nothing in a static export.
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       src={src}
       alt={alt}
@@ -126,6 +137,7 @@ function PublicImage({ src, alt }: { src: string; alt: string }) {
 }
 
 function FileRow({ attachment, url }: { attachment: Attachment; url: string }) {
+  const t = useT();
   return (
     <li>
       <a
@@ -136,7 +148,7 @@ function FileRow({ attachment, url }: { attachment: Attachment; url: string }) {
         className="flex items-center gap-2 rounded-md px-1 py-1 text-sm text-on-surface hover:bg-hover"
       >
         <Paperclip aria-hidden className="size-4 shrink-0 text-on-surface-variant" />
-        <span className="min-w-0 flex-1 truncate">{attachment.filename || "File"}</span>
+        <span className="min-w-0 flex-1 truncate">{attachment.filename || t.fileWord}</span>
         <span className="shrink-0 text-xs text-on-surface-variant">{formatBytes(attachment.size)}</span>
       </a>
     </li>

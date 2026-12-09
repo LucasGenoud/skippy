@@ -1,20 +1,21 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { CircleCheck, KeyRound, Link2Off, LockKeyhole, LogIn } from "lucide-react";
+import { CircleCheck, KeyRound, Link2Off, LogIn } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { Button } from "@/components/ui/button";
 import type { Api } from "@/lib/api/client";
 import { ApiError, errorMessage } from "@/lib/api/errors";
 import { getPublicApi } from "@/lib/api/public-api";
+import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { useAuthController } from "@/lib/store/hooks";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { AuthFrame, ButtonSpinner } from "./auth-frame";
-import { AutoHeight } from "./auto-height";
+import { AutoHeight } from "@/components/common/auto-height";
 import { validateReset, type ResetField } from "./form-rules";
-import { LoginField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
+import { PasswordField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
 
 // The page behind an emailed reset link (`screens/reset_password_screen.dart`):
 // choose a new password with the token in the URL as the only credential.
@@ -27,6 +28,7 @@ const HTTP_FORBIDDEN = 403;
 type Phase = { readonly name: "form" } | { readonly name: "done"; readonly email: string } | { readonly name: "expired" };
 
 export function ResetPasswordScreen({ token, api }: { token: string; /** For tests; the page's own origin otherwise. */ api?: Api }) {
+  const t = useT();
   const auth = useAuthController();
   const [phase, setPhase] = useState<Phase>({ name: "form" });
   const reduced = useReducedMotion();
@@ -40,47 +42,42 @@ export function ResetPasswordScreen({ token, api }: { token: string; /** For tes
   return (
     <AuthFrame>
       <AutoHeight>
-      <motion.div
-        key={phase.name}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={transitionFor(TRANSITION.base, reduced)}
-      >
-        {phase.name === "form" ? (
-          <ResetForm
-            token={token}
-            api={api ?? getPublicApi()}
-            onChanged={(email) => setPhase({ name: "done", email })}
-            onExpired={() => setPhase({ name: "expired" })}
-            onBack={() => toSignIn(null)}
-          />
-        ) : phase.name === "done" ? (
-          <Outcome
-            icon={<CircleCheck aria-hidden className="size-10 text-primary" strokeWidth={1.5} />}
-            title="Password updated"
-            // Naming the address says which account this was, on a page reached without signing in.
-            body={`Sign in as ${phase.email} with your new password. Any devices that were already signed in will need it too.`}
-            action={
-              <Button size="lg" className="w-full" autoFocus onClick={() => toSignIn(phase.email)}>
-                <LogIn />
-                Sign in
-              </Button>
-            }
-          />
-        ) : (
-          <Outcome
-            icon={<Link2Off aria-hidden className="size-10 text-on-surface-variant" strokeWidth={1.5} />}
-            title="This link has expired"
-            body="Reset links work once and expire after an hour. Ask for a new one from the sign-in page."
-            action={
-              <Button size="lg" variant="outline" className="w-full" autoFocus onClick={() => toSignIn(null)}>
-                <LogIn />
-                Back to sign in
-              </Button>
-            }
-          />
-        )}
-      </motion.div>
+        <motion.div key={phase.name} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={transitionFor(TRANSITION.base, reduced)}>
+          {phase.name === "form" ? (
+            <ResetForm
+              token={token}
+              api={api ?? getPublicApi()}
+              onChanged={(email) => setPhase({ name: "done", email })}
+              onExpired={() => setPhase({ name: "expired" })}
+              onBack={() => toSignIn(null)}
+            />
+          ) : phase.name === "done" ? (
+            <Outcome
+              icon={<CircleCheck aria-hidden className="size-10 text-primary" strokeWidth={1.5} />}
+              title={t.resetUpdated}
+              // Naming the address says which account this was, on a page reached without signing in.
+              body={t.resetUpdatedHint(phase.email)}
+              action={
+                <Button size="lg" className="w-full" autoFocus onClick={() => toSignIn(phase.email)}>
+                  <LogIn />
+                  {t.signIn}
+                </Button>
+              }
+            />
+          ) : (
+            <Outcome
+              icon={<Link2Off aria-hidden className="size-10 text-on-surface-variant" strokeWidth={1.5} />}
+              title={t.resetExpired}
+              body={t.resetExpiredHint}
+              action={
+                <Button size="lg" variant="outline" className="w-full" autoFocus onClick={() => toSignIn(null)}>
+                  <LogIn />
+                  {t.resetBackToSignIn}
+                </Button>
+              }
+            />
+          )}
+        </motion.div>
       </AutoHeight>
     </AuthFrame>
   );
@@ -99,6 +96,7 @@ function ResetForm({
   onExpired(): void;
   onBack(): void;
 }) {
+  const t = useT();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState<Partial<Record<ResetField, string>>>({});
@@ -146,16 +144,15 @@ function ResetForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate aria-label="Choose a new password">
-      <h2 className="text-center text-base font-semibold text-on-surface">Choose a new password</h2>
+    <form onSubmit={submit} noValidate aria-label={t.resetChooseNew}>
+      <h2 className="text-center text-base font-semibold text-on-surface">{t.resetChooseNew}</h2>
       {/* A hidden username lets password managers file the new password under the account. */}
       <input type="text" name="username" autoComplete="username" hidden readOnly />
       <div className="mt-5 flex flex-col gap-4">
-        <LoginField
+        <PasswordField
           ref={passwordRef}
-          label="New password"
-          icon={LockKeyhole}
-          type={visibility.shown ? "text" : "password"}
+          label={t.accountNewPassword}
+          shown={visibility.shown}
           autoComplete="new-password"
           autoFocus
           value={password}
@@ -168,11 +165,10 @@ function ResetForm({
           }}
           onKeyDown={toConfirm}
         />
-        <LoginField
+        <PasswordField
           ref={confirmRef}
-          label="Confirm password"
-          icon={LockKeyhole}
-          type={visibility.shown ? "text" : "password"}
+          label={t.confirmPassword}
+          shown={visibility.shown}
           autoComplete="new-password"
           value={confirm}
           error={errors.confirm}
@@ -185,10 +181,10 @@ function ResetForm({
       <AnimatedFormError message={error} />
       <Button type="submit" size="lg" className="mt-6 w-full" disabled={busy}>
         {busy ? <ButtonSpinner /> : <KeyRound />}
-        Set new password
+        {t.resetSetNew}
       </Button>
       <Button type="button" variant="ghost" className="mt-1 w-full" disabled={busy} onClick={onBack}>
-        Back to sign in
+        {t.resetBackToSignIn}
       </Button>
     </form>
   );

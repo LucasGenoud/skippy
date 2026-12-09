@@ -14,6 +14,7 @@ import '../../util/widget_payload.dart';
 import '../animated_presence.dart';
 import '../note_zoom.dart';
 import 'reminder_editing.dart';
+import '../../l10n/l10n.dart';
 
 /// Rows are at least this tall, a comfortable touch target.
 const double _rowMinHeight = 56;
@@ -175,7 +176,7 @@ class ReminderTile extends StatelessWidget {
           if (reminder.repeat case final ReminderRepeat repeat)
             _Meta(Icons.repeat, repeat.label),
           if (reminder.note.archived)
-            const _Meta(Icons.archive_outlined, 'Archived'),
+            _Meta(Icons.archive_outlined, context.l10n.statsArchived),
         ],
         trailing: Text(
           time,
@@ -209,11 +210,17 @@ class ReminderTile extends StatelessWidget {
         ? editNoteReminder(context, noteId: reminder.note.id)
         : editItemReminder(context, noteId: reminder.note.id, itemId: item.id);
     if (reminder.projected) {
-      return [_MenuEntry(Icons.edit_calendar_outlined, 'Edit reminder', edit)];
+      return [
+        _MenuEntry(
+          Icons.edit_calendar_outlined,
+          L10n.current.editReminder,
+          edit,
+        ),
+      ];
     }
     final store = context.read<NotesStore>();
     return [
-      _MenuEntry(Icons.edit_calendar_outlined, 'Edit reminder', edit),
+      _MenuEntry(Icons.edit_calendar_outlined, L10n.current.editReminder, edit),
       // Snoozing a repeating reminder would move the whole series.
       if (reminder.repeat == null)
         for (final snooze in ReminderSnooze.values)
@@ -228,7 +235,7 @@ class ReminderTile extends StatelessWidget {
           ),
       _MenuEntry(
         Icons.notifications_off_outlined,
-        'Remove reminder',
+        L10n.current.removeReminder,
         () async => removeReminder(context, reminder),
         danger: true,
       ),
@@ -261,17 +268,17 @@ class PlaceReminderTile extends StatelessWidget {
             reminder.reminder.label,
           ),
           if (reminder.note.archived)
-            const _Meta(Icons.archive_outlined, 'Archived'),
+            _Meta(Icons.archive_outlined, context.l10n.statsArchived),
         ],
         menu: [
           _MenuEntry(
             Icons.edit_location_alt_outlined,
-            'Edit reminder',
+            L10n.current.editReminder,
             () => editNoteReminder(context, noteId: reminder.note.id),
           ),
           _MenuEntry(
             Icons.location_off_outlined,
-            'Remove reminder',
+            L10n.current.removeReminder,
             () async => removePlaceReminder(context, reminder.reminder),
             danger: true,
           ),
@@ -479,7 +486,7 @@ class _TileBodyState extends State<_TileBody> {
                   curve: Motion.standard,
                   child: Builder(
                     builder: (anchor) => IconButton(
-                      tooltip: 'Reminder options',
+                      tooltip: context.l10n.reminderOptions,
                       icon: const Icon(Icons.more_vert, size: kCompactIconSize),
                       color: scheme.onSurfaceVariant,
                       onPressed: () => _showMenu(anchor),
@@ -588,7 +595,7 @@ class _CompleteButtonState extends State<_CompleteButton> {
     final enabled = widget.onCompleted != null;
     return Semantics(
       checked: _checked,
-      label: 'Mark done',
+      label: context.l10n.markDone,
       child: InkResponse(
         onTap: enabled ? _check : null,
         radius: _leadingSize / 2,

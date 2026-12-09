@@ -48,6 +48,7 @@ export class SessionManager {
         userId: user.id,
         cache: this.cache,
         accountOrigin: state.accountOrigin,
+        starterContent: state.starterContent,
         restoredSession: state.restoredSession,
         notify: this.notify,
       });

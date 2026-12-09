@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../l10n/l10n.dart';
 
 enum NoteKind {
   text,
@@ -32,29 +33,28 @@ enum NoteKind {
 /// The texture drawn under a note, chosen beside its colour. The wire values
 /// are shared with the backend, which stores them without interpreting them.
 enum NotePattern {
-  none('Plain'),
-  dots('Dots'),
-  grid('Grid'),
-  lines('Lines'),
-  diagonal('Diagonal'),
-  checks('Checks'),
-  airplanes('Airplanes'),
-  cars('Cars'),
-  notes('Notes'),
-  ideas('Ideas'),
-  hearts('Hearts'),
-  stars('Stars'),
-  coffee('Coffee'),
-  leaves('Leaves'),
-  weather('Weather'),
-  music('Music'),
-  paws('Paws'),
-  space('Space'),
-  sea('Sea'),
-  food('Food');
+  none,
+  dots,
+  grid,
+  lines,
+  diagonal,
+  checks,
+  airplanes,
+  cars,
+  notes,
+  ideas,
+  hearts,
+  stars,
+  coffee,
+  leaves,
+  weather,
+  music,
+  paws,
+  space,
+  sea,
+  food;
 
-  final String label;
-  const NotePattern(this.label);
+  String get label => L10n.current.patternName(name);
 
   String get wire => name;
 
@@ -68,14 +68,15 @@ enum NotePattern {
 /// Optional cadence for a note reminder. The wire values are shared with the
 /// backend; null on [Note.reminderRepeat] means a one-shot reminder.
 enum ReminderRepeat {
-  daily('daily', 'Every day'),
-  weekly('weekly', 'Every week'),
-  monthly('monthly', 'Every month'),
-  yearly('yearly', 'Every year');
+  daily('daily'),
+  weekly('weekly'),
+  monthly('monthly'),
+  yearly('yearly');
 
   final String wire;
-  final String label;
-  const ReminderRepeat(this.wire, this.label);
+  const ReminderRepeat(this.wire);
+
+  String get label => L10n.current.repeatName(wire);
 
   static ReminderRepeat? fromWire(String? value) {
     for (final repeat in values) {
@@ -97,6 +98,17 @@ class NoteRewriteTask {
     required this.prompt,
   });
 
+  /// An instruction written for one rewrite rather than saved in settings.
+  /// Its empty id is one [fromJson] never yields, so it meets no saved task.
+  const NoteRewriteTask.freeText(String instruction)
+    : id = _freeTextId,
+      name = instruction,
+      prompt = instruction;
+
+  static const _freeTextId = '';
+
+  bool get isFreeText => id == _freeTextId;
+
   Map<String, dynamic> toJson() => {'id': id, 'name': name, 'prompt': prompt};
 
   static NoteRewriteTask? fromJson(Map<String, dynamic> json) {
@@ -116,6 +128,22 @@ class NoteRewriteTask {
 
   @override
   int get hashCode => Object.hash(id, name, prompt);
+}
+
+/// The name to show: a stock task still under its stock name is shown in
+/// the app's language, one the user renamed as they wrote it.
+extension RewriteTaskLabel on NoteRewriteTask {
+  String get label {
+    if (isFreeText) {
+      return L10n.current.rewriteCustomDone;
+    }
+    for (final stock in kDefaultNoteRewriteTasks) {
+      if (stock.id == id && stock.name == name) {
+        return L10n.current.rewriteTaskName(id);
+      }
+    }
+    return name;
+  }
 }
 
 const List<NoteRewriteTask> kDefaultNoteRewriteTasks = [
@@ -696,6 +724,10 @@ class Label {
   /// [Stage.position].
   final double position;
 
+  /// The one collection the label is offered in, or null for every
+  /// collection of its workspace. A note filed elsewhere never carries it.
+  final String? collectionId;
+
   const Label({
     required this.id,
     required this.name,
@@ -703,6 +735,7 @@ class Label {
     this.color,
     this.icon,
     this.position = 0,
+    this.collectionId,
   });
 
   factory Label.fromJson(Map<String, dynamic> json) => Label(
@@ -712,6 +745,7 @@ class Label {
     color: json['color'] as String?,
     icon: json['icon'] as String?,
     position: (json['position'] as num?)?.toDouble() ?? 0,
+    collectionId: json['collection_id'] as String?,
   );
 
   Map<String, dynamic> toJson() => {
@@ -721,7 +755,12 @@ class Label {
     if (color != null) 'color': color,
     if (icon != null) 'icon': icon,
     'position': position,
+    if (collectionId != null) 'collection_id': collectionId,
   };
+
+  /// Whether a note filed in [collectionId] may carry this label.
+  bool fits(String? collectionId) =>
+      this.collectionId == null || this.collectionId == collectionId;
 
   Label copyWith({
     String? name,
@@ -735,7 +774,15 @@ class Label {
     color: color ?? this.color,
     icon: icon ?? this.icon,
     position: position ?? this.position,
+    collectionId: collectionId,
   );
+}
+
+/// A label's new scope: [collectionId], or the whole workspace when null.
+/// Passing no scope at all leaves the label's scope as it is.
+class LabelScope {
+  final String? collectionId;
+  const LabelScope(this.collectionId);
 }
 
 /// A board column. Stages are workspace state like labels, every member sees

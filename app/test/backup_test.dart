@@ -335,7 +335,8 @@ void main() {
                 id: 'backup-project-note',
                 kind: NoteKind.markdown,
                 title: 'Imported',
-                content: '**kept** [[$homeNoteId|Home]]',
+                content:
+                    '**kept** [[$homeNoteId|Home]] ![doc](attachment:old-doc)',
                 items: const [],
                 color: 'green',
                 pinned: true,
@@ -347,6 +348,7 @@ void main() {
                 labelIds: const [],
                 attachments: [
                   BackupAttachment(
+                    id: 'old-doc',
                     filename: 'doc.txt',
                     mime: 'text/plain',
                     bytes: Uint8List.fromList([4, 5, 6]),
@@ -434,8 +436,13 @@ void main() {
       );
       expect(restoredProject.trashed, isTrue);
       // Restored notes get new ids, and links between them follow.
-      expect(restoredProject.content, '**kept** [[${restoredHome.id}|Home]]');
-      expect(restoredProject.attachments.single.filename, 'doc.txt');
+      // Re-uploaded files get new ids too, and pictures in the text follow.
+      final doc = restoredProject.attachments.single;
+      expect(doc.filename, 'doc.txt');
+      expect(
+        restoredProject.content,
+        '**kept** [[${restoredHome.id}|Home]] ![doc](attachment:${doc.id})',
+      );
     },
   );
 
@@ -488,4 +495,54 @@ void main() {
       expect(restored('habit').content, tracker);
     },
   );
+
+  test('a label limited to a collection stays limited after restore', () async {
+    final bytes = await createBackupArchive(
+      workspaces: const [
+        Workspace(
+          id: 'w-default',
+          name: 'My notes',
+          isDefault: true,
+          collections: [
+            NoteCollection(
+              id: 'old-general',
+              workspaceId: 'w-default',
+              name: 'General',
+            ),
+            NoteCollection(
+              id: 'old-reading',
+              workspaceId: 'w-default',
+              name: 'Reading',
+            ),
+          ],
+        ),
+      ],
+      notes: const [],
+      labels: const [
+        Label(id: 'everywhere', workspaceId: 'w-default', name: 'Urgent'),
+        Label(
+          id: 'scoped',
+          workspaceId: 'w-default',
+          name: 'Fiction',
+          collectionId: 'old-reading',
+        ),
+      ],
+      stages: const [],
+      readAttachment: (_) async => Uint8List(0),
+    );
+
+    final api = FakeApi();
+    final store = NotesStore(api: api, currentUserId: 'u-me');
+    addTearDown(store.dispose);
+    await store.load();
+    await store.restoreBackup(parseBackupArchive(bytes));
+
+    final reading = api.workspaces.values
+        .expand((w) => w.collections)
+        .singleWhere((c) => c.name == 'Reading');
+    Label restored(String name) =>
+        api.labels.values.singleWhere((l) => l.name == name);
+    expect(restored('Fiction').collectionId, reading.id);
+    expect(restored('Urgent').collectionId, isNull);
+  });
 }

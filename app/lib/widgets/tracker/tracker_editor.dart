@@ -5,7 +5,9 @@ import '../../state/settings_store.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../roll_switcher.dart';
 import '../state_cross_fade.dart';
+import '../../l10n/l10n.dart';
 
 /// The big counter button and its smaller undo neighbour.
 const double _plusSize = 72;
@@ -99,7 +101,7 @@ class _CountView extends StatelessWidget {
           ),
         ),
         Text(
-          '$todayCount today',
+          L10n.current.countToday(todayCount),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -110,7 +112,7 @@ class _CountView extends StatelessWidget {
           children: [
             _RoundButton(
               size: _minusSize,
-              tooltip: 'Take one off today',
+              tooltip: L10n.current.takeOneOff,
               icon: Icons.remove,
               fill: toolbarTrayColor(scheme),
               ink: scheme.onSurface,
@@ -121,7 +123,7 @@ class _CountView extends StatelessWidget {
             const SizedBox(width: kSpaceLg),
             _RoundButton(
               size: _plusSize,
-              tooltip: 'Add one',
+              tooltip: L10n.current.addOne,
               icon: Icons.add,
               fill: scheme.primaryContainer,
               ink: scheme.onPrimaryContainer,
@@ -183,12 +185,15 @@ class _HabitViewState extends State<_HabitView> {
         Row(
           children: [
             Expanded(
-              child: _Stat(value: tracker.streak(today), label: 'day streak'),
+              child: _Stat(
+                value: tracker.streak(today),
+                label: L10n.current.dayStreak,
+              ),
             ),
             Expanded(
               child: _Stat(
                 value: tracker.daysInMonth(today),
-                label: 'days this month',
+                label: L10n.current.daysThisMonth,
               ),
             ),
           ],
@@ -200,30 +205,30 @@ class _HabitViewState extends State<_HabitView> {
                 ? null
                 : () => change(tracker.toggle(today)),
             icon: Icon(doneToday ? Icons.check_circle : Icons.circle_outlined),
-            label: Text(doneToday ? 'Done today' : 'Mark today done'),
+            label: Text(
+              doneToday ? L10n.current.doneToday : L10n.current.markTodayDone,
+            ),
           ),
         ),
         const SizedBox(height: kSpaceLg),
         Row(
           children: [
             IconButton(
-              tooltip: 'Previous month',
+              tooltip: L10n.current.previousMonth,
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _shiftMonth(-1),
             ),
             Expanded(
-              child: StateCrossFade(
-                state: _month,
+              child: RollingText(
+                value: _month,
+                label: labels.formatMonthYear(_month),
                 alignment: Alignment.center,
-                child: Text(
-                  labels.formatMonthYear(_month),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall,
-                ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleSmall,
               ),
             ),
             IconButton(
-              tooltip: 'Next month',
+              tooltip: L10n.current.nextMonth,
               icon: const Icon(Icons.chevron_right),
               onPressed: atCurrentMonth ? null : () => _shiftMonth(1),
             ),
@@ -411,53 +416,20 @@ class _Stat extends StatelessWidget {
 
 /// A number that rolls to its new value: up when it grows, down when it
 /// shrinks, so a tap reads as counted.
-class AnimatedCount extends StatefulWidget {
+class AnimatedCount extends StatelessWidget {
   final int value;
   final TextStyle? style;
 
   const AnimatedCount({super.key, required this.value, this.style});
 
   @override
-  State<AnimatedCount> createState() => _AnimatedCountState();
-}
-
-class _AnimatedCountState extends State<AnimatedCount> {
-  var _rising = true;
-
-  @override
-  void didUpdateWidget(AnimatedCount old) {
-    super.didUpdateWidget(old);
-    if (old.value != widget.value) {
-      _rising = widget.value > old.value;
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final style = (widget.style ?? DefaultTextStyle.of(context).style).copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return ClipRect(
-      child: AnimatedSwitcher(
-        duration: Motion.base,
-        switchInCurve: Motion.emphasized,
-        switchOutCurve: Motion.accelerate,
-        transitionBuilder: (child, animation) {
-          final incoming = child.key == ValueKey(widget.value);
-          final from = (_rising == incoming) ? 0.6 : -0.6;
-          return SlideTransition(
-            position: Tween(
-              begin: Offset(0, from),
-              end: Offset.zero,
-            ).animate(animation),
-            child: FadeTransition(opacity: animation, child: child),
-          );
-        },
-        child: Text(
-          '${widget.value}',
-          key: ValueKey(widget.value),
-          style: style,
-        ),
+    return RollingText(
+      value: value,
+      label: '$value',
+      alignment: Alignment.center,
+      style: (style ?? DefaultTextStyle.of(context).style).copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }

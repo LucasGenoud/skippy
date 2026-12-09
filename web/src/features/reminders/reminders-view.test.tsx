@@ -72,6 +72,36 @@ describe("RemindersView", () => {
     expect(session.notes.noteById("b")?.reminderAt).toBeNull();
   });
 
+  it("marks days on the shared month calendar and lists a picked day", async () => {
+    api.seedNote({ id: "next", title: "Dentist", reminderAt: new Date(2026, 10, 13, 9, 0) });
+    await renderView();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Calendar" }));
+
+    // Today starts picked; the day with a reminder reads out its count.
+    expect(await screen.findByText("No reminders on this day")).toBeTruthy();
+    const marked = screen.getAllByRole("button", { name: /, 1 reminder$/ });
+    expect(marked).toHaveLength(1);
+    fireEvent.click(marked[0]!);
+    expect(await screen.findByRole("heading", { name: "Tomorrow" })).toBeTruthy();
+    expect(screen.getByText("Dentist")).toBeTruthy();
+  });
+
+  it("lists place reminders in a section of their own and counts them", async () => {
+    api.settings = {
+      saved_locations: [{ id: "home", name: "Home", latitude: 46.9, longitude: 7.4, radius_meters: 150 }],
+      location_reminders: [{ note_id: "plants", location_id: "home", trigger: "arrive", repeats: true }],
+    };
+    api.seedNote({ id: "plants", title: "Water the plants" });
+    await act(async () => {
+      await session.settings.load();
+    });
+    await renderView();
+    expect(screen.getByText("1 at a place")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "At a place" })).toBeTruthy();
+    expect(screen.getByText("Water the plants")).toBeTruthy();
+    expect(screen.getByText("Every time I arrive")).toBeTruthy();
+  });
+
   it("ticks off a checklist row's reminder from its row", async () => {
     api.seedNote({
       id: "list",

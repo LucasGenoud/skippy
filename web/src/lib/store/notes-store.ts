@@ -1,10 +1,10 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { Api, UploadBody } from "@/lib/api/client";
-import { ApiError } from "@/lib/api/errors";
 import {
   hasReminder,
   isNoteOwnedBy,
   itemsToJson,
+  labelFits,
   makeNote,
   noteCanAutoDiscard,
   noteServerStamp,
@@ -26,8 +26,8 @@ import {
 import {
   aiSwitchesToJson,
   collectionToJson,
+  filedCollectionId,
   generalCollection,
-  generalCollectionId,
   isWorkspaceOwnedBy,
   isWorkspaceShared,
   makeWorkspace,
@@ -40,41 +40,43 @@ import {
   type WorkspaceAi,
   type WorkspaceCopyContent,
 } from "@/lib/models/workspace";
+import { L10n } from "@/lib/i18n";
 import { BulkImporter } from "@/lib/state/bulk-import";
-import { normalizeDepths, setDoneCascading } from "@/lib/state/checklist-tree";
+import { demoWorkspace, loadDemoPhotos } from "@/lib/state/demo-workspace";
+import { normalizeDepths, setDoneCascading, survivingItemReminders } from "@/lib/state/checklist-tree";
 import { backlinksTo, linkCandidates, noteLinkTitle } from "@/lib/state/note-links";
 import { convertNoteKind, copyTitle } from "@/lib/state/note-conversion";
 import { scopeContains, scopeContainsWorkspace, type WorkspaceScope } from "@/lib/state/note-collection";
-import { navigationCacheKey, notesCacheKey, type KeyValueStore, MemoryKeyValueStore } from "@/lib/state/local-cache";
-import {
-  destinationsEqual,
-  EMPTY_CACHE_DOC,
-  navigationDocToJson,
-  notesCacheDocToJson,
-  parseNavigationDoc,
-  parseNotesCacheDoc,
-  type Destination,
-} from "@/lib/state/notes-cache-doc";
+import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache";
+import { destinationsEqual, encodeNotesCacheDoc, type Destination } from "@/lib/state/notes-cache-doc";
 import { pendingOp, type PendingOp } from "@/lib/state/pending-operation";
 import { PendingOperationExecutor } from "@/lib/state/pending-operation-executor";
-import { POSITION_GAP, positionAt, positionBetween } from "@/lib/state/sparse-position";
+import { POSITION_GAP, byPosition, positionAfterAll, positionBeforeAll, positionBetween, repositionAfterMove } from "@/lib/state/sparse-position";
 import {
-  STARTER_CHECKLIST_TITLE,
-  STARTER_GUIDE_BODY,
-  STARTER_GUIDE_TITLE,
-  STARTER_WELCOME_TITLE,
   starterChecklistItems,
+  starterChecklistTitle,
+  starterGuideBody,
+  starterGuideTitle,
   starterWelcomeBody,
+  starterWelcomeTitle,
   type AccountOrigin,
+  type StarterContent,
 } from "@/lib/state/starter-notes";
 import type { SyncIssue } from "@/lib/state/sync-issue";
-import { syncFailureDecision } from "@/lib/state/sync-retry-policy";
+import { byLabelPosition } from "@/lib/state/snapshot-reuse";
+import { notesFittingLabel, notesOfDeletedCollection, notesWithoutLabel, notesWithoutStage } from "@/lib/state/taxonomy-edits";
 import { reconcileWorkspaceDeparture } from "@/lib/state/workspace-reconciliation";
-import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup";
-import { deepEqual } from "@/lib/util/deep-equal";
+import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup/model";
+import { rankSuggestions } from "@/lib/state/checklist-suggestions";
 import { newId } from "@/lib/util/id";
 import type { JsonObject } from "@/lib/util/json";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
+import { audioExtension } from "@/lib/util/mime";
+import { ConnectionMonitor } from "./connection-monitor";
+import { NotesCache, type CachedNotes } from "./notes-cache";
+import { fetchNotesSnapshot, reconcileSnapshot, type NotesSnapshot } from "./notes-snapshot";
+import { SyncQueue } from "./sync-queue";
+import { SyncTriggers } from "./sync-triggers";
 import type { UiController } from "./ui-store";
 import { WriteBehind } from "./write-behind";
 
@@ -145,6 +147,8 @@ export interface NotesStoreOptions {
   /** Whether an unscoped legacy cache may be claimed (a restored session only). */
   readonly migrateLegacyCache?: boolean;
   readonly accountOrigin?: AccountOrigin;
+  /** Whether a just-created account also gets the demo workspace. */
+  readonly starterContent?: StarterContent;
   /** Called when the rest of the account may have moved (settings re-pull). */
   readonly onRemoteChange?: () => void;
   /** How long an outage lasts before the UI says so. Tests shorten it. */
@@ -159,63 +163,18 @@ const SAVE_DEBOUNCE_MS = 400;
 const NOTIFY_THROTTLE_MS = 200;
 const SYNC_RELOAD_DEBOUNCE_MS = 350;
 const PERSIST_INTERVAL_MS = 1_000;
-const DRAIN_POLL_MS = 50;
 
 type Timer = ReturnType<typeof setTimeout>;
-
-const byPosition = <T extends { position: number }>(a: T, b: T): number => a.position - b.position;
-
-function byLabelPosition(a: Label, b: Label): number {
-  const p = a.position - b.position;
-  if (p !== 0) {
-    return p;
-  }
-  const an = a.name.toLowerCase();
-  const bn = b.name.toLowerCase();
-  return an < bn ? -1 : an > bn ? 1 : 0;
-}
-
-/** [next] with every element deep-equal to one in [previous] replaced by that one. */
-function reconcileList<T extends { id: string }>(previous: readonly T[], next: readonly T[]): readonly T[] {
-  const old = new Map(previous.map((item) => [item.id, item]));
-  let same = previous.length === next.length;
-  const merged = next.map((item, i) => {
-    const prior = old.get(item.id);
-    const kept = prior !== undefined && deepEqual(prior, item) ? prior : item;
-    if (kept !== previous[i]) {
-      same = false;
-    }
-    return kept;
-  });
-  return same ? previous : merged;
-}
-
-/** [note]'s item reminders, keeping only those whose item survives [items] unchecked. */
-function prunedItemReminders(note: Note, items: readonly ChecklistItem[]): Readonly<Record<string, ItemReminder>> {
-  if (Object.keys(note.itemReminders).length === 0) {
-    return note.itemReminders;
-  }
-  const out: Record<string, ItemReminder> = {};
-  for (const item of items) {
-    const reminder = note.itemReminders[item.id];
-    if (!item.done && reminder) {
-      out[item.id] = reminder;
-    }
-  }
-  return out;
-}
 
 export class NotesStore {
   readonly store: StoreApi<NotesState>;
   readonly api: Api;
   readonly currentUserId: string | null;
   private readonly ui: UiController;
-  private readonly cache: KeyValueStore;
-  private readonly cacheNamespace: string;
-  private readonly migrateLegacyCache: boolean;
+  private readonly importer: BulkImporter;
   private readonly accountOrigin: AccountOrigin;
+  private readonly starterContent: StarterContent;
   private readonly onRemoteChange: (() => void) | undefined;
-  private readonly offlineGraceMs: number;
 
   private data: NotesData = {
     notes: {},
@@ -231,49 +190,83 @@ export class NotesStore {
 
   private loading = true;
   private refreshing = false;
-  private offline = false;
-  private connectionDown = false;
-  private connectedOnce = false;
   private restoringBackup = false;
   private cacheFailure: string | null = null;
   private starterNotesHandled = false;
   private hydrated = false;
   private disposed = false;
-  private flushing = false;
   private checkingConnection = false;
   private reloadPending = false;
   private localWriteRevision = 0;
   private fetchGeneration = 0;
   private lastPersist = 0;
 
-  private readonly queue: PendingOp[] = [];
-  private syncIssues: SyncIssue[] = [];
+  private readonly connection: ConnectionMonitor;
+  private readonly sync: SyncQueue;
+  private readonly triggers: SyncTriggers;
+  private readonly cache: NotesCache;
   private readonly serverUpdatedAt = new Map<string, string>();
   private readonly saveDebounce = new Map<string, Timer>();
-  private readonly executor: PendingOperationExecutor;
   private readonly snapshotWriter: WriteBehind;
   private readonly navigationWriter: WriteBehind;
-
-  private retryTimer: Timer | null = null;
-  private offlineConfirmTimer: Timer | null = null;
-  private syncReloadDebounce: Timer | null = null;
-  private connectionProbe: ReturnType<typeof setInterval> | null = null;
   private notifyThrottle: Timer | null = null;
-  private unsubscribeEvents: (() => void) | null = null;
-  private unsubscribeUi: (() => void) | null = null;
-  private removeOnlineListener: (() => void) | null = null;
+  private readonly unsubscribeUi: () => void;
 
   constructor(options: NotesStoreOptions) {
     this.api = options.api;
     this.ui = options.ui;
-    this.cache = options.cache ?? new MemoryKeyValueStore();
     this.currentUserId = options.currentUserId;
-    this.cacheNamespace = options.cacheNamespace ?? "";
-    this.migrateLegacyCache = options.migrateLegacyCache ?? false;
+    this.importer = new BulkImporter(this.api, this.currentUserId);
     this.accountOrigin = options.accountOrigin ?? "existing";
+    this.starterContent = options.starterContent ?? "welcome";
     this.onRemoteChange = options.onRemoteChange;
-    this.offlineGraceMs = options.offlineGraceMs ?? DEFAULT_OFFLINE_GRACE_MS;
-    this.executor = new PendingOperationExecutor(this.api, (id) => this.noteById(id), this.serverUpdatedAt);
+    this.cache = new NotesCache(
+      options.cache ?? new MemoryKeyValueStore(),
+      options.cacheNamespace ?? "",
+      this.currentUserId,
+      options.migrateLegacyCache ?? false,
+    );
+    this.connection = new ConnectionMonitor(options.offlineGraceMs ?? DEFAULT_OFFLINE_GRACE_MS, () => this.notify());
+    const executor = new PendingOperationExecutor(this.api, (id) => this.noteById(id), this.serverUpdatedAt);
+    this.sync = new SyncQueue(
+      {
+        run: (op) => executor.run(op),
+        noteSnapshot: (id) => {
+          const note = this.noteById(id);
+          return note ? noteToJson(note) : null;
+        },
+        persist: () => this.persistNow(),
+        changed: (kind) => (kind === "notify" ? this.notify() : this.publish()),
+        drained: () => {
+          if (this.reloadPending && !this.hasLocalChangesInFlight) {
+            this.reloadPending = false;
+            void this.load();
+          }
+        },
+      },
+      this.connection,
+      QUEUE_RETRY_MS,
+    );
+    this.triggers = new SyncTriggers(
+      {
+        subscribe: (onEvent) => this.api.changeEvents(onEvent),
+        onRemoteChange: () => {
+          this.onRemoteChange?.();
+          if (this.hasLocalChangesInFlight) {
+            this.reloadPending = true;
+          } else {
+            void this.load();
+          }
+        },
+        onOnline: () => {
+          if (this.connection.isDown) {
+            void this.retryNow();
+          }
+        },
+        probe: () => void this.checkConnectionNow(),
+      },
+      { debounceMs: SYNC_RELOAD_DEBOUNCE_MS, probeIntervalMs: CONNECTION_PROBE_INTERVAL_MS },
+    );
     this.snapshotWriter = new WriteBehind(() => this.writeSnapshot());
     this.navigationWriter = new WriteBehind(() => this.writeNavigation());
     this.store = createStore<NotesState>(() => this.snapshot());
@@ -293,16 +286,16 @@ export class NotesStore {
   // Publishing
 
   private snapshot(): NotesState {
-    const pendingChanges = this.queue.length + this.saveDebounce.size;
+    const pendingChanges = this.sync.length + this.saveDebounce.size;
     return {
       ...this.data,
       loading: this.loading,
       refreshing: this.refreshing,
-      offline: this.offline,
+      offline: this.connection.offline,
       syncStatus: this.syncStatus,
       pendingChanges,
       hasPendingWork: this.hasLocalChangesInFlight,
-      syncIssues: this.syncIssues,
+      syncIssues: this.sync.syncIssues,
       cacheFailure: this.cacheFailure,
       restoringBackup: this.restoringBackup,
     };
@@ -313,7 +306,7 @@ export class NotesStore {
     if (this.disposed) {
       return;
     }
-    this.store.setState(this.snapshot(), true);
+    this.publish();
     this.persistSoon();
   }
 
@@ -326,7 +319,7 @@ export class NotesStore {
   }
 
   private get hasLocalChangesInFlight(): boolean {
-    return this.queue.length > 0 || Object.keys(this.data.drafts).length > 0 || this.saveDebounce.size > 0 || this.restoringBackup;
+    return this.sync.length > 0 || Object.keys(this.data.drafts).length > 0 || this.saveDebounce.size > 0 || this.restoringBackup;
   }
 
   /** Whether there are local edits the server has not acknowledged. */
@@ -335,14 +328,14 @@ export class NotesStore {
   }
 
   private get connecting(): boolean {
-    return !this.connectedOnce || this.connectionDown || this.loading || this.refreshing;
+    return !this.connection.hasConnected || this.connection.isDown || this.loading || this.refreshing;
   }
 
   get syncStatus(): SyncStatus {
-    if (this.syncIssues.length > 0 || this.cacheFailure !== null) {
+    if (this.sync.syncIssues.length > 0 || this.cacheFailure !== null) {
       return "failed";
     }
-    if (this.offline) {
+    if (this.connection.offline) {
       return "offline";
     }
     if (this.connecting) {
@@ -536,7 +529,23 @@ export class NotesStore {
     return { ...this.workspaceScope, collectionId: this.activeCollection?.id ?? null };
   }
 
-  /** Labels of [workspaceId] (the open one by default), sidebar order. */
+  /**
+   * Labels offered in the open collection: the workspace's own plus those
+   * limited to that collection. Switching workspaces or collections switches
+   * the sidebar.
+   */
+  get labels(): Label[] {
+    const collectionId = this.activeCollection?.id;
+    return this.labelsInWorkspace().filter((l) => labelFits(l, collectionId));
+  }
+
+  /** Labels [note] may carry where it is filed. */
+  labelsForNote(note: Note): Label[] {
+    const collectionId = filedCollectionId(note);
+    return this.labelsInWorkspace(note.workspaceId).filter((l) => labelFits(l, collectionId));
+  }
+
+  /** Labels of [workspaceId] (the open one by default), sidebar order, whatever their collection. */
   labelsInWorkspace(workspaceId: string | null = this.activeWorkspaceId): Label[] {
     const scope = this.scopeFor(workspaceId);
     return this.data.labels.filter((l) => scopeContainsWorkspace(scope, l.workspaceId));
@@ -551,7 +560,7 @@ export class NotesStore {
   /** Board columns of the active collection. */
   get stages(): Stage[] {
     const collectionId = this.activeCollection?.id;
-    return this.stagesInWorkspace().filter((s) => (s.collectionId ?? generalCollectionId(s.workspaceId)) === collectionId);
+    return this.stagesInWorkspace().filter((s) => filedCollectionId(s) === collectionId);
   }
 
   /** Column choices for [note], following it even from trash or archive. */
@@ -560,8 +569,8 @@ export class NotesStore {
       return [];
     }
     const workspaceId = this.effectiveWorkspaceId(note);
-    const collection = note.collectionId ?? generalCollectionId(workspaceId);
-    return this.stagesInWorkspace(workspaceId).filter((s) => (s.collectionId ?? generalCollectionId(workspaceId)) === collection);
+    const collection = filedCollectionId({ collectionId: note.collectionId, workspaceId });
+    return this.stagesInWorkspace(workspaceId).filter((s) => filedCollectionId({ collectionId: s.collectionId, workspaceId }) === collection);
   }
 
   /** Smart views of the open workspace. */
@@ -695,30 +704,16 @@ export class NotesStore {
   }
 
   /**
-   * Typing suggestions for checklist rows from items checked off in THIS note;
-   * prefix matches first, texts already on the list excluded.
+   * Typing suggestions for checklist rows from items checked off in THIS note:
+   * prefix, then substring, then near matches a letter or two off; texts
+   * already on the list excluded.
    */
   suggestionsFor(noteId: string | null, query: string, exclude: Iterable<string> = []): string[] {
     const history = noteId === null ? undefined : this.data.checklistHistory[noteId];
     if (!history || history.length === 0) {
       return [];
     }
-    const q = query.trim().toLowerCase();
-    const excluded = new Set([...exclude].map((e) => e.trim().toLowerCase()));
-    const prefix: string[] = [];
-    const contains: string[] = [];
-    for (const text of history) {
-      const lower = text.toLowerCase();
-      if (excluded.has(lower)) {
-        continue;
-      }
-      if (q === "" || lower.startsWith(q)) {
-        prefix.push(text);
-      } else if (lower.includes(q)) {
-        contains.push(text);
-      }
-    }
-    return [...prefix, ...contains];
+    return rankSuggestions(history, query, exclude);
   }
 
   // ---------------------------------------------------------------------------
@@ -746,6 +741,8 @@ export class NotesStore {
       return;
     }
     this.ui.store.setState({ collectionChoices: { ...this.ui.state.collectionChoices, [workspaceId]: id } });
+    // A label limited to the collection just left is no longer on offer.
+    this.reconcileDestination();
   }
 
   /** Remember [destination] as the open workspace's last view. */
@@ -779,8 +776,7 @@ export class NotesStore {
     if (typeof destination === "string") {
       return;
     }
-    const available =
-      "label" in destination ? this.labelsInWorkspace().some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
+    const available = "label" in destination ? this.labels.some((l) => l.id === destination.label) : this.savedViewById(destination.smartView) !== null;
     if (!available) {
       this.ui.showDestination("notes");
       this.rememberWorkspaceView("notes");
@@ -829,14 +825,7 @@ export class NotesStore {
       const startedWithLocalChanges = this.hasLocalChangesInFlight;
       const revisionAtStart = this.localWriteRevision;
       try {
-        // Independent reads start together.
-        const [workspaces, notes, labels, stages, history] = await Promise.all([
-          this.api.fetchWorkspaces(),
-          this.api.fetchNotes(),
-          this.api.fetchLabels(),
-          this.api.fetchStages(),
-          this.api.fetchChecklistHistory(),
-        ]);
+        const snapshot = await fetchNotesSnapshot(this.api);
         if (!isCurrent()) {
           return;
         }
@@ -844,7 +833,7 @@ export class NotesStore {
         // checking the queue alone would apply a stale pre-write snapshot.
         const writesChanged = revisionAtStart !== this.localWriteRevision;
         if (!startedWithLocalChanges && !writesChanged && !this.hasLocalChangesInFlight) {
-          this.applySnapshot(workspaces, notes, labels, stages, history);
+          this.applySnapshot(snapshot);
           this.reloadPending = false;
         } else if (this.hasLocalChangesInFlight) {
           this.reloadPending = true;
@@ -853,14 +842,13 @@ export class NotesStore {
           this.reloadPending = false;
           fetchAgain = true;
         }
-        this.markConnectionUp();
+        this.connection.markUp();
       } catch {
         if (!isCurrent()) {
           return;
         }
-        this.markConnectionDown();
-        this.clearRetry();
-        this.retryTimer = setTimeout(() => void this.load(), LOAD_RETRY_MS);
+        this.connection.markDown();
+        this.sync.retryLater(LOAD_RETRY_MS, () => void this.load());
       }
     } while (fetchAgain);
     if (!isCurrent()) {
@@ -871,42 +859,18 @@ export class NotesStore {
     this.notify();
   }
 
-  /** Replace server-owned state, keeping the identity of everything unchanged. */
-  private applySnapshot(workspaces: Workspace[], notes: Note[], labels: Label[], stages: Stage[], history: Record<string, string[]>): void {
+  private applySnapshot(snapshot: NotesSnapshot): void {
     this.serverUpdatedAt.clear();
-    for (const n of notes) {
-      this.serverUpdatedAt.set(n.id, noteServerStamp(n));
+    for (const note of snapshot.notes) {
+      this.serverUpdatedAt.set(note.id, noteServerStamp(note));
     }
-    const sorted = [...notes].sort(byPosition);
-    const previous = this.data.notes;
-    const merged: Record<string, Note> = {};
-    let notesChanged = Object.keys(previous).length !== sorted.length;
-    for (const note of sorted) {
-      const prior = previous[note.id];
-      if (prior !== undefined && deepEqual(prior, note)) {
-        merged[note.id] = prior;
-      } else {
-        merged[note.id] = note;
-        notesChanged = true;
-      }
-    }
-    const order = sorted.map((n) => n.id);
-    const orderSame = order.length === this.data.order.length && order.every((id, i) => id === this.data.order[i]);
-    this.data = {
-      ...this.data,
-      notes: notesChanged ? merged : previous,
-      order: orderSame ? this.data.order : order,
-      labels: reconcileList(this.data.labels, labels),
-      stages: reconcileList(this.data.stages, stages),
-      workspaces: reconcileList(this.data.workspaces, workspaces),
-      checklistHistory: deepEqual(this.data.checklistHistory, history) ? this.data.checklistHistory : history,
-    };
+    this.data = reconcileSnapshot(this.data, snapshot);
     this.reconcileActiveWorkspace();
   }
 
   /** Fill a just-created account once the server confirmed it is empty. */
   private addStarterNotes(): void {
-    if (this.accountOrigin !== "justCreated" || this.starterNotesHandled || this.connectionDown || this.activeWorkspace === null) {
+    if (this.accountOrigin !== "justCreated" || this.starterNotesHandled || this.connection.isDown || this.activeWorkspace === null) {
       return;
     }
     this.starterNotesHandled = true;
@@ -917,9 +881,26 @@ export class NotesStore {
     const guide = this.createDraft({ kind: "markdown" });
     const checklist = this.createDraft({ kind: "checklist" });
     const welcome = this.createDraft({ kind: "markdown" });
-    this.updateNoteContent(guide.id, { title: STARTER_GUIDE_TITLE, content: STARTER_GUIDE_BODY });
-    this.updateNoteContent(checklist.id, { title: STARTER_CHECKLIST_TITLE, items: starterChecklistItems(newId) });
-    this.updateNoteContent(welcome.id, { title: STARTER_WELCOME_TITLE, content: starterWelcomeBody(checklist.id, guide.id) });
+    this.updateNoteContent(guide.id, { title: starterGuideTitle(), content: starterGuideBody() });
+    this.updateNoteContent(checklist.id, { title: starterChecklistTitle(), items: starterChecklistItems(newId) });
+    this.updateNoteContent(welcome.id, { title: starterWelcomeTitle(), content: starterWelcomeBody(checklist.id, guide.id) });
+    if (this.starterContent === "demo") {
+      void this.addDemoWorkspace();
+    }
+  }
+
+  /** Creates the demo workspace and opens it; a failure only leaves it out. */
+  private async addDemoWorkspace(): Promise<void> {
+    try {
+      const photos = await loadDemoPhotos();
+      const demo = demoWorkspace(new Date(), photos);
+      const id = await this.bulkWrite(L10n.current.connectForDemo, () => this.importer.addWorkspace(demo));
+      if (!this.disposed) {
+        this.setActiveWorkspace(id);
+      }
+    } catch {
+      return;
+    }
   }
 
   /** A user-triggered re-pull: drains pending writes first, never flips loading. */
@@ -930,8 +911,8 @@ export class NotesStore {
     this.refreshing = true;
     this.notify();
     this.flushDebouncedSaves();
-    if (this.queue.length > 0) {
-      void this.flush();
+    if (this.sync.length > 0) {
+      void this.sync.flush();
     }
     try {
       await this.load();
@@ -943,10 +924,7 @@ export class NotesStore {
 
   /** The tab came back: drop any offline verdict and pull what we missed. */
   async onResumed(): Promise<void> {
-    this.clearOfflineConfirm();
-    this.connectionDown = false;
-    if (this.offline) {
-      this.offline = false;
+    if (this.connection.resume()) {
       this.notify();
     }
     await this.refresh();
@@ -955,81 +933,11 @@ export class NotesStore {
   // ---------------------------------------------------------------------------
   // Connectivity
 
-  private markConnectionDown(): void {
-    if (this.connectionDown) {
-      return;
-    }
-    this.connectionDown = true;
-    this.clearOfflineConfirm();
-    this.offlineConfirmTimer = setTimeout(() => {
-      this.offlineConfirmTimer = null;
-      if (!this.connectionDown || this.offline) {
-        return;
-      }
-      this.offline = true;
-      this.notify();
-    }, this.offlineGraceMs);
-  }
-
-  /** Returns whether that changed anything the UI shows. */
-  private markConnectionUp(): boolean {
-    this.clearOfflineConfirm();
-    const changed = this.connectionDown || !this.connectedOnce || this.offline;
-    this.connectionDown = false;
-    this.connectedOnce = true;
-    this.offline = false;
-    return changed;
-  }
-
-  private clearOfflineConfirm(): void {
-    if (this.offlineConfirmTimer !== null) {
-      clearTimeout(this.offlineConfirmTimer);
-      this.offlineConfirmTimer = null;
-    }
-  }
-
-  private clearRetry(): void {
-    if (this.retryTimer !== null) {
-      clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
-  }
-
   /** Live sync, the browser's online event, and the periodic health probe. */
   startSync(): void {
-    if (this.disposed) {
-      return;
+    if (!this.disposed) {
+      this.triggers.start();
     }
-    this.unsubscribeEvents?.();
-    this.unsubscribeEvents = this.api.changeEvents(() => {
-      if (this.syncReloadDebounce !== null) {
-        clearTimeout(this.syncReloadDebounce);
-      }
-      this.syncReloadDebounce = setTimeout(() => {
-        this.syncReloadDebounce = null;
-        this.onRemoteChange?.();
-        if (this.hasLocalChangesInFlight) {
-          this.reloadPending = true;
-        } else {
-          void this.load();
-        }
-      }, SYNC_RELOAD_DEBOUNCE_MS);
-    });
-    this.removeOnlineListener?.();
-    if (typeof window !== "undefined") {
-      const onOnline = (): void => {
-        if (this.connectionDown) {
-          void this.retryNow();
-        }
-      };
-      window.addEventListener("online", onOnline);
-      this.removeOnlineListener = () => window.removeEventListener("online", onOnline);
-    }
-    if (this.connectionProbe !== null) {
-      clearInterval(this.connectionProbe);
-    }
-    this.connectionProbe = setInterval(() => void this.checkConnectionNow(), CONNECTION_PROBE_INTERVAL_MS);
-    void this.checkConnectionNow();
   }
 
   /** Probe the health endpoint now; a recovery pushes and re-pulls. */
@@ -1043,8 +951,8 @@ export class NotesStore {
       if (this.disposed) {
         return;
       }
-      const wasDown = this.connectionDown;
-      if (this.markConnectionUp()) {
+      const wasDown = this.connection.isDown;
+      if (this.connection.markUp()) {
         this.notify();
       }
       if (wasDown) {
@@ -1053,7 +961,7 @@ export class NotesStore {
       }
     } catch {
       if (!this.disposed) {
-        this.markConnectionDown();
+        this.connection.markDown();
       }
     } finally {
       this.checkingConnection = false;
@@ -1063,65 +971,15 @@ export class NotesStore {
   // ---------------------------------------------------------------------------
   // Local persistence
 
-  private get legacyCacheKey(): string {
-    return notesCacheKey("", this.currentUserId);
-  }
-
-  private get cacheKey(): string {
-    return notesCacheKey(this.cacheNamespace, this.currentUserId);
-  }
-
-  private get navigationKey(): string {
-    return navigationCacheKey(this.cacheKey);
-  }
-
   /** Load the on-disk snapshot once, so notes render before the network answers. */
   private async hydrate(): Promise<void> {
     if (this.hydrated) {
       return;
     }
     try {
-      let doc = await this.cache.read(this.cacheKey);
-      if (doc === null && this.migrateLegacyCache && this.cacheKey !== this.legacyCacheKey) {
-        doc = await this.cache.read(this.legacyCacheKey);
-        if (doc !== null) {
-          await this.cache.write(this.cacheKey, doc);
-          await this.cache.clear(this.legacyCacheKey);
-        }
-      }
-      if (doc === null && !this.migrateLegacyCache && this.cacheKey !== this.legacyCacheKey) {
-        // Claim this server's namespace now, so a later restored launch cannot
-        // reinterpret another server's pending writes as its own.
-        doc = notesCacheDocToJson(EMPTY_CACHE_DOC);
-        await this.cache.write(this.cacheKey, doc);
-      }
-      if (doc !== null) {
-        const cached = parseNotesCacheDoc(doc);
-        const navigation = parseNavigationDoc((await this.cache.read(this.navigationKey)) ?? doc);
-        this.setNotesList([...cached.notes].sort(byPosition));
-        this.data = {
-          ...this.data,
-          labels: [...cached.labels].sort(byLabelPosition),
-          stages: [...cached.stages].sort(byPosition),
-          workspaces: [...cached.workspaces],
-          checklistHistory: { ...cached.checklistHistory },
-        };
-        this.ui.store.setState({
-          activeWorkspaceId: navigation.activeWorkspaceId,
-          collectionChoices: { ...this.ui.state.collectionChoices, ...navigation.collectionChoices },
-          lastWorkspaceViews: { ...navigation.workspaceViews },
-        });
-        const remembered = navigation.activeWorkspaceId === null ? undefined : navigation.workspaceViews[navigation.activeWorkspaceId];
-        if (remembered) {
-          this.ui.showDestination(remembered);
-        }
-        this.reconcileActiveWorkspace();
-        this.queue.length = 0;
-        this.queue.push(...cached.queue);
-        this.syncIssues = [...cached.syncIssues];
-        for (const [id, stamp] of Object.entries(cached.serverUpdatedAt)) {
-          this.serverUpdatedAt.set(id, stamp);
-        }
+      const cached = await this.cache.read();
+      if (cached !== null) {
+        this.restoreCached(cached);
       }
     } catch {
       // Corrupt/unreadable cache: start empty rather than fail to open.
@@ -1131,15 +989,40 @@ export class NotesStore {
       this.loading = false;
       this.notify();
     }
-    if (this.queue.length > 0) {
-      void this.flush();
+    if (this.sync.length > 0) {
+      void this.sync.flush();
+    }
+  }
+
+  private restoreCached({ notes: cached, navigation }: CachedNotes): void {
+    this.setNotesList([...cached.notes].sort(byPosition));
+    this.data = {
+      ...this.data,
+      labels: [...cached.labels].sort(byLabelPosition),
+      stages: [...cached.stages].sort(byPosition),
+      workspaces: [...cached.workspaces],
+      checklistHistory: { ...cached.checklistHistory },
+    };
+    this.ui.store.setState({
+      activeWorkspaceId: navigation.activeWorkspaceId,
+      collectionChoices: { ...this.ui.state.collectionChoices, ...navigation.collectionChoices },
+      lastWorkspaceViews: { ...navigation.workspaceViews },
+    });
+    const remembered = navigation.activeWorkspaceId === null ? undefined : navigation.workspaceViews[navigation.activeWorkspaceId];
+    if (remembered) {
+      this.ui.showDestination(remembered);
+    }
+    this.reconcileActiveWorkspace();
+    this.sync.restore(cached.queue, cached.syncIssues);
+    for (const [id, stamp] of Object.entries(cached.serverUpdatedAt)) {
+      this.serverUpdatedAt.set(id, stamp);
     }
   }
 
   /** Everything worth keeping across launches; empty drafts are left out. */
-  private toCacheDoc(): JsonObject {
+  private toCacheDoc(): string {
     const notes = this.notesList().filter((n) => !(this.isDraftInternal(n.id) && this.canAutoDiscard(n.id)));
-    const queue = [...this.queue];
+    const queue = [...this.sync.pending];
     // An edit still in its debounce has not been enqueued yet; fold it in.
     for (const id of this.saveDebounce.keys()) {
       const note = this.noteById(id);
@@ -1147,14 +1030,14 @@ export class NotesStore {
         queue.push(this.contentPatchOp(id, note));
       }
     }
-    return notesCacheDocToJson({
+    return encodeNotesCacheDoc({
       notes,
       labels: this.data.labels,
       stages: this.data.stages,
       workspaces: this.data.workspaces,
       checklistHistory: this.data.checklistHistory,
       queue,
-      syncIssues: this.syncIssues,
+      syncIssues: this.sync.syncIssues,
       serverUpdatedAt: Object.fromEntries(this.serverUpdatedAt),
     });
   }
@@ -1181,7 +1064,7 @@ export class NotesStore {
       return;
     }
     try {
-      await this.cache.write(this.cacheKey, this.toCacheDoc());
+      await this.cache.writeNotes(this.toCacheDoc());
       if (this.cacheFailure !== null) {
         this.cacheFailure = null;
         this.publish();
@@ -1210,10 +1093,11 @@ export class NotesStore {
     }
     const ui = this.ui.state;
     try {
-      await this.cache.write(
-        this.navigationKey,
-        navigationDocToJson({ activeWorkspaceId: ui.activeWorkspaceId, collectionChoices: ui.collectionChoices, workspaceViews: ui.lastWorkspaceViews }),
-      );
+      await this.cache.writeNavigation({
+        activeWorkspaceId: ui.activeWorkspaceId,
+        collectionChoices: ui.collectionChoices,
+        workspaceViews: ui.lastWorkspaceViews,
+      });
     } catch {
       // Losing it reopens the default workspace, nothing worse.
     }
@@ -1260,23 +1144,14 @@ export class NotesStore {
   }
 
   private frontPosition(): number {
-    let min = 0;
-    for (const note of Object.values(this.data.notes)) {
-      if (note.position < min) {
-        min = note.position;
-      }
-    }
-    return min - POSITION_GAP;
+    return positionBeforeAll(Object.values(this.data.notes).map((n) => n.position));
   }
 
   /**
    * Debounced content autosave from the editor. `pace: "typing"` throttles the
    * notify so keystrokes never re-render the grid; discrete changes notify now.
    */
-  updateNoteContent(
-    id: string,
-    changes: { kind?: NoteKind; title?: string; content?: string; items?: readonly ChecklistItem[]; pace?: EditPace },
-  ): void {
+  updateNoteContent(id: string, changes: { kind?: NoteKind; title?: string; content?: string; items?: readonly ChecklistItem[]; pace?: EditPace }): void {
     const note = this.noteById(id);
     if (!note) {
       return;
@@ -1290,7 +1165,7 @@ export class NotesStore {
       content: changes.content ?? note.content,
       items: normalized ?? note.items,
       // An item reminder lives only as long as its unchecked item does.
-      itemReminders: normalized === undefined ? note.itemReminders : prunedItemReminders(note, normalized),
+      itemReminders: normalized === undefined ? note.itemReminders : survivingItemReminders(note.itemReminders, normalized),
       updatedAt: new Date(),
     };
     if (changes.pace === "typing") {
@@ -1722,7 +1597,7 @@ export class NotesStore {
     } else if (pending !== undefined) {
       this.enqueueContentPatch(noteId);
     }
-    await this.drainQueue();
+    await this.sync.drain();
   }
 
   /** A note's edit history, newest first, after flushing pending edits. */
@@ -1750,8 +1625,13 @@ export class NotesStore {
   // ---------------------------------------------------------------------------
   // Labels (workspace taxonomy)
 
-  createLabel(name: string, style: { color?: string | null; icon?: string | null } = {}): Label {
+  /**
+   * Adds a label to the open workspace, offered in [style.collectionId] only
+   * or, when that is null or absent, in every collection.
+   */
+  createLabel(name: string, style: { color?: string | null; icon?: string | null; collectionId?: string | null } = {}): Label {
     const workspaceId = this.activeWorkspaceId ?? "";
+    const collectionId = style.collectionId ?? null;
     const label: Label = {
       id: newId(),
       workspaceId,
@@ -1759,23 +1639,63 @@ export class NotesStore {
       color: style.color ?? null,
       icon: style.icon ?? null,
       position: this.nextPosition(this.data.labels, workspaceId),
+      collectionId,
     };
     this.data = { ...this.data, labels: [...this.data.labels, label].sort(byLabelPosition) };
     this.notify();
-    this.enqueue(
-      pendingOp("labelCreate", label.id, { name: label.name, workspaceId, color: label.color, icon: label.icon, position: label.position }),
-    );
+    const data: JsonObject = { name: label.name, workspaceId, color: label.color, icon: label.icon, position: label.position };
+    if (collectionId !== null) {
+      data.collectionId = collectionId;
+    }
+    this.enqueue(pendingOp("labelCreate", label.id, data));
     return label;
   }
 
-  private nextPosition(items: readonly { workspaceId: string; position: number }[], workspaceId: string): number {
-    let max = 0;
-    for (const item of items) {
-      if (item.workspaceId === workspaceId && item.position > max) {
-        max = item.position;
-      }
+  /**
+   * Where a label created from [collectionId] (the open collection when
+   * absent) starts out offered. With one collection there is nothing to limit
+   * it to, and limiting it anyway would hide it from the next collection.
+   */
+  newLabelScope(collectionId?: string | null): string | null {
+    return this.collections.length > 1 ? (collectionId ?? this.activeCollection?.id ?? null) : null;
+  }
+
+  /**
+   * Offers label [id] in [collectionId] only, or in every collection when
+   * null. Narrowing it takes it off the notes filed elsewhere, as the server
+   * does in the same write.
+   */
+  setLabelCollection(id: string, collectionId: string | null): void {
+    const old = this.labelById(id);
+    if (!old) {
+      return;
     }
-    return max + POSITION_GAP;
+    const label: Label = { ...old, collectionId };
+    this.data = { ...this.data, notes: notesFittingLabel(this.data.notes, label), labels: this.data.labels.map((l) => (l.id === id ? label : l)) };
+    this.reconcileDestination();
+    this.notify();
+    this.enqueue(pendingOp("labelUpdate", id, { name: old.name, color: old.color, icon: old.icon, collectionId }));
+  }
+
+  /** How many notes would lose label [id] if it were limited to [collectionId]. */
+  notesLosingLabel(id: string, collectionId: string): number {
+    const label = this.labelById(id);
+    if (!label) {
+      return 0;
+    }
+    return this.notesInWorkspace(label.workspaceId).filter((n) => n.labelIds.includes(id) && filedCollectionId(n) !== collectionId).length;
+  }
+
+  /** [note]'s labels that still apply once it is filed in [collectionId] of [workspaceId]. */
+  private labelsKeptIn(note: Note, workspaceId: string, collectionId: string): string[] {
+    return note.labelIds.filter((id) => {
+      const label = this.labelById(id);
+      return label !== null && label.workspaceId === workspaceId && labelFits(label, collectionId);
+    });
+  }
+
+  private nextPosition(items: readonly { workspaceId: string; position: number }[], workspaceId: string): number {
+    return positionAfterAll(items.filter((item) => item.workspaceId === workspaceId).map((item) => item.position));
   }
 
   /**
@@ -1794,12 +1714,11 @@ export class NotesStore {
       color: changes.color ?? null,
       icon: changes.icon ?? null,
       position: changes.position ?? existing.position,
+      collectionId: existing.collectionId ?? null,
     };
     this.data = { ...this.data, labels: this.data.labels.map((l) => (l.id === id ? updated : l)).sort(byLabelPosition) };
     this.notify();
-    this.enqueue(
-      pendingOp("labelUpdate", id, { name, color: updated.color, icon: updated.icon, position: changes.position ?? null }),
-    );
+    this.enqueue(pendingOp("labelUpdate", id, { name, color: updated.color, icon: updated.icon, position: changes.position ?? null }));
   }
 
   /** Drag-reorder; [newIndex] is the final resting index. */
@@ -1809,18 +1728,14 @@ export class NotesStore {
     if (!label) {
       return;
     }
-    const others = ordered.filter((l) => l.id !== id).map((l) => l.position);
-    this.updateLabel(id, { name: label.name, color: label.color, icon: label.icon, position: positionAt(others, newIndex, label.position) });
+    const others = ordered.filter((l) => l.id !== id);
+    for (const [l, position] of repositionAfterMove(others, label, newIndex, (x) => x.position)) {
+      this.updateLabel(l.id, { name: l.name, color: l.color, icon: l.icon, position });
+    }
   }
 
   deleteLabel(id: string): void {
-    const notes: Record<string, Note> = { ...this.data.notes };
-    for (const [noteId, note] of Object.entries(notes)) {
-      if (note.labelIds.includes(id)) {
-        notes[noteId] = { ...note, labelIds: note.labelIds.filter((l) => l !== id) };
-      }
-    }
-    this.data = { ...this.data, notes, labels: this.data.labels.filter((l) => l.id !== id) };
+    this.data = { ...this.data, notes: notesWithoutLabel(this.data.notes, id), labels: this.data.labels.filter((l) => l.id !== id) };
     this.reconcileDestination();
     this.notify();
     this.enqueue(pendingOp("labelDelete", id));
@@ -1859,19 +1774,15 @@ export class NotesStore {
     if (!stage) {
       return;
     }
-    const others = ordered.filter((s) => s.id !== id).map((s) => s.position);
-    this.updateStage(id, { name: stage.name, color: stage.color, position: positionAt(others, newIndex, stage.position) });
+    const others = ordered.filter((s) => s.id !== id);
+    for (const [s, position] of repositionAfterMove(others, stage, newIndex, (x) => x.position)) {
+      this.updateStage(s.id, { name: s.name, color: s.color, position });
+    }
   }
 
   /** Delete a column; its notes go back to unassigned. */
   deleteStage(id: string): void {
-    const notes: Record<string, Note> = { ...this.data.notes };
-    for (const [noteId, note] of Object.entries(notes)) {
-      if (note.stageId === id) {
-        notes[noteId] = { ...note, stageId: null };
-      }
-    }
-    this.data = { ...this.data, notes, stages: this.data.stages.filter((s) => s.id !== id) };
+    this.data = { ...this.data, notes: notesWithoutStage(this.data.notes, id), stages: this.data.stages.filter((s) => s.id !== id) };
     this.notify();
     this.enqueue(pendingOp("stageDelete", id));
   }
@@ -1897,16 +1808,8 @@ export class NotesStore {
 
   /** One slot past the last card of [stageId] in [workspaceId]. */
   private endOfStage(stageId: string | null, workspaceId: string): number {
-    let max = 0;
-    for (const note of Object.values(this.data.notes)) {
-      if (note.workspaceId !== workspaceId || note.stageId !== stageId) {
-        continue;
-      }
-      if (note.stagePosition > max) {
-        max = note.stagePosition;
-      }
-    }
-    return max + POSITION_GAP;
+    const inStage = Object.values(this.data.notes).filter((n) => n.workspaceId === workspaceId && n.stageId === stageId);
+    return positionAfterAll(inStage.map((n) => n.stagePosition));
   }
 
   // ---------------------------------------------------------------------------
@@ -1925,8 +1828,8 @@ export class NotesStore {
   /** Awaited: needs every queued write on the server first. Switches to the copy. */
   async duplicateWorkspace(id: string, name: string, content: WorkspaceCopyContent, options: { reminders?: boolean } = {}): Promise<void> {
     this.flushForBackground();
-    await this.drainQueue();
-    if (this.connectionDown || this.queue.length > 0) {
+    await this.sync.drain();
+    if (this.connection.isDown || this.sync.length > 0) {
       throw new Error("Connect and finish syncing before duplicating a workspace");
     }
     const copy = await this.api.duplicateWorkspace(id, name, content, options);
@@ -1952,8 +1855,10 @@ export class NotesStore {
     if (!workspace || !collection) {
       return;
     }
-    const others = workspace.collections.filter((c) => c.id !== id).map((c) => c.position);
-    this.saveCollection({ ...collection, position: positionAt(others, newIndex, collection.position) });
+    const others = workspace.collections.filter((c) => c.id !== id);
+    for (const [c, position] of repositionAfterMove(others, collection, newIndex, (x) => x.position)) {
+      this.saveCollection({ ...c, position });
+    }
   }
 
   /** Tombstone a collection: its notes go to workspace trash, its columns go. */
@@ -1963,13 +1868,15 @@ export class NotesStore {
       return;
     }
     this.replaceWorkspace(workspaceId, (w) => ({ ...w, collections: w.collections.filter((c) => c.id !== id) }));
-    const notes: Record<string, Note> = { ...this.data.notes };
-    for (const [noteId, note] of Object.entries(notes)) {
-      if (note.collectionId === id) {
-        notes[noteId] = { ...note, trashed: true, stageId: null };
-      }
-    }
-    this.data = { ...this.data, notes, stages: this.data.stages.filter((s) => s.collectionId !== id) };
+    // Labels limited to the collection go with it, as on the server.
+    const gone = new Set(this.data.labels.filter((l) => l.collectionId === id).map((l) => l.id));
+    this.data = {
+      ...this.data,
+      notes: notesOfDeletedCollection(this.data.notes, id, gone),
+      labels: this.data.labels.filter((l) => !gone.has(l.id)),
+      stages: this.data.stages.filter((s) => s.collectionId !== id),
+    };
+    this.reconcileDestination();
     this.enqueue(pendingOp("collectionDelete", id, { workspaceId }));
     this.notify();
   }
@@ -1978,13 +1885,18 @@ export class NotesStore {
     return this.workspaceById(workspaceId)?.collections.some((c) => c.id === collectionId) ?? false;
   }
 
-  /** File a note in another collection of its workspace; keeps labels, clears the stage. */
+  /**
+   * File a note in another collection of its workspace: keeps workspace-wide
+   * labels, drops those limited to the collection it left (as the server
+   * does), clears the stage.
+   */
   moveToCollection(noteId: string, collectionId: string): void {
     const note = this.noteById(noteId);
     if (!note || !this.hasCollection(note.workspaceId, collectionId)) {
       return;
     }
-    this.patchNote(noteId, { ...note, collectionId, stageId: null }, { collection_id: collectionId, stage_id: null });
+    const labelIds = this.labelsKeptIn(note, note.workspaceId, collectionId);
+    this.patchNote(noteId, { ...note, collectionId, stageId: null, labelIds }, { collection_id: collectionId, stage_id: null });
   }
 
   /** File into [collectionId] as a live note, out of archive or trash in the same patch. */
@@ -1999,7 +1911,7 @@ export class NotesStore {
     }
     this.patchNote(
       noteId,
-      { ...note, collectionId, stageId: null, archived: false, trashed: false },
+      { ...note, collectionId, stageId: null, labelIds: this.labelsKeptIn(note, note.workspaceId, collectionId), archived: false, trashed: false },
       { collection_id: collectionId, stage_id: null, archived: false, trashed: false },
     );
   }
@@ -2058,7 +1970,9 @@ export class NotesStore {
     if (!view) {
       return;
     }
-    this.putSavedView({ ...view, position: positionAt(next.map((v) => v.position), newIndex, view.position) });
+    for (const [v, position] of repositionAfterMove(next, view, newIndex, (x) => x.position)) {
+      this.putSavedView({ ...v, position });
+    }
   }
 
   /** Create a workspace and switch to it, optimistically. */
@@ -2116,7 +2030,11 @@ export class NotesStore {
     if (!this.canDeleteWorkspace(id)) {
       return;
     }
-    const doomed = new Set(this.notesList().filter((n) => n.workspaceId === id).map((n) => n.id));
+    const doomed = new Set(
+      this.notesList()
+        .filter((n) => n.workspaceId === id)
+        .map((n) => n.id),
+    );
     for (const noteId of doomed) {
       const pending = this.saveDebounce.get(noteId);
       if (pending !== undefined) {
@@ -2160,7 +2078,7 @@ export class NotesStore {
 
   /** Awaited; rejects with ApiError on refusal. */
   async addWorkspaceMember(workspaceId: string, email: string): Promise<void> {
-    await this.drainQueue();
+    await this.sync.drain();
     const updated = await this.api.addWorkspaceMember(workspaceId, email);
     if (this.replaceWorkspace(workspaceId, (w) => ({ ...w, members: updated.members }))) {
       this.notify();
@@ -2191,7 +2109,7 @@ export class NotesStore {
     if (collectionId === undefined) {
       return;
     }
-    const kept = note.labelIds.filter((id) => this.labelById(id)?.workspaceId === workspaceId);
+    const kept = this.labelsKeptIn(note, workspaceId, collectionId);
     this.patchNote(
       noteId,
       { ...note, workspaceId, collectionId, labelIds: kept, stageId: null },
@@ -2205,12 +2123,15 @@ export class NotesStore {
   /** Awaited: the editor shows progress and needs the server's attachment. */
   async uploadFile(noteId: string, body: UploadBody, mime: string, filename: string): Promise<Attachment> {
     await this.materializeForAttachment(noteId);
-    await this.drainQueue();
+    await this.sync.drain();
     const attachment = await this.api.uploadAttachment(noteId, body, mime, filename);
+    // A refetch nudged by this very upload can land first and already hold
+    // the file; appending it again would show the picture twice.
     const note = this.noteById(noteId);
-    if (note) {
-      this.replace({ ...note, attachments: [...note.attachments, attachment] });
+    if (!note || note.attachments.some((a) => a.id === attachment.id)) {
+      return attachment;
     }
+    this.replace({ ...note, attachments: [...note.attachments, attachment] });
     return attachment;
   }
 
@@ -2272,11 +2193,20 @@ export class NotesStore {
     return this.api.attachmentUrl(attachment);
   }
 
+  /** An attachment's bytes, for a backup to carry. */
+  attachmentBytes(attachment: Attachment): Promise<Uint8Array> {
+    return this.api.attachmentBytes(attachment);
+  }
+
   /**
    * A finished recording becomes an audio note. Shown as transcribing at once
    * when the server transcribes. Null (draft discarded) when the upload failed.
    */
-  async createAudioNote(body: UploadBody, mime: string, options: { labelIds?: readonly string[]; transcription?: "available" | "unavailable" } = {}): Promise<string | null> {
+  async createAudioNote(
+    body: UploadBody,
+    mime: string,
+    options: { labelIds?: readonly string[]; transcription?: "available" | "unavailable" } = {},
+  ): Promise<string | null> {
     const note = this.createDraft({ kind: "audio", labelIds: options.labelIds });
     if (options.transcription === "available") {
       this.replace({ ...note, transcriptStatus: "pending" });
@@ -2322,13 +2252,13 @@ export class NotesStore {
   async restoreBackup(bundle: BackupBundle, options: { workspaceIds?: ReadonlySet<string>; onProgress?: BackupProgress } = {}): Promise<BackupRestoreResult> {
     const selected = bundle.workspaces.filter((w) => options.workspaceIds?.has(w.id) ?? true);
     if (selected.length === 0) {
-      throw new BackupRestoreError("Choose at least one workspace to restore", 0);
+      throw new BackupRestoreError(L10n.current.chooseWorkspaceToRestore, 0);
     }
-    return this.bulkWrite("Connect to the server before restoring a backup", () => {
+    return this.bulkWrite(L10n.current.connectBeforeRestore, () => {
       const owned = this.ownedWorkspaces;
       const ownedIds = new Set(owned.map((w) => w.id));
       const defaultId = this.defaultWorkspace?.id;
-      return new BulkImporter(this.api, this.currentUserId).restoreBackup(
+      return this.importer.restoreBackup(
         selected,
         {
           notes: this.notesList().filter((n) => ownedIds.has(this.effectiveWorkspaceId(n)) && isNoteOwnedBy(n, this.currentUserId)),
@@ -2347,8 +2277,8 @@ export class NotesStore {
     archive: KeepArchive,
     options: { workspaceId: string; collectionId: string; trash?: KeepTrash; onProgress?: BackupProgress },
   ): Promise<KeepImportResult> {
-    return this.bulkWrite("Connect to the server before importing", () =>
-      new BulkImporter(this.api, this.currentUserId).importKeep(archive, {
+    return this.bulkWrite(L10n.current.connectBeforeImport, () =>
+      this.importer.importKeep(archive, {
         workspaceId: options.workspaceId,
         collectionId: options.collectionId,
         existingLabels: this.labelsInWorkspace(options.workspaceId),
@@ -2361,8 +2291,8 @@ export class NotesStore {
 
   private async bulkWrite<T>(offlineMessage: string, write: () => Promise<T>): Promise<T> {
     this.flushForBackground();
-    await this.drainQueue();
-    if (this.connectionDown || this.queue.length > 0) {
+    await this.sync.drain();
+    if (this.connection.isDown || this.sync.length > 0) {
       throw new BackupRestoreError(offlineMessage, 0);
     }
     this.restoringBackup = true;
@@ -2388,32 +2318,29 @@ export class NotesStore {
       return;
     }
     this.localWriteRevision++;
-    this.queue.push(op);
+    this.sync.push(op);
     this.persistNow();
     this.publish();
-    void this.flush();
+    void this.sync.flush();
   }
 
   /** Forget a refused write (and re-pull to undo its optimistic effect). */
   dismissSyncIssue(issue: SyncIssue): void {
-    const index = this.syncIssues.indexOf(issue);
-    if (index < 0) {
+    if (!this.sync.removeIssue(issue)) {
       return;
     }
-    this.syncIssues = this.syncIssues.filter((i) => i !== issue);
     this.persistNow();
     this.notify();
-    if (this.queue.length === 0) {
+    if (this.sync.length === 0) {
       void this.load();
     }
   }
 
   /** Put a refused write back on the queue, restoring the note as it stood. */
   retrySyncIssue(issue: SyncIssue): void {
-    if (!this.syncIssues.includes(issue)) {
+    if (!this.sync.removeIssue(issue)) {
       return;
     }
-    this.syncIssues = this.syncIssues.filter((i) => i !== issue);
     if (issue.note) {
       const restored = parseNote(issue.note);
       if (this.noteById(restored.id) === null) {
@@ -2427,102 +2354,16 @@ export class NotesStore {
     this.enqueue(issue.operation);
   }
 
-  /** Wait for the serial queue to empty (before awaited calls that depend on it). */
-  private async drainQueue(): Promise<void> {
-    while (!this.disposed && this.queue.length > 0 && !this.connectionDown) {
-      if (this.retryTimer !== null) {
-        return;
-      }
-      await this.flush();
-      if (this.queue.length > 0) {
-        await new Promise<void>((resolve) => setTimeout(resolve, DRAIN_POLL_MS));
-      }
-    }
-  }
-
-  private async flush(): Promise<void> {
-    if (this.disposed || this.flushing) {
-      return;
-    }
-    this.flushing = true;
-    try {
-      while (!this.disposed && this.queue.length > 0) {
-        const op = this.queue[0] as PendingOp;
-        try {
-          // Exactly one mutation in flight, so a slow one cannot land after a newer one.
-          await this.executor.run(op);
-          if (this.disposed) {
-            break;
-          }
-          this.queue.shift();
-          this.persistNow();
-          const connectionChanged = this.markConnectionUp();
-          if (connectionChanged || this.queue.length === 0) {
-            this.notify();
-          } else {
-            this.publish();
-          }
-        } catch (error) {
-          if (this.disposed) {
-            break;
-          }
-          if (!(error instanceof ApiError)) {
-            this.scheduleRetry("markDown", QUEUE_RETRY_MS);
-            break;
-          }
-          const decision = syncFailureDecision(error.statusCode);
-          if (decision.kind === "drop") {
-            this.syncIssues = [
-              ...this.syncIssues.filter((i) => !(i.operation.id === op.id && i.operation.kind === op.kind && i.statusCode === error.statusCode)),
-              {
-                operation: op,
-                message: error.serverMessage,
-                statusCode: error.statusCode,
-                note: op.id === null ? null : ((n) => (n ? noteToJson(n) : null))(this.noteById(op.id)),
-              },
-            ];
-            this.queue.shift();
-            this.persistNow();
-            this.notify();
-            continue;
-          }
-          this.scheduleRetry(decision.markConnectionDown ? "markDown" : "keepUp", decision.retryDelayMs);
-          break;
-        }
-      }
-    } finally {
-      this.flushing = false;
-    }
-    if (!this.disposed && this.queue.length === 0 && this.reloadPending && !this.hasLocalChangesInFlight) {
-      this.reloadPending = false;
-      void this.load();
-    }
-  }
-
-  private scheduleRetry(connection: "markDown" | "keepUp", delayMs: number): void {
-    if (this.disposed) {
-      return;
-    }
-    if (connection === "markDown") {
-      this.markConnectionDown();
-    }
-    this.clearRetry();
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      void this.flush();
-    }, delayMs);
-  }
-
   /** Push the queue now (or reload when it is empty). */
   async retryNow(): Promise<void> {
     if (this.disposed) {
       return;
     }
-    this.clearRetry();
-    if (this.queue.length === 0) {
+    this.sync.clearRetry();
+    if (this.sync.length === 0) {
       await this.load();
     } else {
-      await this.flush();
+      await this.sync.flush();
     }
   }
 
@@ -2531,41 +2372,15 @@ export class NotesStore {
       return;
     }
     this.disposed = true;
-    this.clearRetry();
-    this.clearOfflineConfirm();
-    if (this.syncReloadDebounce !== null) {
-      clearTimeout(this.syncReloadDebounce);
-    }
-    if (this.connectionProbe !== null) {
-      clearInterval(this.connectionProbe);
-    }
+    this.sync.dispose();
+    this.connection.dispose();
+    this.triggers.stop();
     if (this.notifyThrottle !== null) {
       clearTimeout(this.notifyThrottle);
     }
-    this.unsubscribeEvents?.();
-    this.unsubscribeUi?.();
-    this.removeOnlineListener?.();
+    this.unsubscribeUi();
     for (const timer of this.saveDebounce.values()) {
       clearTimeout(timer);
     }
   }
 }
-
-function audioExtension(mime: string): string {
-  switch ((mime.split(";")[0] ?? "").trim()) {
-    case "audio/webm":
-      return "webm";
-    case "audio/ogg":
-      return "ogg";
-    case "audio/mp4":
-      return "m4a";
-    case "audio/mpeg":
-      return "mp3";
-    case "audio/wav":
-    case "audio/x-wav":
-      return "wav";
-    default:
-      return "audio";
-  }
-}
-

@@ -1,4 +1,5 @@
 import 'pending_operation.dart';
+import '../l10n/l10n.dart';
 
 /// A queued write the server refused for good. Kept, with the note as it
 /// stood, so the user can copy their text out, retry, or dismiss it.
@@ -43,7 +44,7 @@ class SyncIssue {
 
   factory SyncIssue.fromJson(Map<String, dynamic> json) => SyncIssue(
     PendingOp.fromJson((json['operation'] as Map).cast<String, dynamic>()),
-    json['message'] as String? ?? 'Change was rejected',
+    json['message'] as String? ?? L10n.current.changeRejected,
     json['status'] as int? ?? 400,
     (json['note'] as Map?)?.cast<String, dynamic>(),
   );

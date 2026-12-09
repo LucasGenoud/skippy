@@ -1,3 +1,4 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import { NOTIFY_CHANNELS, isChoiceField, type NotifyField } from "@/lib/models";
 
 // The channel editor's values: every connector field from the registry, so a
@@ -28,12 +29,12 @@ export function trimmedValues(values: Readonly<Record<string, string>>): Record<
 }
 
 /** "a or b", "a, b, or c": the channel list reads as a sentence. */
-export function orList(items: readonly string[]): string {
+export function orList(items: readonly string[], t: Messages = L10n.current): string {
   if (items.length <= 1) {
     return items[0] ?? "";
   }
   if (items.length === 2) {
-    return `${items[0]} or ${items[1]}`;
+    return t.orPair(items[0] ?? "", items[1] ?? "");
   }
-  return `${items.slice(0, -1).join(", ")}, or ${items[items.length - 1]}`;
+  return t.orList(items.slice(0, -1).join(", "), items[items.length - 1] ?? "");
 }

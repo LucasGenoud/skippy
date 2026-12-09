@@ -17,11 +17,64 @@ Import paths:
 | `@/lib/api/errors` | `ApiError`, `NetworkError`, `AbortedError`, `errorMessage` |
 | `@/lib/api/public-api` | `getPublicApi()` for signed-out pages |
 | `@/lib/state/*` | pure rules (checklist tree, links, board, agenda, ...) |
-| `@/lib/util/*` | pure helpers (search query, linkify, export, backup, ...) |
+| `@/lib/util/*` | pure helpers (search query, linkify, export, backup, SSO, avatar crop, ...) |
+| `@/lib/i18n` | `useT()`, `L10n.current`, languages, calendar names (section 0) |
 
 Every model is a plain readonly object. Dates are `Date`. Never mutate a
 model; stores replace objects, and unchanged notes keep their identity across
 refetches, which is what keeps cards from re-rendering.
+
+## 0. Since the first port (Flutter `240dc02..dev`), where each feature lives
+
+| Flutter feature | Core entry points (sections) |
+| --- | --- |
+| Interface language, French | `useT()`, `L10n.current`, `settings.setLanguage`, `LanguageSync` already mounted (0.1, 5) |
+| Labels limited to one collection | `useLabels()`, `useLabelsForNote(id)`, `notes.createLabel(name, { collectionId })`, `newLabelScope`, `setLabelCollection`, `notesLosingLabel` (2, 3) |
+| Drawing and tracker notes, bookmarks | `NoteKind` `"drawing" \| "tracker"`, `Drawing`, `Tracker`, `bookmarkOf`, `noteProse`, `holdsData` (9, 10) |
+| Several images per note, inline pictures | `notes.uploadFile` (returns the attachment, never doubled), `mosaicImages`, `inlineImageToken`, `placeAsParagraph`, `attachmentIdFromSrc` (2, 10) |
+| Calendar (journal) layout | collection `layout: "calendar"`; the app root shows `NotesView` for it under its own view-swap key; rules in `state/journal` (4, 10, 11) |
+| New-note kinds per surface | `settings.defaultNoteKind`, `hiddenNoteKinds`, `offersKind(s, kind)`, `setKindOffered`, `setDefaultNoteKind` (5). The split (quick-add bar: text, checklist, markdown, image; corner button beside it: audio, tracker, drawing; button alone holds every kind) is feature code. |
+| Turn off or redo transcription | `settings.setTranscribeAudio`, `transcribesAudio(s)` (pass to `createAudioNote`), `notes.retranscribe(id)` (2, 5) |
+| AI rewrite with free text | `freeTextRewriteTask(instruction)` to `notes.rewriteNote`; `canRewrite` no longer needs saved tasks; label the result with `rewriteTaskLabel` (2, 9) |
+| Chat collection, labels, read-only | `api.chat(msg, history, { workspaceId, collectionId, readOnly })`, `settings.chatReadOnly`, `setChatReadOnly` (5, 8) |
+| Single sign-on | `capabilities.ssoName` / `passwordLogin`, `auth.signInWithSso()`; the return is finished by the app root (6) |
+| Profile pictures | `useAvatarUrl(userId, version)`, `auth.setAvatarImage(file)`, `auth.removeAvatar()`, `user.hasPassword` (3, 6) |
+| Demo workspace on sign-up | `auth.registerAccount(name, email, pw, { starter: "demo" })` (6) |
+| Soft note colours, localized palette names | `resolveNoteColor` (soft), `paletteFill(entry, scheme)`, `paletteLabel(entry)` (5) |
+| Week start | `firstWeekday(settings)` (0 Sunday, 1 Monday) (5) |
+| Checklist suggestions with near matches | `notes.suggestionsFor` (ranked by `rankSuggestions`) (2) |
+| Markdown typing aids | `continueMarkdownList`, `wrapMarkdownSelection`, `taskCount`, `toggleTask` (10) |
+| Live sync keeps card identity | automatic: a refetch reuses every unchanged note, label, stage and workspace object |
+
+### 0.1 Translations (`@/lib/i18n`)
+
+The words come from the Flutter ARB files (`app/lib/l10n/*.arb`); `npm run
+l10n` regenerates `src/lib/i18n/generated/`. Never hard-code a string the
+Flutter app translates: find its key in `app_en.arb`.
+
+```tsx
+const t = useT();                       // re-renders when the language changes
+<h1>{t.settingsAccount}</h1>
+<p>{t.settingsPlacesCount(3)}</p>       // plurals and placeholders are functions
+const words = L10n.current;             // outside React: stores, formatters, models
+```
+
+| Export | |
+| --- | --- |
+| `useT(): Messages` | this screen's strings |
+| `useCurrentLocale(): "en" \| "fr"` | for `Intl` and `lang` |
+| `L10n.current`, `L10n.locale`, `L10n.subscribe(fn)` | outside React |
+| `calendarNames(messages?)` | `{ months, monthsShort, weekdays, weekdaysShort }` (weekdays Monday first) |
+| `AppLanguage` (`"system" \| "english" \| "french"`), `APP_LANGUAGES`, `LANGUAGE_ENDONYMS` | the setting's values; show each language in itself |
+| `applyLanguage(language)`, `switchLocale(locale)`, `localeFor(language)`, `browserLocale()` | the app root applies the setting; features call `settings.setLanguage` |
+| `plural`, `select` (`@/lib/i18n/plural`) | ICU helpers the generated code uses |
+
+Labels that carry language live in the core as getters, so they follow it:
+`DATE_FORMATS[i].label/.example`, `GRID_DENSITIES[i].label/.blurb`,
+`GRID_WIDTHS[i].label`, `APP_FONTS[0].label`, `SETTINGS_PAGES[i].title`,
+`rewriteTaskLabel(task)`, `paletteLabel(entry)`, `reminderLabel`,
+`editedLabel`, `formatDate` (month names). Read them in render, not at module
+scope.
 
 ## 1. How the stores fit together
 
@@ -35,6 +88,7 @@ App (features/app)
       .settings  SettingsStore   the per-user settings document
       .ui        UiController    navigation + transient UI state
       .linkPreviews              unfurl cache
+      .avatars   AvatarCache     profile pictures by user and version
       .api       Api             the HTTP client (for direct calls)
 ```
 
@@ -76,7 +130,7 @@ marked **awaited** call the server directly and reject with `ApiError` /
 | `notes` | `Record<string, Note>` | every note on this device, by id |
 | `order` | `string[]` | ids in store order (position-sorted, drafts first) |
 | `editingCards` | `Record<string, Note \| null>` | frozen cards while an editor is open |
-| `labels`, `stages`, `workspaces` | arrays | all of them, every workspace |
+| `labels`, `stages`, `workspaces` | arrays | all of them, every workspace and collection (use the hooks to narrow) |
 | `checklistHistory` | `Record<noteId, string[]>` | suggestion source |
 | `drafts` | `Record<id, true>` | local drafts not yet on the server |
 | `rewriting` | `Record<id, true>` | AI rewrite running |
@@ -97,10 +151,14 @@ marked **awaited** call the server directly and reject with `ApiError` /
 | `noteById(id)` | `Note \| null` |
 | `displayNoteById(id)` | the card version (frozen while editing; null hides a new draft) |
 | `allNotes()` | `Note[]` in store order |
-| `labelById(id)`, `stageById(id)`, `workspaceById(id)` | entity or null |
+| `labelById(id)`, `stageById(id)`, `workspaceById(id)` | entity or null; `labelById` resolves any label, whatever its scope (for display) |
+| `labels` | labels the open collection offers: workspace-wide ones plus those limited to it (sidebar, filters, quick add) |
+| `labelsForNote(note)` | labels that note may carry where it is filed (label picker) |
+| `newLabelScope(collectionId?)` | the scope a label created there should get: that collection (default the open one) when the workspace has more than one, else null |
+| `notesLosingLabel(labelId, collectionId)` | how many notes limiting the label there would strip it from (confirmation text) |
 | `workspaces`, `activeWorkspaceId`, `activeWorkspace`, `defaultWorkspace` | |
 | `collections`, `activeCollection` | of the open workspace |
-| `labelsInWorkspace(wsId = active)`, `stagesInWorkspace(wsId = active)` | sidebar order / left to right |
+| `labelsInWorkspace(wsId = active)`, `stagesInWorkspace(wsId = active)` | every label of the workspace whatever its scope (label management, stats) / columns left to right |
 | `stages` | columns of the active collection |
 | `stagesForNote(note)` | column choices for that note's collection |
 | `savedViews`, `savedViewById(id)` | smart views of the open workspace |
@@ -114,7 +172,7 @@ marked **awaited** call the server directly and reject with `ApiError` /
 | `linkTitleFor(id)` | live title for a `[[id\|..]]` link, or null |
 | `backlinks(id)` | notes linking to it, newest first |
 | `linkTargets(query, excludeId?)` | candidates while typing `[[query` |
-| `suggestionsFor(noteId, query, exclude?)` | checklist suggestions from this note's history |
+| `suggestionsFor(noteId, query, exclude?)` | checklist suggestions from this note's history: prefix, then substring, then a letter or two off |
 | `lastWorkspaceView(wsId)` | remembered `Destination` |
 | `fileUrl(attachment)` | signed, absolute URL |
 | `hasPendingWork`, `syncStatus`, `state` | |
@@ -155,7 +213,7 @@ marked **awaited** call the server directly and reject with `ApiError` /
 | `duplicate(id) → Note \| null` | yes | "Title (copy)" at the front |
 | `removeCollaborator(noteId, userId)` | yes | removing yourself leaves the note |
 | `addCollaborator(noteId, email)` | **awaited** | |
-| `rewriteNote(id, task)` | **awaited** | flushes pending edits first; `rewriting[id]` while running |
+| `rewriteNote(id, task)` | **awaited** | flushes pending edits first; `rewriting[id]` while running. A saved task, or `freeTextRewriteTask(instruction)` for the "Custom..." entry (sent as `instruction`; the server refuses blank or over 4,000 characters) |
 | `noteVersions(id) → NoteVersion[]`, `restoreNoteVersion(id, versionId)` | **awaited** | flush pending edits first |
 | `semanticSearch(query) → Note[]` | **awaited** | ranked, open workspace, no trash |
 
@@ -163,11 +221,12 @@ marked **awaited** call the server directly and reject with `ApiError` /
 
 | Method | |
 | --- | --- |
-| `uploadFile(noteId, blobOrBytes, mime, filename) → Attachment` | **awaited**; materializes a draft first |
+| `uploadFile(noteId, blobOrBytes, mime, filename) → Attachment` | **awaited**; materializes a draft first; never appends a file a refetch already brought in. Use the returned id for `inlineImageToken(id, alt)` |
 | `createNoteWithFiles(files: DroppedFile[], labelIds?) → id \| null` | one note holding all files |
 | `createTextNote(content, title?) → id \| null` | |
-| `createAudioNote(blob, mime, { labelIds?, transcription?: "available" \| "unavailable" }) → id \| null` | shows transcribing at once when available |
-| `retranscribe(id)` | optimistic, queued |
+| `createAudioNote(blob, mime, { labelIds?, transcription?: "available" \| "unavailable" }) → id \| null` | shows transcribing at once when available; pass `transcribesAudio(settings) ? "available" : "unavailable"` |
+| `retranscribe(id)` | "Transcribe again": optimistic (pending at once), queued. Offer it for an editable, untrashed audio note with a clip (`audioClip(note)`), not already transcribing (`isTranscribing`), when `audioTranscriptionCapable` (even with `transcribeAudio` off) |
+| `attachmentBytes(attachment) → Uint8Array` | **awaited**; for backups |
 | `removeAttachment(noteId, attachmentId)` | optimistic, queued |
 | `cancelLinkSummaries(id)` | awaited-ish; refreshes on failure |
 
@@ -178,8 +237,9 @@ Client upload cap: `MAX_UPLOAD_BYTES` (25 MB) in `@/lib/util/mime`;
 
 | Method | |
 | --- | --- |
-| `createLabel(name, { color?, icon? }) → Label` | in the open workspace, appended |
-| `updateLabel(id, { name?, color?, icon?, position? })` | color/icon are set exactly (null clears) |
+| `createLabel(name, { color?, icon?, collectionId? }) → Label` | in the open workspace, appended; `collectionId` limits it to one collection (pass `newLabelScope()`), null/absent offers it everywhere |
+| `updateLabel(id, { name?, color?, icon?, position? })` | color/icon are set exactly (null clears); keeps the scope |
+| `setLabelCollection(id, collectionId \| null)` | limit to one collection, or widen to all; narrowing strips the label from notes filed elsewhere at once (as the server does) |
 | `moveLabel(id, newIndex)`, `deleteLabel(id)` | |
 | `createStage(name, color?) → Stage` | in the active collection |
 | `updateStage(id, { name?, color?, position? })`, `moveStage(id, newIndex)`, `deleteStage(id)` | delete keeps notes, unassigned |
@@ -201,24 +261,28 @@ dnd-kit `arrayMove` target index).
 | `addWorkspaceMember(wsId, email)` | **awaited** |
 | `removeWorkspaceMember(wsId, userId)` | yourself = leave |
 | `duplicateWorkspace(id, name, "structure" \| "notes", { reminders? })` | **awaited**; refuses while offline; switches to the copy |
-| `saveCollection(collection)` | create or update (layout, icon, color, sort are shared) |
-| `moveCollection(id, newIndex)`, `deleteCollection(id)` | delete trashes its notes |
-| `moveToCollection(noteId, collectionId)` | keeps labels, clears stage |
-| `restoreToCollection(noteId, collectionId)` | also un-archives/un-trashes |
-| `moveNoteToWorkspace(noteId, wsId)` | owner only; drops foreign labels and stage |
+| `saveCollection(collection)` | create or update (layout `masonry \| list \| board \| calendar`, icon, color, sort are shared) |
+| `moveCollection(id, newIndex)`, `deleteCollection(id)` | delete trashes its notes, deletes its columns and the labels limited to it |
+| `moveToCollection(noteId, collectionId)` | keeps workspace-wide labels, drops those limited to the old collection, clears stage |
+| `restoreToCollection(noteId, collectionId)` | the same, and un-archives/un-trashes |
+| `moveNoteToWorkspace(noteId, wsId)` | owner only; keeps only labels that fit where it lands; clears stage |
 | `addSavedView({ name, query, icon?, color? }) → SavedView`, `updateSavedView(id, {...})`, `removeSavedView(id)`, `reorderSavedViews(oldIndex, newIndex)` | |
 
 ### Backup and import (**awaited**, refused while offline)
 
 ```ts
-const bundle = await parseBackupArchive(bytes);           // @/lib/util/backup
+const bundle = await parseBackupArchive(bytes);           // @/lib/util/backup/read
 await notes.restoreBackup(bundle, { workspaceIds?, onProgress?(done, total) });
 const archive = await parseKeepArchive(bytes);            // @/lib/util/keep-import
 await notes.importKeep(archive, { workspaceId, collectionId, trash?: "skip" | "include", onProgress? });
 const zip = await createBackupArchive({ workspaces: notes.ownedWorkspaces, notes: notes.notesForBackup,
   labels: notes.labelsForBackup, stages: notes.stagesForBackup,
-  readAttachment: async (a) => new Uint8Array(await (await fetch(notes.fileUrl(a))).arrayBuffer()) });
+  readAttachment: (a) => notes.attachmentBytes(a) });
 ```
+
+Backups (v3) carry nested checklist depths, drawings and trackers, label
+scopes, and each attachment's old id; a restore gives notes and files new ids
+and remaps `[[id|..]]` links and `![..](attachment:id)` pictures to them.
 
 Failures throw `BackupFormatError` / `ImportFormatError` (parse) or
 `BackupRestoreError` (`message`, `restoredNotes`). Filenames:
@@ -241,12 +305,16 @@ All from `@/lib/store`.
 | `useNoteAvailability(id \| null)` | `NoteAvailability` (`canEdit`, `canArchive`, `canTrash`, `canCopy`, `canDuplicate`, `canShowHistory`, `canSetGridSpan`, `canMoveToCollection`, `canMoveToWorkspace`, `canMoveToStage`, `canRewrite`, `rewriteTasks`, `canSummarizeLinks`, `isOwner`) | |
 | `useWorkspaces()`, `useWorkspace(id)`, `useActiveWorkspace()` | | |
 | `useCollections()`, `useActiveCollection()` | | |
-| `useLabels(wsId?)` (open workspace by default), `useLabel(id)` | | |
+| `useLabels()` | labels the open collection offers | the open collection's labels change |
+| `useLabels(wsId)` | every label of that workspace, any scope (label management) | |
+| `useLabelsForNote(id)` | labels that note may carry where it is filed (label picker) | |
+| `useLabel(id)` | any label by id | |
 | `useStages()` (active collection), `useStagesForNote(id)` | | |
 | `useSavedViews()` | | |
 | `useAiIn(wsId)` | `WorkspaceAi` | |
 | `useSyncStatus()`, `useSyncIssues()`, `useNotesLoading()` | | |
 | `useWorkspaceStats(wsId)` | `WorkspaceStats` (see `@/lib/util/workspace-stats`) | any note change |
+| `useAvatarUrl(userId, version)` | `string \| null`: a loadable URL for `UserAvatar`'s `src` (null while loading, without a picture, or for a null version) | the picture arrives |
 | `useNotesSelector(selector, isEqual?, deps?)` | anything | custom slice of `NotesState` |
 | `useNav(selector(notes, ui), isEqual?, deps?)` | anything | custom slice over notes + ui |
 
@@ -300,8 +368,13 @@ notes.setNoteStage(moved.id, targetStageId ?? null, position);
 | `semantic` | `{ ids: string[] \| null; busy: boolean; available: boolean }` |
 | `sidebarOpen` | wide-screen sidebar |
 
-`"notes"` renders a `BoardView` when the active collection's layout is
-`board` (`useActiveLayout()`), otherwise the grid. The app root does this.
+A collection view (destination `notes`, a label or a smart view) takes the
+active collection's layout (`useActiveLayout()`): `board` renders `BoardView`,
+`calendar` renders `NotesView` (which must draw the journal for it: the month
+calendar beside the day list, see `state/journal` and
+`components/common/month-calendar`), anything else the grid. Archive, trash
+and reminders are workspace-wide and ignore the layout. The app root does
+this and swaps views with the slide animation.
 
 ### Actions
 
@@ -338,7 +411,8 @@ Selectors behind these are exported from `@/lib/store/selectors` (pure,
 `(notesState, uiState) => ...`): `activeWorkspaceOf`, `activeCollectionOf`,
 `activeLayoutOf`, `activeSortOf`, `viewSelectionOf`, `effectiveQueryOf`,
 `highlightQueryOf`, `sectionsOf`, `boardOf`, `remindersOf`, `labelsOf`,
-`stagesOfCollection`, `scopeOf`, `displayNotesOf`, `composeLabelIdsOf`.
+`stagesOfCollection`, `collectionLabelsOf`, `scopeOf`, `displayNotesOf`,
+`composeLabelIdsOf`.
 
 ## 5. Settings store (`SettingsStore`)
 
@@ -352,7 +426,10 @@ display, secrets blank, and never written back over the user's own value.
 ### State (`SettingsState`)
 
 `loaded`, `themeMode` (`"system" | "light" | "dark"`), `accentColor` (`#RRGGBB`),
-`font` (`APP_FONTS` ids), `dateFormat` (`DATE_FORMATS` ids), `use24hTime`,
+`font` (`APP_FONTS` ids), `language` (`AppLanguage`), `dateFormat`
+(`DATE_FORMATS` ids), `use24hTime`, `defaultNoteKind` (never audio),
+`hiddenNoteKinds` (never text; replaced, never mutated), `transcribeAudio`,
+`chatReadOnly`,
 `defaultListMode`, `gridDensity` (`GRID_DENSITIES`: `targetWidth`,
 `maxColumns`), `gridWidth` (`GRID_WIDTHS`: `maxWidth`), `boardExitColumns`,
 `palette: PaletteEntry[]` (`key, name, light, dark` hex), capabilities
@@ -367,15 +444,22 @@ display, secrets blank, and never written back over the user's own value.
 
 ### Derived helpers (pure, take the state)
 
-`semanticSearchAvailable(s)`, `llmConfigured(s)`, `isManaged(s, key)`,
+`semanticSearchAvailable(s)`, `transcribesAudio(s)`, `offersKind(s, kind)`,
+`firstWeekday(s)` (0 Sunday where the month is written first, else 1
+Monday), `llmConfigured(s)`, `isManaged(s, key)`,
 `notifyConfigured(s)`, `configuredNotifyChannels(s)`, `boardExitsFor(s,
 collectionId)`, `resolveNoteColor(s, key, "light" | "dark")` (null = plain
-surface), `formatClock(t, use24h)`, `formatDate(t, format, withYear?)`,
+surface; stock colours drawn soft), `paletteFill(entry, "light" | "dark")`
+(what to paint a palette swatch with), `paletteLabel(entry)` (its name in the
+shown language), `formatClock(t, use24h)`, `formatDate(t, format, withYear?)`,
 `reminderLabel(t, s)`, `editedLabel(t, s)`.
 
 ### Actions
 
 `load()`, `setThemeMode`, `cycleThemeMode`, `setAccentColor(hex)`, `setFont`,
+`setLanguage(language)`, `setDefaultNoteKind(kind)`, `setKindOffered(kind,
+offered)` (hiding the default makes text the default), `setTranscribeAudio`,
+`setChatReadOnly`,
 `setDateFormat`, `setUse24hTime`, `setDefaultListMode`, `setGridDensity`,
 `setGridWidth`, `setBoardExitColumn(collectionId, "archive" | "trash", visible)`,
 `setSemanticSearchEnabled`, `setSemanticRanking`, `setLlmConfig({ baseUrl,
@@ -396,26 +480,40 @@ Notification connectors: `NOTIFY_CHANNELS` / `NOTIFY_FIELD_KEYS` /
 Global (works signed out). `const auth = useAuthController();`
 `const status = useAuth((s) => s.status);`
 
-State: `status` (`"restoring" | "signedOut" | "signedIn"`), `user`, `busy`,
-`error` (words for the form), `errorStatus` (401 both fields, 409 email taken),
-`restoredSession`, `accountOrigin`, `savedUrls`, `activeUrl`, `prefillEmail`.
+State: `status` (`"restoring" | "signedOut" | "signedIn"`), `user`
+(`AuthUser { id, name, email, hasPassword, avatar }`), `busy`, `error` (words
+for the form, in the shown language), `errorStatus` (401 both fields, 409
+email taken), `restoredSession`, `accountOrigin`, `starterContent`
+(`"welcome" | "demo"`), `savedUrls`, `activeUrl`, `prefillEmail`.
 
 | Method | |
 | --- | --- |
 | `signIn(email, password) → Promise<boolean>` | sets `error` on failure |
-| `registerAccount(name, email, password) → Promise<boolean>` | the new account gets starter notes |
+| `registerAccount(name, email, password, { starter?: "welcome" \| "demo" }) → Promise<boolean>` | the new account gets starter notes; `"demo"` (the register screen's checkbox) also adds the demo workspace and opens it |
+| `signInWithSso()` | leaves the page for the provider (PKCE, `return_to` = `<origin>/sso`). Offer it when `capabilities.ssoName` is set, labelled with that name; hide the password form when `capabilities.passwordLogin` is false |
+| `completeSsoReturn(url) → Promise<boolean>` | the app root calls it with `takeSsoReturn()` after restore; failures land in `error` |
+| `setAvatarImage(file) → Promise<boolean>` | crops to a 160 px square PNG in a canvas and uploads; false when the browser cannot read it as a picture; rejects with ApiError/NetworkError |
+| `setAvatar(png)`, `removeAvatar()` | awaited; update `user.avatar` here and in the offline copy |
 | `signOut()` | local first, server told best effort |
 | `clearError()` | |
 | `requestPasswordReset(email)` | resolves whether or not the account exists; rejects with ApiError/NetworkError |
 | `resetPassword(token, password) → email` | on the signed-in api; signed-out pages use `getPublicApi().resetPassword` |
 | `setPrefillEmail(email \| null)` | the reset page sets it before navigating to `/` |
 | `updateAccount({ name?, email?, currentPassword?, newPassword? })` | awaited, rejects with ApiError |
-| `deleteAccount(currentPassword, beforeSignOut?)` | awaited; clears the offline cache |
+| `deleteAccount(currentPassword, beforeSignOut?)` | awaited; clears the offline cache. Without a password (`!user.hasPassword`, single sign-on) pass `""` and do not ask for one; such an account cannot change its email |
 | `addUrl(url)`, `setActiveUrl(url)`, `editUrl(old, new)`, `removeUrl(url)` | server picker; switching signs out |
 | `defaultUrl()` | injected `window.stickyNotesApiBase`, else this page's origin |
 
-Capabilities before sign-in (to offer "Forgot password?"):
-`auth.api.fetchCapabilities()`.
+Capabilities before sign-in (to offer "Forgot password?", the SSO button,
+the password form): `auth.api.fetchCapabilities()` (`passwordReset`,
+`ssoName`, `passwordLogin`).
+
+Profile pictures everywhere (rosters, collaborators, the account row):
+
+```tsx
+const src = useAvatarUrl(person.id, person.avatar);   // UserRef and AuthUser both carry `avatar`
+<UserAvatar name={person.name} src={src} />
+```
 
 API base resolution (from the Flutter client): the server saved at login,
 else `window.stickyNotesApiBase`, else the page's origin. Signed-out pages
@@ -446,7 +544,9 @@ type Route =
 - `routePath(route)`, `parseRoute(path)`, `getRoute()`.
 - `SETTINGS_PAGES`: `account, appearance, reminders, ai ("AI & search"),
   sharing ("Sharing & access"), data ("Backup & import"), about`, each with a
-  `title`. `SettingsPageId` is the id union.
+  `title` in the shown language. `SettingsPageId` is the id union.
+- `/sso?sso_code=...` is the single sign-on return. The app root takes it
+  before the first render and puts the address back to `/`; it is not a route.
 
 Opening a note pushes `/n/<id>`, so the browser back button closes it. A new
 note: `const draft = notes.createDraft({ kind, labelIds: composeLabelIds });
@@ -466,15 +566,16 @@ methods reject with `ApiError` (`statusCode`, `serverMessage`,
 | --- | --- |
 | Search | `semanticSearch(q, { limit?, workspaceId? }) → ids` (503 when disabled), `fetchSearchStats()`, `reindexEmbeddings() → count`, `fetchReindexStatus() → { running, done, total }` |
 | Links | `unfurl(url) → LinkPreview \| null` (prefer `useLinkPreviews().preview(url)` / `.peek(url)`), `summarizeUrl(url, { noteId, length?, signal? }) → string` |
-| Chat | `chat(message, history, { workspaceId? }) → ChatStream` (async iterable of `ChatEvent`; `cancel()`; ends after `done`/`error`; unknown frames are skipped). Events: `sources { notes }`, `created { action, note, undo }`, `delta { text }`, `done`, `error { message }` |
+| Chat | `chat(message, history, { workspaceId?, collectionId?, readOnly? }) → ChatStream` (new notes go to `collectionId`; pass `readOnly: settings.chatReadOnly`) (async iterable of `ChatEvent`; `cancel()`; ends after `done`/`error`; unknown frames are skipped). Events: `sources { notes }`, `created { action, note, undo }`, `delta { text }`, `done`, `error { message }` |
 | Versions | prefer `notes.noteVersions(id)` / `notes.restoreNoteVersion(id, vid)` |
 | Share links | `fetchShareLinks()`, `createShareLink({ target, noteId?, workspaceId?, collectionId?, labelId?, expiresAt? })`, `deleteShareLink(token)`; URL with `publicShareUrl(api.baseUrl, link)` |
 | Public page | `getPublicApi().fetchPublicShare(token) → PublicShare` |
-| Tokens (MCP) | `fetchApiTokens()`, `createApiToken(name, "read" \| "write") → { token, secret }`, `deleteApiToken(id)`; `mcpUrl(baseUrl)`, `claudeCodeCommand(baseUrl, secret)` |
+| Tokens (MCP) | `fetchApiTokens()`, `createApiToken(name, "read" \| "write", { workspaceId? }) → { token, secret }` (a token may be limited to one workspace), `deleteApiToken(id)`; `mcpUrl(baseUrl)`, `claudeCodeCommand(baseUrl, secret)` |
 | Probes | `testLlm({ baseUrl, apiKey, model })`, `testNotify(values) → { ok, error }` |
 | Capabilities | `fetchCapabilities()` (also mirrored in the settings state), `fetchManagedSettings()` |
 | Checklist history | `fetchChecklistHistory()` (the store already holds it) |
-| Files | `attachmentUrl(attachment)` (or `notes.fileUrl`) |
+| Files | `attachmentUrl(attachment)` (or `notes.fileUrl`), `attachmentBytes(attachment)` |
+| Avatars | prefer `useAvatarUrl`; `fetchAvatar(userId, version) → Blob \| null` |
 
 Wire-level PATCH (`api.patchNote(id, fields)`) exists but features should use
 the store's optimistic methods.
@@ -489,12 +590,20 @@ the store's optimistic methods.
   `isNoteShared`, `audioClip`, `isTranscribing`, `transcriptFailed`,
   `isChecklist`, `isAudioNote`, `makeNote` (defaults like the Dart
   constructor).
-- `NoteKind` (`"text" | "checklist" | "markdown" | "audio"`), `NotePattern`
+- `NoteKind` (`NOTE_KINDS`: `"text" | "checklist" | "markdown" | "audio" |
+  "drawing" | "tracker"`). A drawing's or tracker's `content` is JSON data,
+  not words: `holdsData(kind)` is true for them, and `noteProse(note)` (empty
+  for them) is what search, exports, previews, copies and AI may read. Decode
+  with `Drawing.parse` / `Tracker.parse`, write back with `.encode()` through
+  `updateNoteContent(id, { content })`. `NotePattern`
   (`NOTE_PATTERNS` with labels), `ReminderRepeat` (`REMINDER_REPEATS`),
   `ChecklistItem { id, text, done, depth }` (`MAX_ITEM_DEPTH` = 2),
   `ItemReminder { itemId, at, repeat }`, `Attachment` (`isImageAttachment`,
   `isAudioAttachment`; `ocrText`), `UserRef`, `NoteVersion`, `Label`, `Stage`,
-  `AuthUser`, `NoteRewriteTask` (`DEFAULT_REWRITE_TASKS`).
+  `AuthUser` (`hasPassword`, `avatar`), `UserRef` (`avatar` version),
+  `NoteRewriteTask` (`DEFAULT_REWRITE_TASKS`, `freeTextRewriteTask`,
+  `isFreeTextTask`, `rewriteTaskLabel`), `Label` (`collectionId`: null = every
+  collection; `labelFits(label, collectionId)`).
 - `Workspace { id, name, collections, savedViews, notesEnabled, boardEnabled,
   owner, members, isDefault, ai }`, `isWorkspaceOwnedBy`, `isWorkspaceShared`;
   `NoteCollection { id, workspaceId, name, icon, color, layout, sort,
@@ -506,7 +615,8 @@ the store's optimistic methods.
 - `ChatMessage`, `ChatEvent`, `ChatSource`, `LinkPreview` (`previewHost`,
   `previewHasRichContent`), `SearchStats`, `ShareLink` / `ShareTarget`
   (`SHARE_TARGETS`, `shareTargetNoun`), `PublicShare`, `ApiToken`,
-  `TokenScope` (`TOKEN_SCOPES`), `ManagedSetting`, `Capabilities`,
+  `TokenScope` (`TOKEN_SCOPES`), `ManagedSetting`, `Capabilities`
+  (`ssoName`, `passwordLogin`),
   `DroppedFile { name, mime, bytes }`, `UrlSummaryLength`.
 - `Destination` (from `@/lib/store`), `SyncIssue` (`@/lib/state/sync-issue`:
   `isConflictIssue`, `syncIssueLabel`, `syncIssueCopyText`).
@@ -525,17 +635,29 @@ the store's optimistic methods.
 | `state/note-availability` | `noteAvailability(source, note)` |
 | `state/editor-history` | `EditorHistory` (`record(snapshot, "typing" \| "discrete")`, `undo`, `redo`, `resetTo`, `canUndo`, `canRedo`), `snapshotsEqual` |
 | `state/display-title` | `noteDisplayTitle(note)` |
-| `state/starter-notes` | starter texts |
+| `state/starter-notes` | starter texts; `AccountOrigin`, `StarterContent` |
+| `state/drawing` | `Drawing` (`parse`, `encode`, `add`, `eraseAt`, `eraseAlong`, `bounds`, `contentHeight`, `isEmpty`), `Stroke` (`color` 24-bit RGB or null = theme ink), `simplifyStroke`, `strokeTouches`, `DRAWING_WIDTH` (1000 units; scale to the shown width), `DRAWING_MIN_HEIGHT`, `MAX_DRAWING_CHARS` |
+| `state/tracker` | `Tracker` (`parse`, `encode`, `add(day, by)`, `toggle(day)`, `on(day)`, `total`, `streak(today)`, `daysInMonth(day)`, `withStyle`, `summary(today)`), `TrackerStyle` (`count`/`habit`), `trackerDay` |
+| `state/bookmark` | `bookmarkOf(note) → { url, body } \| null` (a text/markdown note whose first line is its only link, without pictures, is drawn as a bookmark card) |
+| `state/inline-images` | `inlineImageToken(id, alt)`, `inlineImageIds`, `attachmentIdFromSrc(src)` (for the markdown renderer's `img`), `plainInlineImages`, `remapInlineImages`, `mosaicImages(kind, content, attachments)` (what the card/editor grid shows), `placeAsParagraph(text, caret, token)` |
+| `state/journal` | `journalDays`, `journalCounts` (keys local-midnight ms), `onThisDay`, `journalStreak`, `latestMonth`, `JournalDate` (`created`/`edited`) |
+| `state/checklist-suggestions` | `rankSuggestions(history, query, exclude?)` |
+| `state/markdown-editing` | `continueMarkdownList(prev, next)` and `wrapMarkdownSelection(prev, next)` over `TextValue { text, selectionStart, selectionEnd }` (call from the textarea's input handler with the value before and after), `taskCount`, `toggleTask(source, index)` (tick a task in the preview) |
+| `state/demo-workspace` | `demoWorkspace(now, photos)`, `loadDemoPhotos()` (from `public/demo/*.jpg`), `DEMO_WORKSPACE_NAME`, `DEMO_PHOTOS`; the store adds it, features never call this |
 | `util/search-query` | `parseSearchQuery`, `queryMatches`, `searchContext`, `queryText`, `stateOverride`, `filtersOnly`, `unknownFilters`, `tokenizeSearchQuery` (offsets for painting operators), `searchQueryHas`, `toggleSearchFilter`, `negateSearchFilter`, `cycleSearchFilter`, `filterToString`, `STATE_VALUES`, `HAS_VALUES`, `FILTER_FIELDS` |
 | `util/linkify` | `findUrls`, `linkedSegments(text, query)`, `safeLinkHref(url)` (http/https only) |
 | `util/highlight` | `highlightSegments(text, query)` |
 | `util/mime` | `MAX_UPLOAD_BYTES`, `mimeFromName`, `extensionFromMime`, `pastedFileName`, `formatBytes`, `withinUploadLimit` |
 | `util/note-export` | `EXPORT_FORMATS`, `exportNotes`, `exportFilename`, `noteToPlainText` (clipboard copy) |
-| `util/backup` | `createBackupArchive`, `parseBackupArchive`, `backupFilename`, errors |
+| `util/backup/read` | `parseBackupArchive`, `BackupFormatError` |
+| `util/backup/write` | `createBackupArchive`, `backupFilename` |
+| `util/backup/model` | Restore data, progress, and `BackupRestoreError` |
 | `util/keep-import` | `parseKeepArchive`, `ImportFormatError` |
 | `util/workspace-stats` | `computeWorkspaceStats`, `formatStatBytes`, `liveNotes`, `checklistProgress`, `busiestMonth`, `statsEmpty` |
 | `util/network-error` | `describeConnectionFailure` |
 | `util/public-route` | `publicShareToken`, `passwordResetToken` |
+| `util/sso-browser` | `takeSsoReturn`, `ssoReturnTo`, `pkceVerifier`, `pkceChallenge`, `SSO_RETURN_PATH` (the auth store uses them) |
+| `util/avatar-image` | `squareAvatarPng(blob) → Blob \| null`, `AVATAR_SIDE` (160) |
 
 ## 11. What the app root already does
 
@@ -558,6 +680,11 @@ the store's optimistic methods.
 - Tab hidden: `flushForBackground()`; visible again: re-pull notes and
   settings.
 - Semantic search turning out to be disabled shows a toast.
+- Language: the last shown language loads with the app (no flash of
+  English); once the signed-in user's settings load, `LanguageSync` applies
+  their `language` setting (the browser's language for `system`).
+- Single sign-on return: `takeSsoReturn()` runs before the first render, and
+  after `restore()` a signed-out app calls `completeSsoReturn`.
 
 ## 12. Not in CORE (and why)
 

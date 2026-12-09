@@ -1,3 +1,4 @@
+import { L10n, type Messages } from "@/lib/i18n";
 import { negateSearchFilter, searchQueryHas, tokenizeSearchQuery } from "@/lib/util/search-query";
 
 // The search box's painting and the filter sheet's vocabulary
@@ -45,16 +46,16 @@ export interface FilterGroup {
 }
 
 /** The sheet's groups; labels first, and only the open workspace's. */
-export function filterGroups(labelNames: readonly string[]): FilterGroup[] {
+export function filterGroups(labelNames: readonly string[], t: Messages = L10n.current): FilterGroup[] {
   const groups: FilterGroup[] = [];
   if (labelNames.length > 0) {
-    groups.push({ title: "Labels", tokens: labelNames.map((name) => quotedToken("label", name)) });
+    groups.push({ title: t.labels, tokens: labelNames.map((name) => quotedToken("label", name)) });
   }
   groups.push(
-    { title: "State", tokens: ["is:pinned", "is:archived", "is:trashed", "is:shared", "is:open", "is:done"] },
-    { title: "Contents", tokens: ["has:reminder", "has:attachment", "has:image", "has:audio", "has:link", "has:label"] },
-    { title: "Kind", tokens: ["kind:text", "kind:checklist", "kind:markdown", "kind:audio"] },
-    { title: "Color", tokens: ["color:red", "color:yellow", "color:green", "color:blue"] },
+    { title: t.filterState, tokens: ["is:pinned", "is:archived", "is:trashed", "is:shared", "is:open", "is:done"] },
+    { title: t.filterContents, tokens: ["has:reminder", "has:attachment", "has:image", "has:audio", "has:link", "has:label"] },
+    { title: t.filterKind, tokens: ["kind:text", "kind:checklist", "kind:markdown", "kind:audio"] },
+    { title: t.color, tokens: ["color:red", "color:yellow", "color:green", "color:blue"] },
   );
   return groups;
 }
@@ -74,13 +75,13 @@ export function chipText(state: ChipState, token: string): string {
   return state === "excluding" ? negateSearchFilter(token) : token;
 }
 
-export function chipHint(state: ChipState, token: string): string {
+export function chipHint(state: ChipState, token: string, t: Messages = L10n.current): string {
   switch (state) {
     case "off":
-      return `Match ${token}`;
+      return t.matchThing(token);
     case "matching":
-      return "Exclude instead";
+      return t.excludeInstead;
     case "excluding":
-      return "Clear";
+      return t.clear;
   }
 }

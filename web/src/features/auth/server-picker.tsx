@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, CloudOff, Pencil, Plus, Server, X } from "lucide-react";
+import { Check, ChevronDown, CloudOff, Pencil, Plus, Server, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
+import { useT } from "@/lib/i18n";
 import { displayUrl } from "./server-url";
 import { ServerUrlDialog, type ServerProbe } from "./server-url-dialog";
 
@@ -36,6 +37,7 @@ type Editing = { readonly mode: "add" } | { readonly mode: "edit"; readonly url:
 
 export function ServerPicker(props: ServerPickerProps) {
   const { activeUrl, savedUrls, defaultUrl, reachability, disabled = false } = props;
+  const t = useT();
   const [open, setOpen] = useState(false);
   // What the dialog edits outlives its opening, so it keeps its title while closing.
   const [editing, setEditing] = useState<Editing>({ mode: "add" });
@@ -58,16 +60,16 @@ export function ServerPicker(props: ServerPickerProps) {
             size="sm"
             disabled={disabled}
             className="max-w-full text-xs font-normal text-on-surface-variant"
-            title={unreachable ? "Can't reach this server" : undefined}
+            title={unreachable ? t.serverUnreachable : undefined}
           >
             {unreachable ? <CloudOff aria-hidden className="text-error" /> : <Server aria-hidden />}
             <span className="truncate">{displayUrl(activeUrl)}</span>
-            {unreachable ? <span className="sr-only">(can&apos;t reach this server)</span> : null}
+            {unreachable ? <span className="sr-only">({t.serverUnreachable})</span> : null}
             <ChevronDown aria-hidden className="size-3.5" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="center" className="w-80 p-1">
-          <ul aria-label="Saved servers" className="flex flex-col">
+          <ul aria-label={t.savedServers} className="flex flex-col">
             {savedUrls.map((url) => {
               const active = url === activeUrl;
               return (
@@ -83,11 +85,11 @@ export function ServerPicker(props: ServerPickerProps) {
                   >
                     <Check aria-hidden className={cn("size-4 shrink-0 text-primary", !active && "invisible")} />
                     <span className={cn("truncate", active && "font-semibold")}>{displayUrl(url)}</span>
-                    {url === defaultUrl ? <span className="shrink-0 text-xs text-on-surface-variant">Default</span> : null}
+                    {url === defaultUrl ? <span className="shrink-0 text-xs text-on-surface-variant">{t.colorDefault}</span> : null}
                   </button>
-                  <IconButton size="sm" label="Edit" icon={<Pencil className="size-3.5" />} onClick={() => openDialog({ mode: "edit", url })} />
+                  <IconButton size="sm" label={t.edit} icon={<Pencil className="size-3.5" />} onClick={() => openDialog({ mode: "edit", url })} />
                   {canRemove && !active ? (
-                    <IconButton size="sm" label="Remove" icon={<X className="size-3.5" />} onClick={() => props.onRemove(url)} />
+                    <IconButton size="sm" label={t.remove} icon={<X className="size-3.5" />} onClick={() => props.onRemove(url)} />
                   ) : null}
                 </li>
               );
@@ -104,7 +106,7 @@ export function ServerPicker(props: ServerPickerProps) {
               }}
             >
               <Server aria-hidden className="size-4 text-on-surface-variant" />
-              <span className="truncate">Use {displayUrl(defaultUrl)}</span>
+              <span className="truncate">{t.serverUseThis(displayUrl(defaultUrl))}</span>
             </button>
           ) : null}
           <button
@@ -113,7 +115,7 @@ export function ServerPicker(props: ServerPickerProps) {
             onClick={() => openDialog({ mode: "add" })}
           >
             <Plus aria-hidden className="size-4" />
-            Add server…
+            {t.serverAddEllipsis}
           </button>
         </PopoverContent>
       </Popover>

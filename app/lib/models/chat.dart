@@ -6,6 +6,8 @@
 /// terminal `done` or `error` frame.
 library;
 
+import '../l10n/l10n.dart';
+
 /// One prior turn sent back to the server as conversation history.
 class ChatMessage {
   final String role; // 'user' | 'assistant'
@@ -49,7 +51,7 @@ sealed class ChatEvent {
         'delta' => ChatDeltaEvent((json['text'] as String?) ?? ''),
         'done' => const ChatDoneEvent(),
         'error' => ChatErrorEvent(
-          (json['message'] as String?) ?? 'unknown error',
+          (json['message'] as String?) ?? L10n.current.unknownError,
         ),
         _ => null,
       };

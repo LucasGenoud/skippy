@@ -125,4 +125,54 @@ void main() {
       await flushTimers(tester);
     });
   });
+
+  /// A live-sync refetch decodes every note afresh. Whatever it did not change,
+  /// no card and no open editor should rebuild for.
+  group('a live-sync refetch', () {
+    void reserialize() {
+      for (final id in api.notes.keys.toList()) {
+        api.notes[id] = Note.fromJson(api.notes[id]!.toJson());
+      }
+    }
+
+    testWidgets('leaves the grid alone', (tester) async {
+      phone(tester);
+      await openHome(tester);
+      reserialize();
+      final rebuilt = await rebuildsDuring(() async {
+        await store.refresh();
+        await tester.pump();
+      });
+      expect(rebuilt, lessThan(20));
+      await flushTimers(tester);
+    });
+
+    testWidgets('leaves an open checklist alone when another note changes', (
+      tester,
+    ) async {
+      api.notes['other'] = serverNote('other', title: 'Other');
+      phone(tester);
+      await openChecklist(tester);
+      reserialize();
+      api.notes['other'] = api.notes['other']!.copyWith(title: 'Renamed');
+      final rebuilt = await rebuildsDuring(() async {
+        await store.refresh();
+        await tester.pump();
+      });
+      expect(rebuilt, lessThan(20));
+      await flushTimers(tester);
+    });
+
+    testWidgets('leaves an open checklist alone', (tester) async {
+      phone(tester);
+      await openChecklist(tester);
+      reserialize();
+      final rebuilt = await rebuildsDuring(() async {
+        await store.refresh();
+        await tester.pump();
+      });
+      expect(rebuilt, lessThan(20));
+      await flushTimers(tester);
+    });
+  });
 }

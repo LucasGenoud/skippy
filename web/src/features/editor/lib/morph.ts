@@ -1,11 +1,6 @@
-// The card-to-editor container transform (`editor_morph.dart`). The editor
-// keeps its final layout throughout; only a transform and a clip change, so a
-// morph never lays the editor out again per frame.
-//
-//   t = 0    +==== card ====+          box = card
-//   t = 1       +---------+            box = editor
-//               | editor  |            scale = box.width / editor.width
-//               +---------+            clip  = box.height / scale
+import { animate, cubicBezier } from "motion/react";
+import { navigate } from "@/lib/router";
+import { DURATION, EASE } from "@/lib/theme/motion";
 
 export interface Box {
   readonly left: number;
@@ -14,57 +9,178 @@ export interface Box {
   readonly height: number;
 }
 
-export interface MorphFrame {
-  /** CSS transform, applied with `transform-origin: 0 0`. */
-  readonly transform: string;
-  /** CSS clip-path cutting the editor to the box's height. */
-  readonly clipPath: string;
+export interface NoteSource {
+  element: HTMLElement;
+  box: Box;
+  face: HTMLElement | null;
+  radius: number;
+  cardId?: string;
+  focused?: HTMLElement;
 }
 
-/** A note card's corner (`rounded-lg`), where the morph starts. */
-const CARD_RADIUS_PX = 10;
-/** The editor panel's corner (`rounded-xl`), where it rests. */
-const PANEL_RADIUS_PX = 12;
+let pending: { id: string; source: NoteSource } | null = null;
 
-/** The resting frame: the editor exactly where it lays out, in its own corners. */
-export const MORPH_REST: MorphFrame = { transform: "translate(0px, 0px) scale(1)", clipPath: `inset(0px 0px 0px 0px round ${PANEL_RADIUS_PX}px)` };
+function snapshot(element: HTMLElement): HTMLElement {
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.removeAttribute("id");
+  for (const node of clone.querySelectorAll("[id]")) {
+    node.removeAttribute("id");
+  }
+  for (const control of clone.querySelectorAll("[data-morph-exclude]")) {
+    control.remove();
+  }
+  for (const node of clone.querySelectorAll("img")) {
+    node.loading = "eager";
+  }
+  clone.style.visibility = "";
+  return clone;
+}
 
-/** The frame where the editor ([target]) sits on [source], scaled to its width. */
-export function morphFrom(source: Box, target: Box): MorphFrame | null {
-  if (target.width <= 0 || target.height <= 0 || source.width <= 0 || source.height <= 0) {
+/** Capture the actual origin before the route can fold its menu or move its grid. */
+export function openNote(id: string, element: HTMLElement): void {
+  pending = null;
+  const rect = element.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
+    const focused = document.activeElement;
+    const cardId = element.hasAttribute("data-card-focus") ? id : undefined;
+    pending = {
+      id,
+      source: {
+        element,
+        box: rect,
+        face: cardId ? snapshot(element) : null,
+        radius,
+        cardId,
+        focused: focused instanceof HTMLElement && element.contains(focused) ? focused : undefined,
+      },
+    };
+  }
+  navigate({ name: "note", noteId: id });
+}
+
+export function takeNoteSource(id: string): NoteSource | null {
+  const source = pending?.id === id ? pending.source : null;
+  pending = null;
+  return source;
+}
+
+export function returningSource(source: NoteSource | null): NoteSource | null {
+  if (!source) {
     return null;
   }
-  const scale = source.width / target.width;
-  const visible = source.height / scale;
-  const cut = Math.max(0, target.height - visible);
-  const dx = source.left - target.left;
-  const dy = source.top - target.top;
-  return {
-    transform: `translate(${round(dx)}px, ${round(dy)}px) scale(${round(scale, 4)})`,
-    clipPath: `inset(0px 0px ${round(cut)}px 0px round ${round(CARD_RADIUS_PX / scale)}px)`,
+  const element = source.element.isConnected
+    ? source.element
+    : source.cardId
+      ? document.querySelector<HTMLElement>(`[data-card-focus="${CSS.escape(source.cardId)}"]`)
+      : null;
+  if (!element) {
+    return null;
+  }
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0 || rect.bottom <= 0 || rect.top >= window.innerHeight) {
+    return null;
+  }
+  return { ...source, element, box: rect, face: source.cardId ? snapshot(element) : null };
+}
+
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const easeFade = cubicBezier(...EASE.standard);
+const easeOpen = cubicBezier(...EASE.emphasized);
+const fade = (t: number, from: number, to: number): number => easeFade(Math.min(1, Math.max(0, (t - from) / (to - from))));
+
+interface Frame {
+  box: Box;
+  radius: number;
+}
+
+interface SurfaceRun {
+  stop(): void;
+  done: Promise<void>;
+  frame: Frame;
+}
+
+export function morphSurface(
+  panel: HTMLElement,
+  layer: HTMLElement,
+  target: Box,
+  from: Frame,
+  to: Frame,
+  source: NoteSource | null,
+  direction: "open" | "close" | "resize",
+  openingScrim?: HTMLElement | null,
+): SurfaceRun {
+  const closing = direction === "close";
+  const child = source?.face;
+  const easeGeometry = closing ? easeFade : easeOpen;
+  if (child && source) {
+    Object.assign(child.style, { width: `${source.box.width}px`, height: `${source.box.height}px`, margin: "0", boxShadow: "none" });
+    layer.replaceChildren(child);
+  }
+  layer.style.backgroundColor = panel.style.background;
+  const duration = DURATION.slow;
+  const run: SurfaceRun = { frame: from, done: Promise.resolve(), stop: () => {} };
+
+  const paint = (elapsed: number): void => {
+    const t = easeGeometry(elapsed);
+    const box = {
+      left: mix(from.box.left, to.box.left, t),
+      top: mix(from.box.top, to.box.top, t),
+      width: mix(from.box.width, to.box.width, t),
+      height: mix(from.box.height, to.box.height, t),
+    };
+    const radius = mix(from.radius, to.radius, t);
+    run.frame = { box, radius };
+    const share = closing ? 1 - elapsed : elapsed;
+    const editorAlpha = direction === "resize" ? 1 : fade(share, 0.34, 0.82);
+    Object.assign(layer.style, {
+      display: "block",
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: `${box.width}px`,
+      height: `${box.height}px`,
+      borderRadius: `${radius}px`,
+    });
+    if (child) {
+      child.style.opacity = String(1 - fade(share, 0.18, 0.65));
+    }
+    if (direction !== "resize") {
+      // Give the note face time to settle before bringing in its controls.
+      panel.style.setProperty("--editor-chrome-opacity", String(fade(share, 0.72, 1)));
+    }
+    if (openingScrim) {
+      openingScrim.style.opacity = String(fade(elapsed, 0.06, 0.9));
+    }
+    panel.style.transform = `translate(${box.left - target.left}px, ${box.top - target.top}px)`;
+    panel.style.clipPath = `inset(0 ${Math.max(0, target.width - box.width)}px ${Math.max(0, target.height - box.height)}px 0 round ${radius}px)`;
+    panel.style.opacity = String(editorAlpha);
   };
-}
 
-function round(value: number, places = 2): number {
-  const f = 10 ** places;
-  return Math.round(value * f) / f;
-}
-
-/** A box from a DOM rect. */
-export function boxOf(rect: { left: number; top: number; width: number; height: number }): Box {
-  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
-}
-
-/** The card a note's editor grows out of, if it is on screen. Cards carry `data-note-card`. */
-export function noteCardBox(noteId: string): Box | null {
-  if (typeof document === "undefined") {
-    return null;
-  }
-  const card = document.querySelector(`[data-note-card="${CSS.escape(noteId)}"]`);
-  if (!card) {
-    return null;
-  }
-  const rect = card.getBoundingClientRect();
-  const offscreen = rect.bottom < 0 || rect.top > window.innerHeight || rect.width === 0;
-  return offscreen ? null : boxOf(rect);
+  paint(0);
+  const animation = animate(0, 1, {
+    duration: duration / 1000,
+    ease: "linear",
+    onUpdate: paint,
+  });
+  const reset = (): void => {
+    layer.style.display = "none";
+    layer.replaceChildren();
+    panel.style.transform = "";
+    panel.style.clipPath = "";
+    panel.style.opacity = "";
+    panel.style.removeProperty("--editor-chrome-opacity");
+  };
+  run.stop = () => {
+    animation.stop();
+    reset();
+  };
+  run.done = animation.then(() => {
+    if (closing) {
+      // Hold the last frame until the route releases the dialog.
+      paint(1);
+    } else {
+      reset();
+    }
+  });
+  return run;
 }

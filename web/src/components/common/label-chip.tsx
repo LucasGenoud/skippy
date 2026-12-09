@@ -1,7 +1,7 @@
-import { MoreHorizontal } from "lucide-react"
-import { cn } from "cn"
+import { MoreHorizontal } from "@/lib/theme/material-icons";
+import { cn } from "cn";
 
-import { LabelIcon, labelStyle } from "@/lib/theme/label-style"
+import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 
 /**
  * A label as a card draws it: a neutral badge with the name, led by its icon
@@ -13,18 +13,18 @@ export function LabelChip({
   icon,
   className,
 }: {
-  name: string
+  name: string;
   /** "#RRGGBB" or null for the theme default. */
-  color?: string | null
+  color?: string | null;
   /** A LABEL_ICONS key, or null for no leading icon. */
-  icon?: string | null
-  className?: string
+  icon?: string | null;
+  className?: string;
 }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 max-w-full min-w-0 items-center gap-1 rounded-md border pr-2.5 text-2xs font-medium",
-        icon || color ? "pl-1.5" : "pl-2.5",
+        "inline-flex max-w-full min-w-0 items-center gap-1 rounded-md border py-chip pr-2 text-2xs font-medium",
+        icon || color ? "pl-inline" : "pl-2",
         className,
       )}
       style={labelStyle(color)}
@@ -36,7 +36,7 @@ export function LabelChip({
       ) : null}
       <span className="truncate">{name}</span>
     </span>
-  )
+  );
 }
 
 /** The compact 24px square a crowded card footer shows instead of a chip. */
@@ -51,7 +51,7 @@ export function LabelMarker({ name, color, icon }: { name: string; color?: strin
     >
       <LabelIcon iconKey={icon} aria-hidden className="size-[13px] text-(--label-tint)" />
     </span>
-  )
+  );
 }
 
 /** The "more labels" marker after the last LabelMarker that fits. */
@@ -65,5 +65,5 @@ export function LabelOverflowMarker({ count }: { count: number }) {
     >
       <MoreHorizontal aria-hidden className="size-4" />
     </span>
-  )
+  );
 }

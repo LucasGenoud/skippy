@@ -9,6 +9,7 @@ import '../drag_reorder_list.dart';
 import '../form_dialog.dart';
 import '../staggered_entrance.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Manage the board's columns: add, rename, recolour, remove.
 ///
@@ -37,7 +38,7 @@ class EditStagesDialog extends StatelessWidget {
     final collectionId = store.activeCollection?.id;
     final exits = settings.boardExitsFor(collectionId);
     return FormDialog(
-      title: const Text('Edit columns'),
+      title: Text(context.l10n.editColumns),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -45,7 +46,7 @@ class EditStagesDialog extends StatelessWidget {
             contentPadding: kModalRowPadding,
             shape: kRoundedShape,
             leading: const Icon(Icons.add),
-            title: const Text('Add column'),
+            title: Text(context.l10n.addColumn),
             onTap: () => StageEditorDialog.show(context, null),
           ),
           const Divider(height: 8),
@@ -70,7 +71,7 @@ class EditStagesDialog extends StatelessWidget {
                 onTap: () => StageEditorDialog.show(context, stage.id),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete column',
+                  tooltip: context.l10n.deleteColumn,
                   onPressed: () => store.deleteStage(stage.id),
                 ),
               ),
@@ -78,15 +79,15 @@ class EditStagesDialog extends StatelessWidget {
           ),
           const Divider(height: 8),
           for (final (id, label, icon) in [
-            ('archive', 'Archive', Icons.archive_outlined),
-            ('trash', 'Trash', Icons.delete_outline),
+            ('archive', context.l10n.archive, Icons.archive_outlined),
+            ('trash', context.l10n.trash, Icons.delete_outline),
           ])
             SwitchListTile(
               contentPadding: kModalRowPadding,
               shape: kRoundedShape,
               secondary: Icon(icon),
               title: Text(label),
-              subtitle: const Text('Show as a board drop column'),
+              subtitle: Text(context.l10n.showAsDropColumn),
               value: exits.contains(id),
               onChanged: collectionId == null
                   ? null
@@ -98,7 +99,7 @@ class EditStagesDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
       ],
     );
@@ -150,7 +151,7 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
   }
 
   String? _validate(NotesStore store, String name) {
-    if (name.isEmpty) return 'Name a column';
+    if (name.isEmpty) return context.l10n.nameAColumn;
     final clash = store.stages.any(
       (stage) =>
           stage.id != widget.stageId &&
@@ -158,7 +159,7 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
     );
     // The server enforces this too (unique per workspace); catching it here
     // keeps the optimistic create from being silently rejected later.
-    return clash ? 'That column already exists' : null;
+    return clash ? context.l10n.columnExists : null;
   }
 
   void _save() {
@@ -180,7 +181,7 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
   @override
   Widget build(BuildContext context) {
     return FormDialog(
-      title: Text(_isNew ? 'Add column' : 'Edit column'),
+      title: Text(_isNew ? context.l10n.addColumn : context.l10n.editColumn),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -190,7 +191,7 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
             autofocus: true,
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              labelText: 'Name',
+              labelText: context.l10n.paletteName,
               errorText: _nameError,
             ),
             onChanged: (_) {
@@ -199,7 +200,10 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
             onSubmitted: (_) => _save(),
           ),
           const SizedBox(height: 20),
-          Text('Colour', style: Theme.of(context).textTheme.labelLarge),
+          Text(
+            context.l10n.color,
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
           const SizedBox(height: kSpaceSm),
           Wrap(
             spacing: kSpaceSm,
@@ -226,9 +230,12 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: Text(_isNew ? 'Add' : 'Save')),
+        FilledButton(
+          onPressed: _save,
+          child: Text(_isNew ? context.l10n.add : context.l10n.save),
+        ),
       ],
     );
   }

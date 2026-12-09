@@ -57,7 +57,7 @@ class _NoteCardContent extends StatelessWidget {
     final checked = visibleItems.where((i) => i.done).toList();
     final previewItems = unchecked.take(_maxChecklistPreviewItems).toList();
 
-    final images = note.attachments.where((a) => a.isImage).toList();
+    final images = mosaicImages(note.kind, note.content, note.attachments);
     // Audio clips are represented by the audio note's own player, not a chip.
     final files = note.attachments
         .where((a) => !a.isImage && !a.isAudio)
@@ -114,7 +114,7 @@ class _NoteCardContent extends StatelessWidget {
                           children: [
                             BookmarkCard(
                               url: bookmark.url,
-                              noteTitle: note.title,
+                              noteTitle: bookmark.title,
                               body: bookmark.body,
                             ),
                             // A summary on its way lands under the link, and
@@ -236,6 +236,8 @@ class _NoteCardContent extends StatelessWidget {
                                             note.content,
                                             titleFor: store.linkTitleFor,
                                           ),
+                                          attachments: note.attachments,
+                                          store: store,
                                         ),
                                       ),
                                     ),
@@ -268,7 +270,9 @@ class _NoteCardContent extends StatelessWidget {
                                       top: kSpaceHair,
                                     ),
                                     child: Text(
-                                      '+ ${unchecked.length - previewItems.length} more',
+                                      L10n.current.plusMore(
+                                        unchecked.length - previewItems.length,
+                                      ),
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -278,7 +282,7 @@ class _NoteCardContent extends StatelessWidget {
                               ],
                               if (note.isEmpty)
                                 Text(
-                                  'Empty note',
+                                  L10n.current.emptyNote,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                   ),
@@ -343,7 +347,11 @@ class _NoteCardContent extends StatelessWidget {
                 for (final file in files.take(visibleFileCount))
                   _FileChip(file: file),
                 if (files.length > visibleFileCount)
-                  _LabelChip(name: '+${files.length - visibleFileCount} files'),
+                  _LabelChip(
+                    name: L10n.current.plusFiles(
+                      files.length - visibleFileCount,
+                    ),
+                  ),
                 if (showLabelsInBody) ...[
                   for (final tag in labels.take(visibleLabelCount))
                     _LabelChip.of(tag),
@@ -413,13 +421,13 @@ class _NoteCardContent extends StatelessWidget {
 
   String _sharedTooltip(Note note, {required String? sharedBy}) {
     if (sharedBy != null && note.owner != null) {
-      return 'Shared by ${note.owner!.name}';
+      return L10n.current.sharedBy(note.owner!.name);
     }
     final names = [
       if (note.owner != null) note.owner!.name,
       ...note.collaborators.map((c) => c.name),
     ];
-    return 'Shared with ${names.join(', ')}';
+    return L10n.current.sharedWithNames(names.join(', '));
   }
 }
 
@@ -497,7 +505,16 @@ class _CardTitle extends StatelessWidget {
 /// subtree entirely (identical widget == no rebuild).
 class _MarkdownPreview extends StatefulWidget {
   final String content;
-  const _MarkdownPreview({required this.content});
+
+  /// Where the pictures placed in [content] come from.
+  final List<Attachment> attachments;
+  final NotesStore store;
+
+  const _MarkdownPreview({
+    required this.content,
+    required this.attachments,
+    required this.store,
+  });
 
   @override
   State<_MarkdownPreview> createState() => _MarkdownPreviewState();
@@ -506,6 +523,7 @@ class _MarkdownPreview extends StatefulWidget {
 class _MarkdownPreviewState extends State<_MarkdownPreview> {
   Widget? _built;
   String? _builtContent;
+  List<Attachment>? _builtAttachments;
   ThemeData? _builtTheme;
 
   @override
@@ -513,8 +531,10 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
     final theme = Theme.of(context);
     if (_built == null ||
         _builtContent != widget.content ||
+        !identical(_builtAttachments, widget.attachments) ||
         _builtTheme != theme) {
       _builtContent = widget.content;
+      _builtAttachments = widget.attachments;
       _builtTheme = theme;
       _built = MarkdownBody(
         data: widget.content,
@@ -523,6 +543,10 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
           body: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
         ),
         builders: noteMarkdownBuilders(CodeBlockMode.preview),
+        imageBuilder: inlineImageBuilder(
+          attachments: widget.attachments,
+          urlFor: widget.store.fileUrl,
+        ),
       );
     }
     return _built!;
@@ -650,7 +674,7 @@ class _ImageGrid extends StatelessWidget {
     final hidden = images.length - shown.length;
     final single = shown.length == 1;
     return Semantics(
-      label: images.length == 1 ? '1 image' : '${images.length} images',
+      label: L10n.current.imagesCount(images.length),
       child: ClipRRect(
         borderRadius: borderRadius,
         child: ImageMosaic(
@@ -724,16 +748,14 @@ class _CardImageTile extends StatelessWidget {
             child: ColoredBox(
               color: Colors.black.withValues(alpha: _scrimAlpha),
               child: Center(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  child: hidden > 0
-                      ? Text(
-                          '+$hidden',
-                          key: ValueKey(hidden),
-                          style: count,
-                          semanticsLabel: '$hidden more',
-                        )
-                      : const SizedBox.shrink(),
+                // Rolls to "" as the last extra picture goes, while the
+                // scrim fades.
+                child: RollingText(
+                  value: hidden,
+                  label: hidden > 0 ? '+$hidden' : '',
+                  alignment: Alignment.center,
+                  style: count,
+                  semanticsLabel: L10n.current.moreCount(hidden),
                 ),
               ),
             ),
@@ -780,7 +802,7 @@ class _FileChip extends StatelessWidget {
           const SizedBox(width: kSpaceXs),
           Flexible(
             child: Text(
-              file.filename.isEmpty ? 'file' : file.filename,
+              file.filename.isEmpty ? L10n.current.fileWord : file.filename,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(
@@ -819,7 +841,7 @@ class _AudioPill extends StatelessWidget {
             Icon(Icons.graphic_eq, size: 15, color: scheme.primary),
             const SizedBox(width: kSpaceInline),
             Text(
-              'Audio',
+              L10n.current.kindAudio,
               style: Theme.of(
                 context,
               ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
@@ -847,7 +869,7 @@ class _TaskProgress extends StatelessWidget {
     final complete = done == total;
     final color = complete ? scheme.primary : scheme.onSurfaceVariant;
     return Semantics(
-      label: '$done of $total tasks done',
+      label: L10n.current.tasksDone(done, total),
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,

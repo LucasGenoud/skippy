@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../theme.dart';
 import '../../util/motion.dart';
 
 /// A Material [Checkbox] that gives a springy scale "pop" every time it's
@@ -137,7 +138,7 @@ class _PopCheckboxState extends State<PopCheckbox>
                 color: states.contains(WidgetState.selected)
                     ? Theme.of(context).colorScheme.primaryContainer
                     : widget.sideColor,
-                width: 1.5,
+                width: kCheckBorderWidth,
               ),
             ),
           ),

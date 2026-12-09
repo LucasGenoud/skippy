@@ -3,6 +3,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "cn";
 
+import { continueMarkdownList, wrapMarkdownSelection, type TextValue } from "@/lib/state/markdown-editing";
 import { openLinkQuery, snapOutOfLinks, widenLinkDeletion } from "@/lib/state/note-links";
 import { bodySegments, findMatches, type BodyStyle } from "../lib/body-segments";
 
@@ -75,10 +76,7 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
 
   const finding = findQuery.trim() !== "";
   const matches = useMemo(() => findMatches(text, findQuery), [text, findQuery]);
-  const segments = useMemo(
-    () => bodySegments(text, { markdown, matches, current: currentMatch }),
-    [text, markdown, matches, currentMatch],
-  );
+  const segments = useMemo(() => bodySegments(text, { markdown, matches, current: currentMatch }), [text, markdown, matches, currentMatch]);
 
   // Bring the match navigated to into view.
   useEffect(() => {
@@ -105,6 +103,11 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
     callbacks.current.onTextChange(value);
     reportLinkQuery();
   };
+
+  const commitRef = useRef(commit);
+  useEffect(() => {
+    commitRef.current = commit;
+  });
 
   useImperativeHandle(ref, () => ({
     getText: () => area.current?.value ?? previous.current.text,
@@ -163,6 +166,42 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
     commit(value);
   };
 
+  // Markdown typing aids (`MarkdownEditingController`): Enter carries a list
+  // or quote on, and a marker typed over a selection wraps it. They run before
+  // the browser applies the keystroke, so the field is written once, by us.
+  useEffect(() => {
+    const el = area.current;
+    if (!el || !markdown) {
+      return;
+    }
+    const onBeforeInput = (event: InputEvent): void => {
+      if (composing.current || event.isComposing || el.readOnly) {
+        return;
+      }
+      const previous: TextValue = { text: el.value, selectionStart: el.selectionStart, selectionEnd: el.selectionEnd };
+      const typed =
+        event.inputType === "insertLineBreak" || event.inputType === "insertParagraph" ? "\n" : event.inputType === "insertText" ? event.data : null;
+      if (typed === null || typed.length !== 1) {
+        return;
+      }
+      const next: TextValue = {
+        text: previous.text.slice(0, previous.selectionStart) + typed + previous.text.slice(previous.selectionEnd),
+        selectionStart: previous.selectionStart + 1,
+        selectionEnd: previous.selectionStart + 1,
+      };
+      const aided = typed === "\n" ? continueMarkdownList(previous, next) : wrapMarkdownSelection(previous, next);
+      if (aided === next) {
+        return;
+      }
+      event.preventDefault();
+      el.value = aided.text;
+      el.setSelectionRange(aided.selectionStart, aided.selectionEnd);
+      commitRef.current(aided.text);
+    };
+    el.addEventListener("beforeinput", onBeforeInput);
+    return () => el.removeEventListener("beforeinput", onBeforeInput);
+  }, [markdown]);
+
   // A caret never rests inside a note link, so the link moves as one unit.
   const onSelect = (): void => {
     const el = area.current;
@@ -185,7 +224,7 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
 
   return (
     <div className="relative">
-      <div ref={mirror} aria-hidden className={cn(shared, "pointer-events-none min-h-36 text-on-surface select-none")}>
+      <div ref={mirror} aria-hidden className={cn(shared, "pointer-events-none min-h-32 text-on-surface select-none")}>
         {segments.map((segment, i) => (
           <span
             key={i}
@@ -201,8 +240,8 @@ export const BodyField = forwardRef<BodyFieldHandle, BodyFieldProps>(function Bo
       <textarea
         ref={area}
         defaultValue={props.initialText}
-        aria-label={props.ariaLabel ?? "Note"}
-        placeholder={props.placeholder ?? "Note"}
+        aria-label={props.ariaLabel ?? props.placeholder}
+        placeholder={props.placeholder}
         readOnly={readOnly || finding}
         spellCheck
         autoCapitalize="sentences"

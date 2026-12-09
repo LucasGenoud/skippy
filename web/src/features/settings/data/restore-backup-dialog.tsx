@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArchiveRestore } from "lucide-react";
+import { ArchiveRestore } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
-import type { BackupBundle } from "@/lib/util/backup";
-import { plural } from "../kit/files";
+import { useT } from "@/lib/i18n";
+import type { BackupBundle } from "@/lib/util/backup/model";
 import { CheckRow } from "../kit/check-row";
-import { FormDialog } from "../kit/form-dialog";
+import { FormDialog } from "@/components/common/form-dialog";
 
 /** Picks which backed-up workspaces replace the owned ones. */
 export default function RestoreBackupDialog({
@@ -20,6 +20,7 @@ export default function RestoreBackupDialog({
   onOpenChange: (open: boolean) => void;
   onRestore: (workspaceIds: ReadonlySet<string>) => void;
 }) {
+  const t = useT();
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(backup.workspaces.map((w) => w.id)));
 
   function toggle(id: string, on: boolean) {
@@ -38,12 +39,12 @@ export default function RestoreBackupDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Choose workspaces to restore"
+      title={t.restoreChooseWorkspaces}
       width="wide"
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button
             disabled={selected.size === 0}
@@ -53,28 +54,25 @@ export default function RestoreBackupDialog({
             }}
           >
             <ArchiveRestore aria-hidden />
-            Replace and restore
+            {t.restoreReplace}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-on-surface">
-          Restoring replaces all notes, labels, and board columns in the workspaces you own. Workspaces shared with you are not changed. Only the
-          selected backup workspaces are recreated.
-        </p>
+        <p className="text-sm text-on-surface">{t.restoreChooseHint}</p>
         <div className="flex flex-col">
           {backup.workspaces.map((w) => (
             <CheckRow
               key={w.id}
               title={w.name}
-              subtitle={`${plural(w.notes.length, "note")} · ${plural(w.labels.length, "label")} · ${plural(w.stages.length, "column")}`}
+              subtitle={`${t.notesCount(w.notes.length)} · ${t.labelsCount(w.labels.length)} · ${t.columnsCount(w.stages.length)}`}
               checked={selected.has(w.id)}
               onCheckedChange={(on) => toggle(w.id, on)}
             />
           ))}
         </div>
-        <p className="text-sm text-error">This cannot be undone. Create a fresh backup first if you might need the current data.</p>
+        <p className="text-sm text-error">{t.restoreIrreversible}</p>
       </div>
     </FormDialog>
   );

@@ -2,24 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { getRoute, useRoute } from "@/lib/router";
-import { AuthStore, type PreferenceStorage } from "@/lib/store/auth-store";
+import { AuthStore } from "@/lib/store/auth-store";
+import { MemoryPrefs } from "@/tests/helpers";
 import { AuthProvider, SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { SettingsScreen } from "./settings-screen";
-
-class MemoryPrefs implements PreferenceStorage {
-  readonly values = new Map<string, string>();
-  getItem(key: string): string | null {
-    return this.values.get(key) ?? null;
-  }
-  setItem(key: string, value: string): void {
-    this.values.set(key, value);
-  }
-  removeItem(key: string): void {
-    this.values.delete(key);
-  }
-}
 
 let wide = false;
 let api: FakeApi;
@@ -61,20 +49,64 @@ const mount = () =>
 it("opens one page at a time on a phone, pushed over the index", async () => {
   wide = false;
   mount();
-  expect(screen.getByRole("navigation", { name: "Settings pages" })).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Settings" })).toBeTruthy();
   await act(async () => fireEvent.click(screen.getByText("About")));
   expect(getRoute()).toEqual({ name: "settings", page: "about" });
   // The index stays underneath, out of reach, as a pushed route leaves it.
-  expect(screen.getByRole("navigation", { name: "Settings pages" }).hasAttribute("inert")).toBe(true);
+  expect(screen.getByRole("navigation", { name: "Settings" }).hasAttribute("inert")).toBe(true);
   expect(screen.getByText("Client version")).toBeTruthy();
 });
 
 it("keeps the index beside the page on a wide window, Account first", async () => {
   wide = true;
   mount();
-  expect(screen.getByRole("navigation", { name: "Settings pages" })).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Settings" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Account" }).getAttribute("aria-current")).toBe("page");
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "About" })));
   expect(getRoute()).toEqual({ name: "settings", page: "about" });
   expect(screen.getByRole("button", { name: "About" }).getAttribute("aria-current")).toBe("page");
+});
+
+it("marks the open page with one wash, as the sidebar marks a collection", async () => {
+  wide = true;
+  mount();
+  const washes = () => document.querySelectorAll("[data-sidebar-selection]");
+  expect(washes()).toHaveLength(1);
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "About" })));
+  expect(washes()).toHaveLength(1);
+});
+
+function signInAs(hasPassword: boolean) {
+  auth.store.setState({ status: "signedIn", user: { ...api.account, hasPassword } });
+}
+
+it("drops the email and password rows for an account made by single sign-on", async () => {
+  wide = true;
+  signInAs(false);
+  mount();
+  expect(screen.queryByRole("button", { name: /Password/ })).toBeNull();
+  expect(screen.getByText("me@example.test")).toBeTruthy();
+  // Deleting it asks for no password: the session alone confirms it.
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /Delete account/ })));
+  expect(screen.queryByLabelText("Current password")).toBeNull();
+});
+
+it("keeps the password row for an account that has one", () => {
+  wide = true;
+  signInAs(true);
+  mount();
+  expect(screen.getByRole("button", { name: /Password/ })).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Language" })).toBeTruthy();
+});
+
+it("leaves a kind out of the new-note buttons", async () => {
+  wide = true;
+  signInAs(true);
+  window.history.replaceState(null, "", "/settings/appearance");
+  mount();
+  const drawing = screen.getByRole("checkbox", { name: "Drawing" });
+  expect(drawing.getAttribute("aria-checked")).toBe("true");
+  await act(async () => fireEvent.click(drawing));
+  expect(session.settings.state.hiddenNoteKinds).toContain("drawing");
+  expect(screen.getByRole("checkbox", { name: "Drawing" }).getAttribute("aria-checked")).toBe("false");
 });

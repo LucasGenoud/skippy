@@ -15,6 +15,7 @@ import '../rolling_count.dart';
 import 'board_column_view.dart';
 import 'stage_editor.dart';
 import '../screen_width.dart';
+import '../../l10n/l10n.dart';
 
 /// The board: one column per stage, plus Unassigned.
 ///
@@ -80,6 +81,7 @@ class _BoardViewState extends State<BoardView> {
   /// zones drive while a card is being carried.
   final _boardController = ScrollController();
   final _collapsedStageIds = <String?>{};
+  final _droppedIds = <String>{};
   int _page = 0;
 
   @override
@@ -145,9 +147,8 @@ class _BoardViewState extends State<BoardView> {
   /// finger the way dragging across a `PageView` would.
   void _dropOnStage(String noteId, BoardColumn column) {
     final store = context.read<NotesStore>();
-    final ids = widget.selectedIds.contains(noteId)
-        ? widget.selectedIds
-        : {noteId};
+    final ids = _draggedIds(noteId);
+    _recordDrop(ids);
     for (final id in ids) {
       store.setNoteStage(id, column.stage?.id);
     }
@@ -164,6 +165,11 @@ class _BoardViewState extends State<BoardView> {
   Set<String> _draggedIds(String noteId) =>
       widget.selectedIds.contains(noteId) ? widget.selectedIds : {noteId};
 
+  void _recordDrop(Iterable<String> ids) {
+    _droppedIds.addAll(ids);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _droppedIds.clear());
+  }
+
   bool _canDropOnAction(String noteId, bool trash) {
     final store = context.read<NotesStore>();
     return _draggedIds(noteId).every((id) {
@@ -175,10 +181,12 @@ class _BoardViewState extends State<BoardView> {
     });
   }
 
-  void _dropOnAction(String noteId, bool trash) {
-    if (!_canDropOnAction(noteId, trash)) return;
+  bool _dropOnAction(String noteId, bool trash) {
+    if (!_canDropOnAction(noteId, trash)) return false;
     final store = context.read<NotesStore>();
-    for (final id in _draggedIds(noteId)) {
+    final ids = _draggedIds(noteId);
+    _recordDrop(ids);
+    for (final id in ids) {
       if (trash) {
         store.moveToTrash(id);
       } else {
@@ -188,6 +196,7 @@ class _BoardViewState extends State<BoardView> {
     if (widget.selectedIds.contains(noteId)) {
       widget.onSelectionFiled?.call();
     }
+    return true;
   }
 
   Widget _buildColumns(
@@ -248,6 +257,8 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
+                  droppedIds: _droppedIds,
+                  onDropCards: _recordDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,
@@ -326,6 +337,8 @@ class _BoardViewState extends State<BoardView> {
                   column: column,
                   query: _highlight,
                   dragEnabled: dragEnabled,
+                  droppedIds: _droppedIds,
+                  onDropCards: _recordDrop,
                   onShowAll: column.isUnassigned ? _showAll : null,
                   selectionMode: widget.selectionMode,
                   selectedIds: widget.selectedIds,
@@ -375,7 +388,7 @@ class _AddColumnTile extends StatelessWidget {
               Icon(Icons.add, size: 18, color: scheme.onSurfaceVariant),
               const SizedBox(width: kSpaceSm),
               Text(
-                'Add column',
+                L10n.current.addColumn,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -390,11 +403,11 @@ class _AddColumnTile extends StatelessWidget {
 
 /// Board exits are drop targets, not stages: archiving or trashing a card
 /// keeps its stage so restoring it puts it back in the same column.
-class _BoardActionTarget extends StatelessWidget {
+class _BoardActionTarget extends StatefulWidget {
   final bool trash;
   final bool compact;
   final bool Function(String noteId) onWillDrop;
-  final ValueChanged<String> onDrop;
+  final bool Function(String noteId) onDrop;
 
   const _BoardActionTarget({
     required this.trash,
@@ -404,13 +417,62 @@ class _BoardActionTarget extends StatelessWidget {
   });
 
   @override
+  State<_BoardActionTarget> createState() => _BoardActionTargetState();
+}
+
+class _BoardActionTargetState extends State<_BoardActionTarget>
+    with SingleTickerProviderStateMixin {
+  late final _confirmation = AnimationController(
+    vsync: this,
+    duration: Motion.base,
+  );
+  late final _scale = _confirmation.drive(
+    TweenSequence([
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 1.0,
+          end: 0.78,
+        ).chain(CurveTween(curve: Motion.standard)),
+        weight: 35,
+      ),
+      TweenSequenceItem(
+        tween: Tween(
+          begin: 0.78,
+          end: 1.0,
+        ).chain(CurveTween(curve: Motion.standard)),
+        weight: 65,
+      ),
+    ]),
+  );
+
+  @override
+  void dispose() {
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    final trash = widget.trash;
+    final compact = widget.compact;
     final scheme = Theme.of(context).colorScheme;
-    final title = trash ? 'Trash' : 'Archive';
-    final icon = trash ? Icons.delete_outline : Icons.archive_outlined;
+    final title = trash ? L10n.current.trash : L10n.current.archive;
+    final icon = ScaleTransition(
+      scale: _scale,
+      child: Icon(
+        trash ? Icons.delete_outline : Icons.archive_outlined,
+        size: compact ? 16 : 32,
+        color: compact ? null : scheme.onSurfaceVariant,
+      ),
+    );
     return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => onWillDrop(details.data),
-      onAcceptWithDetails: (details) => onDrop(details.data),
+      onWillAcceptWithDetails: (details) => widget.onWillDrop(details.data),
+      onAcceptWithDetails: (details) {
+        if (widget.onDrop(details.data) && !reduced) {
+          _confirmation.forward(from: 0);
+        }
+      },
       builder: (context, candidate, _) {
         final active = candidate.isNotEmpty;
         // Trash lights up red: the drop is destructive, and the same cue the
@@ -420,7 +482,7 @@ class _BoardActionTarget extends StatelessWidget {
             : scheme.primaryContainer;
         final activeBorder = trash ? scheme.error : scheme.primary;
         return AnimatedContainer(
-          duration: Motion.fast,
+          duration: reduced ? Duration.zero : Motion.fast,
           curve: Motion.standard,
           height: compact ? 32 : null,
           padding: compact
@@ -436,7 +498,7 @@ class _BoardActionTarget extends StatelessWidget {
           child: compact
               ? Row(
                   children: [
-                    Icon(icon, size: 16),
+                    icon,
                     const SizedBox(width: kSpaceInline),
                     Text(title),
                   ],
@@ -444,12 +506,12 @@ class _BoardActionTarget extends StatelessWidget {
               : Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 32, color: scheme.onSurfaceVariant),
+                    icon,
                     const SizedBox(height: kSpaceMd),
                     Text(title, style: Theme.of(context).textTheme.titleSmall),
                     const SizedBox(height: kSpaceXs),
                     Text(
-                      'Drop notes here',
+                      L10n.current.dropNotesHere,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
@@ -545,7 +607,7 @@ class _StageStrip extends StatefulWidget {
   /// A card was carried up from the page below and dropped on a chip.
   final void Function(String noteId, BoardColumn column)? onDrop;
   final bool Function(String noteId, bool trash) onWillDropAction;
-  final void Function(String noteId, bool trash) onDropAction;
+  final bool Function(String noteId, bool trash) onDropAction;
   final List<bool> actions;
 
   const _StageStrip({
@@ -669,7 +731,7 @@ class _AddColumnChip extends StatelessWidget {
             Icon(Icons.add, size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: kSpaceInline),
             Text(
-              'Add column',
+              L10n.current.addColumn,
               style: Theme.of(
                 context,
               ).textTheme.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
@@ -773,12 +835,10 @@ class _NoStagesYet extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Expanded(
+        Expanded(
           child: EmptyState(
             icon: Icons.view_kanban_outlined,
-            message:
-                'Add columns to build a board\n'
-                'for this workspace',
+            message: L10n.current.addColumnsToBuild,
           ),
         ),
         Padding(
@@ -786,7 +846,7 @@ class _NoStagesYet extends StatelessWidget {
           child: FilledButton.icon(
             onPressed: () => EditStagesDialog.show(context),
             icon: const Icon(Icons.add),
-            label: const Text('Add a column'),
+            label: Text(L10n.current.addAColumn),
           ),
         ),
       ],

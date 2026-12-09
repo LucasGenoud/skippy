@@ -24,13 +24,31 @@ final RegExp _urlPattern = RegExp(
 // pairs inside the URL survive.
 const String _trailingTrim = '.,;:!?\'"<>«»';
 
+/// Where a markdown link's label ends and its target begins: `[label](target)`.
+const String _markdownLinkSeam = '](';
+
 /// Every URL in [text], with trailing sentence punctuation trimmed off and
 /// unbalanced closing brackets dropped (so `(see https://a.com/x)` doesn't eat
 /// the paren). Empty when there are none.
 List<UrlMatch> findUrls(String text) {
   final out = <UrlMatch>[];
-  for (final m in _urlPattern.allMatches(text)) {
+  var from = 0;
+  while (true) {
+    final m = _urlPattern.allMatches(text, from).firstOrNull;
+    if (m == null) {
+      break;
+    }
     var end = m.end;
+    from = m.end;
+
+    // `[url](url)`: the label's URL ends at the seam, and the search resumes
+    // after it so the target is found too.
+    final seam = text.substring(m.start, m.end).indexOf(_markdownLinkSeam);
+    if (seam > 0) {
+      end = m.start + seam;
+      from = end + _markdownLinkSeam.length;
+    }
+
     while (end > m.start + 1) {
       final ch = text[end - 1];
       if (_trailingTrim.contains(ch)) {

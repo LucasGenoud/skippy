@@ -1,6 +1,6 @@
 "use client";
 
-import { Pin } from "lucide-react";
+import { FilledPin, Pin } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 
@@ -11,6 +11,7 @@ import { TRANSITION } from "@/lib/theme/motion";
  * reads as tactile rather than a glyph swap (`pin_icon.dart`).
  */
 export function PinIcon({ pinned, className }: { pinned: boolean; className?: string }) {
+  const Icon = pinned ? FilledPin : Pin;
   return (
     <span className={cn("relative inline-flex size-[18px] items-center justify-center", className)}>
       <AnimatePresence initial={false} mode="popLayout">
@@ -22,7 +23,7 @@ export function PinIcon({ pinned, className }: { pinned: boolean; className?: st
           exit={{ scale: 0, opacity: 0 }}
           transition={TRANSITION.pop}
         >
-          <Pin aria-hidden className="size-[18px]" fill={pinned ? "currentColor" : "none"} />
+          <Icon aria-hidden className="size-[18px]" />
         </motion.span>
       </AnimatePresence>
     </span>

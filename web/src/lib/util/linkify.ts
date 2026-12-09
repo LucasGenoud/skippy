@@ -18,6 +18,9 @@ const TRAILING_TRIM = ".,;:!?'\"<>«»";
 
 const OPENER: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
+/** Where a markdown link's label ends and its target begins: `[label](target)`. */
+const MARKDOWN_LINK_SEAM = "](";
+
 function count(s: string, ch: string): number {
   return s.split(ch).length - 1;
 }
@@ -25,9 +28,19 @@ function count(s: string, ch: string): number {
 /** Every URL in [text], trailing punctuation and unbalanced closers trimmed. */
 export function findUrls(text: string): UrlMatch[] {
   const out: UrlMatch[] = [];
-  for (const m of text.matchAll(URL_PATTERN)) {
+  const pattern = new RegExp(URL_PATTERN);
+  for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) {
     const start = m.index;
     let end = start + m[0].length;
+
+    // `[url](url)`: the label's URL ends at the seam, and the search resumes
+    // after it so the target is found too.
+    const seam = m[0].indexOf(MARKDOWN_LINK_SEAM);
+    if (seam > 0) {
+      end = start + seam;
+      pattern.lastIndex = end + MARKDOWN_LINK_SEAM.length;
+    }
+
     while (end > start + 1) {
       const ch = text[end - 1] ?? "";
       if (TRAILING_TRIM.includes(ch)) {
@@ -53,14 +66,12 @@ export function findUrls(text: string): UrlMatch[] {
 
 /** One run of text: plain, a search match, or a link. */
 export type LinkedSegment =
-  | { readonly kind: "text"; readonly text: string; readonly match: boolean }
-  | { readonly kind: "link"; readonly text: string; readonly url: string };
+  { readonly kind: "text"; readonly text: string; readonly match: boolean } | { readonly kind: "link"; readonly text: string; readonly url: string };
 
 /** [text] split into links and plain runs, plain runs tinted by [query]. */
 export function linkedSegments(text: string, query: string): LinkedSegment[] {
   const urls = findUrls(text);
-  const plain = (t: string): LinkedSegment[] =>
-    highlightSegments(t, query).map((s) => ({ kind: "text", text: s.text, match: s.match }));
+  const plain = (t: string): LinkedSegment[] => highlightSegments(t, query).map((s) => ({ kind: "text", text: s.text, match: s.match }));
   if (urls.length === 0) {
     return plain(text);
   }

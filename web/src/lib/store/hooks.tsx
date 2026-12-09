@@ -1,19 +1,19 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type { Api } from "@/lib/api/client";
-import { hasReminder, type Label, type Note, type Stage } from "@/lib/models/note";
+import { type Label, type Note, type Stage } from "@/lib/models/note";
 import type { NoteCollection, SavedView, Workspace, WorkspaceAi } from "@/lib/models/workspace";
 import { NO_WORKSPACE_AI } from "@/lib/models/workspace";
 import type { Board } from "@/lib/state/board-layout";
 import { availabilityEqual, noteAvailability, type NoteAvailability } from "@/lib/state/note-availability";
 import type { SortMode, ViewSelection } from "@/lib/state/note-collection";
-import type { ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import { placeReminders, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import type { SyncIssue } from "@/lib/state/sync-issue";
 import { computeWorkspaceStats, type WorkspaceStats } from "@/lib/util/workspace-stats";
 import type { AuthState, AuthStore } from "./auth-store";
 import type { LinkPreviewCache } from "./link-preview-cache";
-import type { NotesState, NotesStore, SyncStatus } from "./notes-store";
+import type { NotesState, NotesStore } from "./notes-store";
 import {
   activeCollectionOf,
   activeLayoutOf,
@@ -21,6 +21,7 @@ import {
   activeWorkspaceOf,
   boardOf,
   boardsEqual,
+  collectionLabelsOf,
   composeLabelIdsOf,
   effectiveQueryOf,
   highlightQueryOf,
@@ -28,6 +29,7 @@ import {
   labelsOf,
   listIdentityEqual,
   occurrencesEqual,
+  reminderNotesOf,
   remindersOf,
   sectionIds,
   sectionIdsEqual,
@@ -39,7 +41,9 @@ import {
   type SectionIds,
 } from "./selectors";
 import type { Session } from "./session";
-import { semanticSearchAvailable, type SettingsState, type SettingsStore } from "./settings-store";
+import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
+import type { SettingsStore } from "./settings-store";
+import { locationReminderForNote, savedLocationById, semanticSearchAvailable, type SettingsState } from "./settings-state";
 import type { UiController, UiState } from "./ui-store";
 import { useStorePairSelector, useStoreSelector } from "./use-store";
 
@@ -87,6 +91,17 @@ export const useUiController = (): UiController => useSession().ui;
 export const useLinkPreviews = (): LinkPreviewCache => useSession().linkPreviews;
 export const useApi = (): Api => useSession().api;
 
+/**
+ * A loadable URL for [userId]'s profile picture at [version] (the `avatar` on
+ * `UserRef`/`AuthUser`), or null while it loads, when there is none, or when
+ * [version] is null. Feed it to `UserAvatar`'s `src`.
+ */
+export function useAvatarUrl(userId: string | null | undefined, version: number | null | undefined): string | null {
+  const avatars = useSession().avatars;
+  const read = (): string | null => (userId && version != null ? (avatars.url(userId, version) ?? null) : null);
+  return useSyncExternalStore(avatars.subscribe, read, read);
+}
+
 // -- generic selectors ----------------------------------------------------------
 
 export function useAuth<R>(selector: (s: AuthState) => R, isEqual?: (a: R, b: R) => boolean): R {
@@ -118,11 +133,6 @@ export function useNote(id: string | null | undefined): Note | null {
   return useNotesSelector((s) => (id ? (s.notes[id] ?? null) : null), Object.is, [id]);
 }
 
-/** One note as its card shows it (an open editor freezes its card); null when hidden or absent. */
-export function useDisplayNote(id: string): Note | null {
-  return useNotesSelector((s) => (id in s.editingCards ? (s.editingCards[id] ?? null) : (s.notes[id] ?? null)), Object.is, [id]);
-}
-
 /** Pinned and other note ids for the current destination, search, sort and ranking. */
 export function useVisibleNoteIds(): SectionIds {
   const session = useSession();
@@ -147,17 +157,20 @@ export function useReminderOccurrences(): ReminderOccurrence[] {
   return useNav(remindersOf, occurrencesEqual);
 }
 
-/** Ids of every note in the open workspace that carries a reminder. */
-export function useReminderNoteIds(): readonly string[] {
-  return useNav((notes, ui) => remindersOf(notes, ui).map((o) => o.note.id).filter((id, i, all) => all.indexOf(id) === i), idsEqual);
+/** Notes reminded at a saved place, among those the Reminders view draws from. */
+export function usePlaceReminders(): PlaceReminder[] {
+  const visible = useNav(reminderNotesOf, listIdentityEqual);
+  const reminders = useSettings((s) => s.locationReminders);
+  const places = useSettings((s) => s.savedLocations);
+  return useMemo(() => placeReminders(visible, reminders, places), [visible, reminders, places]);
 }
 
-/** Whether the note has any reminder (for a card's bell). */
-export function useHasReminder(id: string): boolean {
-  return useNotesSelector((s) => {
-    const note = s.notes[id];
-    return note ? hasReminder(note) : false;
-  }, Object.is, [id]);
+/** The note's personal place reminder, and the place it watches. */
+export function usePlaceReminder(id: string | null | undefined): { reminder: LocationReminder | null; location: SavedLocation | null } {
+  const store = useSettingsController().store;
+  const reminder = useStoreSelector(store, (s) => locationReminderForNote(s, id), Object.is, [id]);
+  const location = useStoreSelector(store, (s) => savedLocationById(s, reminder?.locationId), Object.is, [reminder]);
+  return { reminder, location };
 }
 
 export function useIsDraft(id: string): boolean {
@@ -202,9 +215,26 @@ export function useCollections(): readonly NoteCollection[] {
   return useNav((notes, ui) => activeWorkspaceOf(notes, ui)?.collections ?? EMPTY);
 }
 
-/** Labels of [workspaceId], or of the open workspace when omitted. */
+/**
+ * With no argument, the labels the open collection offers (the sidebar, search
+ * filters, quick add). With [workspaceId], every label of that workspace,
+ * whatever collection it is limited to (label management).
+ */
 export function useLabels(workspaceId?: string | null): readonly Label[] {
-  return useNav((notes, ui) => labelsOf(notes, workspaceId === undefined ? ui.activeWorkspaceId : workspaceId), listIdentityEqual, [workspaceId]);
+  return useNav((notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)), listIdentityEqual, [workspaceId]);
+}
+
+/** Labels note [id] may carry where it is filed (the label picker). */
+export function useLabelsForNote(id: string | null): readonly Label[] {
+  const notes = useNotesController();
+  return useNotesSelector(
+    () => {
+      const note = id === null ? null : notes.noteById(id);
+      return note ? notes.labelsForNote(note) : EMPTY;
+    },
+    listIdentityEqual,
+    [id],
+  );
 }
 
 export function useLabel(id: string | null | undefined): Label | null {
@@ -232,10 +262,6 @@ export function useAiIn(workspaceId: string | null | undefined): WorkspaceAi {
 }
 
 // -- sync -------------------------------------------------------------------------
-
-export function useSyncStatus(): SyncStatus {
-  return useNotesSelector((s) => s.syncStatus);
-}
 
 export function useSyncIssues(): readonly SyncIssue[] {
   return useNotesSelector((s) => s.syncIssues);
@@ -301,11 +327,6 @@ export function useWorkspaceStats(workspaceId: string): WorkspaceStats {
 
 export function useSelectedIds(): readonly string[] {
   return useUi((s) => s.selectedIds);
-}
-
-export function useIsSelected(id: string): boolean {
-  const ui = useUiController();
-  return useStoreSelector(ui.store, (s) => s.selectedIds.includes(id), Object.is, [id]);
 }
 
 const EMPTY: readonly never[] = [];

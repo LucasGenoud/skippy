@@ -1,20 +1,25 @@
 import 'dart:convert';
 
 import '../models/note.dart';
+import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/tracker.dart';
 import '../models/workspace.dart';
+import '../l10n/l10n.dart';
 
 /// Serialization targets for a bulk note export.
 enum ExportFormat {
   json('JSON', 'json', 'application/json'),
   markdown('Markdown', 'md', 'text/markdown'),
-  text('Plain text', 'txt', 'text/plain');
+  text('', 'txt', 'text/plain');
 
-  final String label;
+  final String _name;
+
+  /// Plain text has no name of its own, so it takes the app's language.
+  String get label => _name.isEmpty ? L10n.current.plainText : _name;
   final String extension;
   final String mime;
-  const ExportFormat(this.label, this.extension, this.mime);
+  const ExportFormat(this._name, this.extension, this.mime);
 }
 
 /// A timestamped, filesystem-safe download name, e.g.
@@ -139,7 +144,9 @@ String _toMarkdown(
     } else if (n.content.trim().isNotEmpty) {
       // text and markdown notes both round-trip as their raw body, less the
       // ids of their note links, which mean nothing outside Skippy.
-      buf.writeln('${plainNoteLinks(n.content).trimRight()}\n');
+      buf.writeln(
+        '${plainInlineImages(plainNoteLinks(n.content)).trimRight()}\n',
+      );
     }
     final labels = _labelNames(n, names);
     if (labels.isNotEmpty) {
@@ -168,7 +175,9 @@ String noteToPlainText(Note note, {List<String> labels = const []}) {
   } else if (note.isTracker) {
     buf.writeln('${Tracker.parse(note.content).summary(DateTime.now())}\n');
   } else if (note.content.trim().isNotEmpty) {
-    buf.writeln('${plainNoteLinks(note.content).trimRight()}\n');
+    buf.writeln(
+      '${plainInlineImages(plainNoteLinks(note.content)).trimRight()}\n',
+    );
   }
   if (labels.isNotEmpty) buf.writeln('Labels: ${labels.join(', ')}\n');
   return buf.toString();

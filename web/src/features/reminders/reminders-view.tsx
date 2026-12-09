@@ -1,31 +1,35 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, DragOverlay, MouseSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
-import { Bell, CalendarDays, ChevronDown, ListTodo, SearchX, X } from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, ListTodo, SearchX, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Reveal } from "@/components/common/reveal";
+import { RollSwitcher } from "@/components/common/roll-switcher";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { IconButton } from "@/components/common/icon-button";
-import { swallowNextClick } from "@/features/board/swallow-click";
-import { useElementWidth, useMediaQuery, useMinWidth } from "@/features/board/use-viewport";
-import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
-import { formatDate, useEffectiveQuery, useNotesController, useReminderOccurrences, useSettings } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { swallowNextClick } from "@/lib/browser/swallow-click";
+import { useElementWidth } from "@/hooks/use-element-size";
+import { FINE_POINTER_QUERY, useMediaQuery, useMinWidth } from "@/hooks/use-media-query";
+import { useT } from "@/lib/i18n";
+import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
+import { formatDate, useEffectiveQuery, useNotesController, usePlaceReminders, useReminderOccurrences, useSettings } from "@/lib/store";
+import { TRANSITION, transitionFor, type RollDirection } from "@/lib/theme/motion";
 
 import { ReminderCalendar } from "./reminder-calendar";
 import { clearReminders, moveReminderToDay } from "./reminder-editing";
-import { dayHeading, remindersSummary } from "./reminder-rules";
-import { REMINDER_DRAG_TYPE, ReminderDragPreview, ReminderGroup, ReminderGroupHeader, ReminderTile } from "./reminder-tiles";
+import { dayHeading, emptyAgendaMessage, remindersSummary } from "./reminder-rules";
+import { PlaceReminderTile, REMINDER_DRAG_TYPE, ReminderDragPreview, ReminderGroup, ReminderGroupHeader, ReminderTile } from "./reminder-tiles";
 
-// The Reminders destination: every timed reminder in the open workspace, as a
-// day-by-day agenda and a month calendar (`reminders_view.dart`). No place
-// reminders on the web.
+// The Reminders destination: every reminder in the open workspace, as a
+// day-by-day agenda and a month calendar, then those at a saved place
+// (`reminders_view.dart`). Places sit under the calendar on wide screens and
+// at the end of the agenda on narrow ones.
 //
 //   wide                               narrow
 //   +-----------+------------------+   +---------------------+
@@ -58,21 +62,25 @@ function useNow(): Date {
 }
 
 export function RemindersView() {
+  const t = useT();
   const notes = useNotesController();
   const scheduled = useReminderOccurrences();
+  const places = usePlaceReminders();
   const now = useNow();
   const query = useEffectiveQuery();
   const dateFormat = useSettings((s) => s.dateFormat);
-  const [rootRef, width] = useElementWidth<HTMLDivElement>();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(rootRef);
   const twoPanes = width >= TWO_PANE_MIN_WIDTH;
   const showTitle = !useMinWidth(TOP_BAR_TITLE_MIN_WIDTH);
   // Carrying a reminder to a day is a pointer gesture, as in Flutter.
-  const pointer = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const pointer = useMediaQuery(FINE_POINTER_QUERY);
   const [mode, setMode] = useState<Mode>("agenda");
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
+  const [roll, setRoll] = useState<RollDirection>("up");
   const [carried, setCarried] = useState<ReminderOccurrence | null>(null);
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: MOUSE_DISTANCE_PX } }));
-  const summary = remindersSummary(scheduled, now);
+  const summary = remindersSummary(scheduled, now, t, places.length);
   const searching = query.trim() !== "";
 
   const onDragStart = ({ active }: DragStartEvent): void => {
@@ -88,8 +96,21 @@ export function RemindersView() {
     swallowNextClick();
   };
 
-  const header = (trailing?: ReactNode) => <PageHeader title={showTitle ? "Reminders" : undefined} subtitle={summary} trailing={trailing} />;
-  const toggleDay = (day: Date): void => setSelectedDay((current) => (current?.getTime() === day.getTime() ? null : day));
+  const header = (trailing?: ReactNode) => <PageHeader title={showTitle ? t.settingsReminders : undefined} subtitle={summary} trailing={trailing} />;
+
+  // Picks [day], or none for the agenda, which starts today; the day pane
+  // rolls up to a later day and down to an earlier one.
+  const pick = (day: Date | null): void => {
+    const today = dayOf(now).getTime();
+    const before = selectedDay?.getTime() ?? today;
+    const after = day?.getTime() ?? today;
+    setSelectedDay(day);
+    if (after !== before) {
+      setRoll(after > before ? "up" : "down");
+    }
+  };
+  // A wide calendar's day narrows the agenda; picking it again widens it.
+  const toggleDay = (day: Date): void => pick(selectedDay?.getTime() === day.getTime() ? null : day);
 
   let body: ReactNode;
   if (twoPanes) {
@@ -101,25 +122,30 @@ export function RemindersView() {
             <CalendarCard>
               <ReminderCalendar scheduled={scheduled} now={now} selectedDay={selectedDay} onDaySelected={toggleDay} />
             </CalendarCard>
+            <PlacesSection places={places} />
           </div>
-          <Fade stateKey={selectedDay ? `day:${selectedDay.getTime()}` : "agenda"}>
+          <RollSwitcher
+            stateKey={selectedDay ? `day:${selectedDay.getTime()}` : "agenda"}
+            direction={roll}
+            className="min-h-0 min-w-0 flex-1 grid-rows-[minmax(0,1fr)]"
+          >
             {selectedDay ? (
               <ScrollingList panes="two">
-                <DaySection day={selectedDay} now={now} scheduled={scheduled} draggable={pointer} onClose={() => setSelectedDay(null)} />
+                <DaySection day={selectedDay} now={now} scheduled={scheduled} draggable={pointer} onClose={() => pick(null)} />
               </ScrollingList>
             ) : (
-              <Agenda scheduled={scheduled} now={now} searching={searching} panes="two" draggable={pointer} />
+              <Agenda scheduled={scheduled} places={[]} placeCount={places.length} now={now} searching={searching} panes="two" draggable={pointer} />
             )}
-          </Fade>
+          </RollSwitcher>
         </div>
       </div>
     );
   } else {
     const tabs = (
       <Tabs value={mode} onValueChange={(value) => setMode(value as Mode)}>
-        <TabsList aria-label="Reminders view">
-          <ModeTab value="agenda" label="Agenda" icon={<ListTodo />} />
-          <ModeTab value="calendar" label="Calendar" icon={<CalendarDays />} />
+        <TabsList aria-label={t.settingsReminders}>
+          <ModeTab value="agenda" label={t.agenda} icon={<ListTodo />} />
+          <ModeTab value="calendar" label={t.layoutCalendar} icon={<CalendarDays />} />
         </TabsList>
       </Tabs>
     );
@@ -129,15 +155,17 @@ export function RemindersView() {
         <div className="px-4">{header(tabs)}</div>
         <Fade stateKey={mode}>
           {mode === "agenda" ? (
-            <Agenda scheduled={scheduled} now={now} searching={searching} panes="one" draggable={pointer} />
+            <Agenda scheduled={scheduled} places={places} placeCount={places.length} now={now} searching={searching} panes="one" draggable={pointer} />
           ) : (
             <ScrollingList panes="one">
               <div className="pt-2">
                 <CalendarCard>
-                  <ReminderCalendar scheduled={scheduled} now={now} selectedDay={day} onDaySelected={setSelectedDay} />
+                  <ReminderCalendar scheduled={scheduled} now={now} selectedDay={day} onDaySelected={pick} />
                 </CalendarCard>
               </div>
-              <DaySection day={day} now={now} scheduled={scheduled} draggable={pointer} />
+              <RollSwitcher stateKey={day.getTime()} direction={roll}>
+                <DaySection day={day} now={now} scheduled={scheduled} draggable={pointer} />
+              </RollSwitcher>
             </ScrollingList>
           )}
         </Fade>
@@ -214,20 +242,61 @@ function Section({ children }: { children: ReactNode }) {
 }
 
 function DayHeader({ day, now, count, trailing }: { day: Date; now: Date; count?: number | null; trailing?: ReactNode }) {
+  const t = useT();
   const dateFormat = useSettings((s) => s.dateFormat);
-  const heading = dayHeading(day, now, (d, withYear) => formatDate(d, dateFormat, withYear));
+  const heading = dayHeading(day, now, (d, withYear) => formatDate(d, dateFormat, withYear), t);
   return <ReminderGroupHeader title={heading.title} subtitle={heading.subtitle} count={count} highlighted={heading.isToday} trailing={trailing} />;
 }
 
-/** Every reminder from today on, one group per day, after a folded group of earlier ones. */
-function Agenda({ scheduled, now, searching, panes, draggable }: { scheduled: readonly ReminderOccurrence[]; now: Date; searching: boolean; panes: "one" | "two"; draggable: boolean }) {
+/** Notes reminded at a saved place. They have no day, so they get a section of their own. */
+function PlacesSection({ places }: { places: readonly PlaceReminder[] }) {
+  const t = useT();
+  return (
+    <Reveal>
+      {places.length > 0 ? (
+        <section>
+          {/* Only a phone watches a place; say so where they are shown but cannot fire. */}
+          <ReminderGroupHeader title={t.atAPlace} subtitle={t.arrivesOnPhone} count={places.length} />
+          <ReminderGroup>
+            {places.map((place) => (
+              <PlaceReminderTile key={place.note.id} reminder={place} />
+            ))}
+          </ReminderGroup>
+        </section>
+      ) : null}
+    </Reveal>
+  );
+}
+
+/**
+ * Every reminder from today on, one group per day, after a folded group of
+ * earlier ones, then [places] when the calendar is not showing them.
+ */
+function Agenda({
+  scheduled,
+  places,
+  placeCount,
+  now,
+  searching,
+  panes,
+  draggable,
+}: {
+  scheduled: readonly ReminderOccurrence[];
+  places: readonly PlaceReminder[];
+  placeCount: number;
+  now: Date;
+  searching: boolean;
+  panes: "one" | "two";
+  draggable: boolean;
+}) {
+  const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
   const [showEarlier, setShowEarlier] = useState(false);
   const { earlier, days } = agendaFor(scheduled, now);
 
-  if (earlier.length === 0 && days.length === 0) {
-    return searching ? <EmptyState icon={SearchX} message="No matching reminders" /> : <EmptyState icon={Bell} message="Notes with reminders appear here" />;
+  if (earlier.length === 0 && days.length === 0 && places.length === 0) {
+    return <EmptyState icon={searching ? SearchX : Bell} message={emptyAgendaMessage(searching, t, placeCount)} />;
   }
 
   return (
@@ -236,21 +305,27 @@ function Agenda({ scheduled, now, searching, panes, draggable }: { scheduled: re
         {earlier.length > 0 ? (
           <Section key="earlier">
             <ReminderGroupHeader
-              title="Earlier"
+              title={t.earlier}
               count={showEarlier ? null : earlier.length}
               trailing={
                 <>
                   <AnimatePresence initial={false}>
                     {showEarlier ? (
-                      <motion.span key="clear" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={transitionFor(TRANSITION.fast, reduced)}>
+                      <motion.span
+                        key="clear"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={transitionFor(TRANSITION.fast, reduced)}
+                      >
                         <Button variant="ghost" size="sm" onClick={() => clearReminders(notes, earlier)}>
-                          Clear all
+                          {t.clearAll}
                         </Button>
                       </motion.span>
                     ) : null}
                   </AnimatePresence>
                   <IconButton
-                    label={showEarlier ? "Hide earlier" : "Show earlier"}
+                    label={showEarlier ? t.hideEarlier : t.showEarlier}
                     size="sm"
                     aria-expanded={showEarlier}
                     onClick={() => setShowEarlier((v) => !v)}
@@ -281,12 +356,26 @@ function Agenda({ scheduled, now, searching, panes, draggable }: { scheduled: re
           </Section>
         ))}
       </AnimatePresence>
+      <PlacesSection places={places} />
     </ScrollingList>
   );
 }
 
 /** The reminders on one picked day, forecast repeats included. */
-function DaySection({ day, now, scheduled, draggable, onClose }: { day: Date; now: Date; scheduled: readonly ReminderOccurrence[]; draggable: boolean; onClose?: () => void }) {
+function DaySection({
+  day,
+  now,
+  scheduled,
+  draggable,
+  onClose,
+}: {
+  day: Date;
+  now: Date;
+  scheduled: readonly ReminderOccurrence[];
+  draggable: boolean;
+  onClose?: () => void;
+}) {
+  const t = useT();
   const reminders = occurrencesBetween(scheduled, day, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1));
   return (
     <section>
@@ -298,13 +387,13 @@ function DaySection({ day, now, scheduled, draggable, onClose }: { day: Date; no
           onClose ? (
             <Button variant="ghost" size="sm" onClick={onClose}>
               <X />
-              All reminders
+              {t.allReminders}
             </Button>
           ) : null
         }
       />
       {reminders.length === 0 ? (
-        <p className="p-4 text-center text-sm text-on-surface-variant">No reminders on this day</p>
+        <p className="p-4 text-center text-sm text-on-surface-variant">{t.noRemindersThisDay}</p>
       ) : (
         <ReminderGroup>
           {reminders.map((reminder) => (

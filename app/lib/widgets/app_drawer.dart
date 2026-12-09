@@ -10,6 +10,7 @@ import 'collection_settings.dart';
 import 'labels_sheet.dart';
 import 'saved_view_dialog.dart';
 import 'workspace_menu.dart';
+import '../l10n/l10n.dart';
 
 /// How far a sidebar row's highlight sits in from the sidebar's edges.
 const double _kRowInset = kSpaceMd;
@@ -198,10 +199,14 @@ class _AppSidebarState extends State<AppSidebar> {
       }
     }
 
-    const library = [
-      (ViewSelection.reminders, Icons.notifications_outlined, 'Reminders'),
-      (ViewSelection.archive, Icons.archive_outlined, 'Archive'),
-      (ViewSelection.trash, Icons.delete_outline, 'Trash'),
+    final library = [
+      (
+        ViewSelection.reminders,
+        Icons.notifications_outlined,
+        context.l10n.settingsReminders,
+      ),
+      (ViewSelection.archive, Icons.archive_outlined, context.l10n.archive),
+      (ViewSelection.trash, Icons.delete_outline, context.l10n.trash),
     ];
     _placeWashes({
       'collections': activeCollection != null && collectionScopeVisible
@@ -254,7 +259,7 @@ class _AppSidebarState extends State<AppSidebar> {
                       ),
                       const SizedBox(height: kSpaceLg),
                       _SidebarSectionHeader(
-                        label: 'Collections',
+                        label: context.l10n.collections,
                         isOpen: isOpen,
                       ),
                       for (final c in store.collections)
@@ -299,7 +304,7 @@ class _AppSidebarState extends State<AppSidebar> {
                       _SidebarItem(
                         icon: Icons.edit_outlined,
                         selectedIcon: Icons.edit,
-                        label: 'Manage collections',
+                        label: context.l10n.manageCollections,
                         isSelected: false,
                         isOpen: isOpen,
                         action: true,
@@ -307,7 +312,10 @@ class _AppSidebarState extends State<AppSidebar> {
                             _afterDrawer(context, ManageCollectionsDialog.show),
                       ),
                       const _SectionRule(),
-                      _SidebarSectionHeader(label: 'Labels', isOpen: isOpen),
+                      _SidebarSectionHeader(
+                        label: context.l10n.labels,
+                        isOpen: isOpen,
+                      ),
                       for (final label in store.labels)
                         _SidebarItem(
                           key: _rowKey('label:${label.id}'),
@@ -350,8 +358,8 @@ class _AppSidebarState extends State<AppSidebar> {
                         icon: Icons.edit_outlined,
                         selectedIcon: Icons.edit,
                         label: store.labels.isEmpty
-                            ? 'Create labels'
-                            : 'Manage labels',
+                            ? context.l10n.createLabels
+                            : context.l10n.manageLabels,
                         isSelected: false,
                         isOpen: isOpen,
                         action: true,
@@ -360,7 +368,7 @@ class _AppSidebarState extends State<AppSidebar> {
                       ),
                       const _SectionRule(),
                       _SidebarSectionHeader(
-                        label: 'Smart views',
+                        label: context.l10n.smartViews,
                         isOpen: isOpen,
                       ),
                       for (final view in store.savedViews)
@@ -386,8 +394,8 @@ class _AppSidebarState extends State<AppSidebar> {
                         icon: Icons.edit_outlined,
                         selectedIcon: Icons.edit,
                         label: store.savedViews.isEmpty
-                            ? 'Create a smart view'
-                            : 'Manage smart views',
+                            ? context.l10n.createSmartView
+                            : context.l10n.manageSmartViews,
                         isSelected: false,
                         isOpen: isOpen,
                         action: true,
@@ -395,7 +403,10 @@ class _AppSidebarState extends State<AppSidebar> {
                             _afterDrawer(context, EditSmartViewsDialog.show),
                       ),
                       const _SectionRule(),
-                      _SidebarSectionHeader(label: 'Library', isOpen: isOpen),
+                      _SidebarSectionHeader(
+                        label: context.l10n.library,
+                        isOpen: isOpen,
+                      ),
                       for (final entry in library)
                         _SidebarItem(
                           key: _rowKey('library:${entry.$1.view.name}'),

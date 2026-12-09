@@ -13,6 +13,7 @@ import '../widgets/checklist/check_mark.dart';
 import '../widgets/drawing/drawing_painter.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/state_cross_fade.dart';
+import '../l10n/l10n.dart';
 
 /// The edit-history timeline for a single note: the current state on top,
 /// then every past version newest-first, each restorable. Restoring rolls the
@@ -56,20 +57,18 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: const Text('Restore this version?'),
+        title: Text(context.l10n.historyRestoreTitle),
         content: Text(
-          'The note will roll back to how it was on '
-          '${_stamp(settings, version.createdAt)}. The current version is '
-          'saved to history first, so you can undo this.',
+          context.l10n.historyRestoreBody(_stamp(settings, version.createdAt)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Restore'),
+            child: Text(context.l10n.restore),
           ),
         ],
       ),
@@ -84,12 +83,12 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
       if (!mounted) return;
       Navigator.of(context).pop();
       showAppSnack(
-        'Restored version from ${_stamp(settings, version.createdAt)}',
+        L10n.current.historyRestored(_stamp(settings, version.createdAt)),
       );
     } catch (_) {
       if (!mounted) return;
       setState(() => _restoringId = null);
-      showAppSnack("Couldn't restore this version");
+      showAppSnack(L10n.current.historyRestoreFailed);
     }
   }
 
@@ -106,7 +105,7 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
     final canRestore = note != null && !note.trashed;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Version history')),
+      appBar: AppBar(title: Text(context.l10n.versionHistory)),
       body: FutureBuilder<List<NoteVersion>>(
         future: _future,
         // The spinner cross-fades into the list (or the failure) instead of
@@ -134,10 +133,10 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
     if (snapshot.hasError) {
       return _Message(
         icon: Icons.cloud_off_outlined,
-        text: "Couldn't load history",
+        text: context.l10n.historyLoadFailed,
         action: FilledButton.tonal(
           onPressed: _reload,
-          child: const Text('Try again'),
+          child: Text(context.l10n.tryAgain),
         ),
       );
     }
@@ -160,8 +159,7 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Text(
-              'No earlier versions yet.\nEdits you make from now on are '
-              'saved here automatically.',
+              context.l10n.historyEmpty,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -266,7 +264,7 @@ class _VersionCard extends StatelessWidget {
                       borderRadius: kBorderRadius,
                     ),
                     child: Text(
-                      'Current',
+                      context.l10n.historyCurrent,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: scheme.onSecondaryContainer,
                       ),
@@ -317,7 +315,7 @@ class _VersionCard extends StatelessWidget {
                               ),
                             ),
                             icon: const Icon(Icons.restore, size: 18),
-                            label: const Text('Restore'),
+                            label: Text(context.l10n.restore),
                           ),
                   ),
                 ),
@@ -380,7 +378,7 @@ class _VersionCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              '+${items.length - shown.length} more',
+              context.l10n.moreCount(items.length - shown.length),
               style: Theme.of(
                 context,
               ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -421,7 +419,7 @@ class _VersionCard extends StatelessWidget {
     if (children.isEmpty) {
       children.add(
         Text(
-          'Empty note',
+          context.l10n.emptyNote,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             fontStyle: FontStyle.italic,
             color: scheme.onSurfaceVariant,

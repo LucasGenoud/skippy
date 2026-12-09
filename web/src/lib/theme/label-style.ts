@@ -1,88 +1,24 @@
-// Label presentation (`util/label_style.dart`): a curated icon set keyed by a
-// stable string stored with the label, and colour resolution for chips.
+// Label presentation (`util/label_style.dart`): icon lookup over the curated
+// set in glyphs.ts, keyed by a stable string stored with the label, and colour
+// resolution for chips.
 // Never rename a key: labels that reference it would fall back to the default.
 
-import {
-  Zap,
-  BookOpen,
-  Bookmark,
-  Briefcase,
-  Bug,
-  CalendarDays,
-  Camera,
-  Clapperboard,
-  Code,
-  DollarSign,
-  Dumbbell,
-  ExclamationMark,
-  Flag,
-  Gamepad2,
-  Gift,
-  GraduationCap,
-  Heart,
-  HeartPulse,
-  House,
-  Leaf,
-  Lightbulb,
-  Mail,
-  Music,
-  PawPrint,
-  Phone,
-  Plane,
-  ShoppingCart,
-  Star,
-  Tag,
-  User,
-  Users,
-  Utensils,
-  type LucideIcon,
-  type LucideProps,
-} from "lucide-react";
+import { FilledTag, Tag, type LucideIcon, type LucideProps } from "@/lib/theme/material-icons";
 import { createElement, type CSSProperties } from "react";
 
 import { hexToRgb, rgbaHex } from "./color";
+import { GLYPHS, glyphFor } from "./glyphs";
 
-/** The glyph of a label with no icon of its own. */
+/** The glyph of a label with no icon of its own (`kDefaultLabelIcon`). */
 export const DEFAULT_LABEL_ICON: LucideIcon = Tag;
 
-/** The curated set, in picker order. */
-export const LABEL_ICONS: Readonly<Record<string, LucideIcon>> = {
-  star: Star,
-  flag: Flag,
-  favorite: Heart,
-  bookmark: Bookmark,
-  work: Briefcase,
-  home: House,
-  person: User,
-  group: Users,
-  school: GraduationCap,
-  shopping: ShoppingCart,
-  restaurant: Utensils,
-  travel: Plane,
-  fitness: Dumbbell,
-  health: HeartPulse,
-  money: DollarSign,
-  idea: Lightbulb,
-  code: Code,
-  bug: Bug,
-  book: BookOpen,
-  music: Music,
-  movie: Clapperboard,
-  photo: Camera,
-  game: Gamepad2,
-  pets: PawPrint,
-  nature: Leaf,
-  gift: Gift,
-  event: CalendarDays,
-  call: Phone,
-  mail: Mail,
-  priority: ExclamationMark,
-  bolt: Zap,
-};
+/** Every glyph's icon by key, in picker order (`kLabelIcons`). See glyphs.ts. */
+export const LABEL_ICONS: Readonly<Record<string, LucideIcon>> = Object.fromEntries(GLYPHS.map((glyph) => [glyph.key, glyph.icon]));
 
 /** A label's icon for its key, or the default glyph. */
-export function labelIconFor(key: string | null | undefined): LucideIcon {
-  return (key ? LABEL_ICONS[key] : undefined) ?? DEFAULT_LABEL_ICON;
+export function labelIconFor(key: string | null | undefined, filled = false): LucideIcon {
+  const glyph = glyphFor(key);
+  return filled ? (glyph?.filled ?? FilledTag) : (glyph?.icon ?? DEFAULT_LABEL_ICON);
 }
 
 /** A label's icon as an element: `<LabelIcon iconKey="star" className="size-4" />`. */

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, Square } from "lucide-react";
+import { Mic, MicOff, Square } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/lib/i18n";
 import { AudioRecorder, audioRecordingSupported, type RecordedClip } from "./audio-recorder";
 
 // The recording surface (`recording_sheet.dart`): a mic that swells with your
@@ -25,31 +26,32 @@ function clock(ms: number): string {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export function RecordingSheet({
-  open,
-  onOpenChange,
-  onRecorded,
-}: {
-  open: boolean;
-  onOpenChange(open: boolean): void;
-  onRecorded(clip: RecordedClip): void;
-}) {
+export function RecordingSheet({ open, onOpenChange, onRecorded }: { open: boolean; onOpenChange(open: boolean): void; onRecorded(clip: RecordedClip): void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="sm:max-w-[420px]">
-        {open ? <Recording onCancel={() => onOpenChange(false)} onDone={(clip) => { onOpenChange(false); onRecorded(clip); }} /> : null}
+        {open ? (
+          <Recording
+            onCancel={() => onOpenChange(false)}
+            onDone={(clip) => {
+              onOpenChange(false);
+              onRecorded(clip);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
 }
 
 function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: RecordedClip): void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const [levels, setLevels] = useState<number[]>(() => Array.from({ length: BAR_COUNT }, () => 0));
   const [level, setLevel] = useState(0);
   const [ready, setReady] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [error, setError] = useState<string | null>(() => (audioRecordingSupported() ? null : "Audio recording isn't supported in this browser."));
+  const [error, setError] = useState<"unsupported" | "microphone" | null>(() => (audioRecordingSupported() ? null : "unsupported"));
   const [elapsed, setElapsed] = useState(0);
   const recorder = useRef<AudioRecorder | null>(null);
 
@@ -80,7 +82,7 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
       },
       () => {
         if (live) {
-          setError("Couldn't access the microphone. Check your microphone permissions and try again.");
+          setError("microphone");
         }
       },
     );
@@ -111,9 +113,9 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
     return (
       <div className="flex flex-col items-center gap-4 pt-2 text-center">
         <MicOff aria-hidden className="size-10 text-error" />
-        <DialogTitle className="sr-only">Recording</DialogTitle>
-        <DialogDescription className="text-sm text-on-surface">{error}</DialogDescription>
-        <Button onClick={onCancel}>Close</Button>
+        <DialogTitle className="sr-only">{t.recording}</DialogTitle>
+        <DialogDescription className="text-sm text-on-surface">{error === "unsupported" ? t.recordingUnsupported : t.microphoneFailed}</DialogDescription>
+        <Button onClick={onCancel}>{t.close}</Button>
       </div>
     );
   }
@@ -128,9 +130,9 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
           animate={ready && !reduced ? { opacity: [0.3, 1, 0.3] } : { opacity: 0.3 }}
           transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
         />
-        <DialogTitle>{ready ? "Recording" : "Waiting for microphone…"}</DialogTitle>
+        <DialogTitle>{ready ? t.recording : t.waitingMicrophone}</DialogTitle>
       </div>
-      <DialogDescription className="sr-only">Speak, then press Stop to save the recording as a note.</DialogDescription>
+      <DialogDescription className="sr-only">{t.recordHint}</DialogDescription>
       <div className="relative flex h-44 w-full items-center justify-center">
         {reduced
           ? null
@@ -152,7 +154,11 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
       </div>
       <div aria-hidden className="flex h-12 items-center justify-center gap-[3px]">
         {levels.map((l, i) => (
-          <span key={i} className="w-[3px] rounded-xs bg-primary/75 transition-[height] duration-150 ease-standard" style={{ height: Math.min(46, Math.max(4, 4 + l * 42)) }} />
+          <span
+            key={i}
+            className="w-[3px] rounded-xs bg-primary/75 transition-[height] duration-150 ease-standard"
+            style={{ height: Math.min(46, Math.max(4, 4 + l * 42)) }}
+          />
         ))}
       </div>
       <p className="pt-3 text-2xl font-semibold text-on-surface-variant tabular-nums" aria-live="off">
@@ -160,11 +166,11 @@ function Recording({ onCancel, onDone }: { onCancel(): void; onDone(clip: Record
       </p>
       <div className="grid w-full grid-cols-2 gap-3 pt-5">
         <Button variant="outline" size="lg" disabled={stopping} onClick={onCancel}>
-          Cancel
+          {t.cancel}
         </Button>
         <Button size="lg" disabled={!ready || stopping} onClick={() => void stop()}>
           {stopping ? <span aria-hidden className="size-4 animate-spin rounded-full border-2 border-current/30 border-t-current" /> : <Square />}
-          {stopping ? "Saving…" : "Stop"}
+          {stopping ? t.saving : t.stop}
         </Button>
       </div>
     </div>

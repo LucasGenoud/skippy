@@ -20,7 +20,7 @@ void main() {
   setUp(() => store = NotesStore(api: FakeApi(), currentUserId: 'u-me'));
   tearDown(() => store.dispose());
 
-  Future<void> pumpFabs(WidgetTester tester) async {
+  Future<void> pumpFabs(WidgetTester tester, {SettingsStore? settings}) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -29,17 +29,19 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider.value(value: store),
-          ChangeNotifierProvider(create: (_) => SettingsStore(api: store.api)),
+          ChangeNotifierProvider(
+            create: (_) => settings ?? SettingsStore(api: store.api),
+          ),
           Provider(create: (_) => LinkPreviewCache(api: store.api)),
         ],
         child: MaterialApp(
           builder: (context, child) =>
               ScreenWidth(child: child ?? const SizedBox()),
-          home: const Scaffold(
+          home: Scaffold(
             body: Stack(
               children: [
-                Positioned.fill(child: Center(child: Text('grid'))),
-                Positioned(right: 16, bottom: 16, child: NewNoteFabs()),
+                const Positioned.fill(child: Center(child: Text('grid'))),
+                Positioned(right: 16, bottom: 16, child: const NewNoteFabs()),
               ],
             ),
           ),

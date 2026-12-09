@@ -1,19 +1,25 @@
 import 'note.dart';
+import '../l10n/l10n.dart';
 
 /// What a public link points at. The wire values are shared with the backend
 /// (`models.rs`, `SHARE_TARGETS`).
 enum ShareTarget {
-  note('note', 'Note'),
-  notes('notes', 'Notes'),
-  board('board', 'Board'),
-  label('label', 'Label');
+  note('note'),
+  notes('notes'),
+  board('board'),
+  label('label');
 
   final String wire;
 
   /// How the target reads in the manage list ("Board", "Note").
-  final String noun;
+  String get noun => switch (this) {
+    ShareTarget.note => L10n.current.shareTargetNote,
+    ShareTarget.notes => L10n.current.shareTargetNotes,
+    ShareTarget.board => L10n.current.shareTargetBoard,
+    ShareTarget.label => L10n.current.shareTargetLabel,
+  };
 
-  const ShareTarget(this.wire, this.noun);
+  const ShareTarget(this.wire);
 
   static ShareTarget? fromWire(String? value) {
     for (final target in values) {

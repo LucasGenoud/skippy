@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Mail, MailCheck } from "lucide-react";
+import { Mail, MailCheck } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { errorMessage } from "@/lib/api/errors";
+import { useT } from "@/lib/i18n";
 import { LoginField } from "./login-field";
 import { ButtonSpinner } from "./auth-frame";
 import { useOpeningKey } from "./use-opening-key";
@@ -38,6 +39,7 @@ export function ForgotPasswordDialog({
 }
 
 function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: string; request(email: string): Promise<void>; onClose(): void }) {
+  const t = useT();
   const [email, setEmail] = useState(initialEmail);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,7 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
     }
     const address = email.trim();
     if (address === "") {
-      setError("Enter your email");
+      setError(t.loginEnterEmail);
       return;
     }
     setBusy(true);
@@ -70,18 +72,16 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
     <form onSubmit={send} className="grid gap-4" noValidate>
       <DialogHeader>
         <DialogTitle>
-          <CrossFade stateKey={sentTo === null}>{sentTo === null ? "Reset password" : "Check your email"}</CrossFade>
+          <CrossFade stateKey={sentTo === null}>{sentTo === null ? t.resetPassword : t.resetCheckEmail}</CrossFade>
         </DialogTitle>
-        <DialogDescription className={sentTo === null ? undefined : "sr-only"}>
-          We&apos;ll email you a link to choose a new password.
-        </DialogDescription>
+        <DialogDescription className={sentTo === null ? undefined : "sr-only"}>{t.resetIntro}</DialogDescription>
       </DialogHeader>
 
       <Reveal>
         {sentTo === null ? (
           <div className="pb-0.5">
             <LoginField
-              label="Email"
+              label={t.accountEmail}
               icon={Mail}
               type="email"
               autoComplete="username"
@@ -101,9 +101,7 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
         {sentTo !== null ? (
           <p className="flex items-start gap-3 text-sm text-on-surface-variant" role="status">
             <MailCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-            <span>
-              If {sentTo} has an account here, a link to choose a new password is on its way. It works once and expires in an hour.
-            </span>
+            <span>{t.resetSent(sentTo)}</span>
           </p>
         ) : null}
       </Reveal>
@@ -112,16 +110,16 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
         {sentTo === null ? (
           <>
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-              Cancel
+              {t.cancel}
             </Button>
             <Button type="submit" disabled={busy}>
               {busy ? <ButtonSpinner /> : null}
-              Send link
+              {t.resetSendLink}
             </Button>
           </>
         ) : (
           <Button type="button" autoFocus onClick={onClose}>
-            Done
+            {t.done}
           </Button>
         )}
       </DialogFooter>

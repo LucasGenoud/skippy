@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'audio_player_view.dart';
+import '../l10n/l10n.dart';
 
 /// Whether this platform can play an audio attachment back. `just_audio` ships
 /// Android, iOS and macOS implementations but none for Windows or Linux, so
@@ -57,8 +58,7 @@ class _PlaybackUnavailable extends StatelessWidget {
           const SizedBox(width: kSpaceSm),
           Expanded(
             child: Text(
-              'Playback is not supported on this platform yet. The recording '
-              'is saved and plays on the phone, macOS and web apps.',
+              L10n.current.playbackUnsupported,
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -194,7 +194,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
             const SizedBox(width: kSpaceSm),
             Expanded(
               child: Text(
-                'Audio failed: $_error',
+                L10n.current.audioFailed('$_error'),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),

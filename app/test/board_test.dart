@@ -124,6 +124,21 @@ void main() {
         ).columns[1].notes.map((note) => note.id),
         ['older', 'newer'],
       );
+      expect(
+        buildBoard(
+          notes: [
+            ...notes,
+            note(
+              'due',
+              stageId: 'todo',
+              stagePosition: 4096,
+            ).copyWith(reminderAt: early),
+          ],
+          stages: stages,
+          sortMode: SortMode.reminder,
+        ).columns[1].notes.map((note) => note.id),
+        ['due', 'newer', 'older'],
+      );
     });
 
     test('archived and trashed notes leave the board', () {
@@ -227,19 +242,28 @@ void main() {
         final b = note('b', stagePosition: 2048);
         final moved = note('moved', stagePosition: 4096);
         expect(
-          boardPositionForInsertion(moved: moved, ordered: [moved]),
+          boardPositionsForInsertion(moved: moved, ordered: [moved])?[moved.id],
           1024.0,
         );
         expect(
-          boardPositionForInsertion(moved: moved, ordered: [moved, a, b]),
+          boardPositionsForInsertion(
+            moved: moved,
+            ordered: [moved, a, b],
+          )?[moved.id],
           lessThan(a.stagePosition),
         );
         expect(
-          boardPositionForInsertion(moved: moved, ordered: [a, b, moved]),
+          boardPositionsForInsertion(
+            moved: moved,
+            ordered: [a, b, moved],
+          )?[moved.id],
           greaterThan(b.stagePosition),
         );
         expect(
-          boardPositionForInsertion(moved: moved, ordered: [a, moved, b]),
+          boardPositionsForInsertion(
+            moved: moved,
+            ordered: [a, moved, b],
+          )?[moved.id],
           1536.0,
         );
       });
@@ -250,11 +274,11 @@ void main() {
         final b = note('b', stagePosition: 2048);
 
         expect(
-          boardPositionForReorder(
+          boardPositionsForReorder(
             moved: b,
             before: [pinned, a, b],
             after: [pinned, b, a],
-          ),
+          )?[b.id],
           lessThan(a.stagePosition),
         );
       });
@@ -265,10 +289,10 @@ void main() {
         final plain = note('a', stagePosition: 1024);
 
         expect(
-          boardPositionForInsertion(
+          boardPositionsForInsertion(
             moved: incoming,
             ordered: [incoming, pinned, plain],
-          ),
+          )?[incoming.id],
           lessThan(plain.stagePosition),
         );
       });
@@ -278,7 +302,7 @@ void main() {
         final plain = note('a', stagePosition: 1024);
 
         expect(
-          boardPositionForReorder(
+          boardPositionsForReorder(
             moved: plain,
             before: [pinned, plain],
             after: [plain, pinned],
@@ -287,11 +311,25 @@ void main() {
         );
       });
 
+      test('respaces a column whose gap ran out instead of tying cards', () {
+        final a = note('a', stagePosition: 1);
+        final b = note('b', stagePosition: 1 + 2.220446049250313e-16);
+        final c = note('c', stagePosition: 3);
+        expect(
+          boardPositionsForReorder(
+            moved: c,
+            before: [a, b, c],
+            after: [a, c, b],
+          ),
+          {'a': 1024.0, 'c': 2048.0, 'b': 3072.0},
+        );
+      });
+
       test('rejects an incomplete reordered group', () {
         final a = note('a', stagePosition: 1024);
         final b = note('b', stagePosition: 2048);
         expect(
-          boardPositionForReorder(moved: b, before: [a, b], after: [b]),
+          boardPositionsForReorder(moved: b, before: [a, b], after: [b]),
           isNull,
         );
       });

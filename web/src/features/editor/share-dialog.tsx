@@ -1,38 +1,47 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ChevronRight, Link2, LogOut, Send, UserPlus, X } from "lucide-react";
+import { ChevronRight, Link2, LogOut, Send, UserPlus, X } from "@/lib/theme/material-icons";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade } from "@/components/common/reveal";
 import { IconButton } from "@/components/common/icon-button";
+import { RowAlignedField, avatarTitleGap } from "@/components/common/row-aligned-field";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { useT } from "@/lib/i18n";
 import { ApiError } from "@/lib/api/errors";
 import { isNoteOwnedBy, type UserRef } from "@/lib/models/note";
-import { useNote, useNotesController, useSession } from "@/lib/store";
+import { useAvatarUrl, useNote, useNotesController, useSession } from "@/lib/store";
 import { PublicLinkDialog } from "./public-link-dialog";
 
 // Collaborators of one note (`share_dialog.dart`). The owner adds and removes
 // people by email; a collaborator sees the roster and may leave, which closes
 // the note for them.
 
-const OFFLINE_MESSAGE = "Can't reach the server right now";
+/** The roster's avatars, small enough to sit in a list row. */
+const AVATAR_PX = 32;
 
-function initial(name: string): string {
-  return (name.trim()[0] ?? "?").toUpperCase();
-}
-
-function PersonRow({ name, subtitle, action }: { name: string; subtitle?: string; action?: React.ReactNode }) {
+function PersonRow({
+  person,
+  name,
+  tone,
+  subtitle,
+  action,
+}: {
+  person: UserRef | null;
+  name: string;
+  tone: "accent" | "wash";
+  subtitle?: string;
+  action?: React.ReactNode;
+}) {
+  const src = useAvatarUrl(person?.id, person?.avatar);
   return (
-    <li className="flex min-h-11 items-center gap-3 rounded-md px-1">
-      <Avatar className="size-8">
-        <AvatarFallback className="text-xs">{initial(name)}</AvatarFallback>
-      </Avatar>
-      <span className="min-w-0 flex-1">
+    <li className="flex min-h-11 items-center rounded-md px-1">
+      <UserAvatar name={name} src={src} size={AVATAR_PX} tone={tone} />
+      <span className="min-w-0 flex-1" style={{ marginLeft: avatarTitleGap(AVATAR_PX) }}>
         <span className="block truncate text-sm text-on-surface">{name}</span>
         {subtitle ? <span className="block text-xs text-on-surface-variant">{subtitle}</span> : null}
       </span>
@@ -46,9 +55,7 @@ export function ShareDialog({ noteId, open, onOpenChange }: { noteId: string; op
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent>
-          {open ? <ShareBody noteId={noteId} onClose={() => onOpenChange(false)} onPublicLink={() => setLinkOpen(true)} /> : null}
-        </DialogContent>
+        <DialogContent>{open ? <ShareBody noteId={noteId} onClose={() => onOpenChange(false)} onPublicLink={() => setLinkOpen(true)} /> : null}</DialogContent>
       </Dialog>
       <PublicLinkDialog noteId={noteId} open={linkOpen} onOpenChange={setLinkOpen} />
     </>
@@ -56,6 +63,7 @@ export function ShareDialog({ noteId, open, onOpenChange }: { noteId: string; op
 }
 
 function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(): void; onPublicLink(): void }) {
+  const t = useT();
   const store = useNotesController();
   const { userId: me } = useSession();
   const note = useNote(noteId);
@@ -67,12 +75,12 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Collaborators</DialogTitle>
-          <DialogDescription>Note is gone.</DialogDescription>
+          <DialogTitle>{t.collaborators}</DialogTitle>
+          <DialogDescription>{t.noteGone}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Close
+            {t.close}
           </Button>
         </DialogFooter>
       </>
@@ -92,7 +100,7 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
       await store.addCollaborator(noteId, address);
       setEmail("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.serverMessage : OFFLINE_MESSAGE);
+      setError(e instanceof ApiError ? e.serverMessage : t.serverUnreachableNow);
     } finally {
       setBusy(false);
     }
@@ -109,27 +117,22 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Collaborators</DialogTitle>
-        <DialogDescription className="sr-only">People who can edit this note</DialogDescription>
+        <DialogTitle>{t.collaborators}</DialogTitle>
+        <DialogDescription className="sr-only">{t.everyoneCanEdit}</DialogDescription>
       </DialogHeader>
       <ul className="-mx-1 flex flex-col gap-1">
-        <PersonRow name={note.owner?.name || "You"} subtitle="Owner" />
+        <PersonRow person={note.owner ?? null} name={note.owner?.name || t.you} tone="accent" subtitle={t.owner} />
         {note.collaborators.map((person) => {
           const self = person.id === me;
           const canAct = isOwner || self;
           return (
             <PersonRow
               key={person.id}
-              name={self ? `${person.name} (you)` : person.name}
+              person={person}
+              tone={self ? "accent" : "wash"}
+              name={self ? t.nameYou(person.name) : person.name}
               action={
-                canAct ? (
-                  <IconButton
-                    size="sm"
-                    label={self ? "Leave note" : "Remove"}
-                    icon={self ? <LogOut /> : <X />}
-                    onClick={() => remove(person)}
-                  />
-                ) : null
+                canAct ? <IconButton size="sm" label={self ? t.leaveNote : t.remove} icon={self ? <LogOut /> : <X />} onClick={() => remove(person)} /> : null
               }
             />
           );
@@ -138,20 +141,19 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
       {isOwner ? (
         <>
           <form className="flex items-center gap-2" onSubmit={(e) => void add(e)}>
-            <div className="relative flex-1">
-              <UserPlus aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-on-surface-variant" />
-              <Input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Add people by email"
-                aria-label="Add people by email"
-                className="pl-9"
-                disabled={busy}
-              />
-            </div>
+            <RowAlignedField
+              icon={UserPlus}
+              indent={4}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t.addPeopleByEmail}
+              aria-label={t.addPeopleByEmail}
+              className="flex-1"
+              disabled={busy}
+            />
             <CrossFade stateKey={busy}>
-              <IconButton type="submit" label="Share" icon={busy ? <Spinner /> : <Send />} disabled={busy || email.trim() === ""} />
+              <IconButton type="submit" label={t.share} icon={busy ? <Spinner /> : <Send />} disabled={busy || email.trim() === ""} />
             </CrossFade>
           </form>
           <AnimatedFormError message={error} className="pt-0" />
@@ -163,18 +165,18 @@ function ShareBody({ noteId, onClose, onPublicLink }: { noteId: string; onClose(
           >
             <Link2 aria-hidden className="size-5 text-on-surface-variant" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm text-on-surface">Public link</span>
-              <span className="block text-xs text-on-surface-variant">Read-only, for people without an account</span>
+              <span className="block text-sm text-on-surface">{t.publicLink}</span>
+              <span className="block text-xs text-on-surface-variant">{t.publicLinkHint}</span>
             </span>
             <ChevronRight aria-hidden className="size-4 text-on-surface-variant" />
           </button>
         </>
       ) : (
-        <p className="text-xs text-on-surface-variant">Everyone here can edit this note.</p>
+        <p className="text-xs text-on-surface-variant">{t.everyoneCanEdit}</p>
       )}
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
-          Done
+          {t.done}
         </Button>
       </DialogFooter>
     </>

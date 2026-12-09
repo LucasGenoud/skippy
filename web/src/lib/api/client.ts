@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   CreatedApiToken,
   Label,
+  LabelScope,
   LinkPreview,
   ManagedSetting,
   Note,
@@ -39,6 +40,12 @@ import type { JsonObject } from "@/lib/util/json";
 export interface AuthResult {
   readonly token: string;
   readonly user: AuthUser;
+}
+
+/** A single sign-on handoff traded for a session. */
+export interface SsoResult extends AuthResult {
+  /** True when this sign-in made the account. */
+  readonly created: boolean;
 }
 
 export interface AccountUpdate {
@@ -91,9 +98,24 @@ export interface Api {
   requestPasswordReset(email: string): Promise<void>;
   /** Redeems an emailed link; resolves to the address it was sent to. */
   resetPassword(token: string, password: string): Promise<string>;
+  /**
+   * Where to send the browser to start single sign-on. The server hands the
+   * result to [returnTo] as `sso_code`, collected with [ssoExchange] and the
+   * verifier behind [codeChallenge].
+   */
+  ssoStartUrl(options: { returnTo: string; codeChallenge: string }): string;
+  /** Trade a single sign-on handoff code for a session. */
+  ssoExchange(code: string, codeVerifier: string): Promise<SsoResult>;
   me(): Promise<AuthUser>;
+  /** An account without a password (single sign-on) passes "". */
   deleteAccount(currentPassword: string): Promise<void>;
   updateAccount(update: AccountUpdate): Promise<AuthUser>;
+
+  /** Make [png] the account's profile picture; resolves to the updated account. */
+  setAvatar(png: UploadBody): Promise<AuthUser>;
+  removeAvatar(): Promise<AuthUser>;
+  /** [userId]'s picture at [version]; null when there is none this account may see. */
+  fetchAvatar(userId: string, version: number): Promise<Blob | null>;
 
   // workspaces
   /** Every workspace the user owns or was invited to, default first. */
@@ -138,7 +160,8 @@ export interface Api {
 
   // personal access tokens (MCP)
   fetchApiTokens(): Promise<ApiToken[]>;
-  createApiToken(name: string, scope: TokenScope): Promise<CreatedApiToken>;
+  /** A token reaching every workspace, or only [options.workspaceId]. */
+  createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken>;
   deleteApiToken(id: string): Promise<void>;
 
   /** Unauthenticated: the token is the credential. */
@@ -146,8 +169,14 @@ export interface Api {
 
   // labels
   fetchLabels(): Promise<Label[]>;
-  createLabel(id: string, name: string, options: { workspaceId: string; color?: string | null; icon?: string | null; position?: number | null }): Promise<void>;
-  updateLabel(id: string, name: string, options?: { color?: string | null; icon?: string | null; position?: number | null }): Promise<void>;
+  /** [collectionId] limits the label to one collection; absent or null offers it workspace-wide. */
+  createLabel(
+    id: string,
+    name: string,
+    options: { workspaceId: string; collectionId?: string | null; color?: string | null; icon?: string | null; position?: number | null },
+  ): Promise<void>;
+  /** No [scope] keeps the label's scope; `{ collectionId: null }` widens it to the workspace. */
+  updateLabel(id: string, name: string, options?: { color?: string | null; icon?: string | null; position?: number | null; scope?: LabelScope }): Promise<void>;
   deleteLabel(id: string): Promise<void>;
 
   // stages (board columns), parallel to labels on purpose
@@ -171,6 +200,8 @@ export interface Api {
   fileUrl(attachmentId: string): string;
   /** Absolute, ready-to-load URL, preferring the server's signed one. */
   attachmentUrl(attachment: Attachment): string;
+  /** An attachment's bytes, loaded through its signed URL (backups). */
+  attachmentBytes(attachment: Attachment): Promise<Uint8Array>;
 
   // per-user settings document
   fetchSettings(): Promise<JsonObject>;
@@ -185,7 +216,7 @@ export interface Api {
   fetchReindexStatus(): Promise<ReindexStatus>;
   /** Keys the self-hoster pinned via env vars. */
   fetchManagedSettings(): Promise<Record<string, ManagedSetting>>;
-  /** (Re)transcribe an audio note's clip. */
+  /** (Re)transcribe an audio note's clip, even when the person turned automatic transcription off. */
   transcribeNote(noteId: string): Promise<void>;
   /** Link-preview metadata, or null when the server refuses the URL or fails. */
   unfurl(url: string): Promise<LinkPreview | null>;
@@ -201,6 +232,14 @@ export interface Api {
   /** Send a real test notification with unsaved connector keys. */
   testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult>;
 
-  /** One notes-chat turn over its own WebSocket. */
-  chat(message: string, history: readonly ChatMessage[], options?: { workspaceId?: string | null }): ChatStream;
+  /**
+   * One notes-chat turn over its own WebSocket. [workspaceId] scopes retrieval
+   * and writes; [collectionId] is where new notes go; a [readOnly] turn
+   * answers and never writes.
+   */
+  chat(
+    message: string,
+    history: readonly ChatMessage[],
+    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
+  ): ChatStream;
 }

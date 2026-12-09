@@ -47,7 +47,7 @@ props. If a consumer finishes before the owner, the import still resolves.
 
 | Owner | Module | Export | Props |
 | --- | --- | --- | --- |
-| NOTES | `@/features/notes/note-card` | `NoteCard` | `{ noteId: string; variant: "grid" \| "list" \| "board"; dragHandleProps?: Record<string, unknown> }` |
+| NOTES | `@/features/notes/card/note-card` | `NoteCard` | `{ noteId: string; variant: "grid" \| "list" \| "board"; dragHandleProps?: Record<string, unknown> }` |
 | NOTES | `@/features/notes/note-markdown` | `NoteMarkdown` | `{ source: string; variant: "card" \| "editor"; onToggleTask?(lineIndex: number, done: boolean): void }` |
 | NOTES | `@/features/notes/linked-text` | `LinkedText` | `{ text: string; highlight?: string; variant: "card" \| "editor" }` (linkified URLs and `[[id\|Title]]` note links) |
 | NOTES | `@/features/notes/link-preview-card` | `LinkPreviewCard` | `{ noteId: string; url: string; variant: "card" \| "editor" }` |

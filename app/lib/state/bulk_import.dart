@@ -6,8 +6,10 @@ import '../models/note.dart';
 import '../models/workspace.dart';
 import '../util/backup.dart';
 import '../util/keep_import.dart';
+import 'inline_images.dart';
 import 'note_links.dart';
 import 'sparse_position.dart';
+import '../l10n/l10n.dart';
 
 /// What a backup restore replaces: the account's owned workspace data as the
 /// store holds it when the restore starts.
@@ -148,7 +150,7 @@ class BulkImporter {
           ? error.serverMessage
           : error is BackupRestoreException
           ? error.message
-          : 'Restore could not be completed';
+          : L10n.current.restoreIncomplete;
       throw BackupRestoreException(
         '$message. Some owned workspace data may already have been replaced',
         restoredNotes: tally.notes,
@@ -193,10 +195,13 @@ class BulkImporter {
     final labelMap = <String, String>{};
     for (final backupLabel in backupWorkspace.labels) {
       final id = _uuid.v4();
+      // A label limited to a collection the backup lacks is offered across
+      // the workspace rather than lost.
       await _api.createLabel(
         id,
         backupLabel.name,
         workspaceId: targetWorkspaceId,
+        collectionId: collectionMap[backupLabel.collectionId],
         color: backupLabel.color,
         icon: backupLabel.icon,
         position: backupLabel.position,
@@ -239,17 +244,33 @@ class BulkImporter {
       await _api.createNote(note, preserveTimestamps: true);
       tally.notes++;
       step();
+
+      final attachmentIds = <String, String>{};
       for (final attachment in backupNote.attachments) {
-        await _api.uploadAttachment(
+        final uploaded = await _api.uploadAttachment(
           note.id,
           attachment.bytes,
           attachment.mime,
           attachment.filename,
         );
+        if (attachment.id.isNotEmpty) {
+          attachmentIds[attachment.id] = uploaded.id;
+        }
         tally.attachments++;
         step();
       }
+      await _pointInlineImages(note, attachmentIds);
     }
+  }
+
+  /// Pictures placed in the text name attachment ids, which a restore can
+  /// only know once the files are uploaded, so the text follows afterwards.
+  Future<void> _pointInlineImages(Note note, Map<String, String> ids) async {
+    final content = remapInlineImages(note.content, ids);
+    if (content == note.content) {
+      return;
+    }
+    await _api.patchNote(note.id, {'content': content});
   }
 
   /// Workspace switches that differ from a new workspace's defaults.
@@ -461,7 +482,7 @@ class BulkImporter {
     } catch (error) {
       final message = error is ApiException
           ? error.serverMessage
-          : 'Import could not be completed';
+          : L10n.current.importIncomplete;
       throw BackupRestoreException(message, restoredNotes: importedNotes);
     }
   }

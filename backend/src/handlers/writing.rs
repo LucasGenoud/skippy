@@ -37,10 +37,25 @@ const REWRITE_ATTEMPTS: usize = 2;
 /// the app stops waiting.
 const REWRITE_BUDGET: Duration = Duration::from_secs(50);
 
+/// The longest free-text instruction, the same limit a saved task's prompt has.
+const MAX_INSTRUCTION_CHARS: usize = 4_000;
+
+/// One of the owner's saved tasks by id, or an instruction written for this
+/// one rewrite. `instruction` wins when both are sent.
 #[derive(Deserialize)]
 pub struct RewriteRequest {
-    #[serde(alias = "mode")]
+    #[serde(alias = "mode", default)]
     pub task_id: String,
+    #[serde(default)]
+    pub instruction: Option<String>,
+}
+
+/// Where the instruction came from. A saved task edits in the note's own
+/// language; free text may ask for another one.
+#[derive(Clone, Copy, PartialEq)]
+enum Instruction {
+    Task,
+    FreeText,
 }
 
 /// The text fields a rewrite replaces. Kind, ticks, nesting, labels and
@@ -113,11 +128,17 @@ pub async fn rewrite_note(
     let Some(cfg) = ai.config(AiFeature::Writing) else {
         return Err(ApiError::Unavailable("AI note editing is not enabled"));
     };
-    let instruction = ai
-        .task_prompt(&request.task_id)
-        .ok_or_else(|| ApiError::BadRequest("unknown AI rewrite task".to_string()))?;
+    let (instruction, source) = match request.instruction.as_deref().map(str::trim) {
+        Some(text) => (free_text(text)?, Instruction::FreeText),
+        None => {
+            let prompt = ai
+                .task_prompt(&request.task_id)
+                .ok_or_else(|| ApiError::BadRequest("unknown AI rewrite task".to_string()))?;
+            (prompt, Instruction::Task)
+        }
+    };
 
-    let messages = rewrite_messages(&record, instruction, &ai.settings().prompt);
+    let messages = rewrite_messages(&record, instruction, source, &ai.settings().prompt);
     let edit = tokio::time::timeout(REWRITE_BUDGET, request_edit(&state, cfg, &record, messages))
         .await
         .map_err(|_| ApiError::Upstream("the AI took too long to answer"))??;
@@ -287,9 +308,25 @@ fn edit_chars(edit: &NoteEdit) -> usize {
             .sum::<usize>()
 }
 
+/// A free-text instruction, refused when blank or longer than a saved task's.
+fn free_text(text: &str) -> ApiResult<&str> {
+    if text.is_empty() {
+        return Err(ApiError::BadRequest(
+            "write what the AI should do".to_string(),
+        ));
+    }
+    if text.chars().count() > MAX_INSTRUCTION_CHARS {
+        return Err(ApiError::BadRequest(format!(
+            "the instruction is longer than {MAX_INSTRUCTION_CHARS} characters"
+        )));
+    }
+    Ok(text)
+}
+
 fn rewrite_messages(
     record: &NoteRecord,
     instruction: &str,
+    source: Instruction,
     custom_prompt: &str,
 ) -> Vec<ChatMessage> {
     let format_instruction = match record.kind.as_str() {
@@ -303,7 +340,14 @@ fn rewrite_messages(
             "This is a plain-text note: return the title and content as plain text only, without Markdown syntax or formatting."
         }
     };
-    let language_instruction = "Keep every part of the note in its original language. Never translate it or switch languages; for mixed-language notes, preserve the language of each title, paragraph, and checklist item.";
+    let language_instruction = match source {
+        Instruction::Task => {
+            "Keep every part of the note in its original language. Never translate it or switch languages; for mixed-language notes, preserve the language of each title, paragraph, and checklist item."
+        }
+        Instruction::FreeText => {
+            "Keep the note in its original language unless the instruction asks for another."
+        }
+    };
     let note = if record.kind == KIND_CHECKLIST {
         format!(
             "Title: {}\nChecklist items (keep their order):\n{}",

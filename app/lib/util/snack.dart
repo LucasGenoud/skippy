@@ -12,6 +12,11 @@ const Duration _kToastWithActionTime = Duration(seconds: 5);
 /// a route pops, e.g. "Empty note discarded" when the editor closes).
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
+/// Height a control floating on the bottom edge keeps there (the selection
+/// pill), so a toast shown meanwhile rises above it instead of covering it.
+/// The screen that shows the control sets this and clears it again.
+double Function() snackBottomClearance = () => 0;
+
 /// Semantic flavor of a notification, drives the leading icon chip's tint so
 /// the message's nature (a plain confirmation, a destructive action, a
 /// problem) reads at a glance. Colors resolve from the active theme, so every
@@ -49,8 +54,15 @@ void showAppSnack(
     // message shows immediately instead of waiting out the previous one's
     // exit animation (the old hideCurrentSnackBar path felt "stuck").
     messenger.removeCurrentSnackBar();
+    final clearance = snackBottomClearance();
+    final inset = Theme.of(
+      messenger.context,
+    ).snackBarTheme.insetPadding?.resolve(TextDirection.ltr);
     messenger.showSnackBar(
       SnackBar(
+        margin: clearance > 0 && inset != null
+            ? inset.copyWith(bottom: inset.bottom + clearance)
+            : null,
         // Tighter than the Material default so the bar stays compact.
         padding: const EdgeInsets.fromLTRB(
           kSpaceMd,

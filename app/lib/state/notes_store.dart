@@ -23,11 +23,13 @@ import 'note_links.dart';
 import 'notes_cache_doc.dart';
 import 'pending_operation.dart';
 import 'pending_operation_executor.dart';
+import 'snapshot_reuse.dart';
 import 'sparse_position.dart';
 import 'starter_notes.dart';
 import 'sync_issue.dart';
 import 'sync_retry_policy.dart';
 import 'workspace_reconciliation.dart';
+import '../l10n/l10n.dart';
 
 export 'note_collection.dart'
     show NoteSections, NoteView, SortMode, ViewSelection, WorkspaceScope;
@@ -230,9 +232,24 @@ class NotesStore extends ChangeNotifier {
         : a.name.toLowerCase().compareTo(b.name.toLowerCase());
   }
 
-  /// Labels of the open workspace. Labels are a workspace's shared taxonomy,
-  /// so switching workspaces switches the whole sidebar.
-  List<Label> get labels => labelsInWorkspace(_activeWorkspaceId);
+  /// Labels offered in the open collection: the workspace's own plus those
+  /// limited to that collection. Labels are a workspace's shared taxonomy,
+  /// so switching workspaces or collections switches the sidebar.
+  List<Label> get labels => List.unmodifiable([
+    for (final label in labelsInWorkspace(_activeWorkspaceId))
+      if (label.fits(activeCollection?.id)) label,
+  ]);
+
+  /// Labels [note] may carry where it is filed.
+  List<Label> labelsForNote(Note note) => [
+    for (final label in labelsInWorkspace(note.workspaceId))
+      if (label.fits(_collectionOf(note))) label,
+  ];
+
+  /// The collection [note] is filed in. A note from before collections has
+  /// none on record and counts as filed in General.
+  static String _collectionOf(Note note) =>
+      note.collectionId ?? NoteCollection.generalId(note.workspaceId);
 
   /// Labels filed in [workspaceId], for screens that name a workspace instead
   /// of following the open one.
@@ -496,13 +513,13 @@ class NotesStore extends ChangeNotifier {
         if (workspaceIds?.contains(workspace.id) ?? true) workspace,
     ];
     if (selected.isEmpty) {
-      throw const BackupRestoreException(
-        'Choose at least one workspace to restore',
+      throw BackupRestoreException(
+        L10n.current.chooseWorkspaceToRestore,
         restoredNotes: 0,
       );
     }
 
-    return _bulkWrite('Connect to the server before restoring a backup', () {
+    return _bulkWrite(L10n.current.connectBeforeRestore, () {
       final owned = ownedWorkspaces;
       final ownedIds = {for (final workspace in owned) workspace.id};
       final defaultId = defaultWorkspace?.id;
@@ -547,7 +564,7 @@ class NotesStore extends ChangeNotifier {
     KeepTrash trash = KeepTrash.skip,
     BackupProgress? onProgress,
   }) => _bulkWrite(
-    'Connect to the server before importing',
+    L10n.current.connectBeforeImport,
     () => BulkImporter(api, currentUserId).importKeep(
       archive,
       workspaceId: workspaceId,
@@ -636,8 +653,6 @@ class NotesStore extends ChangeNotifier {
     }
     return null;
   }
-
-  bool isDraft(String id) => _drafts.contains(id);
 
   bool get _hasLocalChangesInFlight =>
       _queue.isNotEmpty ||
@@ -748,10 +763,30 @@ class NotesStore extends ChangeNotifier {
                 (n) => MapEntry(n.id, n.updatedAt.toUtc().toIso8601String()),
               ),
             );
-          _notes = notes..sort((a, b) => a.position.compareTo(b.position));
-          _labels = labels;
-          _stages = stages;
-          _workspaces = workspaces;
+          _notes = keepUnchanged(
+            notes..sort((a, b) => a.position.compareTo(b.position)),
+            _notes,
+            idOf: (n) => n.id,
+            wireOf: (n) => [n.toJson(), n.summarizingLinks],
+          );
+          _labels = keepUnchanged(
+            labels,
+            _labels,
+            idOf: (l) => l.id,
+            wireOf: (l) => l.toJson(),
+          );
+          _stages = keepUnchanged(
+            stages,
+            _stages,
+            idOf: (s) => s.id,
+            wireOf: (s) => s.toJson(),
+          );
+          _workspaces = keepUnchanged(
+            workspaces,
+            _workspaces,
+            idOf: (w) => w.id,
+            wireOf: (w) => w.toJson(),
+          );
           _reconcileActiveWorkspace();
           _checklistHistory = history;
           _reloadPending = false;
@@ -824,7 +859,7 @@ class NotesStore extends ChangeNotifier {
       final photos = await loadDemoPhotos();
       final demo = demoWorkspace(DateTime.now(), photos: photos);
       final id = await _bulkWrite(
-        'Connect to the server to add the demo',
+        L10n.current.connectForDemo,
         () => BulkImporter(api, currentUserId).addWorkspace(demo),
       );
       if (!_disposed) {
@@ -989,7 +1024,7 @@ class NotesStore extends ChangeNotifier {
 
   Future<void> _writeSnapshot() async {
     try {
-      await cache.write(_cacheKey, _toCacheDoc().toJson());
+      await cache.writeEncoded(_cacheKey, _toCacheDoc().encode());
       if (cacheFailure != null) {
         cacheFailure = null;
         if (!_disposed) super.notifyListeners();

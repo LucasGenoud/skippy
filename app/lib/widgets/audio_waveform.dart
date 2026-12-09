@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../l10n/l10n.dart';
 
 /// A small, touch-friendly playback waveform. It deliberately uses a stable
 /// visual rhythm rather than decoding every recording into PCM just to draw a
@@ -170,11 +171,13 @@ class _AudioWaveformState extends State<AudioWaveform>
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         return Semantics(
-          label: 'Audio playback position',
+          label: L10n.current.audioPosition,
           value: widget.duration > 0
-              ? '${widget.position.round()} of ${widget.duration.round()} '
-                    'seconds'
-              : 'Audio is loading',
+              ? L10n.current.secondsOf(
+                  widget.position.round(),
+                  widget.duration.round(),
+                )
+              : L10n.current.audioLoading,
           button: enabled,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,

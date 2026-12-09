@@ -11,7 +11,7 @@ Future<void> _showImageViewer(
 }) => showGeneralDialog<void>(
   context: context,
   barrierDismissible: true,
-  barrierLabel: 'Close image',
+  barrierLabel: L10n.current.closeImage,
   barrierColor: Colors.black,
   transitionDuration: Motion.base,
   transitionBuilder: (context, animation, secondaryAnimation, child) =>
@@ -110,8 +110,10 @@ class _ImageViewerState extends State<_ImageViewer> {
                     Text(
                       '${_index + 1} / ${widget.images.length}',
                       key: const Key('image-viewer-position'),
-                      semanticsLabel:
-                          'Image ${_index + 1} of ${widget.images.length}',
+                      semanticsLabel: L10n.current.imageOf(
+                        _index + 1,
+                        widget.images.length,
+                      ),
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
                         color: Colors.white70,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -120,19 +122,19 @@ class _ImageViewerState extends State<_ImageViewer> {
                   const Spacer(),
                   if (_canCopy(current))
                     IconButton(
-                      tooltip: 'Copy image',
+                      tooltip: L10n.current.copyImage,
                       color: Colors.white,
                       icon: const Icon(Icons.content_copy_outlined),
                       onPressed: () => _copyImage(url),
                     ),
                   IconButton(
-                    tooltip: 'Download image',
+                    tooltip: L10n.current.downloadImage,
                     color: Colors.white,
                     icon: const Icon(Icons.download_outlined),
                     onPressed: () => _downloadImage(current, url),
                   ),
                   IconButton(
-                    tooltip: 'Close image',
+                    tooltip: L10n.current.closeImage,
                     color: Colors.white,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
@@ -168,7 +170,7 @@ class _ImageViewerState extends State<_ImageViewer> {
                         alignment: Alignment.centerLeft,
                         child: _StepButton(
                           icon: Icons.chevron_left,
-                          tooltip: 'Previous image',
+                          tooltip: L10n.current.previousImage,
                           onPressed: _hasPrevious ? () => _step(-1) : null,
                         ),
                       ),
@@ -176,7 +178,7 @@ class _ImageViewerState extends State<_ImageViewer> {
                         alignment: Alignment.centerRight,
                         child: _StepButton(
                           icon: Icons.chevron_right,
-                          tooltip: 'Next image',
+                          tooltip: L10n.current.nextImage,
                           onPressed: _hasNext ? () => _step(1) : null,
                         ),
                       ),

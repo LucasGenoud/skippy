@@ -57,12 +57,7 @@ function bump<K>(map: Map<K, number>, key: K): void {
 }
 
 /** Inputs must already be narrowed to one workspace. */
-export function computeWorkspaceStats(input: {
-  notes: Iterable<Note>;
-  labels: Iterable<Label>;
-  stages: Iterable<Stage>;
-  now: Date;
-}): WorkspaceStats {
+export function computeWorkspaceStats(input: { notes: Iterable<Note>; labels: Iterable<Label>; stages: Iterable<Stage>; now: Date }): WorkspaceStats {
   let activeNotes = 0;
   let archived = 0;
   let trashed = 0;
@@ -158,9 +153,7 @@ export function computeWorkspaceStats(input: {
   if (unassigned > 0) {
     byStage.push({ value: null, count: unassigned });
   }
-  const byAuthor = [...authorCounts.entries()]
-    .map(([id, count]) => ({ value: authors.get(id) as UserRef, count }))
-    .sort(byCount);
+  const byAuthor = [...authorCounts.entries()].map(([id, count]) => ({ value: authors.get(id) as UserRef, count })).sort(byCount);
   const byKind = [...kindCounts.entries()].map(([value, count]) => ({ value, count })).sort(byCount);
 
   return {

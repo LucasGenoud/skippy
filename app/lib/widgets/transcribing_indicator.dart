@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../util/motion.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// Animated "Transcribing…" placeholder for an audio note whose Whisper
 /// transcript is still being produced: a bouncing equalizer next to shimmering
@@ -66,7 +67,7 @@ class _TranscribingIndicatorState extends State<TranscribingIndicator>
             ),
             const SizedBox(width: kSpaceSm),
             Text(
-              'Transcribing…',
+              L10n.current.transcribing,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w500,
@@ -209,7 +210,7 @@ class TranscriptFailed extends StatelessWidget {
         const SizedBox(width: kSpaceSm),
         Expanded(
           child: Text(
-            "Couldn't transcribe this recording",
+            L10n.current.transcribeFailed,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -222,7 +223,7 @@ class TranscriptFailed extends StatelessWidget {
               visualDensity: VisualDensity.compact,
               padding: const EdgeInsets.symmetric(horizontal: kSpaceSm),
             ),
-            child: const Text('Retry'),
+            child: Text(L10n.current.retry),
           ),
       ],
     );

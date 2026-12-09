@@ -8,6 +8,7 @@ import '../util/snack.dart';
 import 'form_dialog.dart';
 import 'form_error_banner.dart';
 import 'state_cross_fade.dart';
+import '../l10n/l10n.dart';
 
 /// What a [PublicLinkDialog] publishes: one target, plus the words to describe
 /// it. Built by the caller because only it knows whether "this" is a note, the
@@ -47,24 +48,26 @@ class PublicLinkTarget {
   static PublicLinkTarget note(String noteId, String title) => PublicLinkTarget(
     target: ShareTarget.note,
     noteId: noteId,
-    title: title.trim().isEmpty ? 'this note' : title.trim(),
-    scopeDescription:
-        'Anyone with the link can read this note and open its images. '
-        'They cannot edit it, and they never see who else it is shared with.',
+    title: title.trim().isEmpty ? L10n.current.thisNote : title.trim(),
+    scopeDescription: L10n.current.publicScopeNote,
   );
 }
 
 /// How long a new link should last. Deliberately a short menu: the useful
 /// answers are "until I revoke it" and "not for long".
 enum _LinkLifetime {
-  forever('Until I revoke it', null),
-  day('1 day', Duration(days: 1)),
-  week('7 days', Duration(days: 7)),
-  month('30 days', Duration(days: 30));
+  forever(null),
+  day(Duration(days: 1)),
+  week(Duration(days: 7)),
+  month(Duration(days: 30));
 
-  final String label;
   final Duration? span;
-  const _LinkLifetime(this.label, this.span);
+  const _LinkLifetime(this.span);
+
+  String get label => switch (span) {
+    null => L10n.current.untilIRevoke,
+    final span => L10n.current.daysCount(span.inDays),
+  };
 }
 
 /// Publish, copy, or revoke the public link for one target.
@@ -118,7 +121,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = "Can't reach the server right now";
+        _error = L10n.current.serverUnreachableNow;
       });
     }
   }
@@ -151,7 +154,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
       await _copy(silent: true);
       if (mounted) {
         showAppSnack(
-          'Public link created and copied',
+          L10n.current.publicLinkCreated,
           icon: Icons.link,
           kind: SnackKind.success,
         );
@@ -159,7 +162,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.serverMessage);
     } catch (_) {
-      if (mounted) setState(() => _error = "Can't reach the server right now");
+      if (mounted) setState(() => _error = L10n.current.serverUnreachableNow);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -171,19 +174,16 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
-        title: const Text('Revoke this link?'),
-        content: const Text(
-          'The page stops working immediately for everyone holding it. '
-          'Nothing else about the notes changes.',
-        ),
+        title: Text(context.l10n.revokeThisLink),
+        content: Text(context.l10n.linkRevokeBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Revoke'),
+            child: Text(context.l10n.revoke),
           ),
         ],
       ),
@@ -198,12 +198,12 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
       if (!mounted) return;
       setState(() => _link = null);
       showAppSnack(
-        'Public link revoked',
+        L10n.current.linkRevoked,
         icon: Icons.link_off,
         kind: SnackKind.danger,
       );
     } catch (_) {
-      if (mounted) setState(() => _error = "Can't reach the server right now");
+      if (mounted) setState(() => _error = L10n.current.serverUnreachableNow);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -216,7 +216,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
       ClipboardData(text: publicShareUrl(widget.api.baseUrl, link)),
     );
     if (!silent && mounted) {
-      showAppSnack('Link copied', icon: Icons.content_copy);
+      showAppSnack(L10n.current.linkCopied, icon: Icons.content_copy);
     }
   }
 
@@ -254,8 +254,10 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
               Expanded(
                 child: Text(
                   link.expiresAt == null
-                      ? 'Works until you revoke it'
-                      : 'Stops working on ${_dateLabel(link.expiresAt!)}',
+                      ? context.l10n.worksUntilRevoked
+                      : context.l10n.stopsWorkingOn(
+                          _dateLabel(link.expiresAt!),
+                        ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -271,14 +273,14 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Sharing ${widget.target.title}',
+          context.l10n.sharingThing(widget.target.title),
           style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: kSpaceMd),
         DropdownButtonFormField<_LinkLifetime>(
           initialValue: _lifetime,
-          decoration: const InputDecoration(
-            labelText: 'Link lasts',
+          decoration: InputDecoration(
+            labelText: context.l10n.linkLasts,
             isDense: true,
             border: kFieldBorder,
           ),
@@ -300,7 +302,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
     final link = _link;
 
     return FormDialog(
-      title: const Text('Public link'),
+      title: Text(context.l10n.publicLink),
       width: kDialogWidth,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -325,23 +327,23 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
           TextButton(
             onPressed: _busy ? null : _revoke,
             style: TextButton.styleFrom(foregroundColor: scheme.error),
-            child: const Text('Revoke'),
+            child: Text(context.l10n.revoke),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Done'),
+          child: Text(context.l10n.done),
         ),
         if (link == null && !_loading)
           FilledButton.icon(
             onPressed: _busy ? null : _create,
             icon: const Icon(Icons.link, size: 18),
-            label: const Text('Create link'),
+            label: Text(context.l10n.createLink),
           )
         else if (link != null)
           FilledButton.icon(
             onPressed: () => _copy(),
             icon: const Icon(Icons.content_copy, size: 18),
-            label: const Text('Copy'),
+            label: Text(context.l10n.copy),
           ),
       ],
     );
@@ -381,7 +383,7 @@ class _LinkRow extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.content_copy, size: 18),
-            tooltip: 'Copy link',
+            tooltip: context.l10n.copyLink,
             onPressed: onCopy,
           ),
         ],

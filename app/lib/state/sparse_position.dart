@@ -42,3 +42,46 @@ double positionAt(List<double> others, int index, {required double current}) {
     alone: current,
   );
 }
+
+/// Every position in a list after one item moved to [index] among [others],
+/// in the new order. Usually only the moved item changes, by [positionAt].
+/// Halving one gap again and again exhausts a double after about 50 drops,
+/// and the midpoint lands on a neighbour; then the whole list is respaced
+/// [kPositionGap] apart, so the order stays strict and can split again.
+List<double> positionsAfterMove(
+  List<double> others,
+  int index, {
+  required double current,
+}) {
+  final slot = index.clamp(0, others.length);
+  final placed = positionAt(others, slot, current: current);
+  final fits =
+      (slot == 0 || placed > others[slot - 1]) &&
+      (slot == others.length || placed < others[slot]);
+  if (fits) {
+    return [...others.sublist(0, slot), placed, ...others.sublist(slot)];
+  }
+  return [for (var i = 1; i <= others.length + 1; i++) i * kPositionGap];
+}
+
+/// The writes a move makes: [moved] dropped at [index] among [others] (the
+/// rest of the list, in order), as each item whose position changes paired
+/// with its new one. One pair, unless the gap ran out and the list respaced.
+List<(T, double)> repositionAfterMove<T>(
+  List<T> others,
+  T moved,
+  int index,
+  double Function(T) positionOf,
+) {
+  final slot = index.clamp(0, others.length);
+  final positions = positionsAfterMove(
+    [for (final item in others) positionOf(item)],
+    slot,
+    current: positionOf(moved),
+  );
+  final placed = [...others]..insert(slot, moved);
+  return [
+    for (var i = 0; i < placed.length; i++)
+      if (positionOf(placed[i]) != positions[i]) (placed[i], positions[i]),
+  ];
+}

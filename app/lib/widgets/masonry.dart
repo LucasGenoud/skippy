@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderSliver;
 import '../theme.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'measure_size.dart';
 /// How long a finger rests on a card before it lifts for dragging: a gesture
 /// threshold, not a transition.
 const Duration _kLongPressLift = Duration(milliseconds: 220);
+const double _cardEntranceDistance = 10;
 
 /// The result of one drag reorder.
 ///
@@ -149,6 +151,9 @@ class AnimatedMasonry extends StatefulWidget {
   final List<Note> notes;
   final int columns;
   final double spacing;
+
+  /// Position of this grid's first card in the view's entrance sequence.
+  final int? entranceOffset;
   final Widget Function(BuildContext context, Note note) itemBuilder;
 
   /// Everything [itemBuilder] reads besides the note itself, per card.
@@ -183,6 +188,9 @@ class AnimatedMasonry extends StatefulWidget {
   /// after the hold keeps the existing reorder behavior.
   final ValueChanged<String>? onStationaryLongPress;
 
+  /// Cards whose drag already provided the visual feedback for moving.
+  final Set<String> skipPresenceIds;
+
   /// The page-level scroll controller, used for edge auto-scroll while
   /// dragging.
   final ScrollController? scrollController;
@@ -210,12 +218,14 @@ class AnimatedMasonry extends StatefulWidget {
     required this.itemBuilder,
     this.itemBuildKey,
     this.spacing = 8,
+    this.entranceOffset,
     this.dragEnabled = true,
     this.draggableIds,
     this.reorderGroupIds = const {},
     this.dragFeedbackLabel,
     this.onReorder,
     this.onStationaryLongPress,
+    this.skipPresenceIds = const {},
     this.scrollController,
     this.incomingIndex,
     this.heights,
@@ -254,6 +264,13 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   static const double _estimatedHeight = 120;
   static const int _buildBatchSize = 20;
 
+  /// How many off-screen cards in the margin around the viewport join per
+  /// frame; see [_cardsToBuild].
+  static const int _marginBatchSize = 3;
+  static const _entranceStep = Duration(milliseconds: 24);
+  static const _entranceCap = Duration(milliseconds: 168);
+  static const _entranceShift = Offset(0, _cardEntranceDistance);
+
   /// How long the pointer has to stay on one target before the grid reflows
   /// around it. Sweeping across a large grid would otherwise re-lay out every
   /// card passed on the way.
@@ -275,6 +292,8 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   /// is not a move; a card joining a grid already shown is, and its
   /// neighbours glide out of its way.
   bool _opening = true;
+  final _entranceRanks = <String, int>{};
+  AnimationController? _entrance;
   List<String> _orderIds = [];
   int _unscrolledCount = 0;
   bool _batchScheduled = false;
@@ -357,6 +376,11 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   void initState() {
     super.initState();
     _orderIds = [for (final n in widget.notes) n.id];
+    if (widget.entranceOffset case final int offset) {
+      for (var i = 0; i < _orderIds.length; i++) {
+        _entranceRanks[_orderIds[i]] = offset + i;
+      }
+    }
     _unscrolledCount = math.min(_buildBatchSize, _orderIds.length);
     // The first frame lays the cards out on guesses and they measure
     // themselves after it; the frame after that places them. Registered
@@ -369,10 +393,27 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = Motion.reduced(context);
+    if (_entrance == null && _entranceRanks.isNotEmpty) {
+      final duration = Motion.fast + _entranceCap;
+      _entrance = AnimationController(
+        vsync: this,
+        duration: duration,
+        value: reduced ? 1 : 0,
+      )..forward();
+    } else if (reduced && _entrance?.isAnimating == true) {
+      _entrance!.value = 1;
+    }
+  }
+
+  @override
   void dispose() {
     widget.scrollController?.removeListener(_onScroll);
     _reorderTimer?.cancel();
     _autoScrollTicker.dispose();
+    _entrance?.dispose();
     super.dispose();
   }
 
@@ -462,9 +503,9 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   }
 
   /// Before the grid has a place on screen: the first cards, but none that
-  /// starts more than a screen below the grid's top. The margin around the
-  /// viewport follows a frame later, which keeps a new grid's first frame,
-  /// the one a switch waits on, as short as what it has to show.
+  /// starts below the bottom of the screen. The margin around the viewport
+  /// follows later, which keeps a new grid's first frame, the one a switch
+  /// waits on, as short as what it has to show.
   Set<String> _firstScreen(_Layout layout) {
     final first = _orderIds.take(_buildBatchSize);
     final controller = widget.scrollController!;
@@ -473,12 +514,66 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     }
 
     final position = controller.position;
-    final bottom = position.pixels + position.viewportDimension;
+    final bottom =
+        position.pixels + position.viewportDimension - _offsetInScroll();
     return {
       for (final id in first)
         if (layout.slots[id] case final _Slot slot)
           if (slot.y < bottom) id,
     };
+  }
+
+  /// How far down the scrolled content this grid starts, as far as the
+  /// layout in progress knows: what the slivers before it take up, such as
+  /// the pinned grid above the rest. Zero outside a sliver.
+  ///
+  /// Only valid while this grid lays out, inside its sliver's layout.
+  double _offsetInScroll() {
+    final sliver = context.findAncestorRenderObjectOfType<RenderSliver>();
+    return sliver?.constraints.precedingScrollExtent ?? 0;
+  }
+
+  /// [_cardsNearViewport], except that the margin around the screen joins a
+  /// few cards a frame. Nobody sees those arrive, and building them all at
+  /// once made the frame after a switch as heavy as the switch itself:
+  ///
+  ///   frame 1   cards on screen          (the switch)
+  ///   frame 2   + 3 margin cards
+  ///   frame 3   + 3 margin cards ...     until the margin is full
+  ///
+  /// A card scrolled onto the screen is always built at once.
+  Set<String> _cardsToBuild(_Layout layout) {
+    final near = _cardsNearViewport(layout);
+    final viewport = _viewportBounds;
+    if (viewport == null) {
+      return near;
+    }
+
+    var budget = _marginBatchSize;
+    final cards = <String>{};
+    for (final id in _orderIds) {
+      if (!near.contains(id)) {
+        continue;
+      }
+
+      if (_visibleIds.contains(id) || _isOnScreen(layout, id, viewport)) {
+        cards.add(id);
+      } else if (budget > 0) {
+        budget--;
+        cards.add(id);
+      }
+    }
+    return cards;
+  }
+
+  bool _isOnScreen(_Layout layout, String id, Rect viewport) {
+    final slot = layout.slots[id];
+    if (slot == null) {
+      return false;
+    }
+
+    final height = _heights[id] ?? _estimatedHeight;
+    return slot.y <= viewport.bottom && slot.y + height >= viewport.top;
   }
 
   void _onScroll() => _scheduleViewportUpdate();
@@ -498,8 +593,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
         box.globalToLocal(viewport.topLeft),
         box.globalToLocal(viewport.bottomRight),
       );
-      final next = _cardsNearViewport(_layout!);
-      if (!setEquals(next, _visibleIds)) setState(() => _visibleIds = next);
+      // The build decides which of them join this frame; see [_cardsToBuild].
+      if (!setEquals(_cardsNearViewport(_layout!), _visibleIds)) {
+        setState(() {});
+      }
     });
   }
 
@@ -604,7 +701,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     _departing.removeWhere((id, _) => incoming.contains(id));
     final handoff = widget.handoff;
     for (final id in incoming) {
-      if (!previous.contains(id)) {
+      if (!previous.contains(id) && !widget.skipPresenceIds.contains(id)) {
         _arriving.add(id);
         handoff?._arrive(id, (from) => _land(id, from));
       }
@@ -619,6 +716,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     for (final note in oldWidget.notes) {
       final slot = slots[note.id];
       if (incoming.contains(note.id) ||
+          widget.skipPresenceIds.contains(note.id) ||
           slot == null ||
           !_visibleIds.contains(note.id)) {
         continue;
@@ -972,10 +1070,47 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
       onDeparted: () => _onDeparted(note.id),
       child: MeasureSize(
         onChange: (size) => _onHeightMeasured(note.id, size),
-        child: RepaintBoundary(child: _buildTile(note, layout)),
+        child: _enterCard(
+          note.id,
+          RepaintBoundary(child: _buildTile(note, layout)),
+        ),
       ),
     ),
   );
+
+  Widget _enterCard(String id, Widget child) {
+    final animation = _entrance;
+    final rank = _entranceRanks[id];
+    if (animation == null || rank == null) {
+      return child;
+    }
+    final delay = math.min(
+      rank * _entranceStep.inMilliseconds,
+      _entranceCap.inMilliseconds,
+    );
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final elapsed = animation.value * animation.duration!.inMilliseconds;
+        final progress = ((elapsed - delay) / Motion.fast.inMilliseconds).clamp(
+          0.0,
+          1.0,
+        );
+        return IgnorePointer(
+          ignoring: progress == 0,
+          child: Opacity(
+            opacity: Motion.standard.transform(progress),
+            child: Transform.translate(
+              offset:
+                  _entranceShift * (1 - Motion.emphasized.transform(progress)),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   Widget _buildTile(Note note, _Layout layout) {
     final child = _tileFor(note);
@@ -1076,7 +1211,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
             });
           });
         }
-        _visibleIds = _cardsNearViewport(layout);
+        _visibleIds = _cardsToBuild(layout);
         _scheduleViewportUpdate();
         final snap = _snapFrame;
         // Re-arm the glide animation for the frames that follow this one.
@@ -1177,8 +1312,8 @@ enum _Presence {
   leaving,
 }
 
-/// Fades and scales a card in when it joins a shown grid and out when it
-/// leaves one. Always in the tree, so toggling it never remounts the card.
+/// Fades and lifts a card into an open grid, then fades and shrinks it when
+/// it leaves. Always in the tree, so toggling it never remounts the card.
 ///
 /// Fail-open: a tile whose tickers are off (its route covered) skips the
 /// entrance and exits at once, so no card can be left invisible or linger.
@@ -1204,21 +1339,22 @@ class _TilePresenceState extends State<_TilePresence>
   /// How long a following card waits for the leaving ones.
   static const Duration _followDelay = Duration(milliseconds: 90);
 
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: Motion.base,
-    reverseDuration: Motion.fast,
-    value: 1,
-  );
+  late final AnimationController _controller =
+      AnimationController(
+        vsync: this,
+        duration: Motion.base,
+        reverseDuration: Motion.fast,
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _rising = false;
+      });
   late final CurvedAnimation _curve = CurvedAnimation(
     parent: _controller,
     curve: Motion.emphasized,
     reverseCurve: Motion.standard,
   );
-  late final Animation<double> _scale = _curve.drive(
-    Tween(begin: _hiddenScale, end: 1),
-  );
   bool _started = false;
+  bool _rising = false;
 
   bool get _animates =>
       !Motion.reduced(context) && TickerMode.valuesOf(context).enabled;
@@ -1238,8 +1374,10 @@ class _TilePresenceState extends State<_TilePresence>
     }
     switch (widget.presence) {
       case _Presence.arriving:
+        _rising = true;
         _controller.forward(from: 0);
       case _Presence.following:
+        _rising = true;
         _follow();
       case _Presence.handedOff:
       case _Presence.present:
@@ -1304,7 +1442,22 @@ class _TilePresenceState extends State<_TilePresence>
     ignoring: widget.presence == _Presence.leaving,
     child: FadeTransition(
       opacity: _curve,
-      child: ScaleTransition(scale: _scale, child: widget.child),
+      child: AnimatedBuilder(
+        animation: _curve,
+        child: widget.child,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(
+            0,
+            _rising ? _cardEntranceDistance * (1 - _curve.value) : 0,
+          ),
+          child: Transform.scale(
+            scale: _rising
+                ? 1
+                : _hiddenScale + (1 - _hiddenScale) * _curve.value,
+            child: child,
+          ),
+        ),
+      ),
     ),
   );
 }

@@ -14,6 +14,7 @@ import '../../util/motion.dart';
 import '../../util/note_image.dart';
 import '../../util/snack.dart';
 import '../image_mosaic.dart';
+import '../../l10n/l10n.dart';
 
 part 'image_viewer.dart';
 
@@ -86,7 +87,7 @@ const double _tileDecodeWidth = 320;
 Future<void> _copyImage(String url) async {
   final copied = await copyImageUrl(url);
   showAppSnack(
-    copied ? 'Image copied' : "Couldn't copy the image",
+    copied ? L10n.current.imageCopied : L10n.current.imageCopyFailed,
     icon: copied ? Icons.content_copy_outlined : Icons.error_outline,
     kind: copied ? SnackKind.normal : SnackKind.danger,
   );
@@ -94,7 +95,7 @@ Future<void> _copyImage(String url) async {
 
 void _downloadImage(Attachment attachment, String url) => downloadUrl(
   url,
-  attachment.filename.isEmpty ? 'image' : attachment.filename,
+  attachment.filename.isEmpty ? L10n.current.imageWord : attachment.filename,
 );
 
 /// An SVG is a drawing, not pixels the clipboard can take.
@@ -140,8 +141,11 @@ class ImageAttachmentTile extends StatelessWidget {
         children: [
           Semantics(
             button: true,
-            label:
-                'View ${attachment.filename.isEmpty ? 'image' : attachment.filename}',
+            label: L10n.current.viewThing(
+              attachment.filename.isEmpty
+                  ? L10n.current.imageWord
+                  : attachment.filename,
+            ),
             child: GestureDetector(
               key: Key('open-image-${attachment.id}'),
               behavior: HitTestBehavior.opaque,
@@ -163,18 +167,18 @@ class ImageAttachmentTile extends StatelessWidget {
                 if (_canCopy(attachment))
                   _OverlayAction(
                     icon: Icons.content_copy_outlined,
-                    tooltip: 'Copy image',
+                    tooltip: L10n.current.copyImage,
                     onPressed: () => _copyImage(url),
                   ),
                 _OverlayAction(
                   icon: Icons.download_outlined,
-                  tooltip: 'Download image',
+                  tooltip: L10n.current.downloadImage,
                   onPressed: () => _downloadImage(attachment, url),
                 ),
                 if (onRemove != null)
                   _OverlayAction(
                     icon: Icons.close,
-                    tooltip: 'Remove image',
+                    tooltip: L10n.current.removeImage,
                     onPressed: onRemove!,
                   ),
               ],
@@ -305,7 +309,7 @@ class UploadingAttachmentTile extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      file.name.isEmpty ? 'file' : file.name,
+                      file.name.isEmpty ? L10n.current.fileWord : file.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -313,7 +317,7 @@ class UploadingAttachmentTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Uploading… ${formatBytes(file.bytes.length)}',
+                      L10n.current.uploading(formatBytes(file.bytes.length)),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -376,7 +380,7 @@ class FileAttachmentTile extends StatelessWidget {
                     children: [
                       Text(
                         attachment.filename.isEmpty
-                            ? 'file'
+                            ? L10n.current.fileWord
                             : attachment.filename,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -400,7 +404,7 @@ class FileAttachmentTile extends StatelessWidget {
                   IconButton(
                     icon: const Icon(Icons.close, size: 18),
                     color: scheme.onSurfaceVariant,
-                    tooltip: 'Remove file',
+                    tooltip: L10n.current.removeFile,
                     onPressed: onRemove,
                   ),
               ],

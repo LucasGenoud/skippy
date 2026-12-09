@@ -1,25 +1,23 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
-import { ArchiveRestore, CircleAlert, CircleCheck, Download, Inbox, Package } from "lucide-react";
+import { useState } from "react";
+import { ArchiveRestore, CircleAlert, CircleCheck, Download, Inbox, Package } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { L10n, useT } from "@/lib/i18n";
 import type { Attachment } from "@/lib/models";
 import { useNotesController, useNotesSelector } from "@/lib/store";
-import type { BackupBundle } from "@/lib/util/backup";
+import type { BackupBundle } from "@/lib/util/backup/model";
 import type { KeepArchive } from "@/lib/util/keep-import";
 import { EXPORT_FORMATS, exportFilename, exportFormatSpec, exportNotes, type ExportFormat } from "@/lib/util/note-export";
-import { downloadFile, pickFile, plural } from "../kit/files";
-import { SettingsRow } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
-import { importedMessage, partialMessage, progressText, restoredMessage } from "./data-messages";
-import type { KeepImportChoice } from "./keep-import-dialog";
-
-// Zip handling (jszip) and the two choosers load only when used.
-const RestoreBackupDialog = lazy(() => import("./restore-backup-dialog"));
-const KeepImportDialog = lazy(() => import("./keep-import-dialog"));
+import { downloadFile, pickFile } from "@/lib/browser/files";
+import { SettingsRow } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
+import { importedMessage, partialMessage, restoredMessage } from "./data-messages";
+import RestoreBackupDialog from "./restore-backup-dialog";
+import KeepImportDialog, { type KeepImportChoice } from "./keep-import-dialog";
 
 const ATTACHMENT_TIMEOUT_MS = 60_000;
 const HTTP_OK = 200;
@@ -41,6 +39,7 @@ const failure = (error: unknown, fallback: string): string => (error instanceof 
  * the store refuses while offline.
  */
 export function ExportSection() {
+  const t = useT();
   const notes = useNotesController();
   const count = useNotesSelector(() => notes.notesForExport.length);
   const restoring = useNotesSelector((s) => s.restoringBackup);
@@ -53,18 +52,18 @@ export function ExportSection() {
   function exportText(format: ExportFormat) {
     const list = notes.notesForExport;
     if (list.length === 0) {
-      showAppSnack("No notes to export");
+      showAppSnack(t.exportNothing);
       return;
     }
     const spec = exportFormatSpec(format);
     downloadFile(exportFilename(format), exportNotes(list, format, { labels: notes.labelsForBackup, workspaces: notes.ownedWorkspaces }), spec.mime);
-    showAppSnack(`Exported ${plural(list.length, "note")} as ${spec.label}`);
+    showAppSnack(t.exportDone(list.length, spec.label));
   }
 
   async function readAttachment(attachment: Attachment): Promise<Uint8Array> {
     const response = await fetch(notes.fileUrl(attachment), { signal: AbortSignal.timeout(ATTACHMENT_TIMEOUT_MS) });
     if (response.status !== HTTP_OK) {
-      throw new Error(`Couldn't download ${attachment.filename || "an attachment"}`);
+      throw new Error(attachment.filename ? L10n.current.backupFileFailed(attachment.filename) : L10n.current.backupAttachmentFailed);
     }
     return new Uint8Array(await response.arrayBuffer());
   }
@@ -73,25 +72,25 @@ export function ExportSection() {
     const workspaces = notes.ownedWorkspaces;
     const list = notes.notesForBackup;
     if (workspaces.length === 0) {
-      showAppSnack("Nothing to back up");
+      showAppSnack(t.backupNothing);
       return;
     }
-    update({ status: "Preparing backup…", progress: null });
+    update({ status: t.backupPreparing, progress: null });
     try {
-      const { createBackupArchive, backupFilename } = await import("@/lib/util/backup");
+      const { createBackupArchive, backupFilename } = await import("@/lib/util/backup/write");
       const bytes = await createBackupArchive({
         workspaces,
         notes: list,
         labels: notes.labelsForBackup,
         stages: notes.stagesForBackup,
         readAttachment,
-        onProgress: (done, total) => update({ status: progressText("Adding files", done, total), progress: fraction(done, total) }),
+        onProgress: (done, total) => update({ status: t.backupAddingFiles(done, total), progress: fraction(done, total) }),
       });
-      update({ status: "Saving backup…", progress: null });
+      update({ status: t.backupSaving, progress: null });
       downloadFile(backupFilename(), bytes as BlobPart, "application/zip");
-      showAppSnack(`Backup created with ${plural(list.length, "note")}`, { icon: Package });
+      showAppSnack(t.backupCreated(list.length), { icon: Package });
     } catch (error) {
-      showAppSnack(failure(error, "Couldn't create the backup"), { icon: CircleAlert, kind: "danger" });
+      showAppSnack(failure(error, t.backupFailed), { icon: CircleAlert, kind: "danger" });
     } finally {
       update(null);
     }
@@ -103,24 +102,24 @@ export function ExportSection() {
       return;
     }
     try {
-      const { parseBackupArchive } = await import("@/lib/util/backup");
+      const { parseBackupArchive } = await import("@/lib/util/backup/read");
       restore.show(await parseBackupArchive(new Uint8Array(await file.arrayBuffer())));
     } catch (error) {
-      showAppSnack(failure(error, "This file is not a readable Skippy backup"), { icon: CircleAlert, kind: "danger" });
+      showAppSnack(failure(error, t.backupUnreadable), { icon: CircleAlert, kind: "danger" });
     }
   }
 
   async function runRestore(bundle: BackupBundle, workspaceIds: ReadonlySet<string>) {
-    update({ status: "Restoring backup…", progress: 0 });
+    update({ status: t.restoreRunning, progress: 0 });
     try {
       const result = await notes.restoreBackup(bundle, {
         workspaceIds,
-        onProgress: (done, total) => update({ status: progressText("Restoring", done, total), progress: fraction(done, total) }),
+        onProgress: (done, total) => update({ status: t.restoreProgress(done, total), progress: fraction(done, total) }),
       });
       showAppSnack(restoredMessage(result), { icon: CircleCheck, kind: "success" });
     } catch (error) {
       const done = (error as { restoredNotes?: number }).restoredNotes ?? 0;
-      showAppSnack(partialMessage(failure(error, "Couldn't restore the backup"), done, "restored"), { icon: CircleAlert, kind: "danger" });
+      showAppSnack(partialMessage(failure(error, t.restoreIncomplete), done, "restored"), { icon: CircleAlert, kind: "danger" });
     } finally {
       update(null);
     }
@@ -135,21 +134,21 @@ export function ExportSection() {
       const { parseKeepArchive } = await import("@/lib/util/keep-import");
       keep.show(await parseKeepArchive(new Uint8Array(await file.arrayBuffer())));
     } catch (error) {
-      showAppSnack(failure(error, "This file is not a Google Takeout export"), { icon: CircleAlert, kind: "danger" });
+      showAppSnack(failure(error, t.keepNoNotes), { icon: CircleAlert, kind: "danger" });
     }
   }
 
   async function runKeep(archive: KeepArchive, choice: KeepImportChoice) {
-    update({ status: "Importing from Google Keep…", progress: 0 });
+    update({ status: t.keepImporting, progress: 0 });
     try {
       const result = await notes.importKeep(archive, {
         ...choice,
-        onProgress: (done, total) => update({ status: progressText("Importing", done, total), progress: fraction(done, total) }),
+        onProgress: (done, total) => update({ status: t.keepProgress(done, total), progress: fraction(done, total) }),
       });
       showAppSnack(importedMessage(result), { icon: CircleCheck, kind: "success" });
     } catch (error) {
       const done = (error as { restoredNotes?: number }).restoredNotes ?? 0;
-      showAppSnack(partialMessage(failure(error, "Couldn't import from Google Keep"), done, "imported"), { icon: CircleAlert, kind: "danger" });
+      showAppSnack(partialMessage(failure(error, t.keepImportFailed), done, "imported"), { icon: CircleAlert, kind: "danger" });
     } finally {
       update(null);
     }
@@ -157,31 +156,17 @@ export function ExportSection() {
 
   return (
     <>
-      <SettingsRow
-        icon={Package}
-        title="Create backup"
-        subtitle="A zip of every workspace you own: notes, labels, board columns, reminders, trash, and attached files"
-        disabled={busy}
-        onClick={() => void createBackup()}
-        trailing={null}
-      />
+      <SettingsRow icon={Package} title={t.backupCreate} subtitle={t.backupCreateHint} disabled={busy} onClick={() => void createBackup()} trailing={null} />
       <SettingsRow
         icon={ArchiveRestore}
-        title="Restore backup"
-        subtitle="Replaces the workspaces you pick with their backed-up copy"
+        title={t.restoreBackup}
+        subtitle={t.restoreBackupHint}
         disabled={busy}
         onClick={() => void chooseBackup()}
         trailing={null}
       />
-      <SettingsRow
-        icon={Inbox}
-        title="Import from Google Keep"
-        subtitle="Adds the notes from a Google Takeout export, replacing nothing"
-        disabled={busy}
-        onClick={() => void chooseKeep()}
-        trailing={null}
-      />
-      <SettingsRow icon={Download} title="Export notes" subtitle="A readable copy, without trash or attached files" disabled={busy || count === 0} />
+      <SettingsRow icon={Inbox} title={t.keepImport} subtitle={t.keepImportHint} disabled={busy} onClick={() => void chooseKeep()} trailing={null} />
+      <SettingsRow icon={Download} title={t.exportNotes} subtitle={t.exportNotesHint} disabled={busy || count === 0} />
       <div className="flex flex-wrap gap-2 pb-1 pl-12">
         {EXPORT_FORMATS.map((f) => (
           <Button key={f.id} variant="outline" size="sm" disabled={busy || count === 0} onClick={() => exportText(f.id)}>
@@ -197,28 +182,26 @@ export function ExportSection() {
           </div>
         ) : null}
       </Reveal>
-      <Suspense fallback={null}>
-        {restore.value ? (
-          <RestoreBackupDialog
-            key={restore.key}
-            backup={restore.value}
-            open={restore.open}
-            onOpenChange={restore.onOpenChange}
-            onRestore={(ids) => restore.value && void runRestore(restore.value, ids)}
-          />
-        ) : null}
-        {keep.value ? (
-          <KeepImportDialog
-            key={keep.key}
-            archive={keep.value}
-            workspaces={notes.workspaces}
-            initialWorkspaceId={notes.activeWorkspaceId}
-            open={keep.open}
-            onOpenChange={keep.onOpenChange}
-            onImport={(choice) => keep.value && void runKeep(keep.value, choice)}
-          />
-        ) : null}
-      </Suspense>
+      {restore.value ? (
+        <RestoreBackupDialog
+          key={restore.key}
+          backup={restore.value}
+          open={restore.open}
+          onOpenChange={restore.onOpenChange}
+          onRestore={(ids) => restore.value && void runRestore(restore.value, ids)}
+        />
+      ) : null}
+      {keep.value ? (
+        <KeepImportDialog
+          key={keep.key}
+          archive={keep.value}
+          workspaces={notes.workspaces}
+          initialWorkspaceId={notes.activeWorkspaceId}
+          open={keep.open}
+          onOpenChange={keep.onOpenChange}
+          onImport={(choice) => keep.value && void runKeep(keep.value, choice)}
+        />
+      ) : null}
     </>
   );
 }

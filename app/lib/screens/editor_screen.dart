@@ -16,6 +16,7 @@ import '../state/checklist_tree.dart';
 import '../state/drawing.dart';
 import '../state/tracker.dart';
 import '../state/editor_history.dart';
+import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/note_availability.dart';
 import '../state/notes_store.dart';
@@ -66,8 +67,10 @@ import '../widgets/reminders/reminder_editing.dart';
 import '../widgets/screen_width.dart';
 import '../widgets/transcribing_indicator.dart';
 import '../widgets/state_cross_fade.dart';
+import '../widgets/inline_note_image.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
+import '../l10n/l10n.dart';
 
 part 'editor_screen_actions.dart';
 part 'editor_screen_checklist.dart';
@@ -196,7 +199,7 @@ Future<void> openNoteEditor(
         ? null
         : RouteSettings(name: noteRouteName(noteId)),
     barrierDismissible: true,
-    barrierLabel: 'Close note',
+    barrierLabel: L10n.current.closeNote,
     barrierColor: Colors.black.withValues(alpha: 0.45),
     transitionDuration: Motion.slow,
     // The morph wraps the dialog itself in the page, where its laid-out size
@@ -787,11 +790,11 @@ class _EditorScreenState extends State<EditorScreen> {
                 focusNode: _findFocus,
                 autofocus: true,
                 decoration: InputDecoration(
-                  hintText: 'Find in note',
+                  hintText: context.l10n.findInNote,
                   border: InputBorder.none,
                   suffixText: _findController.text.trim().isEmpty
                       ? null
-                      : '$_matchCount found',
+                      : context.l10n.matchesFound(_matchCount),
                 ),
               )
             : const SizedBox.shrink(key: ValueKey('no-find-field')),
@@ -807,7 +810,7 @@ class _EditorScreenState extends State<EditorScreen> {
                 ? AppIconButton(
                     key: const ValueKey('find-close'),
                     icon: const Icon(Icons.close),
-                    tooltip: 'Close search',
+                    tooltip: context.l10n.closeSearch,
                     onPressed: _closeFind,
                   )
                 : Row(
@@ -826,13 +829,15 @@ class _EditorScreenState extends State<EditorScreen> {
                       if (!trashed) ...[
                         AppIconButton(
                           icon: PinIcon(pinned: pinned),
-                          tooltip: pinned ? 'Unpin' : 'Pin',
+                          tooltip: pinned
+                              ? context.l10n.unpin
+                              : context.l10n.pin,
                           onPressed: _togglePin,
                         ),
                       ] else ...[
                         AppIconButton(
                           icon: const Icon(Icons.restore_from_trash_outlined),
-                          tooltip: 'Restore',
+                          tooltip: context.l10n.restore,
                           onPressed: () async {
                             await CollectionPicker.restore(context, note!.id);
                             if (mounted) {
@@ -842,12 +847,12 @@ class _EditorScreenState extends State<EditorScreen> {
                         ),
                         AppIconButton(
                           icon: const Icon(Icons.delete_forever_outlined),
-                          tooltip: 'Delete forever',
+                          tooltip: context.l10n.deleteForever,
                           onPressed: () {
                             _store.deleteForever(note!.id);
                             Navigator.of(context).pop();
                             showAppSnack(
-                              'Note deleted forever',
+                              L10n.current.noteDeletedForever,
                               icon: Icons.delete_forever_outlined,
                               kind: SnackKind.danger,
                             );
@@ -873,6 +878,15 @@ class _EditorScreenState extends State<EditorScreen> {
                         onDuplicate: can.canDuplicate ? _duplicateNote : null,
                         moveTargets: _moveTargets(can),
                         onMove: _moveNote,
+                        onLabels: note != null && can.canEdit
+                            ? () => LabelsSheet.show(context, note.id)
+                            : null,
+                        labelsHint: note == null
+                            ? null
+                            : noteLabelsHint(_store, note),
+                        placeHint: note == null
+                            ? null
+                            : notePlaceHint(_store, note, _moveTargets(can)),
                         onHistory: can.canShowHistory
                             ? () => NoteHistoryScreen.open(context, _noteId!)
                             : null,
@@ -918,8 +932,25 @@ class _EditorScreenState extends State<EditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Watch so external changes (labels, collaborator edits) rebuild.
-    context.watch<NotesStore>();
+    // select, not watch: sync status, queue progress and edits to unrelated
+    // notes change nothing drawn here, and a rebuild costs the whole note
+    // body. Linked notes count only through their titles and backlinks.
+    context.select<NotesStore, List<Object?>>((s) {
+      final note = _noteId == null ? null : s.noteById(_noteId!);
+      return [
+        note,
+        s.workspaces,
+        if (note != null) ...[
+          for (final link in findNoteLinks(note.content))
+            s.linkTitleFor(link.noteId),
+          s.backlinks(note.id),
+          for (final id in note.labelIds) s.labelById(id),
+          s.stagesForNote(note),
+          s.isRewritingNote(note.id),
+          s.canAutoDiscard(note.id),
+        ],
+      ];
+    });
     final settings = context.watch<SettingsStore>();
     final note = _note;
 
@@ -958,7 +989,7 @@ class _EditorScreenState extends State<EditorScreen> {
         enabled: !trashed,
         onFiles: _addPastedFiles,
         child: FileDropArea(
-          hint: 'Drop files to attach',
+          hint: context.l10n.dropFilesAttach,
           onFiles: _addDroppedFiles,
           child: AnimatedContainer(
             duration: Motion.base,
@@ -1033,9 +1064,7 @@ class _EditorScreenState extends State<EditorScreen> {
     required String query,
   }) {
     return GestureDetector(
-      onTap: trashed
-          ? () => showAppSnack("Can't edit in Trash, restore the note first")
-          : null,
+      onTap: trashed ? () => showAppSnack(L10n.current.cantEditInTrash) : null,
       onTapUp: trashed ? null : _onTapBelowContent,
       child: NotificationListener<ScrollNotification>(
         onNotification: _hideKeyboardOnPull,
@@ -1191,8 +1220,8 @@ class _EditorScreenState extends State<EditorScreen> {
       style: Theme.of(
         context,
       ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-      decoration: const InputDecoration(
-        hintText: 'Title',
+      decoration: InputDecoration(
+        hintText: context.l10n.title,
         border: InputBorder.none,
       ),
     );
@@ -1281,7 +1310,9 @@ class _EditorScreenState extends State<EditorScreen> {
             trashed: trashed,
             editedStamp: note == null
                 ? ''
-                : 'Edited ${settings.editedLabel(note.updatedAt)}',
+                : context.l10n.editedStamp(
+                    settings.editedLabel(note.updatedAt),
+                  ),
             onPalette: trashed
                 ? null
                 : () => ColorPickerSheet.show(
@@ -1437,7 +1468,7 @@ class _EditorScreenState extends State<EditorScreen> {
       // selection highlight on web.
       child: MarkdownBody(
         data: _contentController.text.isEmpty
-            ? '*Nothing to preview*'
+            ? '*${context.l10n.nothingToPreview}*'
             : markdownNoteLinks(
                 _contentController.text,
                 titleFor: _store.linkTitleFor,
@@ -1445,6 +1476,10 @@ class _EditorScreenState extends State<EditorScreen> {
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),
         builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+        imageBuilder: inlineImageBuilder(
+          attachments: _note?.attachments ?? const [],
+          urlFor: _store.fileUrl,
+        ),
         checkboxBuilder: _previewTaskBox(trashed: trashed),
         // A tap on preview text returns to its markdown source. Drag and
         // long-press gestures remain owned by the selectable text.
@@ -1516,7 +1551,9 @@ class _EditorScreenState extends State<EditorScreen> {
         expansion.value ? Icons.close_fullscreen : Icons.open_in_full,
         size: 20,
       ),
-      tooltip: expansion.value ? 'Exit full screen' : 'Full screen',
+      tooltip: expansion.value
+          ? context.l10n.exitFullScreen
+          : context.l10n.fullScreen,
       onPressed: () => expansion.value = !expansion.value,
     ),
   );
@@ -1528,7 +1565,9 @@ class _EditorScreenState extends State<EditorScreen> {
       icon: Icon(
         _previewMarkdown ? Icons.edit_outlined : Icons.visibility_outlined,
       ),
-      tooltip: _previewMarkdown ? 'Edit markdown' : 'Preview',
+      tooltip: _previewMarkdown
+          ? context.l10n.editMarkdown
+          : context.l10n.preview,
       onPressed: () => _setMarkdownPreview(!_previewMarkdown),
     ),
   );
@@ -1603,9 +1642,9 @@ class _EditorScreenState extends State<EditorScreen> {
                 key: const ValueKey('transcript-failed'),
                 padding: const EdgeInsets.only(top: 4, bottom: 4),
                 child: TranscriptFailed(
-                  onRetry: trashed || _noteId == null
-                      ? null
-                      : () => _store.retranscribe(_noteId!),
+                  onRetry: _canTranscribe(note, NoteAvailability(_store, note))
+                      ? () => _store.retranscribe(_noteId!)
+                      : null,
                 ),
               ),
             if (!(note?.transcribing ?? false))
@@ -1709,8 +1748,15 @@ class _EditorScreenState extends State<EditorScreen> {
   /// shows up immediately instead of only once the network call resolves.
   List<Widget> _buildAttachments(Note? note) {
     final trashed = note?.trashed ?? false;
+    // Pictures a markdown note places in its text show there, not here.
+    final placed = _kind == NoteKind.markdown
+        ? inlineImageIds(_contentController.text)
+        : const <String>{};
     return attachmentTiles(
-      attachments: note?.attachments ?? const [],
+      attachments: [
+        for (final a in note?.attachments ?? const <Attachment>[])
+          if (!placed.contains(a.id)) a,
+      ],
       uploading: _pendingUploads,
       urlOf: _store.fileUrl,
       onRemove: trashed

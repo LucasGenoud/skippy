@@ -8,6 +8,7 @@ import '../widgets/app_logo.dart';
 import '../widgets/form_error_banner.dart';
 import '../widgets/login_field.dart';
 import '../widgets/screen_width.dart';
+import '../l10n/l10n.dart';
 
 /// The page behind an emailed reset link: choose a new password, using the
 /// token in the URL as the only credential.
@@ -64,7 +65,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     if (_busy) return;
     final password = _password.text;
     if (password.isEmpty) {
-      setState(() => _passwordError = 'Choose a password');
+      setState(() => _passwordError = context.l10n.resetChoosePassword);
       _passwordFocus.requestFocus();
       return;
     }
@@ -72,12 +73,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     // more to the point, saves the link, which a rejected attempt would
     // otherwise look like it had spent.
     if (password.length < 6) {
-      setState(() => _passwordError = 'Use at least 6 characters');
+      setState(() => _passwordError = context.l10n.resetTooShort);
       _passwordFocus.requestFocus();
       return;
     }
     if (password != _confirm.text) {
-      setState(() => _confirmError = "Passwords don't match");
+      setState(() => _confirmError = context.l10n.passwordsDontMatch);
       _confirmFocus.requestFocus();
       return;
     }
@@ -185,7 +186,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Choose a new password',
+          context.l10n.resetChooseNew,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -200,14 +201,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               LoginField(
                 controller: _password,
                 focusNode: _passwordFocus,
-                label: 'New password',
+                label: context.l10n.accountNewPassword,
                 icon: Icons.lock_outline,
                 autofillHint: AutofillHints.newPassword,
                 autofocus: true,
                 obscureText: _obscure,
                 errorText: _passwordError,
                 suffixIcon: IconButton(
-                  tooltip: _obscure ? 'Show' : 'Hide',
+                  tooltip: _obscure ? context.l10n.show : context.l10n.hide,
                   icon: Icon(
                     _obscure
                         ? Icons.visibility_outlined
@@ -229,7 +230,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               LoginField(
                 controller: _confirm,
                 focusNode: _confirmFocus,
-                label: 'Confirm password',
+                label: context.l10n.confirmPassword,
                 icon: Icons.lock_outline,
                 autofillHint: AutofillHints.newPassword,
                 obscureText: _obscure,
@@ -259,12 +260,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.lock_reset_outlined),
-          label: const Text('Set new password'),
+          label: Text(context.l10n.resetSetNew),
         ),
         const SizedBox(height: kSpaceXs),
         TextButton(
           onPressed: _busy ? null : () => widget.onDone(null),
-          child: const Text('Back to sign in'),
+          child: Text(context.l10n.resetBackToSignIn),
         ),
       ],
     );
@@ -280,7 +281,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         Icon(Icons.check_circle_outline, size: 40, color: scheme.primary),
         const SizedBox(height: kSpaceLg),
         Text(
-          'Password updated',
+          context.l10n.resetUpdated,
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w600,
@@ -290,8 +291,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         Text(
           // Naming the address makes it obvious which account this was, on a
           // page reached without ever signing in.
-          'Sign in as $email with your new password. Any devices that were '
-          'already signed in will need it too.',
+          context.l10n.resetUpdatedHint(email),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: scheme.onSurfaceVariant,
@@ -304,7 +304,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           icon: const Icon(Icons.login_outlined),
-          label: const Text('Sign in'),
+          label: Text(context.l10n.signIn),
         ),
       ],
     );

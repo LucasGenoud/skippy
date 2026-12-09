@@ -131,6 +131,45 @@ void main() {
     expect(pinned, isTrue);
   });
 
+  test('an unchanged refetch keeps note identities and the view', () async {
+    final api = FakeApi()
+      ..notes['n1'] = serverNote('n1', title: 'a')
+      ..notes['n2'] = serverNote('n2', title: 'b');
+    final store = testStore(api);
+    await store.load();
+    final before = store.noteById('n1');
+    final view = store.notesFor(ViewSelection.notes, '', display: true);
+
+    // A real fetch decodes fresh objects; one note changed on the server.
+    for (final id in api.notes.keys.toList()) {
+      api.notes[id] = Note.fromJson(api.notes[id]!.toJson());
+    }
+    api.notes['n2'] = api.notes['n2']!.copyWith(title: 'changed');
+    await store.refresh();
+
+    expect(identical(store.noteById('n1'), before), isTrue);
+    expect(store.noteById('n2')!.title, 'changed');
+    expect(
+      identical(store.notesFor(ViewSelection.notes, '', display: true), view),
+      isFalse,
+    );
+
+    // Nothing changed this time, so the view is the same object.
+    final settled = store.notesFor(ViewSelection.notes, '', display: true);
+    for (final id in api.notes.keys.toList()) {
+      api.notes[id] = Note.fromJson(api.notes[id]!.toJson());
+    }
+    await store.refresh();
+    expect(
+      identical(
+        store.notesFor(ViewSelection.notes, '', display: true),
+        settled,
+      ),
+      isTrue,
+    );
+    store.dispose();
+  });
+
   test('smart views are isolated, durable and ordered per workspace', () async {
     final api = FakeApi();
     final cache = MemoryLocalCache();
@@ -2160,6 +2199,27 @@ void main() {
       // Colour survives the reorder unchanged.
       expect(api.stages[todo.id]!.color, '#1A73E8');
       expect(api.stages[todo.id]!.name, 'Todo');
+    });
+
+    test('sixty drops into one gap keep the columns apart', () async {
+      await store.load();
+      store.createStage('Todo');
+      store.createStage('Doing');
+      store.createStage('Done');
+      await settle();
+
+      // Each drop halves the same gap; about 50 exhaust a double.
+      for (var i = 0; i < 60; i++) {
+        store.moveStage(store.stages.last.id, 1);
+      }
+      await settle();
+
+      final local = [for (final s in store.stages) s.position];
+      for (var i = 1; i < local.length; i++) {
+        expect(local[i], greaterThan(local[i - 1]));
+      }
+      final server = [for (final s in store.stages) api.stages[s.id]!.position];
+      expect(server, local);
     });
 
     /// Reordering inside a column is a move to the stage the card is already

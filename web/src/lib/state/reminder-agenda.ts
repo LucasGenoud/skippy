@@ -1,9 +1,10 @@
+import { L10n } from "@/lib/i18n";
 import type { ChecklistItem, Note, ReminderRepeat } from "@/lib/models/note";
+import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
 import { noteDisplayTitle } from "./display-title";
 
 // Pure rules behind the Reminders view: which reminders exist, when they fall,
 // and how they group into days. Ported from `state/reminder_agenda.dart`.
-// Place reminders are out of scope on the web, as in the Flutter web build.
 
 const DAYS_PER_WEEK = 7;
 const MONTHS_PER_YEAR = 12;
@@ -80,8 +81,7 @@ function nthRepeat(first: Date, repeat: ReminderRepeat, n: number): Date {
     const lastDay = new Date(year, monthOfYear + 1, 0).getDate();
     return new Date(year, monthOfYear, Math.min(first.getDate(), lastDay), first.getHours(), first.getMinutes());
   };
-  const addDays = (days: number): Date =>
-    new Date(first.getFullYear(), first.getMonth(), first.getDate() + days, first.getHours(), first.getMinutes());
+  const addDays = (days: number): Date => new Date(first.getFullYear(), first.getMonth(), first.getDate() + days, first.getHours(), first.getMinutes());
   switch (repeat) {
     case "daily":
       return addDays(n);
@@ -186,12 +186,27 @@ export function agendaFor(scheduled: readonly ReminderOccurrence[], now: Date): 
 /** When "morning" is for day-moving snoozes. */
 const MORNING_HOUR = 9;
 
-export const REMINDER_SNOOZES = [
-  { id: "hour", label: "In 1 hour" },
-  { id: "tomorrow", label: "Tomorrow morning" },
-  { id: "nextWeek", label: "Next week" },
-] as const;
-export type ReminderSnooze = (typeof REMINDER_SNOOZES)[number]["id"];
+export type ReminderSnooze = "hour" | "tomorrow" | "nextWeek";
+
+function snoozeLabel(snooze: ReminderSnooze): string {
+  const l10n = L10n.current;
+  switch (snooze) {
+    case "hour":
+      return l10n.inOneHour;
+    case "tomorrow":
+      return l10n.presetTomorrowMorning;
+    case "nextWeek":
+      return l10n.presetNextWeek;
+  }
+}
+
+/** `label` is in the shown language. */
+export const REMINDER_SNOOZES: readonly { readonly id: ReminderSnooze; readonly label: string }[] = (["hour", "tomorrow", "nextWeek"] as const).map((id) => ({
+  id,
+  get label() {
+    return snoozeLabel(id);
+  },
+}));
 
 /** When a snooze lands, measured from now so a late reminder never lands in the past. */
 export function snoozeAfter(snooze: ReminderSnooze, now: Date): Date {
@@ -208,4 +223,43 @@ export function snoozeAfter(snooze: ReminderSnooze, now: Date): Date {
 /** [at] moved onto [day], keeping its time of day. */
 export function movedToDay(at: Date, day: Date): Date {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), at.getHours(), at.getMinutes());
+}
+
+/** A note reminded at a saved place. */
+export interface PlaceReminder {
+  readonly note: Note;
+  readonly reminder: LocationReminder;
+  /** Null only if the place went away under its reminder, which settings prevent. */
+  readonly place: SavedLocation | null;
+}
+
+export function placeName(r: PlaceReminder): string {
+  return r.place?.name ?? L10n.current.unknownPlace;
+}
+
+/**
+ * [reminders] joined with their notes and places, by place name and then
+ * title. A reminder whose note is not in [notes] (another workspace, trashed,
+ * filtered out by a search) is left out.
+ */
+export function placeReminders(notes: Iterable<Note>, reminders: Iterable<LocationReminder>, places: Iterable<SavedLocation>): PlaceReminder[] {
+  const notesById = new Map<string, Note>();
+  for (const note of notes) {
+    if (!note.trashed) {
+      notesById.set(note.id, note);
+    }
+  }
+  const placesById = new Map<string, SavedLocation>();
+  for (const place of places) {
+    placesById.set(place.id, place);
+  }
+  const found: PlaceReminder[] = [];
+  for (const reminder of reminders) {
+    const note = notesById.get(reminder.noteId);
+    if (note) {
+      found.push({ note, reminder, place: placesById.get(reminder.locationId) ?? null });
+    }
+  }
+  const byText = (a: string, b: string): number => a.toLowerCase().localeCompare(b.toLowerCase());
+  return found.sort((a, b) => byText(placeName(a), placeName(b)) || byText(noteDisplayTitle(a.note), noteDisplayTitle(b.note)));
 }

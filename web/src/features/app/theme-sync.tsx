@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { applyTheme, DEFAULT_ACCENT, fadeTheme } from "@/lib/theme/accent";
 import { loadFont } from "@/lib/theme/fonts";
-import type { AppFont, ThemeMode } from "@/lib/store/settings-store";
+import type { AppFont, ThemeMode } from "@/lib/store/settings-options";
+import { writeStored } from "@/lib/browser/storage";
 
 // Applies the appearance settings through the design layer: accent and mode
 // (applyTheme sets the variables and the `dark` class, following the system
@@ -12,16 +13,9 @@ import type { AppFont, ThemeMode } from "@/lib/store/settings-store";
 /** Read by the inline script in layout.tsx so the next load paints in this scheme. */
 const SCHEME_KEY = "skippy_scheme";
 
+/** Storage blocked: the next load follows the system until settings load. */
 function rememberScheme(mode: ThemeMode): void {
-  try {
-    if (mode === "system") {
-      window.localStorage.removeItem(SCHEME_KEY);
-    } else {
-      window.localStorage.setItem(SCHEME_KEY, mode);
-    }
-  } catch {
-    // Storage blocked: the next load follows the system until settings load.
-  }
+  writeStored(SCHEME_KEY, mode === "system" ? null : mode);
 }
 
 export function ThemeSync({ accent = DEFAULT_ACCENT, mode, font = "system" }: { accent?: string; mode: ThemeMode; font?: AppFont }) {

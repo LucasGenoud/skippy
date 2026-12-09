@@ -1,9 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check } from "@/lib/theme/material-icons";
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Stage } from "@/lib/models/note";
+import { L10n, useT } from "@/lib/i18n";
 import { useNotesController, useNotesSelector } from "@/lib/store";
 
 import { StageDot } from "./stage-editor";
@@ -30,7 +31,7 @@ function useChoices(noteIds: readonly string[]): { choices: Choice[]; current: s
       const first = present[0] ?? null;
       const shared: Stage[] = notes.stagesForNote(first).filter((stage) => present.every((n) => notes.stagesForNote(n).some((s) => s.id === stage.id)));
       return {
-        choices: [{ stageId: null, name: "Unassigned", color: null }, ...shared.map((s) => ({ stageId: s.id, name: s.name, color: s.color }))],
+        choices: [{ stageId: null, name: L10n.current.unassigned, color: null }, ...shared.map((s) => ({ stageId: s.id, name: s.name, color: s.color }))],
         current,
       };
     },
@@ -46,9 +47,10 @@ function useChoices(noteIds: readonly string[]): { choices: Choice[]; current: s
 }
 
 export function MoveToStageDialog({ noteIds, open, onOpenChange }: { noteIds: readonly string[]; open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const notes = useNotesController();
   const { choices, current } = useChoices(noteIds);
-  const title = noteIds.length === 1 ? "Move to column" : `Move ${noteIds.length} notes to column`;
+  const title = noteIds.length === 1 ? t.moveToColumn : t.moveNotesToColumn(noteIds.length);
 
   const move = (stageId: string | null): void => {
     onOpenChange(false);
@@ -65,9 +67,9 @@ export function MoveToStageDialog({ noteIds, open, onOpenChange }: { noteIds: re
       <DialogContent className="sm:max-w-[360px]">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="sr-only">Choose the board column.</DialogDescription>
+          <DialogDescription className="sr-only">{t.moveToColumn}</DialogDescription>
         </DialogHeader>
-        <ul role="listbox" aria-label="Columns" className="-mx-2 grid gap-0.5">
+        <ul role="listbox" aria-label={t.layoutBoard} className="-mx-2 grid gap-0.5">
           {choices.map((choice) => {
             const selected = current === choice.stageId;
             return (

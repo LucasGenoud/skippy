@@ -1,5 +1,5 @@
 import type { Note, Stage } from "@/lib/models/note";
-import { boardPositionForInsertion, boardPositionForReorder, type Board } from "@/lib/state/board-layout";
+import { boardPositionsForInsertion, boardPositionsForReorder, type Board } from "@/lib/state/board-layout";
 
 // Pure rules behind dragging on the board: which column a card is in while it
 // is carried, what a drop writes, and which drops are allowed. Ported from the
@@ -116,9 +116,10 @@ export function planCardDrop(drop: CardDrop): StageWrite[] {
 
   if (moved.stageId === targetStageId) {
     const after = drop.shownIds.map(noteById).filter((n): n is Note => n !== null);
-    const position = boardPositionForReorder(moved, drop.before, after);
-    if (position !== null && position !== moved.stagePosition) {
-      writes.push({ noteId: moved.id, stageId: targetStageId, position });
+    for (const [noteId, position] of boardPositionsForReorder(moved, drop.before, after) ?? []) {
+      if (noteId !== moved.id || position !== moved.stagePosition) {
+        writes.push({ noteId, stageId: targetStageId, position });
+      }
     }
   } else {
     const here = new Set(drop.before.map((n) => n.id));
@@ -126,8 +127,13 @@ export function planCardDrop(drop: CardDrop): StageWrite[] {
       .filter((id) => id === moved.id || here.has(id))
       .map((id) => (id === moved.id ? moved : noteById(id)))
       .filter((n): n is Note => n !== null);
-    const position = boardPositionForInsertion(moved, ordered);
-    writes.push(position === null ? { noteId: moved.id, stageId: targetStageId } : { noteId: moved.id, stageId: targetStageId, position });
+    const positions = boardPositionsForInsertion(moved, ordered);
+    if (positions === null) {
+      writes.push({ noteId: moved.id, stageId: targetStageId });
+    }
+    for (const [noteId, position] of positions ?? []) {
+      writes.push({ noteId, stageId: targetStageId, position });
+    }
   }
 
   for (const id of drop.draggedIds) {

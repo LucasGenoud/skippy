@@ -1,11 +1,12 @@
 import { ApiError } from "@/lib/api/errors";
+import { L10n } from "@/lib/i18n";
 
 const FORBIDDEN = 403;
 
 /** Words for a failed account change: a wrong password reads as one. */
 export function accountErrorText(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
-    return error.statusCode === FORBIDDEN ? "Current password is incorrect" : error.serverMessage;
+    return error.statusCode === FORBIDDEN ? L10n.current.accountCurrentPasswordWrong : error.serverMessage;
   }
   return fallback;
 }
@@ -20,19 +21,19 @@ export function validateAccountForm(field: AccountField, value: string, currentP
   const trimmed = value.trim();
   switch (field) {
     case "name":
-      return trimmed.length < MIN_NAME ? "Enter your full name" : null;
+      return trimmed.length < MIN_NAME ? L10n.current.accountEnterFullName : null;
     case "email":
       if (!trimmed.includes("@")) {
-        return "Enter a valid email address";
+        return L10n.current.enterValidEmail;
       }
-      return currentPassword === "" ? "Enter your current password" : null;
+      return currentPassword === "" ? L10n.current.accountEnterCurrentPassword : null;
     case "password":
       if (currentPassword === "") {
-        return "Enter your current password";
+        return L10n.current.accountEnterCurrentPassword;
       }
       if (trimmed.length < MIN_PASSWORD) {
-        return "Password must be at least 6 characters";
+        return L10n.current.passwordTooShort;
       }
-      return value.trim() !== confirm ? "Passwords don't match" : null;
+      return value.trim() !== confirm ? L10n.current.passwordsDontMatch : null;
   }
 }

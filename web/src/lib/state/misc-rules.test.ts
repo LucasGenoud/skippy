@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type Label } from "@/lib/models/note";
 import { convertNoteKind, copyTitle } from "./note-conversion";
-import { positionAt, positionBetween, POSITION_GAP } from "./sparse-position";
+import { positionAt, positionBetween, positionsAfterMove, POSITION_GAP } from "./sparse-position";
 import { syncFailureDecision } from "./sync-retry-policy";
 import { reconcileWorkspaceDeparture } from "./workspace-reconciliation";
 import { EditorHistory } from "./editor-history";
@@ -94,5 +94,33 @@ describe("editor history", () => {
     expect(undone?.title).toBe("ab");
     expect(history.undo(snap("ab"))?.title).toBe("");
     expect(history.redo(snap(""))?.title).toBe("ab");
+  });
+});
+
+describe("positionsAfterMove", () => {
+  const strictlyIncreasing = (list: readonly number[]): boolean => list.every((p, i) => i === 0 || p > (list[i - 1] ?? Infinity));
+
+  it("changes only the moved item while the gap has room", () => {
+    expect(positionsAfterMove([1024, 2048], 1, 5000)).toEqual([1024, 1536, 2048]);
+  });
+
+  it("keeps an item alone where it is", () => {
+    expect(positionsAfterMove([], 0, 5000)).toEqual([5000]);
+  });
+
+  it("respaces the whole list when the gap is exhausted", () => {
+    expect(positionsAfterMove([1, 1 + Number.EPSILON], 1, 9)).toEqual([1024, 2048, 3072]);
+  });
+
+  it("pulls apart neighbours that already collided", () => {
+    expect(positionsAfterMove([7, 7], 1, 9)).toEqual([1024, 2048, 3072]);
+  });
+
+  it("keeps a strict order through a hundred drops into the same gap", () => {
+    let list: readonly number[] = [1024, 2048, 3072];
+    for (let i = 0; i < 100; i++) {
+      list = positionsAfterMove(list.slice(0, -1), 1, list.at(-1) ?? 0);
+    }
+    expect(strictlyIncreasing(list)).toBe(true);
   });
 });

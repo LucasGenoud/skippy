@@ -1,15 +1,15 @@
 "use client";
 
-import { Bot, Layers, ScanSearch, SlidersHorizontal, WandSparkles } from "lucide-react";
+import { Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "@/lib/theme/material-icons";
+import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
 import { llmConfigured, useActiveWorkspace, useSettings, useSettingsController } from "@/lib/store";
-import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "../kit/rows";
-import { useDialog } from "../kit/use-dialog";
+import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "@/components/common/settings-rows";
+import { useDialog } from "@/hooks/use-dialog";
 import { EmbeddingStats } from "./embedding-stats";
 import { LlmBehaviorDialog } from "./llm-behavior-dialog";
 import { LLM_KEYS, LlmConfigDialog } from "./llm-config-dialog";
 import { RewriteTasksDialog } from "./rewrite-tasks-dialog";
-import { plural } from "../kit/files";
 
 /** "model @ host", the provider as the row names it. */
 export function providerSummary(baseUrl: string, model: string): string {
@@ -23,9 +23,12 @@ export function providerSummary(baseUrl: string, model: string): string {
 }
 
 export function AiPage() {
+  const t = useT();
   const settings = useSettingsController();
   const capable = useSettings((s) => s.semanticSearchCapable);
   const enabled = useSettings((s) => s.semanticSearchEnabled);
+  const audioCapable = useSettings((s) => s.audioTranscriptionCapable);
+  const transcribe = useSettings((s) => s.transcribeAudio);
   const configured = useSettings(llmConfigured);
   const summary = useSettings((s) => providerSummary(s.llmBaseUrl, s.llmModel));
   const locked = useSettings((s) => LLM_KEYS.some((k) => k in s.managed));
@@ -37,24 +40,34 @@ export function AiPage() {
 
   return (
     <>
-      <SettingsSection title="Search">
+      <SettingsSection title={t.settingsSearch}>
         <SwitchRow
           icon={ScanSearch}
-          title="Semantic search"
-          subtitle={capable ? "Search your notes by meaning, not just keywords" : "Not available on this server"}
+          title={t.settingsSemanticSearch}
+          subtitle={capable ? t.settingsSemanticSearchHint : t.settingsNotAvailableHere}
           checked={capable && enabled}
           onCheckedChange={capable ? (v) => settings.setSemanticSearchEnabled(v) : undefined}
         />
         {capable ? <EmbeddingStats /> : null}
       </SettingsSection>
-      <SettingsSection title="Your AI provider">
-        <Hint>Runs labeling, chat, and editing in the workspaces you own, for everyone in them. Each workspace turns these on or off in its own settings.</Hint>
+      <SettingsSection title={t.settingsAudioNotes}>
+        {/* Off and inert when the server has no Whisper. */}
+        <SwitchRow
+          icon={Mic}
+          title={t.settingsTranscribeRecordings}
+          subtitle={audioCapable ? t.settingsTranscribeRecordingsHint : t.settingsNotAvailableHere}
+          checked={audioCapable && transcribe}
+          onCheckedChange={audioCapable ? (v) => settings.setTranscribeAudio(v) : undefined}
+        />
+      </SettingsSection>
+      <SettingsSection title={t.settingsYourAiProvider}>
+        <Hint>{t.settingsYourAiProviderHint}</Hint>
         <SettingsRow
           icon={Bot}
-          title="AI provider"
+          title={t.llmProvider}
           subtitle={
             <>
-              {configured ? summary : "Not configured, works with Ollama or any OpenAI-compatible API"}
+              {configured ? summary : t.llmNotConfigured}
               {locked ? <ManagedNote /> : null}
             </>
           }
@@ -62,11 +75,11 @@ export function AiPage() {
         />
         <SettingsRow
           icon={SlidersHorizontal}
-          title="AI behavior"
-          subtitle={customPrompt ? "Custom prompt and allowed note changes" : "Default prompt and allowed note changes"}
+          title={t.llmBehavior}
+          subtitle={customPrompt ? t.llmBehaviorCustom : t.llmBehaviorDefault}
           onClick={() => behavior.show(true)}
         />
-        <SettingsRow icon={WandSparkles} title="AI rewrite tasks" subtitle={plural(taskCount, "task")} onClick={() => tasks.show(true)} />
+        <SettingsRow icon={WandSparkles} title={t.llmRewriteTasks} subtitle={t.llmTaskCount(taskCount)} onClick={() => tasks.show(true)} />
         <WorkspaceAiLink />
       </SettingsSection>
       <LlmConfigDialog key={`config-${config.key}`} open={config.open} onOpenChange={config.onOpenChange} />
@@ -78,12 +91,20 @@ export function AiPage() {
 
 /** Where the open workspace's AI switches live, and what they say. */
 function WorkspaceAiLink() {
+  const t = useT();
   const workspace = useActiveWorkspace();
   if (!workspace) {
     return null;
   }
   const s = workspace.ai.switches;
-  const on = [s.labeling && "labeling", s.chat && "chat", s.writing && "editing"].filter((x): x is string => typeof x === "string");
-  const state = !s.enabled || on.length === 0 ? "AI is off here" : `On: ${on.join(", ")}`;
-  return <SettingsRow icon={Layers} title={`AI in ${workspace.name}`} subtitle={state} onClick={() => navigate({ name: "workspaceSettings", workspaceId: workspace.id })} />;
+  const on = [s.labeling && t.aiFeatureLabeling, s.chat && t.aiFeatureChat, s.writing && t.aiFeatureEditing].filter((x): x is string => typeof x === "string");
+  const state = !s.enabled || on.length === 0 ? t.settingsAiOffHere : t.settingsAiOn(on.join(", "));
+  return (
+    <SettingsRow
+      icon={Layers}
+      title={t.settingsAiIn(workspace.name)}
+      subtitle={state}
+      onClick={() => navigate({ name: "workspaceSettings", workspaceId: workspace.id })}
+    />
+  );
 }

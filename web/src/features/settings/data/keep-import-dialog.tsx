@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Inbox } from "lucide-react";
+import { Inbox } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useT } from "@/lib/i18n";
 import type { Workspace } from "@/lib/models";
 import type { KeepArchive, KeepTrash } from "@/lib/util/keep-import";
 import { CheckRow } from "../kit/check-row";
-import { plural } from "../kit/files";
-import { Field, FormDialog } from "../kit/form-dialog";
+import { Field, FormDialog } from "@/components/common/form-dialog";
 
 export interface KeepImportChoice {
   readonly workspaceId: string;
@@ -38,6 +38,7 @@ export default function KeepImportDialog({
   onImport: (choice: KeepImportChoice) => void;
 }) {
   const firstCollection = (id: string | null): string | null => workspaces.find((w) => w.id === id)?.collections[0]?.id ?? null;
+  const t = useT();
   const [workspaceId, setWorkspaceId] = useState(() => initialKeepWorkspace(workspaces, initialWorkspaceId));
   const [collectionId, setCollectionId] = useState(() => firstCollection(workspaceId));
   const [includeTrash, setIncludeTrash] = useState(false);
@@ -59,33 +60,26 @@ export default function KeepImportDialog({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Import from Google Keep"
+      title={t.keepImport}
       width="wide"
       footer={
         <>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.cancel}
           </Button>
           <Button onClick={submit} disabled={workspaceId === null || collectionId === null}>
             <Inbox aria-hidden />
-            Import
+            {t.keepImportButton}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <p className="text-sm text-on-surface">
-            {plural(kept, "note")} and {plural(files, "file")} will be added. Existing notes are not changed, and labels with the same name are shared.
-          </p>
-          {archive.missingFiles > 0 ? (
-            <p className="text-sm text-on-surface-variant">
-              {archive.missingFiles} attached {archive.missingFiles === 1 ? "file is" : "files are"} missing from the export or larger than 25 MB, and will be
-              skipped.
-            </p>
-          ) : null}
+          <p className="text-sm text-on-surface">{t.keepWillAdd(t.notesCount(kept), t.filesCount(files))}</p>
+          {archive.missingFiles > 0 ? <p className="text-sm text-on-surface-variant">{t.keepMissingFiles(archive.missingFiles)}</p> : null}
         </div>
-        <Field label="Workspace" htmlFor="keep-workspace">
+        <Field label={t.workspace} htmlFor="keep-workspace">
           <Select
             value={workspaceId ?? undefined}
             onValueChange={(id) => {
@@ -94,7 +88,7 @@ export default function KeepImportDialog({
             }}
           >
             <SelectTrigger id="keep-workspace" className="w-full">
-              <SelectValue placeholder="Choose a workspace" />
+              <SelectValue placeholder={t.workspace} />
             </SelectTrigger>
             <SelectContent>
               {workspaces.map((w) => (
@@ -105,10 +99,10 @@ export default function KeepImportDialog({
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Collection" htmlFor="keep-collection">
+        <Field label={t.collection} htmlFor="keep-collection">
           <Select key={workspaceId ?? "none"} value={collectionId ?? undefined} onValueChange={setCollectionId}>
             <SelectTrigger id="keep-collection" className="w-full">
-              <SelectValue placeholder="Choose a collection" />
+              <SelectValue placeholder={t.chooseCollection} />
             </SelectTrigger>
             <SelectContent>
               {collections.map((c) => (
@@ -120,12 +114,7 @@ export default function KeepImportDialog({
           </Select>
         </Field>
         {trashed > 0 ? (
-          <CheckRow
-            title={`Also import ${plural(trashed, "note")} from Keep's trash`}
-            subtitle="They go to the trash here too"
-            checked={includeTrash}
-            onCheckedChange={setIncludeTrash}
-          />
+          <CheckRow title={t.keepAlsoTrash(trashed)} subtitle={t.keepAlsoTrashHint} checked={includeTrash} onCheckedChange={setIncludeTrash} />
         ) : null}
       </div>
     </FormDialog>

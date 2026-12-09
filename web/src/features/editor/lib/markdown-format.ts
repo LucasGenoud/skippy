@@ -51,6 +51,19 @@ export function togglePrefix(marker: string, line: string): string {
   return line.startsWith(marker) ? line.slice(marker.length) : `${marker}${line}`;
 }
 
+const TASK_MARKER = /^- \[[ xX]\] /;
+
+/** Makes the line a task, turning a plain bullet into one rather than stacking markers; on a task it removes the box and bullet. */
+export function toggleTaskLine(line: string): string {
+  if (TASK_MARKER.test(line)) {
+    return line.replace(TASK_MARKER, "");
+  }
+  if (line.startsWith("- ")) {
+    return `- [ ] ${line.slice(2)}`;
+  }
+  return `- [ ] ${line}`;
+}
+
 /** `[label](url)` with the "url" placeholder selected, so the address is typed next. */
 export function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
   const [start, end] = clampRange(edit.text, edit.start, edit.end);
@@ -61,19 +74,7 @@ export function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
   return { text, start: urlStart, end: urlStart + LINK_PLACEHOLDER.length };
 }
 
-export type MarkdownAction =
-  | "h1"
-  | "h2"
-  | "h3"
-  | "bold"
-  | "italic"
-  | "strike"
-  | "code"
-  | "codeBlock"
-  | "bullets"
-  | "numbers"
-  | "quote"
-  | "link";
+export type MarkdownAction = "h1" | "h2" | "h3" | "bold" | "italic" | "strike" | "code" | "codeBlock" | "bullets" | "task" | "numbers" | "quote" | "link";
 
 export function applyMarkdownAction(edit: TextSelectionEdit, action: MarkdownAction): TextSelectionEdit {
   switch (action) {
@@ -95,6 +96,8 @@ export function applyMarkdownAction(edit: TextSelectionEdit, action: MarkdownAct
       return wrapSelection(edit, "```\n", "\n```");
     case "bullets":
       return rewriteLines(edit, (line) => togglePrefix("- ", line));
+    case "task":
+      return rewriteLines(edit, toggleTaskLine);
     case "numbers":
       return rewriteLines(edit, (line) => togglePrefix("1. ", line));
     case "quote":
@@ -115,4 +118,21 @@ export function setTaskLine(source: string, lineIndex: number, done: boolean): s
   }
   lines[lineIndex] = line.replace(TASK_LINE, `$1${done ? "x" : " "}$3`);
   return lines.join("\n");
+}
+
+/**
+ * The one span that differs between [before] and [after]: the text in
+ * [start, end) of [before] is replaced by [insert]. Rewriting only it keeps
+ * the browser's undo and the rest of the text as typed.
+ */
+export function changedSpan(before: string, after: string): { start: number; end: number; insert: string } {
+  let head = 0;
+  while (head < before.length && head < after.length && before[head] === after[head]) {
+    head++;
+  }
+  let tail = 0;
+  while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) {
+    tail++;
+  }
+  return { start: head, end: before.length - tail, insert: after.slice(head, after.length - tail) };
 }

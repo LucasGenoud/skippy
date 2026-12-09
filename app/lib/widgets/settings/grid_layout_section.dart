@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../../l10n/l10n.dart';
 
 /// Inset of the miniature grid inside its fixed-height preview tile.
 const double _kPreviewInset = 10;
@@ -23,7 +24,7 @@ class GridLayoutSection extends StatelessWidget {
       children: [
         ListTile(
           leading: const Icon(Icons.grid_view_outlined),
-          title: const Text('Grid density'),
+          title: Text(context.l10n.gridDensity),
           subtitle: Text(settings.gridDensity.blurb),
         ),
         Padding(
@@ -38,10 +39,10 @@ class GridLayoutSection extends StatelessWidget {
             showSelectedIcon: false,
           ),
         ),
-        const ListTile(
+        ListTile(
           leading: Icon(Icons.fit_screen_outlined),
-          title: Text('Content width'),
-          subtitle: Text('How wide the grid grows on large screens'),
+          title: Text(context.l10n.gridContentWidth),
+          subtitle: Text(context.l10n.gridContentWidthHint),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// A quiet progress cue for the server-side automatic link summary job.
 class LinkSummaryIndicator extends StatelessWidget {
@@ -15,7 +16,7 @@ class LinkSummaryIndicator extends StatelessWidget {
     final theme = Theme.of(context);
     final size = compact ? 14.0 : 16.0;
     return Semantics(
-      label: 'Summarizing link',
+      label: L10n.current.summarizingLink,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -30,7 +31,7 @@ class LinkSummaryIndicator extends StatelessWidget {
           const SizedBox(width: kSpaceSm),
           Flexible(
             child: Text(
-              'Summarizing link…',
+              L10n.current.summarizingLinkEllipsis,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -41,7 +42,7 @@ class LinkSummaryIndicator extends StatelessWidget {
           if (onCancel != null)
             IconButton(
               icon: Icon(Icons.close, size: compact ? 16 : 18),
-              tooltip: 'Stop summarizing',
+              tooltip: L10n.current.stopSummarizing,
               color: theme.colorScheme.onSurfaceVariant,
               visualDensity: VisualDensity.compact,
               constraints: BoxConstraints.tightFor(

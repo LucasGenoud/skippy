@@ -1,11 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Square } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { CrossFade } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // The message field and its send / stop button. Enter sends, Shift+Enter adds
@@ -38,6 +39,7 @@ export function ChatComposer({
   onStop,
   busy,
   disabled,
+  readOnly,
   inputRef,
 }: {
   value: string;
@@ -47,8 +49,11 @@ export function ChatComposer({
   busy: boolean;
   /** Chat cannot run here at all. */
   disabled: boolean;
+  /** Turns answer change requests instead of making them. */
+  readOnly: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
+  const t = useT();
   const fallbackSizing = useRef(false);
 
   // Browsers without `field-sizing: content` grow the field by hand.
@@ -85,8 +90,8 @@ export function ChatComposer({
         rows={1}
         value={value}
         disabled={disabled}
-        aria-label="Message"
-        placeholder="Ask about your notes…"
+        aria-label={t.chatMessage}
+        placeholder={readOnly ? t.chatHintReadOnly : t.chatHint}
         autoCapitalize="sentences"
         className="max-h-[108px] min-h-12 resize-none overflow-y-auto bg-surface-container-low px-4.5 py-3.5 leading-5"
         onChange={(e) => onChange(e.target.value)}
@@ -98,7 +103,7 @@ export function ChatComposer({
             type="button"
             size="icon-lg"
             variant={busy ? "outline" : "default"}
-            aria-label={busy ? "Stop" : "Send"}
+            aria-label={busy ? t.stop : t.send}
             disabled={busy ? false : !canSend}
             className={cn("size-12", !busy && "text-on-primary-container")}
             onClick={busy ? onStop : onSend}
@@ -106,7 +111,7 @@ export function ChatComposer({
             <CrossFade stateKey={busy}>{busy ? <Square className="size-4 fill-current" /> : <ArrowUp className="size-5" />}</CrossFade>
           </Button>
         </TooltipTrigger>
-        <TooltipContent side="top">{busy ? "Stop" : "Send"}</TooltipContent>
+        <TooltipContent side="top">{busy ? t.stop : t.send}</TooltipContent>
       </Tooltip>
     </div>
   );

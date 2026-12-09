@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/saved_location.dart';
 import 'location_reminder_schedule.dart';
 import 'reminder_schedule.dart';
+import '../l10n/l10n.dart';
 
 const String _metadataKey = 'skippy_location_geofence_metadata';
 const String _firedKey = 'skippy_location_geofence_fired';
@@ -73,21 +74,22 @@ Future<void> locationGeofenceTriggered(GeofenceCallbackParams params) async {
       await prefs.setString(_metadataKey, jsonEncode(metadata));
     }
 
-    final place = raw['place'] as String? ?? 'saved place';
+    final l10n = L10n.current;
+    final place = raw['place'] as String? ?? l10n.savedPlace;
     final action = expected == LocationReminderTrigger.arrive
-        ? 'Arrived at $place'
-        : 'Left $place';
+        ? l10n.arrivedAt(place)
+        : l10n.leftPlace(place);
     final noteBody = (raw['body'] as String? ?? '').trim();
     await notifications.show(
       id: reminderNotificationId(noteId),
-      title: raw['title'] as String? ?? 'Reminder',
+      title: raw['title'] as String? ?? l10n.reminder,
       body: noteBody.isEmpty ? action : '$action · $noteBody',
       payload: 'skippy-reminder:$noteId',
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           _channelId,
-          'Location reminders',
-          channelDescription: 'Note reminders triggered at saved places',
+          l10n.locationReminders,
+          channelDescription: l10n.locationRemindersHint,
           importance: Importance.max,
           priority: Priority.high,
         ),

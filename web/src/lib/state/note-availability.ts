@@ -1,5 +1,5 @@
 import { aiAllows, type WorkspaceAi } from "@/lib/models/workspace";
-import { isNoteEmpty, isNoteOwnedBy, type Note, type NoteRewriteTask, type Stage, type Workspace } from "@/lib/models";
+import { holdsData, isNoteEmpty, isNoteOwnedBy, type Note, type NoteRewriteTask, type Stage, type Workspace } from "@/lib/models";
 
 // Which actions a note offers right now, so the card's menu and the editor's
 // cannot disagree. A null note is the editor's unsaved draft. Ported from
@@ -45,6 +45,8 @@ export function noteAvailability(source: AvailabilitySource, note: Note | null):
   const isOwner = note === null ? true : isNoteOwnedBy(note, source.currentUserId);
   const isAudio = note?.kind === "audio";
   const isChecklist = note?.kind === "checklist";
+  // A drawing's strokes or a tracker's log are data no model may rewrite.
+  const isData = note !== null && holdsData(note.kind);
   return {
     isOwner,
     canEdit: live,
@@ -57,9 +59,9 @@ export function noteAvailability(source: AvailabilitySource, note: Note | null):
     canMoveToCollection: live && source.workspaceById(note?.workspaceId) !== null,
     canMoveToWorkspace: live && hasContent && isOwner && source.workspaces.length > 1,
     canMoveToStage: live && hasContent && source.stagesForNote(note).length > 0,
-    canRewrite: live && hasContent && !isAudio && aiAllows(ai, "writing") && ai.rewriteTasks.length > 0,
+    canRewrite: live && hasContent && !isAudio && !isData && aiAllows(ai, "writing"),
     rewriteTasks: ai.rewriteTasks,
-    canSummarizeLinks: live && !isChecklist && !isAudio && aiAllows(ai, "writing"),
+    canSummarizeLinks: live && !isChecklist && !isAudio && !isData && aiAllows(ai, "writing"),
   };
 }
 

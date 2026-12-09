@@ -1,9 +1,9 @@
-"use client"
+"use client";
 
-import type { ReactNode } from "react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import type { ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-import { TRANSITION, transitionFor } from "@/lib/theme/motion"
+import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
 /**
  * Shows `children`, or nothing when null, growing and fading in and out rather
@@ -12,8 +12,8 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion"
  * presence only, so new content updates in place. Not for long lists.
  */
 export function Reveal({ children }: { children: ReactNode }) {
-  const reduced = useReducedMotion()
-  const transition = transitionFor(TRANSITION.base, reduced)
+  const reduced = useReducedMotion();
+  const transition = transitionFor(TRANSITION.base, reduced);
   return (
     <AnimatePresence initial={false}>
       {children ? (
@@ -23,13 +23,14 @@ export function Reveal({ children }: { children: ReactNode }) {
           animate={{ height: "auto", opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={transition}
-          style={{ overflow: "hidden" }}
+          // Clipping zeroes a flex child's minimum height; keep a column from squashing it.
+          style={{ overflow: "hidden", flexShrink: 0 }}
         >
           {children}
         </motion.div>
       ) : null}
     </AnimatePresence>
-  )
+  );
 }
 
 /**
@@ -37,17 +38,9 @@ export function Reveal({ children }: { children: ReactNode }) {
  * that changes when the content should swap. The two never travel, so a
  * control trading places with another stays on its spot.
  */
-export function CrossFade({
-  stateKey,
-  children,
-  className,
-}: {
-  stateKey: string | number | boolean
-  children: ReactNode
-  className?: string
-}) {
-  const reduced = useReducedMotion()
-  const transition = transitionFor(TRANSITION.fast, reduced)
+export function CrossFade({ stateKey, children, className }: { stateKey: string | number | boolean; children: ReactNode; className?: string }) {
+  const reduced = useReducedMotion();
+  const transition = transitionFor(TRANSITION.fast, reduced);
   return (
     <span className={className} style={{ display: "inline-grid" }}>
       <AnimatePresence initial={false}>
@@ -63,5 +56,5 @@ export function CrossFade({
         </motion.span>
       </AnimatePresence>
     </span>
-  )
+  );
 }

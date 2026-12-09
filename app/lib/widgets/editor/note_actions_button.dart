@@ -6,6 +6,8 @@ import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../menu_label.dart';
 import '../move_note_sheet.dart';
+import '../note_actions.dart' show askRewriteInstruction;
+import '../../l10n/l10n.dart';
 
 /// Everything you do *to* a note, as opposed to what you put *into* it.
 ///
@@ -17,17 +19,22 @@ import '../move_note_sheet.dart';
 /// column" counted as advanced, and turned a two-tap job into a hunt.
 ///
 /// So the sheet stays one level, ordered by how often each thing is reached
-/// for:
+/// for, and the web client's note menu has the same shape:
 ///
 ///   [Copy] [Find] [Share] [Archive] [Delete]   one tap, same place every time
-///   Move to…                                   column / collection / workspace
+///   Labels            Work, Ideas  >           organize: each row shows where
+///   Move to...        General      >           the note is now
 ///   Version history · Duplicate · Home Screen
-///   Turn into   (chips)
-///   Rewrite     (chips)
+///   Type    [Text | Checklist | Markdown]      the current one is on
+///   Card width   (wide windows)
+///   Rewrite (chips)
 ///
 /// The three kinds of move are tabs of one picker ([MoveNoteSheet]) rather
-/// than three rows, and families of siblings (rewrites, conversions) are chip
-/// rows, which is what keeps it short on a phone.
+/// than three rows, and families of siblings are one control each, which is
+/// what keeps it short on a phone.
+/// The sheet's answer for "write my own instruction".
+const _freeTextRewrite = 'rewrite-free';
+
 class NoteActionsButton extends StatelessWidget {
   final bool isOwner;
   final NoteKind kind;
@@ -51,6 +58,13 @@ class NoteActionsButton extends StatelessWidget {
   final ValueChanged<NoteMoveTarget>? onMove;
   final VoidCallback? onHistory;
   final VoidCallback? onAddToHomeScreen;
+
+  /// Opens the label picker; [labelsHint] names the labels on the note now.
+  final VoidCallback? onLabels;
+  final String? labelsHint;
+
+  /// Where the note is filed now, shown beside the Move row.
+  final String? placeHint;
 
   /// Runs Whisper on an audio note's clip again, replacing its transcript.
   final VoidCallback? onTranscribe;
@@ -80,6 +94,9 @@ class NoteActionsButton extends StatelessWidget {
     this.onMove,
     this.onHistory,
     this.onAddToHomeScreen,
+    this.onLabels,
+    this.labelsHint,
+    this.placeHint,
     this.onTranscribe,
     this.onConvert,
     this.onRewrite,
@@ -91,16 +108,10 @@ class NoteActionsButton extends StatelessWidget {
 
   /// Chip labels: the heading above them already says "Turn into", so the
   /// chips name only the destination.
-  static const _kindLabels = {
-    NoteKind.text: 'Text',
-    NoteKind.checklist: 'Checklist',
-    NoteKind.markdown: 'Markdown',
-  };
-
-  static const _kindIcons = {
-    NoteKind.text: Icons.notes_outlined,
-    NoteKind.checklist: Icons.checklist,
-    NoteKind.markdown: Icons.data_object,
+  static Map<NoteKind, String> get _kindLabels => {
+    NoteKind.text: L10n.current.settingsKindText,
+    NoteKind.checklist: L10n.current.kindChecklist,
+    NoteKind.markdown: L10n.current.kindMarkdown,
   };
 
   /// Audio notes come from a recording, so they are convertible away from but
@@ -115,102 +126,107 @@ class NoteActionsButton extends StatelessWidget {
         ];
 
   bool get _offersRewrite =>
-      onRewrite != null &&
-      rewriteTasks.isNotEmpty &&
-      kind != NoteKind.audio &&
-      !kind.holdsData;
+      onRewrite != null && kind != NoteKind.audio && !kind.holdsData;
 
   bool get _offersMove => onMove != null && moveTargets.isNotEmpty;
 
   List<_NoteAction> _quick(ColorScheme scheme) => [
     if (onCopy != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'copy',
         icon: Icons.content_copy_outlined,
-        label: 'Copy',
-        hint: 'Copy to clipboard',
+        label: L10n.current.copy,
+        hint: L10n.current.copyToClipboard,
       ),
     if (onFind != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'find',
         icon: Icons.search,
-        label: 'Find',
-        hint: 'Find in note',
+        label: L10n.current.find,
+        hint: L10n.current.findInNote,
       ),
     if (onShare != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'share',
         icon: Icons.person_add_alt_outlined,
-        label: 'Share',
-        hint: 'Collaborators',
+        label: L10n.current.share,
+        hint: L10n.current.collaborators,
       ),
     if (onArchive != null)
       archived
-          ? const _NoteAction(
+          ? _NoteAction(
               value: 'archive',
               icon: Icons.unarchive_outlined,
-              label: 'Unarchive',
-              hint: 'Back to your notes',
+              label: L10n.current.unarchive,
+              hint: L10n.current.unarchiveHint,
             )
-          : const _NoteAction(
+          : _NoteAction(
               value: 'archive',
               icon: Icons.archive_outlined,
-              label: 'Archive',
-              hint: 'Out of the way, kept',
+              label: L10n.current.archiveAction,
+              hint: L10n.current.archiveHint,
             ),
     if (isOwner && onDelete != null)
       _NoteAction(
         value: 'delete',
         icon: Icons.delete_outline,
-        label: 'Delete',
-        hint: 'Move to trash',
+        label: L10n.current.delete,
+        hint: L10n.current.moveToTrash,
         color: scheme.error,
       ),
   ];
 
-  List<_NoteAction> get _rows => [
-    if (onTranscribe != null && kind == NoteKind.audio)
-      const _NoteAction(
-        value: 'transcribe',
-        icon: Icons.graphic_eq,
-        label: 'Transcribe again',
-        hint: 'Replaces the transcript',
+  /// The rows that say where the note is now: its labels and its place.
+  List<_NoteAction> get _organize => [
+    if (onLabels != null)
+      _NoteAction(
+        value: 'labels',
+        icon: Icons.label_outline,
+        label: L10n.current.labels,
+        hint: labelsHint,
       ),
     if (_offersMove)
       moveTargets.length == 1
           ? _NoteAction(
               value: 'move:${moveTargets.single.name}',
               icon: _moveIcon(moveTargets.single),
-              label: 'Move to ${moveTargets.single.label.toLowerCase()}',
-              hint: _moveHint(moveTargets.single),
+              label: L10n.current.moveToTarget(moveTargets.single.name),
+              hint: placeHint,
             )
           : _NoteAction(
               value: 'move:${moveTargets.first.name}',
               icon: Icons.drive_file_move_outlined,
-              label: 'Move to…',
-              hint: moveTargets.map((t) => t.label).join(', '),
+              label: L10n.current.moveToEllipsis,
+              hint: placeHint,
             ),
+  ];
+
+  List<_NoteAction> get _rows => [
+    if (onTranscribe != null && kind == NoteKind.audio)
+      _NoteAction(
+        value: 'transcribe',
+        icon: Icons.graphic_eq,
+        label: L10n.current.transcribeAgain,
+        hint: L10n.current.transcribeAgainHint,
+      ),
     if (onHistory != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'history',
         icon: Icons.history,
-        label: 'Version history',
-        hint: 'Restore an earlier copy',
+        label: L10n.current.versionHistory,
       ),
     if (onDuplicate != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'duplicate',
         icon: Icons.copy_all_outlined,
-        label: 'Duplicate',
-        hint: 'Make a copy',
+        label: L10n.current.duplicate,
       ),
     // Only where the device has a home screen to put it on.
     if (onAddToHomeScreen != null)
-      const _NoteAction(
+      _NoteAction(
         value: 'homescreen',
         icon: Icons.widgets_outlined,
-        label: 'Add to Home Screen',
-        hint: 'As a widget',
+        label: L10n.current.addToHomeScreen,
       ),
   ];
 
@@ -218,12 +234,6 @@ class NoteActionsButton extends StatelessWidget {
     NoteMoveTarget.stage => Icons.view_kanban_outlined,
     NoteMoveTarget.collection => Icons.folder_outlined,
     NoteMoveTarget.workspace => Icons.drive_file_move_outlined,
-  };
-
-  static String _moveHint(NoteMoveTarget target) => switch (target) {
-    NoteMoveTarget.stage => 'Another column on this board',
-    NoteMoveTarget.collection => 'Within this workspace',
-    NoteMoveTarget.workspace => 'To another workspace',
   };
 
   void _dispatch(String value) {
@@ -236,6 +246,7 @@ class NoteActionsButton extends StatelessWidget {
     if (value == 'history') onHistory?.call();
     if (value == 'homescreen') onAddToHomeScreen?.call();
     if (value == 'transcribe') onTranscribe?.call();
+    if (value == 'labels') onLabels?.call();
     for (final target in NoteMoveTarget.values) {
       if (value == 'move:${target.name}') onMove?.call(target);
     }
@@ -256,12 +267,14 @@ class NoteActionsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quick = _quick(Theme.of(context).colorScheme);
+    final organize = _organize;
     final rows = _rows;
     // A phone's grid is two columns wide, so a choice of card width there
     // would mostly do nothing; it stays on wider windows.
     final offersGridSpan = onGridSpan != null && !isNarrowScreen(context);
     final empty =
         quick.isEmpty &&
+        organize.isEmpty &&
         rows.isEmpty &&
         _convertTargets.isEmpty &&
         !_offersRewrite &&
@@ -275,7 +288,7 @@ class NoteActionsButton extends StatelessWidget {
               child: CircularProgressIndicator(strokeWidth: 2.25),
             )
           : const Icon(Icons.more_vert),
-      tooltip: 'Note actions',
+      tooltip: context.l10n.noteActions,
       onPressed: empty
           ? null
           : () async {
@@ -289,7 +302,9 @@ class NoteActionsButton extends StatelessWidget {
                 builder: (context) => _NoteActionsSheet(
                   title: noteTitle,
                   quick: quick,
+                  organize: organize,
                   rows: rows,
+                  kind: kind,
                   convertTargets: _convertTargets,
                   offersRewrite: _offersRewrite,
                   rewriteTasks: rewriteTasks,
@@ -298,22 +313,25 @@ class NoteActionsButton extends StatelessWidget {
                   offersGridSpan: offersGridSpan,
                 ),
               );
+              if (action == _freeTextRewrite && context.mounted) {
+                final task = await askRewriteInstruction(context);
+                if (task != null) {
+                  onRewrite?.call(task);
+                }
+                return;
+              }
               if (action != null) _dispatch(action);
             },
     );
   }
-
-  static Widget _kindChip(BuildContext context, NoteKind target) => ActionChip(
-    avatar: Icon(_kindIcons[target]!, size: 18),
-    label: Text(_kindLabels[target]!),
-    onPressed: () => Navigator.pop(context, 'convert:${target.name}'),
-  );
 }
 
 class _NoteActionsSheet extends StatelessWidget {
   final String? title;
   final List<_NoteAction> quick;
+  final List<_NoteAction> organize;
   final List<_NoteAction> rows;
+  final NoteKind kind;
   final List<NoteKind> convertTargets;
   final bool offersRewrite;
   final List<NoteRewriteTask> rewriteTasks;
@@ -324,7 +342,9 @@ class _NoteActionsSheet extends StatelessWidget {
   const _NoteActionsSheet({
     required this.title,
     required this.quick,
+    required this.organize,
     required this.rows,
+    required this.kind,
     required this.convertTargets,
     required this.offersRewrite,
     required this.rewriteTasks,
@@ -355,7 +375,7 @@ class _NoteActionsSheet extends StatelessWidget {
                 child: Text(
                   (title?.trim().isNotEmpty ?? false)
                       ? title!.trim()
-                      : 'Note actions',
+                      : context.l10n.noteActions,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium,
@@ -373,6 +393,13 @@ class _NoteActionsSheet extends StatelessWidget {
                     ],
                   ),
                 ),
+              for (final row in organize) _OrganizeRow(action: row),
+              if (organize.isNotEmpty && rows.isNotEmpty)
+                const Divider(
+                  height: kSpaceSm,
+                  indent: kModalInset,
+                  endIndent: kModalInset,
+                ),
               for (final row in rows)
                 ListTile(
                   key: ValueKey('note-action-${row.value}'),
@@ -383,42 +410,63 @@ class _NoteActionsSheet extends StatelessWidget {
               if (offersRewrite || convertTargets.isNotEmpty || offersGridSpan)
                 const Divider(height: 24),
               if (convertTargets.isNotEmpty)
-                _ChipRow(
-                  title: 'Turn into',
-                  chips: [
-                    for (final target in convertTargets)
-                      NoteActionsButton._kindChip(context, target),
-                  ],
-                ),
-              if (offersRewrite)
-                _ChipRow(
-                  title: 'Rewrite with AI',
-                  chips: [
-                    for (final task in rewriteTasks)
-                      ActionChip(
-                        avatar: const Icon(
-                          Icons.auto_fix_high_outlined,
-                          size: 18,
-                        ),
-                        label: Text(task.name),
-                        onPressed: rewriting
-                            ? null
-                            : () =>
-                                  Navigator.pop(context, 'rewrite:${task.id}'),
-                      ),
-                  ],
+                _Section(
+                  title: context.l10n.noteType,
+                  child: _KindChoice(kind: kind, targets: convertTargets),
                 ),
               if (offersGridSpan)
-                _ChipRow(
-                  title: 'Card width',
-                  chips: [
-                    for (var span = 1; span <= 3; span++)
-                      ChoiceChip(
-                        label: Text(span == 1 ? 'Standard' : '$span columns'),
-                        selected: gridSpan == span,
-                        onSelected: (_) => Navigator.pop(context, 'span:$span'),
+                _Section(
+                  title: context.l10n.cardWidth,
+                  child: SegmentedButton<int>(
+                    key: const ValueKey('note-action-width'),
+                    showSelectedIcon: false,
+                    segments: [
+                      for (var span = 1; span <= 3; span++)
+                        ButtonSegment(
+                          value: span,
+                          label: Text(
+                            span == 1
+                                ? context.l10n.llmSummaryStandard
+                                : context.l10n.columnsCount(span),
+                          ),
+                        ),
+                    ],
+                    selected: {gridSpan},
+                    onSelectionChanged: (picked) =>
+                        Navigator.pop(context, 'span:${picked.first}'),
+                  ),
+                ),
+              if (offersRewrite)
+                _Section(
+                  title: context.l10n.rewriteWithAi,
+                  child: Wrap(
+                    spacing: kSpaceSm,
+                    runSpacing: kSpaceSm,
+                    children: [
+                      for (final task in rewriteTasks)
+                        ActionChip(
+                          avatar: const Icon(
+                            Icons.auto_fix_high_outlined,
+                            size: 18,
+                          ),
+                          label: Text(task.label),
+                          onPressed: rewriting
+                              ? null
+                              : () => Navigator.pop(
+                                  context,
+                                  'rewrite:${task.id}',
+                                ),
+                        ),
+                      ActionChip(
+                        key: const ValueKey('note-action-rewrite-custom'),
+                        avatar: const Icon(Icons.edit_note_outlined, size: 18),
+                        label: Text(context.l10n.rewriteCustom),
+                        onPressed: rewriting
+                            ? null
+                            : () => Navigator.pop(context, _freeTextRewrite),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -475,13 +523,13 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
-/// A family of related choices as one row of chips, so it costs one line
-/// instead of one line per option.
-class _ChipRow extends StatelessWidget {
+/// A family of related choices under its name, so it costs one block
+/// instead of one row per option.
+class _Section extends StatelessWidget {
   final String title;
-  final List<Widget> chips;
+  final Widget child;
 
-  const _ChipRow({required this.title, required this.chips});
+  const _Section({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -489,7 +537,7 @@ class _ChipRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             title,
@@ -498,9 +546,92 @@ class _ChipRow extends StatelessWidget {
             ),
           ),
           const SizedBox(height: kSpaceSm),
-          Wrap(spacing: 8, runSpacing: 8, children: chips),
+          child,
         ],
       ),
+    );
+  }
+}
+
+/// The note's kind among the ones it can become, the current one on. An
+/// audio note is none of them, so nothing is on.
+class _KindChoice extends StatelessWidget {
+  final NoteKind kind;
+  final List<NoteKind> targets;
+
+  const _KindChoice({required this.kind, required this.targets});
+
+  @override
+  Widget build(BuildContext context) {
+    final kinds = [
+      for (final k in NoteActionsButton._kindLabels.keys)
+        if (k == kind || targets.contains(k)) k,
+    ];
+    return SegmentedButton<NoteKind>(
+      key: const ValueKey('note-action-kind'),
+      showSelectedIcon: false,
+      emptySelectionAllowed: true,
+      segments: [
+        for (final k in kinds)
+          ButtonSegment(
+            value: k,
+            // Names only: three icons and names do not fit a phone's width.
+            label: Text(
+              NoteActionsButton._kindLabels[k]!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      selected: {if (kinds.contains(kind)) kind},
+      onSelectionChanged: (picked) {
+        if (picked.isEmpty || picked.first == kind) {
+          return;
+        }
+        Navigator.pop(context, 'convert:${picked.first.name}');
+      },
+    );
+  }
+}
+
+/// A row that opens a picker, with what it is set to now on the right.
+class _OrganizeRow extends StatelessWidget {
+  final _NoteAction action;
+
+  const _OrganizeRow({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    final hint = action.hint;
+    return ListTile(
+      key: ValueKey('note-action-${action.value}'),
+      leading: Icon(action.icon),
+      title: Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: ConstrainedBox(
+        // The name keeps the room it needs; a long place gives way.
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (hint != null)
+              Flexible(
+                child: Text(
+                  hint,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                ),
+              ),
+            const SizedBox(width: kSpaceXs),
+            Icon(Icons.chevron_right, size: kCompactIconSize, color: muted),
+          ],
+        ),
+      ),
+      onTap: () => Navigator.pop(context, action.value),
     );
   }
 }
@@ -510,8 +641,9 @@ class _NoteAction {
   final IconData icon;
   final String label;
 
-  /// What the action does, in a few grey words beside the label.
-  final String hint;
+  /// A few grey words beside the label: what the row is set to, or what it
+  /// does when that is not plain from its name.
+  final String? hint;
 
   /// Tints icon and label, used to flag the destructive Delete.
   final Color? color;
@@ -520,7 +652,7 @@ class _NoteAction {
     required this.value,
     required this.icon,
     required this.label,
-    required this.hint,
+    this.hint,
     this.color,
   });
 }

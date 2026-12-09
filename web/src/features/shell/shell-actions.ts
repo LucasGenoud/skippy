@@ -3,9 +3,20 @@
 import { createContext, useContext, type RefObject } from "react";
 import type { NoteKind } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
+import { openNote } from "@/features/editor/lib/morph";
 import { destinationsEqual } from "@/lib/state/notes-cache-doc";
 import { chatAvailability } from "@/features/chat/chat-availability";
-import { composeLabelIdsOf, useAiIn, useNotesController, useSettings, useUi, useUiController, type Destination } from "@/lib/store";
+import {
+  composeLabelIdsOf,
+  offersKind,
+  useAiIn,
+  useNotesController,
+  useSettings,
+  useSettingsController,
+  useUi,
+  useUiController,
+  type Destination,
+} from "@/lib/store";
 import { prefersReducedMotion } from "@/lib/theme/motion";
 import { useShellDialogs } from "./shell-dialogs";
 
@@ -50,15 +61,21 @@ export function useOpenDestination(): (destination: Destination, collectionId?: 
 }
 
 /**
- * Start a note of [kind] in the open collection, carrying the open label so
- * it stays in view (`_newNote`). With no collection to write into, offer to
- * create one instead.
+ * Start a note of [requested] kind (the user's default kind when null) in the
+ * open collection, carrying the open label so it stays in view (`_newNote`).
+ * A kind the user hid starts nothing. With no collection to write into, offer
+ * to create one instead.
  */
-export function useNewNote(): (kind: NoteKind) => void {
+export function useNewNote(): (requested: NoteKind | null, source?: HTMLElement) => void {
   const notes = useNotesController();
+  const settings = useSettingsController();
   const ui = useUiController();
   const dialogs = useShellDialogs();
-  return (kind) => {
+  return (requested, source) => {
+    const kind = requested ?? settings.state.defaultNoteKind;
+    if (!offersKind(settings.state, kind)) {
+      return;
+    }
     if (notes.activeCollection === null) {
       const workspaceId = notes.activeWorkspaceId;
       if (workspaceId !== null) {
@@ -68,7 +85,11 @@ export function useNewNote(): (kind: NoteKind) => void {
     }
     const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state) });
     notes.beginEditing(draft.id, "new");
-    navigate({ name: "note", noteId: draft.id });
+    if (source) {
+      openNote(draft.id, source);
+    } else {
+      navigate({ name: "note", noteId: draft.id });
+    }
   };
 }
 

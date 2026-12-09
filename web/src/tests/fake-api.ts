@@ -1,6 +1,8 @@
-import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, Unsubscribe, UploadBody } from "@/lib/api/client";
+import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, SsoResult, Unsubscribe, UploadBody } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import {
+  generalCollectionId,
+  labelFits,
   makeNote,
   makeWorkspace,
   noteKindFromWire,
@@ -17,6 +19,7 @@ import {
   type CreatedApiToken,
   type ItemReminder,
   type Label,
+  type LabelScope,
   type LinkPreview,
   type ManagedSetting,
   type Note,
@@ -81,7 +84,15 @@ export class FakeApi implements Api {
   readonly versions = new Map<string, NoteVersion[]>();
   history: Record<string, string[]> = {};
   settings: JsonObject = {};
-  capabilities: Capabilities = { semanticSearch: true, audioTranscription: false, imageOcr: false, passwordReset: false, serverVersion: "test-server" };
+  capabilities: Capabilities = {
+    semanticSearch: true,
+    audioTranscription: false,
+    imageOcr: false,
+    passwordReset: false,
+    ssoName: null,
+    passwordLogin: true,
+    serverVersion: "test-server",
+  };
   managedSettings: Record<string, ManagedSetting> = {};
   previews = new Map<string, LinkPreview>();
   urlSummaries = new Map<string, string>();
@@ -100,6 +111,13 @@ export class FakeApi implements Api {
   chatScript: ChatEvent[] = [{ type: "sources", notes: [] }, { type: "delta", text: "Hello " }, { type: "delta", text: "there." }, { type: "done" }];
   lastChatHistory: readonly ChatMessage[] | null = null;
   lastChatWorkspaceId: string | null = null;
+  /** Collection and read-only flag sent with the most recent [chat] call. */
+  lastChatCollectionId: string | null = null;
+  lastChatReadOnly: boolean | null = null;
+  /** Handoff codes [ssoExchange] accepts, with the verifier each needs. */
+  readonly ssoCodes = new Map<string, string>();
+  /** Profile pictures by user id; [account]'s is set through [setAvatar]. */
+  readonly avatars = new Map<string, Blob>();
 
   /** When set, every call rejects with it (network-down simulation). */
   failWith: Error | null = null;
@@ -111,8 +129,10 @@ export class FakeApi implements Api {
   fetchHistoryGate: Gate | null = null;
   patchGate: Gate | null = null;
   rewriteGate: Gate | null = null;
+  /** The task the most recent [rewriteNote] was asked to follow. */
+  lastRewriteTask: NoteRewriteTask | null = null;
 
-  account: AuthUser = { id: "u-me", name: "Me Example", email: "me@example.test" };
+  account: AuthUser = { id: "u-me", name: "Me Example", email: "me@example.test", hasPassword: true, avatar: null };
 
   private readonly listeners = new Set<() => void>();
   private shareTokenCount = 0;
@@ -157,11 +177,11 @@ export class FakeApi implements Api {
   // -- auth -------------------------------------------------------------------
 
   register(name: string, email: string): Promise<AuthResult> {
-    return this.run("register", () => ({ token: `t-${email}`, user: { id: `u-${email}`, name, email } }));
+    return this.run("register", () => ({ token: `t-${email}`, user: { id: `u-${email}`, name, email, hasPassword: true, avatar: null } }));
   }
 
   login(email: string): Promise<AuthResult> {
-    return this.run("login", () => ({ token: `t-${email}`, user: { id: `u-${email}`, name: email, email } }));
+    return this.run("login", () => ({ token: `t-${email}`, user: { id: `u-${email}`, name: email, email, hasPassword: true, avatar: null } }));
   }
 
   logout(): Promise<void> {
@@ -191,6 +211,46 @@ export class FakeApi implements Api {
     });
   }
 
+  ssoStartUrl(options: { returnTo: string; codeChallenge: string }): string {
+    const query = new URLSearchParams({ return_to: options.returnTo, code_challenge: options.codeChallenge });
+    return `https://fake.test/api/auth/sso/start?${query.toString()}`;
+  }
+
+  ssoExchange(code: string, codeVerifier: string): Promise<SsoResult> {
+    return this.run("ssoExchange", () => {
+      const expected = this.ssoCodes.get(code);
+      this.ssoCodes.delete(code);
+      if (expected !== codeVerifier) {
+        throw new ApiError(401, "unauthorized");
+      }
+      return {
+        token: "sso-token",
+        user: { id: "u-sso", name: "SSO user", email: "sso@example.test", hasPassword: false, avatar: null },
+        created: true,
+      };
+    });
+  }
+
+  setAvatar(png: UploadBody): Promise<AuthUser> {
+    return this.run("setAvatar", () => {
+      this.avatars.set(this.account.id, png instanceof Blob ? png : new Blob([png as BlobPart], { type: "image/png" }));
+      this.account = { ...this.account, avatar: (this.account.avatar ?? 0) + 1 };
+      return this.account;
+    });
+  }
+
+  removeAvatar(): Promise<AuthUser> {
+    return this.run("removeAvatar", () => {
+      this.avatars.delete(this.account.id);
+      this.account = { ...this.account, avatar: null };
+      return this.account;
+    });
+  }
+
+  fetchAvatar(userId: string): Promise<Blob | null> {
+    return this.run("fetchAvatar", () => this.avatars.get(userId) ?? null);
+  }
+
   me(): Promise<AuthUser> {
     return this.run("me", () => this.account);
   }
@@ -206,7 +266,7 @@ export class FakeApi implements Api {
 
   updateAccount(update: AccountUpdate): Promise<AuthUser> {
     return this.run("updateAccount", () => {
-      this.account = { id: this.account.id, name: update.name ?? this.account.name, email: update.email ?? this.account.email };
+      this.account = { ...this.account, name: update.name ?? this.account.name, email: update.email ?? this.account.email };
       return this.account;
     });
   }
@@ -317,9 +377,14 @@ export class FakeApi implements Api {
           this.stages.delete(key);
         }
       }
+      for (const [key, label] of [...this.labels]) {
+        if (label.collectionId === id) {
+          this.labels.delete(key);
+        }
+      }
       for (const n of [...this.notes.values()]) {
         if (n.collectionId === id) {
-          this.notes.set(n.id, { ...n, trashed: true, stageId: null });
+          this.notes.set(n.id, { ...n, trashed: true, stageId: null, labelIds: n.labelIds.filter((l) => this.labels.has(l)) });
         }
       }
     });
@@ -432,10 +497,27 @@ export class FakeApi implements Api {
         stagePosition: typeof fields.stage_position === "number" ? fields.stage_position : existing.stagePosition,
         updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
       };
-      // The server prunes item reminders in the same write.
-      next = { ...next, itemReminders: FakeApi.pruneItemReminders(next) };
+      // The server prunes item reminders in the same write, and a note keeps
+      // only the labels offered where it is filed now.
+      next = {
+        ...next,
+        itemReminders: FakeApi.pruneItemReminders(next),
+        labelIds: this.fitting(next.labelIds, FakeApi.collectionOf(next)),
+      };
       this.notes.set(id, next);
       return next;
+    });
+  }
+
+  private static collectionOf(note: Note): string {
+    return note.collectionId ?? generalCollectionId(note.workspaceId);
+  }
+
+  /** [labelIds] without the labels a note in [collectionId] may not carry. */
+  private fitting(labelIds: readonly string[], collectionId: string): string[] {
+    return labelIds.filter((id) => {
+      const label = this.labels.get(id);
+      return label === undefined || labelFits(label, collectionId);
     });
   }
 
@@ -475,6 +557,7 @@ export class FakeApi implements Api {
 
   async rewriteNote(id: string, task: NoteRewriteTask): Promise<Note> {
     await FakeApi.pass(this.rewriteGate);
+    this.lastRewriteTask = task;
     return this.run(`rewriteNote:${id}:${task.id}`, () => {
       const note = this.notes.get(id);
       if (!note) {
@@ -523,7 +606,16 @@ export class FakeApi implements Api {
       }
       // Checkpoint the current state, then roll content back, as the server does.
       this.versions.set(noteId, [
-        { id: `chk-${list.length}`, noteId, kind: note.kind, title: note.title, content: note.content, items: note.items, editedBy: null, createdAt: new Date() },
+        {
+          id: `chk-${list.length}`,
+          noteId,
+          kind: note.kind,
+          title: note.title,
+          content: note.content,
+          items: note.items,
+          editedBy: null,
+          createdAt: new Date(),
+        },
         ...list,
       ]);
       const restored = { ...note, kind: v.kind, title: v.title, content: v.content, items: v.items, updatedAt: new Date() };
@@ -583,10 +675,10 @@ export class FakeApi implements Api {
     return this.run("fetchApiTokens", () => [...this.apiTokens.values()]);
   }
 
-  createApiToken(name: string, scope: TokenScope): Promise<CreatedApiToken> {
+  createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken> {
     return this.run("createApiToken", () => {
       const id = `api-${this.apiTokenCount++}`;
-      const token: ApiToken = { id, name, scope, createdAt: new Date(2026, 0, 1), lastUsedAt: null };
+      const token: ApiToken = { id, name, scope, createdAt: new Date(2026, 0, 1), lastUsedAt: null, workspaceId: options?.workspaceId ?? null };
       this.apiTokens.set(id, token);
       return { token, secret: `skp_secret_${id}` };
     });
@@ -630,7 +722,11 @@ export class FakeApi implements Api {
     return max + 1024;
   }
 
-  createLabel(id: string, name: string, options: { workspaceId: string; color?: string | null; icon?: string | null; position?: number | null }): Promise<void> {
+  createLabel(
+    id: string,
+    name: string,
+    options: { workspaceId: string; collectionId?: string | null; color?: string | null; icon?: string | null; position?: number | null },
+  ): Promise<void> {
     return this.run(`createLabel:${name}`, () => {
       this.labels.set(id, {
         id,
@@ -639,21 +735,34 @@ export class FakeApi implements Api {
         color: options.color || null,
         icon: options.icon || null,
         position: options.position ?? this.nextPosition(this.labels.values(), options.workspaceId),
+        collectionId: options.collectionId ?? null,
       });
     });
   }
 
-  updateLabel(id: string, name: string, options?: { color?: string | null; icon?: string | null; position?: number | null }): Promise<void> {
+  updateLabel(
+    id: string,
+    name: string,
+    options?: { color?: string | null; icon?: string | null; position?: number | null; scope?: LabelScope },
+  ): Promise<void> {
     return this.run(`updateLabel:${id}`, () => {
       const existing = this.labels.get(id);
-      this.labels.set(id, {
+      const label: Label = {
         id,
         workspaceId: existing?.workspaceId ?? "",
         name,
         color: options?.color || null,
         icon: options?.icon || null,
         position: options?.position ?? existing?.position ?? 0,
-      });
+        collectionId: options?.scope === undefined ? (existing?.collectionId ?? null) : options.scope.collectionId,
+      };
+      this.labels.set(id, label);
+      // Narrowing a label takes it off the notes filed elsewhere.
+      for (const n of [...this.notes.values()]) {
+        if (n.labelIds.includes(id) && !labelFits(label, FakeApi.collectionOf(n))) {
+          this.notes.set(n.id, { ...n, labelIds: n.labelIds.filter((l) => l !== id) });
+        }
+      }
     });
   }
 
@@ -667,7 +776,11 @@ export class FakeApi implements Api {
     return this.run("fetchStages", () => [...this.stages.values()].sort((a, b) => a.position - b.position));
   }
 
-  createStage(id: string, name: string, options: { workspaceId: string; collectionId?: string | null; color?: string | null; position?: number | null }): Promise<void> {
+  createStage(
+    id: string,
+    name: string,
+    options: { workspaceId: string; collectionId?: string | null; color?: string | null; position?: number | null },
+  ): Promise<void> {
     return this.run(`createStage:${name}`, () => {
       this.stages.set(id, {
         id,
@@ -747,7 +860,18 @@ export class FakeApi implements Api {
   }
 
   deleteAttachment(attachmentId: string): Promise<void> {
-    return this.run(`deleteAttachment:${attachmentId}`, () => undefined);
+    return this.run(`deleteAttachment:${attachmentId}`, () => {
+      for (const [key, note] of [...this.notes]) {
+        const kept = note.attachments.filter((a) => a.id !== attachmentId);
+        if (kept.length !== note.attachments.length) {
+          this.notes.set(key, { ...note, attachments: kept });
+        }
+      }
+    });
+  }
+
+  attachmentBytes(attachment: Attachment): Promise<Uint8Array> {
+    return this.run(`attachmentBytes:${attachment.id}`, () => new Uint8Array(0));
   }
 
   fileUrl(attachmentId: string): string {
@@ -868,10 +992,16 @@ export class FakeApi implements Api {
     });
   }
 
-  chat(message: string, history: readonly ChatMessage[], options?: { workspaceId?: string | null }): ChatStream {
+  chat(
+    message: string,
+    history: readonly ChatMessage[],
+    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
+  ): ChatStream {
     this.log.push(`chat:${message}`);
     this.lastChatHistory = history;
     this.lastChatWorkspaceId = options?.workspaceId ?? null;
+    this.lastChatCollectionId = options?.collectionId ?? null;
+    this.lastChatReadOnly = options?.readOnly ?? false;
     const fail = this.failWith;
     const script = [...this.chatScript];
     let cancelled = false;
@@ -903,4 +1033,3 @@ export class FakeApi implements Api {
     return note;
   }
 }
-

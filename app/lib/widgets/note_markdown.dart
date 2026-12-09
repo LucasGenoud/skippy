@@ -8,6 +8,7 @@ import '../util/app_fonts.dart';
 import '../util/code_highlight.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
+import '../l10n/l10n.dart';
 
 /// How a code block behaves where it is drawn.
 enum CodeBlockMode {
@@ -165,7 +166,7 @@ class _CodeBlock extends StatelessWidget {
         children: [
           Expanded(child: label),
           IconButton(
-            tooltip: 'Copy code',
+            tooltip: L10n.current.copyCode,
             iconSize: 16,
             visualDensity: VisualDensity.compact,
             color: theme.colorScheme.onSurfaceVariant,
@@ -179,7 +180,7 @@ class _CodeBlock extends StatelessWidget {
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: source));
-    showAppSnack('Code copied', icon: Icons.content_copy_outlined);
+    showAppSnack(L10n.current.codeCopied, icon: Icons.content_copy_outlined);
   }
 
   TextSpan _spans(BuildContext context) {

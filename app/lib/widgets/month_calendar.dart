@@ -5,6 +5,8 @@ import '../state/reminder_agenda.dart' show dayOf;
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
+import 'roll_switcher.dart';
+import '../l10n/l10n.dart';
 
 /// A calendar week is always drawn as six rows, so paging between months
 /// never changes the calendar's height.
@@ -20,30 +22,10 @@ const int _maxDots = 3;
 /// anyone scrolls; it only has to be finite for [PageView].
 const int _monthsReachable = 1200;
 
-const List<String> kMonthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+/// Month names in the app's language, January first.
+List<String> get kMonthNames => L10n.current.monthNames;
 
-const List<String> _weekdayInitials = [
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-];
+List<String> get _weekdayInitials => L10n.current.weekdayShortNames;
 
 /// How many marks fall on each day from `start` (inclusive) to `end`
 /// (exclusive), keyed by midnight.
@@ -157,7 +139,9 @@ class _MonthCalendarState extends State<MonthCalendar> {
 
   void _showMonth(DateTime month) {
     final page = _pageOf(month);
-    if (page == _page || !_pages.hasClients) {
+    if (page == _gliding ||
+        (page == _page && _gliding == null) ||
+        !_pages.hasClients) {
       return;
     }
     if (Motion.reduced(context)) {
@@ -180,7 +164,10 @@ class _MonthCalendarState extends State<MonthCalendar> {
     if (gliding != null && gliding != page) {
       return;
     }
-    widget.onMonthChanged?.call(_monthAt(page));
+    final month = _monthAt(page);
+    if (month != widget.month) {
+      widget.onMonthChanged?.call(month);
+    }
   }
 
   @override
@@ -203,20 +190,11 @@ class _MonthCalendarState extends State<MonthCalendar> {
             children: [
               const SizedBox(width: kSpaceSm),
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: Motion.fast,
-                  switchInCurve: Motion.standard,
-                  switchOutCurve: Motion.standard,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: AlignmentDirectional.centerStart,
-                    children: [...previous, ?current],
-                  ),
-                  child: Text(
-                    '${kMonthNames[month.month - 1]} ${month.year}',
-                    key: ValueKey(month),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                child: RollingText(
+                  value: month,
+                  label: '${kMonthNames[month.month - 1]} ${month.year}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -231,16 +209,16 @@ class _MonthCalendarState extends State<MonthCalendar> {
                           widget.onDaySelected(today);
                           _showMonth(_monthOf(today));
                         },
-                  child: const Text('Today'),
+                  child: Text(context.l10n.today),
                 ),
               ),
               IconButton(
-                tooltip: 'Previous month',
+                tooltip: context.l10n.previousMonth,
                 icon: const Icon(Icons.chevron_left),
                 onPressed: () => _showMonth(_monthAt(_page - 1)),
               ),
               IconButton(
-                tooltip: 'Next month',
+                tooltip: context.l10n.nextMonth,
                 icon: const Icon(Icons.chevron_right),
                 onPressed: () => _showMonth(_monthAt(_page + 1)),
               ),

@@ -42,8 +42,21 @@ export const ACCENT_PRESETS: readonly { hex: string; name: string }[] = [
 
 /** The wider board in the custom-accent dialog. */
 export const ACCENT_BOARD: readonly string[] = [
-  "#FBBC04", "#F9AB00", "#FF7043", "#EA4335", "#D81B60", "#9334E6", "#7C4DFF", "#3F51B5",
-  "#1A73E8", "#039BE5", "#00897B", "#188038", "#7CB342", "#8D6E63", "#5F6368",
+  "#FBBC04",
+  "#F9AB00",
+  "#FF7043",
+  "#EA4335",
+  "#D81B60",
+  "#9334E6",
+  "#7C4DFF",
+  "#3F51B5",
+  "#1A73E8",
+  "#039BE5",
+  "#00897B",
+  "#188038",
+  "#7CB342",
+  "#8D6E63",
+  "#5F6368",
 ];
 
 const WHITE: Rgb = [255, 255, 255];
@@ -61,7 +74,7 @@ const MIN_TINTABLE_SATURATION = 0.06;
 // Lightness of each neutral role, [light, dark]: a zinc scale, where the
 // canvas sits a step under white surfaces and edges are one quiet line.
 const NEUTRAL_LIGHTNESS = {
-  canvas: [0.975, 0.045],
+  canvas: [0.955, 0.035],
   surface: [1, 0.1],
   surfaceBright: [1, 0.17],
   surfaceContainerLowest: [1, 0.03],
@@ -69,12 +82,12 @@ const NEUTRAL_LIGHTNESS = {
   surfaceContainer: [0.962, 0.13],
   surfaceContainerHigh: [0.945, 0.15],
   surfaceContainerHighest: [0.915, 0.17],
-  trough: [0.945, 0.07],
-  troughBorder: [0.905, 0.095],
+  trough: [0.92, 0.06],
+  troughBorder: [0.88, 0.085],
   onSurface: [0.06, 0.96],
   onSurfaceVariant: [0.4, 0.66],
   outline: [0.66, 0.44],
-  outlineVariant: [0.9, 0.18],
+  outlineVariant: [0.875, 0.18],
 } as const;
 type NeutralRole = keyof typeof NEUTRAL_LIGHTNESS;
 
@@ -135,6 +148,8 @@ export interface ThemeColors {
   inverseOnSurface: string;
   excluded: string;
   codeFill: string;
+  /** The tray behind the editor's formatting buttons: a veil fainter than codeFill. */
+  toolbarTray: string;
   patternInk: string;
   hover: string;
   pressed: string;
@@ -185,8 +200,7 @@ export function themeColors(accentHex: string, brightness: Brightness): ThemeCol
   const light = brightness === "light";
   const seedHsl = rgbToHsl(seed);
   const tint = seedHsl.s < MIN_TINTABLE_SATURATION ? 0 : NEUTRAL_TINT[brightness];
-  const neutral = (name: NeutralRole): Rgb =>
-    withLightness({ h: seedHsl.h, s: tint, l: 0 }, NEUTRAL_LIGHTNESS[name][light ? 0 : 1]);
+  const neutral = (name: NeutralRole): Rgb => withLightness({ h: seedHsl.h, s: tint, l: 0 }, NEUTRAL_LIGHTNESS[name][light ? 0 : 1]);
 
   const surface = neutral("surface");
   const roles = schemeRoles(seed, brightness);
@@ -226,6 +240,7 @@ export function themeColors(accentHex: string, brightness: Brightness): ThemeCol
     inverseOnSurface: rgbToHex(role("inverseOnSurface")),
     excluded: rgbToHex(alphaBlend(role("error"), washAlpha, surface)),
     codeFill: rgbaHex(onSurface, light ? 0.06 : 0.09),
+    toolbarTray: rgbaHex(onSurface, light ? 0.04 : 0.06),
     patternInk: rgbaHex(onSurface, light ? 0.09 : 0.12),
     hover: rgbaHex(onSurface, light ? 0.045 : 0.06),
     pressed: rgbaHex(onSurface, light ? 0.08 : 0.1),
@@ -254,9 +269,7 @@ function cssBlur(flutterRadius: number): number {
 }
 
 function shadowCss(layers: readonly ShadowLayer[], brightness: Brightness): string {
-  return layers
-    .map((l) => `0 ${l.y}px ${cssBlur(l.blur)}px ${l.spread}px ${rgbaHex(SHADOW_INK, l.alpha[brightness])}`)
-    .join(", ");
+  return layers.map((l) => `0 ${l.y}px ${cssBlur(l.blur)}px ${l.spread}px ${rgbaHex(SHADOW_INK, l.alpha[brightness])}`).join(", ");
 }
 
 // Barely there at rest (the card's edge does the work), a soft lift on hover.
@@ -269,10 +282,7 @@ const RAISED: readonly ShadowLayer[] = [
   { y: 1, blur: 3, spread: -1, alpha: { light: 0.06, dark: 0.32 } },
 ];
 // Dialogs float over a scrim, so they take the raised pair plus a long drop.
-const DIALOG: readonly ShadowLayer[] = [
-  ...RAISED,
-  { y: 20, blur: 40, spread: -12, alpha: { light: 0.18, dark: 0.5 } },
-];
+const DIALOG: readonly ShadowLayer[] = [...RAISED, { y: 20, blur: 40, spread: -12, alpha: { light: 0.18, dark: 0.5 } }];
 
 // Syntax colours for code blocks (`codeSyntaxColors`), fixed per brightness.
 const SYNTAX = {

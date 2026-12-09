@@ -38,6 +38,68 @@ void main() {
     expect(read.serverUpdatedAt, {'n': '2026-10-02T00:00:00.000Z'});
   });
 
+  group('encoding', () {
+    final now = DateTime.utc(2026, 11, 29);
+    List<Note> notebook(int count) => [
+      for (var i = 0; i < count; i++)
+        Note(
+          id: 'n$i',
+          title: 'Note $i',
+          content: 'A short note with enough text to resemble a real card.',
+          kind: i.isEven ? NoteKind.text : NoteKind.checklist,
+          items: [
+            if (i.isOdd)
+              for (var j = 0; j < 8; j++)
+                ChecklistItem(id: 'i$i-$j', text: 'item $j', depth: j % 2),
+          ],
+          labelIds: {'l'},
+          createdAt: now,
+          updatedAt: now,
+        ),
+    ];
+
+    test('writes the same JSON as the document', () {
+      final notes = notebook(20);
+      final doc = NotesCacheDoc(
+        notes: notes,
+        labels: const [Label(id: 'l', name: 'Work "quoted"')],
+        checklistHistory: const {
+          'n1': ['milk', 'bread'],
+        },
+        queue: const [
+          PendingOp(PendingOpKind.patch, id: 'n', data: {'title': 'Hi'}),
+        ],
+        serverUpdatedAt: const {'n1': '2026-11-29T00:00:00.000Z'},
+      );
+
+      expect(doc.encode(), jsonEncode(doc.toJson()));
+      // A second encode reuses what the first one wrote.
+      expect(doc.encode(), jsonEncode(doc.toJson()));
+    });
+
+    test('an edited note is the only one encoded again', () {
+      // Typing saves the snapshot about once a second; re-encoding every
+      // unchanged note each time is what made large notebooks hitch.
+      final notes = notebook(5000);
+      NotesCacheDoc(notes: notes).encode();
+
+      final edited = [...notes];
+      edited[2500] = notes[2500].copyWith(content: 'Changed');
+      final full = Stopwatch()..start();
+      jsonEncode(NotesCacheDoc(notes: edited).toJson());
+      full.stop();
+      final incremental = Stopwatch()..start();
+      final json = NotesCacheDoc(notes: edited).encode();
+      incremental.stop();
+
+      expect(json, contains('"content":"Changed"'));
+      expect(
+        incremental.elapsedMicroseconds,
+        lessThan(full.elapsedMicroseconds ~/ 4),
+      );
+    });
+  });
+
   test('an empty document reads as empty', () {
     final read = NotesCacheDoc.fromJson(const {});
 

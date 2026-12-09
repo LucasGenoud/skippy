@@ -29,7 +29,9 @@ export function hexToRgb(hex: string | null | undefined): Rgb | null {
 }
 
 function byteHex(value: number): string {
-  return Math.min(BYTE_MAX, Math.max(0, Math.round(value))).toString(HEX_RADIX).padStart(2, "0");
+  return Math.min(BYTE_MAX, Math.max(0, Math.round(value)))
+    .toString(HEX_RADIX)
+    .padStart(2, "0");
 }
 
 /** "#RRGGBB", upper case, as the settings document stores colours. */
@@ -80,11 +82,7 @@ export function hslToRgb({ h, s, l }: Hsl): Rgb {
     [chroma, 0, secondary],
   ];
   const [r, g, b] = table[sector] ?? [0, 0, 0];
-  return [
-    Math.round((r + match) * BYTE_MAX),
-    Math.round((g + match) * BYTE_MAX),
-    Math.round((b + match) * BYTE_MAX),
-  ];
+  return [Math.round((r + match) * BYTE_MAX), Math.round((g + match) * BYTE_MAX), Math.round((b + match) * BYTE_MAX)];
 }
 
 /** `foreground` at `alpha` over an opaque `background`, rounded per channel. */

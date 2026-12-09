@@ -5,6 +5,7 @@ import '../../state/note_links.dart';
 import '../../util/linkify.dart';
 import '../note_link_spans.dart';
 import '../paste_files.dart';
+import '../../l10n/l10n.dart';
 
 /// The editor's body controller. On top of plain editing it does three things
 /// in [buildTextSpan]: styles URLs as blue underlined links, draws note links
@@ -371,8 +372,8 @@ class HighlightedTextField extends StatelessWidget {
       // to the note instead of being refused; null outside a PasteFileArea.
       contentInsertionConfiguration: PasteFileArea.insertionOf(context),
       style: style,
-      decoration: const InputDecoration(
-        hintText: 'Note',
+      decoration: InputDecoration(
+        hintText: L10n.current.shareTargetNote,
         border: InputBorder.none,
       ),
     );

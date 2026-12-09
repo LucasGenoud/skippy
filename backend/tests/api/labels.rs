@@ -251,3 +251,241 @@ async fn labels_are_ordered_by_custom_position() {
         .collect();
     assert_eq!(names, vec!["Errands", "Chores", "Groceries"]);
 }
+
+// ---------------------------------------------------------------------------
+// Collection scope: a label may be offered in one collection only.
+
+async fn default_workspace(app: &Router, token: &str) -> String {
+    let (_, v) = send(app, "GET", "/api/workspaces", Some(token), None).await;
+    v[0]["id"].as_str().unwrap().to_string()
+}
+
+async fn add_collection(app: &Router, token: &str, workspace: &str, id: &str) {
+    let (status, v) = send(
+        app,
+        "PUT",
+        &format!("/api/workspaces/{workspace}/collections/{id}"),
+        Some(token),
+        Some(json!({
+            "id": id, "workspace_id": workspace, "name": id,
+            "layout": "masonry", "sort": "custom", "position": 2.0,
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{v}");
+}
+
+async fn new_label(app: &Router, token: &str, body: Value) -> Value {
+    let (status, label) = send(app, "POST", "/api/labels", Some(token), Some(body)).await;
+    assert_eq!(status, StatusCode::CREATED, "{label}");
+    label
+}
+
+async fn label_ids_of(app: &Router, token: &str, note: &str) -> Vec<String> {
+    let (_, view) = send(app, "GET", &format!("/api/notes/{note}"), Some(token), None).await;
+    let mut ids: Vec<String> = serde_json::from_value(view["label_ids"].clone()).unwrap();
+    ids.sort();
+    ids
+}
+
+#[tokio::test]
+async fn scoped_label_attaches_only_inside_its_collection() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = default_workspace(&app, &ada).await;
+    add_collection(&app, &ada, &w, "scope-reading").await;
+    let everywhere = new_label(&app, &ada, json!({"name": "Urgent", "workspace_id": w})).await;
+    let reading = new_label(
+        &app,
+        &ada,
+        json!({"name": "Fiction", "workspace_id": w, "collection_id": "scope-reading"}),
+    )
+    .await;
+    assert!(everywhere.get("collection_id").is_none());
+    assert_eq!(reading["collection_id"], "scope-reading");
+    let both = json!([everywhere["id"], reading["id"]]);
+
+    // Filed elsewhere, the scoped label is skipped and the other one sticks.
+    let general = create_note(&app, &ada, json!({"workspace_id": w, "label_ids": both})).await;
+    let general = general["id"].as_str().unwrap();
+    assert_eq!(
+        label_ids_of(&app, &ada, general).await,
+        vec![everywhere["id"].as_str().unwrap().to_string()]
+    );
+
+    // Inside its collection it attaches; moving out takes it off.
+    let book = create_note(
+        &app,
+        &ada,
+        json!({"workspace_id": w, "collection_id": "scope-reading", "label_ids": both}),
+    )
+    .await;
+    let book = book["id"].as_str().unwrap();
+    assert_eq!(label_ids_of(&app, &ada, book).await.len(), 2);
+    let (status, moved) = send(
+        &app,
+        "PATCH",
+        &format!("/api/notes/{book}"),
+        Some(&ada),
+        Some(json!({"collection_id": format!("{w}-general")})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{moved}");
+    assert_eq!(moved["label_ids"], json!([everywhere["id"]]));
+}
+
+#[tokio::test]
+async fn narrowing_a_label_takes_it_off_notes_elsewhere() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = default_workspace(&app, &ada).await;
+    add_collection(&app, &ada, &w, "narrow-reading").await;
+    let label = new_label(&app, &ada, json!({"name": "Later", "workspace_id": w})).await;
+    let id = label["id"].as_str().unwrap();
+    let general = create_note(&app, &ada, json!({"workspace_id": w, "label_ids": [id]})).await;
+    let general = general["id"].as_str().unwrap();
+    let book = create_note(
+        &app,
+        &ada,
+        json!({"workspace_id": w, "collection_id": "narrow-reading", "label_ids": [id]}),
+    )
+    .await;
+    let book = book["id"].as_str().unwrap();
+
+    let (status, narrowed) = send(
+        &app,
+        "PATCH",
+        &format!("/api/labels/{id}"),
+        Some(&ada),
+        Some(json!({"name": "Later", "collection_id": "narrow-reading"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{narrowed}");
+    assert_eq!(narrowed["collection_id"], "narrow-reading");
+    assert!(label_ids_of(&app, &ada, general).await.is_empty());
+    assert_eq!(label_ids_of(&app, &ada, book).await, vec![id.to_string()]);
+
+    // A client that predates scopes sends none, which keeps the scope.
+    let (_, renamed) = send(
+        &app,
+        "PATCH",
+        &format!("/api/labels/{id}"),
+        Some(&ada),
+        Some(json!({"name": "Someday"})),
+    )
+    .await;
+    assert_eq!(renamed["collection_id"], "narrow-reading");
+
+    // An explicit null widens it back to the whole workspace.
+    let (_, widened) = send(
+        &app,
+        "PATCH",
+        &format!("/api/labels/{id}"),
+        Some(&ada),
+        Some(json!({"name": "Someday", "collection_id": null})),
+    )
+    .await;
+    assert!(widened.get("collection_id").is_none(), "{widened}");
+}
+
+#[tokio::test]
+async fn a_label_cannot_be_scoped_to_a_foreign_collection() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let (bob, _) = register(&app, "bob").await;
+    let ada_w = default_workspace(&app, &ada).await;
+    let bob_w = default_workspace(&app, &bob).await;
+    add_collection(&app, &bob, &bob_w, "foreign-bob").await;
+
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/labels",
+        Some(&ada),
+        Some(json!({"name": "Mine", "workspace_id": ada_w, "collection_id": "foreign-bob"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let label = new_label(&app, &ada, json!({"name": "Mine", "workspace_id": ada_w})).await;
+    let (status, _) = send(
+        &app,
+        "PATCH",
+        &format!("/api/labels/{}", label["id"].as_str().unwrap()),
+        Some(&ada),
+        Some(json!({"name": "Mine", "collection_id": "foreign-bob"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn deleting_a_collection_deletes_its_labels() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = default_workspace(&app, &ada).await;
+    add_collection(&app, &ada, &w, "gone-reading").await;
+    new_label(&app, &ada, json!({"name": "Kept", "workspace_id": w})).await;
+    new_label(
+        &app,
+        &ada,
+        json!({"name": "Gone", "workspace_id": w, "collection_id": "gone-reading"}),
+    )
+    .await;
+
+    let (status, _) = send(
+        &app,
+        "DELETE",
+        &format!("/api/workspaces/{w}/collections/gone-reading"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (_, labels) = send(&app, "GET", "/api/labels", Some(&ada), None).await;
+    let names: Vec<&str> = labels
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["Kept"]);
+}
+
+#[tokio::test]
+async fn a_workspace_copy_keeps_label_scopes() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let w = default_workspace(&app, &ada).await;
+    add_collection(&app, &ada, &w, "copy-reading").await;
+    new_label(
+        &app,
+        &ada,
+        json!({"name": "Fiction", "workspace_id": w, "collection_id": "copy-reading"}),
+    )
+    .await;
+
+    let (status, copy) = send(
+        &app,
+        "POST",
+        &format!("/api/workspaces/{w}/duplicate"),
+        Some(&ada),
+        Some(json!({"name": "Copy", "content": "structure", "reminders": false})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{copy}");
+    let collection = copy["collections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == "copy-reading")
+        .unwrap();
+    let (_, labels) = send(&app, "GET", "/api/labels", Some(&ada), None).await;
+    let copied = labels
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["workspace_id"] == copy["id"])
+        .unwrap();
+    assert_eq!(copied["collection_id"], collection["id"]);
+}

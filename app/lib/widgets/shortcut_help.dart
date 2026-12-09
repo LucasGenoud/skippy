@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import 'form_dialog.dart';
+import '../l10n/l10n.dart';
 
 /// The app's keyboard shortcut reference. This dialog is the in-app source of
 /// truth for the bindings declared in home_screen.dart (plus the editor's and
@@ -23,39 +24,40 @@ class ShortcutHelpDialog extends StatelessWidget {
       _ => 'Ctrl',
     };
 
+    final l10n = context.l10n;
     final sections = <(String, List<(List<String>, String)>)>[
       (
-        'Notes screen',
+        l10n.shortcutsNotesScreen,
         [
-          (['C', 'N'], 'New note'),
-          (['L'], 'New checklist'),
-          (['M'], 'New markdown note'),
-          (['D'], 'New drawing'),
-          (['T'], 'New counter or habit'),
-          (['/', '$mod K'], 'Search'),
-          (['Esc'], 'Exit selection / clear search'),
-          (['$mod G'], 'Collection settings'),
-          (['?'], 'Show this help'),
+          (['C', 'N'], l10n.newNote),
+          (['L'], l10n.newChecklist),
+          (['M'], l10n.newMarkdownNote),
+          (['D'], l10n.newDrawing),
+          (['T'], l10n.newTracker),
+          (['/', '$mod K'], l10n.settingsSearch),
+          (['Esc'], l10n.shortcutsExitSelection),
+          (['$mod G'], l10n.collectionSettings),
+          (['?'], l10n.shortcutsShowHelp),
         ],
       ),
       (
-        'Editor',
+        l10n.shortcutsEditor,
         [
-          (['$mod Z'], 'Undo'),
-          (['Shift $mod Z'], 'Redo'),
-          (['Esc'], 'Close and save'),
+          (['$mod Z'], l10n.undo),
+          (['Shift $mod Z'], l10n.redo),
+          (['Esc'], l10n.closeAndSave),
         ],
       ),
       (
-        'Quick add',
+        l10n.quickAdd,
         [
-          (['Esc'], 'Save and close'),
+          (['Esc'], l10n.saveAndClose),
         ],
       ),
     ];
 
     return FormDialog(
-      title: const Text('Keyboard shortcuts'),
+      title: Text(context.l10n.settingsKeyboardShortcuts),
       width: kDialogWidthCompact,
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,7 +72,7 @@ class ShortcutHelpDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Close'),
+          child: Text(context.l10n.close),
         ),
       ],
     );
@@ -122,7 +124,7 @@ class _ShortcutRow extends StatelessWidget {
                 for (final (i, key) in keys.indexed) ...[
                   if (i > 0)
                     Text(
-                      'or',
+                      context.l10n.or,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),

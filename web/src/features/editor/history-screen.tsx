@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, CloudOff, History, RotateCcw } from "lucide-react";
+import { ArrowLeft, CloudOff, History, RotateCcw } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
+import { Dialog as DialogPrimitive } from "radix-ui";
 
 import {
   AlertDialog,
@@ -23,6 +24,7 @@ import { useOverlayPresence } from "@/components/common/overlay-presence";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import { StaggeredEntrance } from "@/components/common/staggered-entrance";
+import { useT } from "@/lib/i18n";
 import type { ChecklistItem, NoteKind, NoteVersion } from "@/lib/models/note";
 import { formatClock, formatDate, useNote, useNotesController, useSession, useSettings } from "@/lib/store";
 import { TRANSITION, pageVariants, transitionFor } from "@/lib/theme/motion";
@@ -42,7 +44,7 @@ function CheckMark({ checked }: { checked: boolean }) {
       className={
         checked
           ? "mt-[3px] inline-flex size-3.5 shrink-0 items-center justify-center rounded-check bg-primary-container text-[9px] leading-none text-on-primary-container"
-          : "mt-[3px] inline-block size-3.5 shrink-0 rounded-check border-[1.5px] border-on-surface-variant/70"
+          : "mt-[3px] inline-block size-3.5 shrink-0 rounded-check border-2 border-on-surface-variant/70"
       }
     >
       {checked ? "✓" : null}
@@ -51,11 +53,12 @@ function CheckMark({ checked }: { checked: boolean }) {
 }
 
 function VersionPreview({ kind, title, content, items }: { kind: NoteKind; title: string; content: string; items: readonly ChecklistItem[] }) {
+  const t = useT();
   const hasTitle = title.trim() !== "";
   const shown = items.slice(0, PREVIEW_ROWS);
   const empty = !hasTitle && (kind === "checklist" ? items.length === 0 : content.trim() === "");
   if (empty) {
-    return <p className="text-sm text-on-surface-variant italic">Empty note</p>;
+    return <p className="text-sm text-on-surface-variant italic">{t.emptyNote}</p>;
   }
   return (
     <div className="flex flex-col gap-1">
@@ -94,6 +97,7 @@ function VersionCard({
   onRestore: (() => void) | null;
   restoring: boolean;
 }) {
+  const t = useT();
   return (
     <article className="flex flex-col gap-2 rounded-lg bg-surface p-4 shadow-card">
       <header className="flex items-center gap-2">
@@ -101,18 +105,20 @@ function VersionCard({
           {stamp}
           {author ? <span className="font-normal text-on-surface-variant">{`  ·  ${author}`}</span> : null}
         </p>
-        {current ? <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">Current</span> : null}
+        {current ? (
+          <span className="rounded-md bg-secondary-container px-2 py-0.5 text-2xs font-medium text-on-secondary-container">{t.historyCurrent}</span>
+        ) : null}
       </header>
       {children}
       {onRestore || restoring ? (
         <div className="flex justify-end">
           <CrossFade stateKey={restoring}>
             {restoring ? (
-              <span aria-label="Restoring" className="m-2 size-[18px] animate-spin rounded-full border-2 border-on-surface-variant/30 border-t-primary" />
+              <span aria-label={t.restore} className="m-2 size-[18px] animate-spin rounded-full border-2 border-on-surface-variant/30 border-t-primary" />
             ) : (
               <Button variant="ghost" size="sm" onClick={() => onRestore?.()}>
                 <RotateCcw />
-                Restore
+                {t.restore}
               </Button>
             )}
           </CrossFade>
@@ -123,6 +129,7 @@ function VersionCard({
 }
 
 export default function HistoryScreen({ noteId, onClose }: { noteId: string; onClose(): void }) {
+  const t = useT();
   const notes = useNotesController();
   const { userId } = useSession();
   const note = useNote(noteId);
@@ -175,31 +182,20 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
     };
   }, [notes, noteId]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && confirm === null) {
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close, confirm]);
-
   const restore = async (version: NoteVersion): Promise<void> => {
     setRestoringId(version.id);
     try {
       await notes.restoreNoteVersion(noteId, version.id);
       close();
-      showAppSnack(`Restored version from ${stamp(version.createdAt)}`, { icon: History });
+      showAppSnack(t.historyRestored(stamp(version.createdAt)), { icon: History });
     } catch {
       setRestoringId(null);
-      showAppSnack("Couldn't restore this version");
+      showAppSnack(t.historyRestoreFailed);
     }
   };
 
   const canRestore = note !== null && !note.trashed;
-  const authorOf = (version: NoteVersion): string | null =>
-    version.editedBy === null || version.editedBy.id === userId ? null : version.editedBy.name;
+  const authorOf = (version: NoteVersion): string | null => (version.editedBy === null || version.editedBy.id === userId ? null : version.editedBy.name);
 
   let body;
   if (load.state === "loading") {
@@ -213,7 +209,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   } else if (load.state === "failed") {
     body = (
       <div key="failed" className="pt-16">
-        <EmptyState icon={CloudOff} message="Couldn't load history" actionLabel="Try again" onAction={fetchVersions} />
+        <EmptyState icon={CloudOff} message={t.historyLoadFailed} actionLabel={t.tryAgain} onAction={fetchVersions} />
       </div>
     );
   } else {
@@ -224,13 +220,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
             <VersionPreview kind={note.kind} title={note.title} content={note.content} items={note.items} />
           </VersionCard>
         ) : null}
-        {load.versions.length === 0 ? (
-          <p className="py-8 text-center text-sm text-on-surface-variant">
-            No earlier versions yet.
-            <br />
-            Edits you make from now on are saved here automatically.
-          </p>
-        ) : null}
+        {load.versions.length === 0 ? <p className="py-8 text-center text-sm whitespace-pre-line text-on-surface-variant">{t.historyEmpty}</p> : null}
         {load.versions.map((version, index) => (
           <StaggeredEntrance key={version.id} index={index + 1}>
             <VersionCard
@@ -249,66 +239,67 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   }
 
   return (
-    <motion.div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Version history"
-      // A page pushed over the note, leaving the way it came (also on browser back).
-      variants={pageVariants(reduced)}
-      initial="enter"
-      animate={presence.present ? "shown" : "leave"}
-      onAnimationComplete={(definition) => {
-        if (definition === "leave") {
-          presence.safeToRemove();
-        }
-      }}
-      className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
-    >
-      <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
-        <IconButton label="Back" icon={<ArrowLeft />} onClick={close} />
-        <h1 className="text-base font-semibold text-on-surface">Version history</h1>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={load.state}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={transitionFor(TRANSITION.base, reduced)}
-            >
-              {body}
-            </motion.div>
-          </AnimatePresence>
-        </div>
-      </div>
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restore this version?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirm
-                ? `The note will roll back to how it was on ${stamp(confirm.createdAt)}. The current version is saved to history first, so you can undo this.`
-                : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                const version = confirm;
-                setConfirm(null);
-                if (version) {
-                  void restore(version);
-                }
-              }}
-            >
-              Restore
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </motion.div>
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && close()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content asChild aria-describedby={undefined} onPointerDownOutside={(event) => event.preventDefault()}>
+          <motion.div
+            // A page pushed over the note, leaving the way it came (also on browser back).
+            variants={pageVariants(reduced)}
+            initial="enter"
+            animate={presence.present ? "shown" : "leave"}
+            onAnimationComplete={(definition) => {
+              if (definition === "leave") {
+                presence.safeToRemove();
+              }
+            }}
+            className={cn("fixed inset-0 z-50 flex flex-col bg-canvas", !presence.present && "pointer-events-none")}
+          >
+            <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-2">
+              <IconButton label={t.back} icon={<ArrowLeft />} onClick={close} />
+              <DialogPrimitive.Title asChild>
+                <h1 className="text-base font-semibold text-on-surface">{t.versionHistory}</h1>
+              </DialogPrimitive.Title>
+            </header>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[680px] px-4 pt-3 pb-6">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={load.state}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={transitionFor(TRANSITION.base, reduced)}
+                  >
+                    {body}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </div>
+            <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t.historyRestoreTitle}</AlertDialogTitle>
+                  <AlertDialogDescription>{confirm ? t.historyRestoreBody(stamp(confirm.createdAt)) : null}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t.cancel}</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => {
+                      const version = confirm;
+                      setConfirm(null);
+                      if (version) {
+                        void restore(version);
+                      }
+                    }}
+                  >
+                    {t.restore}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </motion.div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

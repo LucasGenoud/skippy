@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, Mic, Square } from "lucide-react";
+import { CircleAlert, Mic, Square } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useNotesController, useSettings } from "@/lib/store";
+import { L10n, useT } from "@/lib/i18n";
+import { transcribesAudio, useNotesController, useSettings } from "@/lib/store";
 
 // A focused recording modal for an audio note (`RecordingSheet`): a live level
 // meter and a running timer. Stop saves the clip as a new note; Cancel or
@@ -32,8 +33,10 @@ export function formatElapsed(ms: number): string {
 }
 
 export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolean; onOpenChange(open: boolean): void; labelIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
-  const transcription = useSettings((s) => s.audioTranscriptionCapable);
+  // Asked for only when the server offers it and the user has not turned it off.
+  const transcription = useSettings(transcribesAudio);
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array.from({ length: BAR_COUNT }, () => 0));
@@ -53,13 +56,13 @@ export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolea
 
     const start = async (): Promise<void> => {
       if (typeof navigator.mediaDevices?.getUserMedia !== "function" || typeof MediaRecorder === "undefined") {
-        setError("Audio recording isn't supported in this browser.");
+        setError(L10n.current.recordingUnsupported);
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch {
-        setError("Couldn't access the microphone. Check your microphone permissions and try again.");
+        setError(L10n.current.microphoneFailed);
         return;
       }
       if (cancelled) {
@@ -83,7 +86,7 @@ export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolea
         const blob = new Blob(chunks.current, { type });
         void notes.createAudioNote(blob, type, { labelIds, transcription: transcription ? "available" : "unavailable" }).then((id) => {
           if (id === null) {
-            showAppSnack("Couldn't save the recording", { kind: "danger", icon: CircleAlert });
+            showAppSnack(L10n.current.recordingSaveFailed, { kind: "danger", icon: CircleAlert });
           }
         });
       };
@@ -137,13 +140,13 @@ export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolea
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[360px]" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{error ? "Can't record" : "Recording"}</DialogTitle>
-          <DialogDescription>{error ?? "Speak, then stop to save the clip as a note."}</DialogDescription>
+          <DialogTitle>{t.kindAudio}</DialogTitle>
+          <DialogDescription>{error ?? t.recording}</DialogDescription>
         </DialogHeader>
         {error ? null : (
           <div className="flex flex-col items-center gap-4 py-2">
             <span className="inline-flex size-14 items-center justify-center rounded-full bg-error-container text-on-error-container">
-              <Mic className="size-6 animate-pulse" />
+              <Mic className="size-6 animate-pulse-swell" />
             </span>
             <div aria-hidden className="flex h-10 w-full items-center justify-center gap-[3px]">
               {levels.map((level, i) => (
@@ -161,12 +164,12 @@ export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolea
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {error ? "Close" : "Cancel"}
+            {error ? t.close : t.cancel}
           </Button>
           {error ? null : (
             <Button onClick={stop}>
               <Square />
-              Stop and save
+              {t.stop}
             </Button>
           )}
         </DialogFooter>

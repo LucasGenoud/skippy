@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// Formatting accessory bar for markdown notes: each button inserts the
 /// matching markdown around the current selection (or at the caret), so
@@ -130,7 +131,7 @@ class MarkdownToolbar extends StatelessWidget {
     );
 
     Widget heading(int level) => btn(
-      'Heading $level',
+      context.l10n.mdHeading(level),
       Text(
         'H$level',
         style: theme.textTheme.titleSmall?.copyWith(
@@ -172,53 +173,53 @@ class MarkdownToolbar extends StatelessWidget {
                 heading(3),
                 divider,
                 btn(
-                  'Bold',
+                  context.l10n.mdBold,
                   const Icon(Icons.format_bold),
                   () => _wrap('**', '**'),
                 ),
                 btn(
-                  'Italic',
+                  context.l10n.mdItalic,
                   const Icon(Icons.format_italic),
                   () => _wrap('_', '_'),
                 ),
                 btn(
-                  'Strikethrough',
+                  context.l10n.mdStrike,
                   const Icon(Icons.format_strikethrough),
                   () => _wrap('~~', '~~'),
                 ),
                 btn(
-                  'Inline code',
+                  context.l10n.mdInlineCode,
                   const Icon(Icons.code),
                   () => _wrap('`', '`'),
                 ),
                 divider,
                 btn(
-                  'Code block',
+                  context.l10n.mdCodeBlock,
                   const Icon(Icons.data_object),
                   () => _wrap('```\n', '\n```'),
                 ),
                 btn(
-                  'Bulleted list',
+                  context.l10n.mdBullets,
                   const Icon(Icons.format_list_bulleted),
                   () => _lines((line) => _togglePrefix('- ', line)),
                 ),
                 btn(
-                  'Task',
+                  context.l10n.mdTask,
                   const Icon(Icons.check_box_outlined),
                   () => _lines(_toggleTask),
                 ),
                 btn(
-                  'Numbered list',
+                  context.l10n.mdNumbered,
                   const Icon(Icons.format_list_numbered),
                   () => _lines((line) => _togglePrefix('1. ', line)),
                 ),
                 btn(
-                  'Quote',
+                  context.l10n.mdQuote,
                   const Icon(Icons.format_quote),
                   () => _lines((line) => _togglePrefix('> ', line)),
                 ),
                 divider,
-                btn('Link', const Icon(Icons.link), _insertLink),
+                btn(context.l10n.mdLink, const Icon(Icons.link), _insertLink),
               ],
             ),
           ),

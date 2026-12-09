@@ -8,6 +8,7 @@ import '../form_dialog.dart';
 import 'managed_note.dart';
 import 'probe_row.dart';
 import '../../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Summary row for the user's LLM endpoint; taps into the config dialog.
 /// There is no server capability involved, availability is purely whether
@@ -25,12 +26,11 @@ class LlmConfigTile extends StatelessWidget {
       summary =
           '${settings.llmModel} @ ${(host == null || host.isEmpty) ? settings.llmBaseUrl : host}';
     } else {
-      summary =
-          'Not configured, works with Ollama or any OpenAI-compatible API';
+      summary = context.l10n.llmNotConfigured;
     }
     return ListTile(
       leading: const Icon(Icons.smart_toy_outlined),
-      title: const Text('AI provider'),
+      title: Text(context.l10n.llmProvider),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -50,11 +50,11 @@ class LlmBehaviorTile extends StatelessWidget {
     final settings = context.watch<SettingsStore>();
     return ListTile(
       leading: const Icon(Icons.tune),
-      title: const Text('AI behavior'),
+      title: Text(context.l10n.llmBehavior),
       subtitle: Text(
         settings.llmPrompt.isEmpty
-            ? 'Default prompt and allowed note changes'
-            : 'Custom prompt and allowed note changes',
+            ? context.l10n.llmBehaviorDefault
+            : context.l10n.llmBehaviorCustom,
       ),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _LlmBehaviorDialog.show(context),
@@ -70,8 +70,8 @@ class LlmRewriteTasksTile extends StatelessWidget {
     final tasks = context.watch<SettingsStore>().llmRewriteTasks;
     return ListTile(
       leading: const Icon(Icons.auto_fix_high_outlined),
-      title: const Text('AI rewrite tasks'),
-      subtitle: Text('${tasks.length} ${tasks.length == 1 ? 'task' : 'tasks'}'),
+      title: Text(context.l10n.llmRewriteTasks),
+      subtitle: Text(context.l10n.llmTaskCount(tasks.length)),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _LlmRewriteTasksDialog.show(context),
     );
@@ -127,21 +127,19 @@ class _LlmRewriteTasksDialogState extends State<_LlmRewriteTasksDialog> {
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: const Text('AI rewrite tasks'),
+    title: Text(context.l10n.llmRewriteTasks),
     width: 520,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'These actions appear in each note menu. Language, note format, and response-safety instructions are added automatically.',
-        ),
+        Text(context.l10n.llmRewriteTasksHint),
         const SizedBox(height: kSpaceMd),
         for (var i = 0; i < _tasks.length; i++)
           ListTile(
             contentPadding: kModalRowPadding,
             shape: kRoundedShape,
-            title: Text(_tasks[i].name),
+            title: Text(_tasks[i].label),
             subtitle: Text(
               _tasks[i].prompt,
               maxLines: 2,
@@ -149,7 +147,7 @@ class _LlmRewriteTasksDialogState extends State<_LlmRewriteTasksDialog> {
             ),
             onTap: () => _edit(i),
             trailing: IconButton(
-              tooltip: 'Remove ${_tasks[i].name}',
+              tooltip: context.l10n.llmRemoveTask(_tasks[i].label),
               icon: const Icon(Icons.delete_outline),
               onPressed: () => setState(() => _tasks.removeAt(i)),
             ),
@@ -157,16 +155,16 @@ class _LlmRewriteTasksDialogState extends State<_LlmRewriteTasksDialog> {
         OutlinedButton.icon(
           onPressed: _edit,
           icon: const Icon(Icons.add),
-          label: const Text('Add task'),
+          label: Text(context.l10n.llmAddTask),
         ),
       ],
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
 }
@@ -224,7 +222,11 @@ class _LlmRewriteTaskDialogState extends State<_LlmRewriteTaskDialog> {
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: Text(widget.task == null ? 'Add rewrite task' : 'Edit rewrite task'),
+    title: Text(
+      widget.task == null
+          ? context.l10n.llmAddRewriteTask
+          : context.l10n.llmEditRewriteTask,
+    ),
     width: 520,
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -233,7 +235,7 @@ class _LlmRewriteTaskDialogState extends State<_LlmRewriteTaskDialog> {
           controller: _name,
           autofocus: true,
           maxLength: 64,
-          decoration: const InputDecoration(labelText: 'Task name'),
+          decoration: InputDecoration(labelText: context.l10n.llmTaskName),
         ),
         const SizedBox(height: kSpaceMd),
         TextField(
@@ -241,16 +243,16 @@ class _LlmRewriteTaskDialogState extends State<_LlmRewriteTaskDialog> {
           minLines: 5,
           maxLines: 12,
           maxLength: 4000,
-          decoration: const InputDecoration(labelText: 'Prompt'),
+          decoration: InputDecoration(labelText: context.l10n.llmPrompt),
         ),
       ],
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
 }
@@ -315,7 +317,7 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
 
   @override
   Widget build(BuildContext context) => FormDialog(
-    title: const Text('AI behavior'),
+    title: Text(context.l10n.llmBehavior),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -324,10 +326,10 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
           minLines: 3,
           maxLines: 6,
           maxLength: 4000,
-          decoration: const InputDecoration(
-            labelText: 'Custom instructions',
-            hintText: 'Example: Reply in French and keep notes concise.',
-            helperText: 'Used by chat, labeling, note editing, and summaries.',
+          decoration: InputDecoration(
+            labelText: context.l10n.llmCustomInstructions,
+            hintText: context.l10n.llmCustomInstructionsExample,
+            helperText: context.l10n.llmCustomInstructionsHint,
             helperMaxLines: 2,
           ),
         ),
@@ -335,27 +337,27 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
         CheckboxListTile(
           contentPadding: kModalRowPadding,
           shape: kRoundedShape,
-          title: const Text('Automatically summarize new links'),
-          subtitle: const Text('In text and Markdown notes'),
+          title: Text(context.l10n.llmSummarizeLinks),
+          subtitle: Text(context.l10n.llmSummarizeLinksHint),
           value: _autoSummarizeLinks,
           onChanged: (value) =>
               setState(() => _autoSummarizeLinks = value ?? false),
         ),
         DropdownButtonFormField<UrlSummaryLength>(
           initialValue: _linkSummaryLength,
-          decoration: const InputDecoration(labelText: 'Link summary length'),
-          items: const [
+          decoration: InputDecoration(labelText: context.l10n.llmSummaryLength),
+          items: [
             DropdownMenuItem(
               value: UrlSummaryLength.short,
-              child: Text('Brief'),
+              child: Text(context.l10n.llmSummaryBrief),
             ),
             DropdownMenuItem(
               value: UrlSummaryLength.medium,
-              child: Text('Standard'),
+              child: Text(context.l10n.llmSummaryStandard),
             ),
             DropdownMenuItem(
               value: UrlSummaryLength.long,
-              child: Text('Detailed'),
+              child: Text(context.l10n.llmSummaryDetailed),
             ),
           ],
           onChanged: (value) => setState(() => _linkSummaryLength = value!),
@@ -364,22 +366,22 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
         CheckboxListTile(
           contentPadding: kModalRowPadding,
           shape: kRoundedShape,
-          title: const Text('Create notes'),
+          title: Text(context.l10n.llmCreateNotes),
           value: _create,
           onChanged: (value) => setState(() => _create = value ?? false),
         ),
         CheckboxListTile(
           contentPadding: kModalRowPadding,
           shape: kRoundedShape,
-          title: const Text('Edit note content'),
+          title: Text(context.l10n.llmEditContent),
           value: _edit,
           onChanged: (value) => setState(() => _edit = value ?? false),
         ),
         CheckboxListTile(
           contentPadding: kModalRowPadding,
           shape: kRoundedShape,
-          title: const Text('Organize notes'),
-          subtitle: const Text('Pin, archive, trash, color, and reminders'),
+          title: Text(context.l10n.llmOrganize),
+          subtitle: Text(context.l10n.llmOrganizeHint),
           value: _organize,
           onChanged: (value) => setState(() => _organize = value ?? false),
         ),
@@ -388,9 +390,9 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
+        child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
+      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
     ],
   );
 }
@@ -482,7 +484,7 @@ class _LlmConfigDialogState extends State<_LlmConfigDialog> {
     final keyManaged = settings.isManaged('llm_api_key');
     final modelManaged = settings.isManaged('llm_model');
     return FormDialog(
-      title: const Text('AI provider'),
+      title: Text(context.l10n.llmProvider),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,12 +493,11 @@ class _LlmConfigDialogState extends State<_LlmConfigDialog> {
             controller: _url,
             enabled: !urlManaged,
             decoration: InputDecoration(
-              labelText: 'Server URL',
+              labelText: context.l10n.llmServerUrl,
               hintText: 'http://localhost:11434/v1',
               helperText: urlManaged
-                  ? 'Set by the server'
-                  : 'OpenAI-compatible endpoint, including /v1 '
-                        '(Ollama, OpenAI, LM Studio, …)',
+                  ? context.l10n.setByServer
+                  : context.l10n.llmServerUrlHint,
               helperMaxLines: 2,
               suffixIcon: urlManaged
                   ? const Icon(Icons.lock_outline, size: 18)
@@ -509,13 +510,13 @@ class _LlmConfigDialogState extends State<_LlmConfigDialog> {
             enabled: !keyManaged,
             obscureText: !keyManaged,
             decoration: InputDecoration(
-              labelText: 'API key',
+              labelText: context.l10n.llmApiKey,
               // The server never sends a managed key's value, so show a
               // masked placeholder rather than an empty field.
-              hintText: keyManaged ? '•••••• (set by the server)' : null,
+              hintText: keyManaged ? context.l10n.llmApiKeyManaged : null,
               helperText: keyManaged
-                  ? 'Set by the server'
-                  : 'Leave empty for Ollama',
+                  ? context.l10n.setByServer
+                  : context.l10n.llmApiKeyHint,
               suffixIcon: keyManaged
                   ? const Icon(Icons.lock_outline, size: 18)
                   : null,
@@ -526,9 +527,9 @@ class _LlmConfigDialogState extends State<_LlmConfigDialog> {
             controller: _model,
             enabled: !modelManaged,
             decoration: InputDecoration(
-              labelText: 'Model',
+              labelText: context.l10n.embedModel,
               hintText: 'gpt-5-mini, llama3.1, …',
-              helperText: modelManaged ? 'Set by the server' : null,
+              helperText: modelManaged ? context.l10n.setByServer : null,
               suffixIcon: modelManaged
                   ? const Icon(Icons.lock_outline, size: 18)
                   : null,
@@ -540,17 +541,17 @@ class _LlmConfigDialogState extends State<_LlmConfigDialog> {
             result: _testResult,
             onTest: _test,
             icon: Icons.bolt_outlined,
-            label: 'Test connection',
-            successText: 'Connected',
+            label: context.l10n.testConnection,
+            successText: context.l10n.connected,
           ),
         ],
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.cancel),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(onPressed: _save, child: Text(context.l10n.save)),
       ],
     );
   }

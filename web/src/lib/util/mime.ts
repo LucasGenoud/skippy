@@ -52,9 +52,7 @@ function pad(value: number): string {
 function stampedFileName(prefix: string, mime: string, at?: Date): string {
   const ext = extensionFromMime(mime);
   const t = at ?? new Date();
-  const stamp =
-    `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}` +
-    `-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
+  const stamp = `${t.getFullYear()}${pad(t.getMonth() + 1)}${pad(t.getDate())}` + `-${pad(t.getHours())}${pad(t.getMinutes())}${pad(t.getSeconds())}`;
   return `${prefix}-${stamp}${ext === null ? "" : `.${ext}`}`;
 }
 
@@ -80,7 +78,21 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Files that fit under the upload cap. */
-export function withinUploadLimit<T extends { readonly size: number }>(files: readonly T[]): T[] {
-  return files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
+/** The file extension a recording of [mime] is uploaded under. */
+export function audioExtension(mime: string): string {
+  switch ((mime.split(";")[0] ?? "").trim()) {
+    case "audio/webm":
+      return "webm";
+    case "audio/ogg":
+      return "ogg";
+    case "audio/mp4":
+      return "m4a";
+    case "audio/mpeg":
+      return "mp3";
+    case "audio/wav":
+    case "audio/x-wav":
+      return "wav";
+    default:
+      return "audio";
+  }
 }

@@ -13,7 +13,7 @@
  */
 
 :root {
-  --canvas: #F9F9F8;
+  --canvas: #F4F4F3;
   --surface: #FFFFFF;
   --surface-bright: #FFFFFF;
   --surface-container-lowest: #FFFFFF;
@@ -21,13 +21,13 @@
   --surface-container: #F6F6F5;
   --surface-container-high: #F2F1F0;
   --surface-container-highest: #EBEAE8;
-  --trough: #F2F1F0;
-  --trough-border: #E8E7E5;
+  --trough: #ECEBE9;
+  --trough-border: #E2E1DF;
   --on-surface: #10100E;
   --on-surface-variant: #6C6960;
   --outline: #AEABA3;
-  --outline-variant: #E7E6E4;
-  --hairline: #E7E6E4;
+  --outline-variant: #E1E0DD;
+  --hairline: #E1E0DD;
   --primary: #785A0B;
   --on-primary: #FFFFFF;
   --primary-container: #FBBC04;
@@ -44,6 +44,7 @@
   --inverse-on-surface: #FAEFE2;
   --excluded: #E8B1B1;
   --code-fill: #10100E0F;
+  --toolbar-tray: #10100E0A;
   --pattern-ink: #10100E17;
   --hover: #10100E0B;
   --pressed: #10100E14;
@@ -63,7 +64,7 @@
 }
 
 .dark {
-  --canvas: #0C0C0B;
+  --canvas: #090908;
   --surface: #1B1A18;
   --surface-bright: #2E2C29;
   --surface-container-lowest: #080807;
@@ -71,8 +72,8 @@
   --surface-container: #23221F;
   --surface-container-high: #282724;
   --surface-container-highest: #2E2C29;
-  --trough: #131211;
-  --trough-border: #191917;
+  --trough: #10100F;
+  --trough-border: #171615;
   --on-surface: #F5F5F4;
   --on-surface-variant: #ADAAA4;
   --outline: #76736B;
@@ -94,6 +95,7 @@
   --inverse-on-surface: #353027;
   --excluded: #5F4844;
   --code-fill: #F5F5F417;
+  --toolbar-tray: #F5F5F40F;
   --pattern-ink: #F5F5F41F;
   --hover: #F5F5F40F;
   --pressed: #F5F5F41A;
@@ -122,15 +124,31 @@
   --motion-fast: 150ms;
   --motion-base: 240ms;
   --motion-slow: 250ms;
+  --motion-celebration: 1100ms;
+  --motion-pulse: 1400ms;
   --ease-emphasized-curve: cubic-bezier(0.2, 0, 0, 1);
   --ease-standard-curve: cubic-bezier(0.215, 0.61, 0.355, 1);
   --ease-back-curve: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  --ease-accelerate-curve: cubic-bezier(0.42, 0, 1, 1);
+  --ease-swell-curve: cubic-bezier(0.645, 0.045, 0.355, 1);
+  --ease-exit-curve: cubic-bezier(0.645, 0, 0.785, 0.39);
+  /* elasticOut (period 0.4): FLOURISH_CSS in lib/theme/motion.ts. */
+  --ease-flourish-curve: linear(0, 0.406, 0.855, 1.161, 1.273, 1.234, 1.125, 1.017, 0.95, 0.931, 0.946, 0.975, 1, 1.014, 1.017, 1.012, 1.005, 0.999, 0.996, 0.996, 0.997, 0.999, 1, 1.001, 1);
+
+  /* Menus (theme.dart menuTheme): rows 32px under a pointer (Flutter's
+     compact desktop density), 40px on touch; a 4px inset all round (p-1). */
+  --menu-row-height: 32px;
 
   --font-system: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-app: "Inter", var(--font-system);
   --font-code: "JetBrainsMono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --elevation-popover: var(--elevation-raised);
+
+  /* Behind a modal: Flutter's dialog barrier (black54), and the lighter veil
+     the desktop editor opens over (black 0.45). */
+  --scrim: #0000008A;
+  --scrim-editor: #00000073;
   --code-comment: var(--on-surface-variant);
 
   --background: var(--canvas);
@@ -203,10 +221,13 @@
   --color-inverse-on-surface: var(--inverse-on-surface);
   --color-excluded: var(--excluded);
   --color-code-fill: var(--code-fill);
+  --color-toolbar-tray: var(--toolbar-tray);
   --color-pattern-ink: var(--pattern-ink);
   --color-hover: var(--hover);
   --color-pressed: var(--pressed);
   --color-tooltip: var(--tooltip);
+  --color-scrim: var(--scrim);
+  --color-scrim-editor: var(--scrim-editor);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -251,6 +272,21 @@
   --ease-emphasized: var(--ease-emphasized-curve);
   --ease-standard: var(--ease-standard-curve);
   --ease-back: var(--ease-back-curve);
+  --ease-pop: var(--ease-back-curve);
+  --ease-accelerate: var(--ease-accelerate-curve);
+  --ease-swell: var(--ease-swell-curve);
+  --ease-exit: var(--ease-exit-curve);
+  --ease-flourish: var(--ease-flourish-curve);
+
+  /* Named steps off the 4px grid (theme.dart), as spacing utilities:
+     gap-inline, mt-line, py-chip, p-modal, ... See docs/design.md. */
+  --spacing-hair: 2px;
+  --spacing-line: 2px;
+  --spacing-row: 2px;
+  --spacing-chip: 3px;
+  --spacing-inline: 6px;
+  --spacing-modal-gap: 16px;
+  --spacing-modal: 20px;
 
   --font-sans: var(--font-app);
   --font-mono: var(--font-code);
@@ -258,7 +294,30 @@
   --text-2xs: 11px;
   --text-2xs--line-height: 16px;
 
-  --animate-skeleton: skeleton-pulse 1.4s ease-in-out infinite;
+  --animate-skeleton: skeleton-pulse 1.4s cubic-bezier(0.645, 0.045, 0.355, 1) infinite;
+  --animate-check-draw: check-draw 150ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+  /* A spinner turns once per pulse cycle, at a steady speed (the sync badge). */
+  --animate-spin-pulse: turn 1.4s linear infinite;
+  --animate-pulse-swell: skeleton-pulse 1.4s cubic-bezier(0.645, 0.045, 0.355, 1) infinite;
+
+  /* A tick drawn along its stroke, short arm first; the path sets
+     pathLength="1". */
+  @keyframes check-draw {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 
   @keyframes skeleton-pulse {
     0%,
@@ -269,134 +328,6 @@
       opacity: 0.5;
     }
   }
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter/Inter-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter/Inter-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter/Inter-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Inter";
-  src: url("/fonts/Inter/Inter-Bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Lora";
-  src: url("/fonts/Lora/Lora-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Lora";
-  src: url("/fonts/Lora/Lora-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Lora";
-  src: url("/fonts/Lora/Lora-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Lora";
-  src: url("/fonts/Lora/Lora-Bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Nunito";
-  src: url("/fonts/Nunito/Nunito-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Nunito";
-  src: url("/fonts/Nunito/Nunito-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Nunito";
-  src: url("/fonts/Nunito/Nunito-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Nunito";
-  src: url("/fonts/Nunito/Nunito-Bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "JetBrainsMono";
-  src: url("/fonts/JetBrainsMono/JetBrainsMono-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "JetBrainsMono";
-  src: url("/fonts/JetBrainsMono/JetBrainsMono-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "JetBrainsMono";
-  src: url("/fonts/JetBrainsMono/JetBrainsMono-SemiBold.ttf") format("truetype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "JetBrainsMono";
-  src: url("/fonts/JetBrainsMono/JetBrainsMono-Bold.ttf") format("truetype");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
 }
 
 @layer base {
@@ -412,6 +343,12 @@
 
   html.dark {
     color-scheme: dark;
+  }
+
+  /* Tailwind 4 dropped the pointer from buttons; Flutter's InkWell shows it. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 
   body {
@@ -471,6 +408,13 @@
 ::view-transition-new(root) {
   animation-duration: var(--motion-base);
   animation-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+
+/* Touch gets Flutter's standard density: taller menu rows. */
+@media (pointer: coarse) {
+  :root {
+    --menu-row-height: 40px;
+  }
 }
 
 /* Reduce motion: every transition and keyframe settles at once. */

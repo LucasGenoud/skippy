@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
+import { useT } from "@/lib/i18n";
 import { semanticSearchAvailable, useSession, useSettings, useUi, useUiController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { querySegments } from "./search-rules";
@@ -32,6 +33,7 @@ export function SearchField({
   /** The phone bar's controls while not searching (chat, avatar). */
   idleControls?: React.ReactNode;
 }) {
+  const t = useT();
   const ui = useUiController();
   const session = useSession();
   const dialogs = useShellDialogs();
@@ -78,7 +80,7 @@ export function SearchField({
           <motion.span key="clear" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
             <IconButton
               size="sm"
-              label="Clear search"
+              label={t.clearSearch}
               icon={<X />}
               onClick={() => {
                 ui.clearQuery();
@@ -88,30 +90,37 @@ export function SearchField({
           </motion.span>
         ) : null}
       </AnimatePresence>
-      <IconButton size="sm" label="Search filters" icon={<SlidersHorizontal />} onClick={() => dialogs.open({ type: "filters" })} />
+      <IconButton size="sm" label={t.searchFilters} icon={<SlidersHorizontal />} onClick={() => dialogs.open({ type: "filters" })} />
       {semantic ? (
-        <span className="inline-grid">
+        <span className="grid size-8 place-items-center">
           <AnimatePresence initial={false}>
             {semanticBusy ? (
               <motion.span
                 key="busy"
                 role="status"
-                aria-label="Ranking by meaning"
-                className="inline-flex size-8 items-center justify-center [grid-area:1/1]"
+                aria-label={t.searchByMeaning}
+                className="flex [grid-area:1/1] items-center justify-center"
                 initial={{ opacity: 0, scale: 0.6 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.6 }}
                 transition={fade}
               >
-                <LoaderCircle className="size-4 animate-spin text-primary" />
+                <LoaderCircle className="size-[18px] animate-spin-pulse text-primary" />
               </motion.span>
             ) : (
-              <motion.span key="toggle" className="[grid-area:1/1]" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
+              <motion.span
+                key="toggle"
+                className="flex [grid-area:1/1]"
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.6 }}
+                transition={fade}
+              >
                 <IconButton
                   size="sm"
-                  label={ranking ? "Semantic search on, results ranked by meaning" : "Search by meaning"}
+                  label={ranking ? t.semanticOn : t.searchByMeaning}
                   active={ranking}
-                  icon={<Sparkles className={ranking ? "text-primary" : undefined} />}
+                  icon={<Sparkles />}
                   onClick={() => session.toggleSemanticRanking()}
                 />
               </motion.span>
@@ -122,14 +131,16 @@ export function SearchField({
     </span>
   );
 
-  // Focus is tracked on the whole pill, and blur settles a beat later, so a
-  // click on a control beside the field lands before the controls swap out.
-  const onFocus = (): void => {
+  // Only the input starts search mode. Focus within the pill keeps its
+  // current controls mounted long enough for them to receive a click.
+  const onFocus = (event: React.FocusEvent<HTMLDivElement>): void => {
     if (blurTimer.current !== null) {
       window.clearTimeout(blurTimer.current);
       blurTimer.current = null;
     }
-    setFocused(true);
+    if (event.target === input.current) {
+      setFocused(true);
+    }
   };
   const onBlur = (event: React.FocusEvent<HTMLDivElement>): void => {
     if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
@@ -153,15 +164,13 @@ export function SearchField({
     >
       {variant === "wide" ? <Search aria-hidden className="ml-3 size-4 shrink-0 text-on-surface-variant" /> : <span className="shrink-0 pl-1">{leading}</span>}
       <div className="relative mx-2 min-w-0 flex-1 self-stretch">
-        <div ref={backdrop} aria-hidden className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-sm whitespace-pre text-transparent">
+        <div
+          ref={backdrop}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 flex items-center overflow-hidden text-sm whitespace-pre text-transparent"
+        >
           {querySegments(query).map((seg, i) => (
-            <span
-              key={i}
-              className={cn(
-                seg.kind === "filter" && "rounded-xs bg-secondary-container",
-                seg.kind === "excluded" && "rounded-xs bg-excluded",
-              )}
-            >
+            <span key={i} className={cn(seg.kind === "filter" && "rounded-xs bg-secondary-container", seg.kind === "excluded" && "rounded-xs bg-excluded")}>
               {seg.text}
             </span>
           ))}
@@ -170,11 +179,11 @@ export function SearchField({
           ref={input}
           type="search"
           role="searchbox"
-          aria-label="Search notes"
+          aria-label={t.searchYourNotes}
           enterKeyHint="search"
           autoComplete="off"
           spellCheck={false}
-          placeholder={variant === "wide" ? "Search" : "Search your notes"}
+          placeholder={variant === "wide" ? t.settingsSearch : t.searchYourNotes}
           value={query}
           onChange={(e) => ui.setQuery(e.target.value)}
           onScroll={syncScroll}
@@ -185,11 +194,25 @@ export function SearchField({
       <span className="inline-grid shrink-0 pr-1">
         <AnimatePresence initial={false} mode="popLayout">
           {showSearchControls ? (
-            <motion.span key="search" className="[grid-area:1/1] flex items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            <motion.span
+              key="search"
+              className="[grid-area:1/1] flex items-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
               {controls}
             </motion.span>
           ) : (
-            <motion.span key="idle" className="[grid-area:1/1] flex items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            <motion.span
+              key="idle"
+              className="[grid-area:1/1] flex items-center"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
               {idleControls}
             </motion.span>
           )}

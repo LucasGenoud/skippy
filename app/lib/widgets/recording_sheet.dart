@@ -6,6 +6,7 @@ import '../theme.dart';
 
 import '../util/motion.dart';
 import 'audio_recorder.dart';
+import '../l10n/l10n.dart';
 
 /// How quickly the mic button follows the input level: fast enough to track
 /// speech, which a transition token would smooth away.
@@ -67,9 +68,7 @@ class _RecordingSheetState extends State<RecordingSheet>
 
   Future<void> _begin() async {
     if (!audioRecordingSupported) {
-      setState(
-        () => _error = 'Audio recording isn\'t supported on this device.',
-      );
+      setState(() => _error = L10n.current.recordingUnsupported);
       return;
     }
     try {
@@ -84,11 +83,7 @@ class _RecordingSheetState extends State<RecordingSheet>
       if (mounted) setState(() => _ready = true);
     } catch (_) {
       if (mounted) {
-        setState(
-          () => _error =
-              "Couldn't access the microphone. Check your microphone "
-              'permissions and try again.',
-        );
+        setState(() => _error = L10n.current.microphoneFailed);
       }
     }
   }
@@ -175,7 +170,7 @@ class _RecordingSheetState extends State<RecordingSheet>
       const SizedBox(height: 20),
       FilledButton(
         onPressed: () => Navigator.of(context).pop(null),
-        child: const Text('Close'),
+        child: Text(L10n.current.close),
       ),
     ];
   }
@@ -217,7 +212,7 @@ class _RecordingSheetState extends State<RecordingSheet>
           ),
           const SizedBox(width: kSpaceSm),
           Text(
-            _ready ? 'Recording' : 'Waiting for microphone…',
+            _ready ? L10n.current.recording : L10n.current.waitingMicrophone,
             style: theme.textTheme.titleMedium,
           ),
         ],
@@ -241,7 +236,7 @@ class _RecordingSheetState extends State<RecordingSheet>
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(_kActionHeight),
               ),
-              child: const Text('Cancel'),
+              child: Text(L10n.current.cancel),
             ),
           ),
           const SizedBox(width: kSpaceMd),
@@ -258,7 +253,7 @@ class _RecordingSheetState extends State<RecordingSheet>
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.stop),
-              label: Text(_stopping ? 'Saving…' : 'Stop'),
+              label: Text(_stopping ? L10n.current.saving : L10n.current.stop),
             ),
           ),
         ],

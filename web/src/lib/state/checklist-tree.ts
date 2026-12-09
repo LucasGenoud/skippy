@@ -1,4 +1,4 @@
-import { MAX_ITEM_DEPTH, type ChecklistItem } from "@/lib/models/note";
+import { MAX_ITEM_DEPTH, type ChecklistItem, type ItemReminder } from "@/lib/models/note";
 
 // Pure rules for the shape of a nested checklist: a flat list whose rows carry
 // a depth, so every parent/child rule is arithmetic over a sequence. Ported
@@ -6,8 +6,7 @@ import { MAX_ITEM_DEPTH, type ChecklistItem } from "@/lib/models/note";
 
 type Items = readonly ChecklistItem[];
 
-const withDepth = (item: ChecklistItem, depth: number): ChecklistItem =>
-  item.depth === depth ? item : { ...item, depth };
+const withDepth = (item: ChecklistItem, depth: number): ChecklistItem => (item.depth === depth ? item : { ...item, depth });
 
 const withDone = (item: ChecklistItem, done: boolean): ChecklistItem => (item.done === done ? item : { ...item, done });
 
@@ -38,10 +37,6 @@ export function subtreeEnd(items: Items, index: number): number {
     end++;
   }
   return end;
-}
-
-export function hasSubtasks(items: Items, index: number): boolean {
-  return subtreeEnd(items, index) > index + 1;
 }
 
 /** The top-level row the one at [index] belongs to. */
@@ -154,19 +149,6 @@ export function removeItem(items: Items, itemId: string): readonly ChecklistItem
   return normalizeDepths(out);
 }
 
-/** Move the subtree at [itemId] to start at [to] (counted without it). */
-export function moveSubtree(items: Items, itemId: string, to: number): readonly ChecklistItem[] {
-  const index = items.findIndex((item) => item.id === itemId);
-  if (index < 0) {
-    return items;
-  }
-  const end = subtreeEnd(items, index);
-  const block = items.slice(index, end);
-  const rest = [...items.slice(0, index), ...items.slice(end)];
-  const target = Math.min(Math.max(to, 0), rest.length);
-  return normalizeDepths([...rest.slice(0, target), ...block, ...rest.slice(target)]);
-}
-
 /** Reopen [itemId] and bring it to where it is being written ([after], or the end). */
 export function reopenWhereWritten(items: Items, itemId: string, after?: string | null): readonly ChecklistItem[] {
   const index = items.findIndex((item) => item.id === itemId);
@@ -186,4 +168,19 @@ export function reopenWhereWritten(items: Items, itemId: string, after?: string 
     ...block.map((item) => withDepth(item, Math.min(Math.max(item.depth + shift, 0), MAX_ITEM_DEPTH))),
     ...rest.slice(to),
   ]);
+}
+
+/** [reminders] keeping only those whose item survives in [items] unchecked. */
+export function survivingItemReminders(reminders: Readonly<Record<string, ItemReminder>>, items: Items): Readonly<Record<string, ItemReminder>> {
+  if (Object.keys(reminders).length === 0) {
+    return reminders;
+  }
+  const out: Record<string, ItemReminder> = {};
+  for (const item of items) {
+    const reminder = reminders[item.id];
+    if (!item.done && reminder) {
+      out[item.id] = reminder;
+    }
+  }
+  return out;
 }

@@ -1,18 +1,26 @@
 "use client";
 
-import { Check, Folder, TriangleAlert, Users } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { Check, Folder, TriangleAlert, UserPlus } from "@/lib/theme/material-icons";
 import { cn } from "cn";
+import { ApiError } from "@/lib/api/errors";
 import { BackgroundPicker } from "@/components/common/color-picker";
+import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { showAppSnack } from "@/components/common/snack";
-import type { Note } from "@/lib/models/note";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Field, FormDialog } from "@/components/common/form-dialog";
+import { useT } from "@/lib/i18n";
+import { isNoteOwnedBy, type Note } from "@/lib/models/note";
 import { isWorkspaceShared, type NoteCollection } from "@/lib/models/workspace";
 import { noteAvailability } from "@/lib/state/note-availability";
-import { useNotesController, useNotesSelector, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
+import { useNotesController, useNotesSelector, useSession, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
 import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
-import { GlyphBadge } from "./form-bits";
-import { useBrightness } from "./responsive";
+import { layoutLabel } from "@/features/workspace/collection-labels";
+import { GlyphBadge } from "@/components/common/form-bits";
+import { useBrightness } from "@/lib/theme/use-brightness";
 import { commonValue, labelsDroppedByMove } from "./selection-rules";
 
 // Pickers the selection bar opens for several notes at once.
@@ -31,19 +39,106 @@ function useNotes(ids: readonly string[]): Note[] {
   return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
 }
 
-const COLLECTION_LAYOUT_NAMES: Record<string, string> = { board: "Board", list: "List" };
+/** Add one collaborator to the owned notes in the selection. */
+export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
+  const store = useNotesController();
+  const { userId } = useSession();
+  const selected = useNotes(noteIds);
+  const owned = selected.filter((note) => isNoteOwnedBy(note, userId));
+  const skipped = noteIds.length - owned.length;
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ email: string; shared: ReadonlySet<string> } | null>(null);
+  const address = email.trim().toLowerCase();
+  const shared = progress?.email === address ? progress.shared : null;
+
+  const share = async (): Promise<void> => {
+    if (busy || owned.length === 0 || !address || !input.current?.reportValidity()) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const completed = new Set(shared);
+    try {
+      for (const note of owned) {
+        if (!completed.has(note.id)) {
+          await store.addCollaborator(note.id, address);
+          completed.add(note.id);
+        }
+      }
+      showAppSnack(t.notesShared(completed.size), { icon: UserPlus });
+      onOpenChange(false);
+    } catch (cause) {
+      setProgress({ email: address, shared: completed });
+      setError(cause instanceof ApiError ? cause.serverMessage : t.serverUnreachableNow);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t.shareNotesTitle(owned.length)}
+      description={t.everyoneAddedCanEdit}
+      busy={busy}
+      onSubmit={() => void share()}
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
+            {t.cancel}
+          </Button>
+          <Button disabled={busy || owned.length === 0 || !address} onClick={() => void share()}>
+            <UserPlus />
+            {t.share}
+          </Button>
+        </>
+      }
+    >
+      {skipped > 0 && <p className="mb-3 text-sm text-on-surface-variant">{t.sharedNotesExcluded(skipped)}</p>}
+      <Field label={t.addPersonByEmail} htmlFor={inputId}>
+        <Input
+          ref={input}
+          id={inputId}
+          type="email"
+          required
+          value={email}
+          disabled={busy || owned.length === 0}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      {error && shared && shared.size > 0 && <p className="pt-2 text-sm text-on-surface-variant">{t.notesShared(shared.size)}</p>}
+      <AnimatedFormError message={error} />
+    </FormDialog>
+  );
+}
 
 /** Colour and pattern for every selected note; the check sits where they all agree. */
 export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const palette = useSettings((s) => s.palette);
   const brightness = useBrightness();
-  const color = commonValue(selected.map((n) => n.color), "default");
-  const pattern = commonValue<NotePatternId>(selected.map((n) => n.pattern as NotePatternId), "none" as NotePatternId);
+  const color = commonValue(
+    selected.map((n) => n.color),
+    "default",
+  );
+  const pattern = commonValue<NotePatternId>(
+    selected.map((n) => n.pattern as NotePatternId),
+    "none" as NotePatternId,
+  );
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={selected.length === 1 ? "Background" : `Background of ${selected.length} notes`}>
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.noteBackground}>
       <div className="py-1">
         <BackgroundPicker
           color={color}
@@ -58,9 +153,18 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
   );
 }
 
-function CollectionChoices({ collections, selectedId, onPick }: { collections: readonly NoteCollection[]; selectedId: string | null; onPick(id: string): void }) {
+function CollectionChoices({
+  collections,
+  selectedId,
+  onPick,
+}: {
+  collections: readonly NoteCollection[];
+  selectedId: string | null;
+  onPick(id: string): void;
+}) {
+  const t = useT();
   if (collections.length === 0) {
-    return <p className="py-6 text-center text-sm text-on-surface-variant">Create a collection in this workspace first.</p>;
+    return <p className="py-6 text-center text-sm text-on-surface-variant">{t.createCollectionFirst}</p>;
   }
   return (
     <div role="listbox" className="flex flex-col gap-0.5 pb-1">
@@ -71,14 +175,26 @@ function CollectionChoices({ collections, selectedId, onPick }: { collections: r
           onPick={() => onPick(c.id)}
           leading={<GlyphBadge icon={c.icon} color={c.color} fallback={c.icon === null ? Folder : labelIconFor(c.icon)} />}
           title={c.name}
-          subtitle={COLLECTION_LAYOUT_NAMES[c.layout] ?? "Masonry"}
+          subtitle={layoutLabel(c.layout, t)}
         />
       ))}
     </div>
   );
 }
 
-function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boolean; onPick(): void; leading: React.ReactNode; title: string; subtitle?: string }) {
+function PickRow({
+  selected,
+  onPick,
+  leading,
+  title,
+  subtitle,
+}: {
+  selected: boolean;
+  onPick(): void;
+  leading: React.ReactNode;
+  title: string;
+  subtitle?: string;
+}) {
   return (
     <button
       type="button"
@@ -98,7 +214,10 @@ function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boo
       {/* The check pops in rather than appearing in one frame. */}
       <Check
         aria-hidden
-        className={cn("size-4 shrink-0 text-primary transition-[opacity,scale] duration-150", selected ? "scale-100 opacity-100 ease-back" : "scale-50 opacity-0 ease-standard")}
+        className={cn(
+          "size-4 shrink-0 text-primary transition-[opacity,scale] duration-150",
+          selected ? "scale-100 opacity-100 ease-back" : "scale-50 opacity-0 ease-standard",
+        )}
       />
     </button>
   );
@@ -106,11 +225,15 @@ function PickRow({ selected, onPick, leading, title, subtitle }: { selected: boo
 
 /** File the selection in another collection of its workspace; labels stay, the column clears. */
 export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspace = useWorkspace(notes.activeWorkspaceId);
   const collections = workspace?.collections ?? [];
-  const current = commonValue<string | null>(selected.map((n) => n.collectionId), null);
+  const current = commonValue<string | null>(
+    selected.map((n) => n.collectionId),
+    null,
+  );
 
   const pick = (collectionId: string): void => {
     for (const note of selected) {
@@ -122,7 +245,7 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
   };
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Move to collection">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToCollection}>
       <CollectionChoices collections={collections} selectedId={current} onPick={pick} />
     </AdaptiveSurface>
   );
@@ -130,6 +253,7 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
 
 /** Restore notes whose collection is gone into one the user picks (`CollectionPicker.restore`). */
 export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId }: SurfaceProps & { noteIds: readonly string[]; workspaceId: string }) {
+  const t = useT();
   const notes = useNotesController();
   const workspace = useWorkspace(workspaceId);
   const pick = (collectionId: string): void => {
@@ -139,7 +263,7 @@ export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId 
     onOpenChange(false);
   };
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Choose a collection" description="The collection these notes were in no longer exists.">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.chooseCollection}>
       <CollectionChoices collections={workspace?.collections ?? []} selectedId={null} onPick={pick} />
     </AdaptiveSurface>
   );
@@ -150,20 +274,23 @@ export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId 
  * and labels that do not exist there are dropped, which the user is told.
  */
 export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspaces = useWorkspaces();
-  const current = commonValue<string | null>(selected.map((n) => n.workspaceId), null);
+  const current = commonValue<string | null>(
+    selected.map((n) => n.workspaceId),
+    null,
+  );
 
   const pick = (workspaceId: string): void => {
     let dropped = 0;
-    let refused = 0;
     for (const note of selected) {
       if (note.workspaceId === workspaceId) {
         continue;
       }
+      // Only a note's owner may move it; the others stay where they are.
       if (!noteAvailability(notes, note).canMoveToWorkspace) {
-        refused++;
         continue;
       }
       dropped += labelsDroppedByMove(note, workspaceId, (id) => notes.labelById(id));
@@ -171,14 +298,12 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
     }
     onOpenChange(false);
     if (dropped > 0) {
-      showAppSnack(`${dropped} ${dropped === 1 ? "label was" : "labels were"} removed when moving`, { icon: TriangleAlert, kind: "warning" });
-    } else if (refused > 0) {
-      showAppSnack("Only the owner can move a note to another workspace", { icon: TriangleAlert, kind: "warning" });
+      showAppSnack(t.labelsDroppedOnMove(dropped), { icon: TriangleAlert, kind: "warning" });
     }
   };
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title="Move to workspace">
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToWorkspace}>
       <div role="listbox" className="flex flex-col gap-0.5 pb-1">
         {workspaces.map((w) => (
           <PickRow
@@ -191,16 +316,10 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
               </span>
             }
             title={w.name}
-            subtitle={isWorkspaceShared(w) ? `${w.members.length + 1} people` : undefined}
+            subtitle={isWorkspaceShared(w) ? t.peopleCount(w.members.length + 1) : undefined}
           />
         ))}
       </div>
-      {workspaces.some(isWorkspaceShared) ? (
-        <p className="flex items-center gap-1.5 pb-1 text-xs text-on-surface-variant">
-          <Users aria-hidden className="size-3.5" />
-          Everyone in the destination workspace will see the moved notes.
-        </p>
-      ) : null}
     </AdaptiveSurface>
   );
 }

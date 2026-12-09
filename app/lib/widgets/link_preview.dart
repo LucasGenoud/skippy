@@ -12,6 +12,7 @@ import '../state/link_preview_cache.dart';
 import '../util/linkify.dart';
 import '../util/motion.dart';
 import 'state_cross_fade.dart';
+import '../l10n/l10n.dart';
 
 /// A compact link-preview strip: a thumbnail on the left, the page title and
 /// site on the right. Tapping it opens the URL. While metadata loads (or when
@@ -168,7 +169,9 @@ class _Strip extends StatelessWidget {
           ),
           if (onSummarize != null)
             IconButton(
-              tooltip: summarizing ? 'Stop summarizing' : 'Summarize page',
+              tooltip: summarizing
+                  ? L10n.current.stopSummarizing
+                  : L10n.current.summarizePage,
               onPressed: summarizing ? onStopSummarize : onSummarize,
               // While it runs, the spinner rings a stop square: the same
               // button that started the summary is the one that ends it.
@@ -565,7 +568,7 @@ class BookmarkCard extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Open link',
+                    tooltip: L10n.current.openLink,
                     visualDensity: VisualDensity.compact,
                     iconSize: kCompactIconSize,
                     color: scheme.onSurfaceVariant,

@@ -96,6 +96,39 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   });
 
+  // Choosing a page moves the selection the way choosing a collection does
+  // in the sidebar: one wash slides from the old row to the new one.
+  testWidgets('a wide window slides the selection to the chosen page', (
+    tester,
+  ) async {
+    await pumpSettings(tester, FakeApi(), size: const Size(1200, 1600));
+    final index = find.byType(ListView).first;
+    Finder washes() =>
+        find.descendant(of: index, matching: find.byType(AnimatedPositioned));
+    Rect rowOf(String name) => tester.getRect(
+      find.ancestor(
+        of: find.descendant(of: index, matching: find.text(name)),
+        matching: find.byType(InkWell),
+      ),
+    );
+
+    expect(washes(), findsOneWidget);
+    final from = tester.getRect(washes()).top;
+    expect(from, closeTo(rowOf('Account').top, 1));
+
+    await tester.tap(find.text('Backup & import'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final midway = tester.getRect(washes()).top;
+
+    await tester.pumpAndSettle();
+    final to = tester.getRect(washes()).top;
+    expect(to, closeTo(rowOf('Backup & import').top, 1));
+    expect(midway, greaterThan(from));
+    expect(midway, lessThan(to));
+  });
+
   // The open page's title starts where its group labels do, not 8px left
   // of everything under it.
   testWidgets('a wide window lines the page title up with its content', (

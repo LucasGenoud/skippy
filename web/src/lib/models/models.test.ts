@@ -35,7 +35,10 @@ describe("Note wire format", () => {
       stage_id: "s",
       reminder_at: "2030-01-01T09:00:00Z",
       reminder_repeat: "weekly",
-      item_reminders: [{ item_id: "i1", reminder_at: "2030-01-02T00:00:00Z", reminder_repeat: "daily" }, { item_id: "", reminder_at: "x" }],
+      item_reminders: [
+        { item_id: "i1", reminder_at: "2030-01-02T00:00:00Z", reminder_repeat: "daily" },
+        { item_id: "", reminder_at: "x" },
+      ],
       transcript_status: "pending",
       created_at: "2026-01-01T00:00:00Z",
       updated_at: "2026-01-02T00:00:00.123456Z",
@@ -44,7 +47,14 @@ describe("Note wire format", () => {
       collaborators: [{ id: "u2", name: "Ada" }],
       attachments: [{ id: "f", mime: "image/png", url: "/api/files/f?sig=1", ocr_text: "words" }],
     });
-    expect(note).toMatchObject({ kind: "checklist", gridSpan: 3, stagePosition: 3, reminderRepeat: "weekly", transcriptStatus: "pending", labelIds: ["a", "b"] });
+    expect(note).toMatchObject({
+      kind: "checklist",
+      gridSpan: 3,
+      stagePosition: 3,
+      reminderRepeat: "weekly",
+      transcriptStatus: "pending",
+      labelIds: ["a", "b"],
+    });
     expect(note.items[0]?.depth).toBe(2);
     expect(Object.keys(note.itemReminders)).toEqual(["i1"]);
     expect(note.owner?.name).toBe("legacy");
@@ -56,7 +66,8 @@ describe("Note wire format", () => {
   it("falls back like Dart for missing and unknown fields", () => {
     const note = parseNote({ id: "n" });
     expect(note).toMatchObject({ kind: "text", color: "default", pattern: "none", gridSpan: 1, stageId: null, reminderAt: null, transcriptStatus: "none" });
-    expect(noteKindFromWire("drawing")).toBe("text");
+    expect(noteKindFromWire("sculpture")).toBe("text");
+    expect(noteKindFromWire("drawing")).toBe("drawing");
     expect(notePatternFromWire("hexagons")).toBe("none");
   });
 
@@ -80,7 +91,12 @@ describe("Note wire format", () => {
 
 describe("workspace wire format", () => {
   it("defaults a pre-collections workspace to one General collection and AI switches on", () => {
-    const w = parseWorkspace({ id: "w", name: "W", notes_enabled: false, ai: { provider_ready: true, chat: false, rewrite_tasks: [{ id: "t", name: "Tidy" }, { id: 1 }] } });
+    const w = parseWorkspace({
+      id: "w",
+      name: "W",
+      notes_enabled: false,
+      ai: { provider_ready: true, chat: false, rewrite_tasks: [{ id: "t", name: "Tidy" }, { id: 1 }] },
+    });
     expect(w.collections).toEqual([expect.objectContaining({ id: "w-general", name: "General", layout: "board" })]);
     expect(w.ai.switches).toMatchObject({ enabled: true, chat: false, labeling: true, assistantAccess: true });
     expect(w.ai.rewriteTasks).toEqual([{ id: "t", name: "Tidy", prompt: "" }]);

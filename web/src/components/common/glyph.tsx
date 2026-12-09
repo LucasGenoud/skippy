@@ -1,18 +1,10 @@
-import { memo } from "react"
+import { memo } from "react";
 
-import type { GlyphNode } from "@/lib/theme/motif-glyphs"
-import { glyphMarkup } from "@/lib/theme/patterns"
+import type { GlyphNode } from "@/lib/theme/motif-glyphs";
+import { glyphMarkup } from "@/lib/theme/patterns";
 
-/** A motif glyph (lucide drawing data) as an inline icon in currentColor. */
-export const Glyph = memo(function Glyph({
-  nodes,
-  size = 20,
-  className,
-}: {
-  nodes: readonly GlyphNode[]
-  size?: number
-  className?: string
-}) {
+/** A motif glyph (Material icon outlines) as an inline icon in currentColor. */
+export const Glyph = memo(function Glyph({ nodes, size = 20, className }: { nodes: readonly GlyphNode[]; size?: number; className?: string }) {
   return (
     <svg
       aria-hidden
@@ -28,5 +20,5 @@ export const Glyph = memo(function Glyph({
       // Static, trusted drawing data from motif-glyphs.ts.
       dangerouslySetInnerHTML={{ __html: glyphMarkup(nodes) }}
     />
-  )
-})
+  );
+});

@@ -33,6 +33,48 @@ async fn auto_labeling_applies_only_existing_labels() {
     assert!(prompt.contains("tomato"), "{prompt}");
 }
 
+/// A label limited to another collection is neither offered to the model
+/// nor applied, even when the model names it.
+#[tokio::test]
+async fn auto_labeling_offers_only_labels_in_the_notes_collection() {
+    let (state, calls) = state_with_llm(r#"["fiction", "recipes"]"#).await;
+    let app = build_app(state);
+    let (token, _) = register(&app, "ada").await;
+    configure_llm(&app, &token).await;
+    let (_, workspaces) = send(&app, "GET", "/api/workspaces", Some(&token), None).await;
+    let w = workspaces[0]["id"].as_str().unwrap();
+    send(
+        &app,
+        "PUT",
+        &format!("/api/workspaces/{w}/collections/llm-reading"),
+        Some(&token),
+        Some(json!({
+            "id": "llm-reading", "workspace_id": w, "name": "Reading",
+            "layout": "masonry", "sort": "custom", "position": 2.0,
+        })),
+    )
+    .await;
+    let recipes_id = make_label(&app, &token, "recipes").await;
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/labels",
+        Some(&token),
+        Some(json!({"name": "fiction", "collection_id": "llm-reading"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    create_note(&app, &token, json!({"title": "Pasta"})).await;
+    settle_labeling().await;
+
+    let note = &list_notes(&app, &token).await[0];
+    assert_eq!(note["label_ids"], json!([recipes_id]));
+    let calls = calls.lock().unwrap();
+    let prompt = &calls[0].last().unwrap().content;
+    assert!(!prompt.contains("fiction"), "{prompt}");
+}
+
 #[tokio::test]
 async fn auto_labeling_is_add_only() {
     let (state, _) = state_with_llm(r#"["recipes"]"#).await;

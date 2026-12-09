@@ -1,43 +1,28 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, X } from "lucide-react";
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion, type Variants } from "motion/react";
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragMoveEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { ChevronRight, X } from "@/lib/theme/material-icons";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { DndContext, closestCenter } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
 import { AllDoneBurst } from "@/components/common/all-done-burst";
 import { IconButton } from "@/components/common/icon-button";
 import type { ReminderValue } from "@/components/common/reminder-picker";
-import { MAX_ITEM_DEPTH, type ChecklistItem, type ItemReminder } from "@/lib/models/note";
+import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { canShiftDepth, removeItem, reopenWhereWritten } from "@/lib/state/checklist-tree";
-import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { rowsForOneScreen } from "../lib/deferred";
+import { RollingText } from "@/components/common/roll-switcher";
+import { useT } from "@/lib/i18n";
+import { GrowingTextarea } from "../parts/growing-textarea";
 import { ChecklistRow, ComposerLeading, Suggestions, fitHeight, type RowActions } from "./checklist-row";
-import {
-  INDENT_STEP,
-  activeTexts,
-  blockFor,
-  checkedRows,
-  completesList,
-  dropBlock,
-  matchingRows,
-  rowKeyAction,
-  sameRows,
-  uncheckedIds,
-} from "./checklist-view";
+import { useChecklistDrag, SortableRow } from "./checklist-drag";
+import { CHECKLIST_LAYOUT, NO_IDS, NO_SECTIONS, checkedVariants, rowVariants, sameIds, type Sections } from "./checklist-motion";
+import { INDENT_STEP, activeTexts, blockFor, checkedRows, completesList, cycleIndex, matchingRows, rowKeyAction, uncheckedIds } from "./checklist-view";
+import { useCelebration, useTickSettling } from "./use-tick-settling";
 
 // The checklist editor (`animated_checklist.dart`):
 //
@@ -73,7 +58,16 @@ export interface ChecklistEditorProps {
   onReplace(items: readonly ChecklistItem[]): void;
   onIndent(itemId: string, delta: number): void;
   onSetReminder(itemId: string, value: ReminderValue | null): void;
+  /**
+   * "windowed" draws only the rows one screen can show, so opening a long
+   * list costs what is visible; "full" draws them all (the editor switches
+   * once its open animation has settled).
+   */
+  extent?: "windowed" | "full";
 }
+
+/** A row's resting height (`min-h-11`), for sizing the first frame's window. */
+const ROW_HEIGHT_PX = 44;
 
 interface SuggestionState {
   readonly rowId: string;
@@ -83,55 +77,23 @@ interface SuggestionState {
   readonly hidden: boolean;
 }
 
-/** Steps through -1 (nothing highlighted) and 0..count-1, wrapping both ways. */
-export function cycleIndex(current: number, step: number, count: number): number {
-  const next = current + step;
-  if (next < -1) {
-    return count - 1;
-  }
-  return next >= count ? -1 : next;
-}
-
-function SortableRow({
-  id,
-  disabled,
-  children,
-}: {
-  id: string;
-  disabled: boolean;
-  children(props: { setNode(el: HTMLElement | null): void; style: React.CSSProperties; handle: Record<string, unknown>; dragging: boolean }): ReactNode;
-}) {
-  const sortable = useSortable({ id, disabled });
-  const transform = sortable.transform ? { ...sortable.transform, x: 0, scaleX: 1, scaleY: 1 } : null;
-  return children({
-    setNode: sortable.setNodeRef,
-    style: { transform: CSS.Translate.toString(transform), transition: sortable.transition },
-    handle: { ...sortable.attributes, ...sortable.listeners },
-    dragging: sortable.isDragging,
-  });
-}
-
 export function ChecklistEditor(props: ChecklistEditorProps) {
   const { items, readOnly } = props;
+  const t = useT();
   const reduced = useReducedMotion();
   const [composingId, setComposingId] = useState<string | null>(null);
   const [showChecked, setShowChecked] = useState(false);
-  const [settling, setSettling] = useState<ReadonlySet<string>>(() => new Set());
-  const [celebration, setCelebration] = useState<number | null>(null);
+  const { settling, settle } = useTickSettling(reduced ?? false);
+  const { celebration, celebrate, finish: endCelebration } = useCelebration();
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [suggestion, setSuggestion] = useState<SuggestionState | null>(null);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
-  const [drag, setDrag] = useState<{ activeId: string; depthDelta: number } | null>(null);
-  const [suppressLayout, setSuppressLayout] = useState(false);
-  // Which rows each section drew last, so a row crossing over is told apart from a new one.
-  const [sections, setSections] = useState<Sections>(() => ({ open: [], checked: [], wasOpen: new Set(), wasChecked: new Set() }));
+  const [sections, setSections] = useState<Sections>(NO_SECTIONS);
   const elements = useRef(new Map<string, HTMLTextAreaElement>());
   const composer = useRef<HTMLTextAreaElement>(null);
   const pendingFocus = useRef<string | null>(null);
   // Rows that appear without an entrance: the caret is about to land in them.
   const [noEntrance] = useState(() => new Set<string>());
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const celebrations = useRef(0);
 
   // A composed item that went away underneath us (undo, another device).
   const composing = composingId === null ? null : (items.find((i) => i.id === composingId) ?? null);
@@ -143,8 +105,18 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   const checkedIds = useMemo(() => new Set(checked.map((i) => i.id)), [checked]);
   const order = useMemo(() => uncheckedIds(items, checkedIds, composing?.id ?? null), [items, checkedIds, composing]);
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const { drag, landing, listRef, ...dnd } = useChecklistDrag({ items, byId, order, composingId: composing?.id ?? null, checked, onReplace: props.onReplace });
   const carried = drag ? blockFor(order, byId, drag.activeId).slice(1) : [];
-  const visibleOrder = carried.length > 0 ? order.filter((id) => !carried.includes(id)) : order;
+  const allVisible = carried.length > 0 ? order.filter((id) => !carried.includes(id)) : order;
+  const [windowSize] = useState(() => rowsForOneScreen(ROW_HEIGHT_PX));
+  const windowed = props.extent === "windowed" && allVisible.length > windowSize;
+  const visibleOrder = windowed ? allVisible.slice(0, windowSize) : allVisible;
+  // Rows held back by the window arrive with it lifted as if always there.
+  if (windowed) {
+    for (const id of allVisible.slice(windowSize)) {
+      noEntrance.add(id);
+    }
+  }
   const matchIds = useMemo(() => new Set(matchingRows(items, props.findQuery)), [items, props.findQuery]);
 
   // Find-in-note opens the checked section when the hit is in it.
@@ -152,11 +124,6 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   if (currentInChecked && !showChecked) {
     setShowChecked(true);
   }
-
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((t) => clearTimeout(t));
-  }, []);
 
   useEffect(() => {
     if (props.composerFocus > 0 && !readOnly) {
@@ -308,38 +275,9 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
 
   const toggle = (item: ChecklistItem): void => {
     if (completesList(items, item) && !reduced) {
-      celebrations.current += 1;
-      setCelebration(celebrations.current);
+      celebrate();
     }
-    const timer = timers.current.get(item.id);
-    if (timer !== undefined) {
-      clearTimeout(timer);
-      timers.current.delete(item.id);
-    }
-    if (!item.done && !reduced) {
-      // Held where the finger left it while the checkbox pops, then filed away.
-      setSettling((s) => new Set(s).add(item.id));
-      timers.current.set(
-        item.id,
-        setTimeout(() => {
-          timers.current.delete(item.id);
-          setSettling((s) => {
-            const next = new Set(s);
-            next.delete(item.id);
-            return next;
-          });
-        }, DURATION.slow),
-      );
-    } else {
-      setSettling((s) => {
-        if (!s.has(item.id)) {
-          return s;
-        }
-        const next = new Set(s);
-        next.delete(item.id);
-        return next;
-      });
-    }
+    settle(item);
     props.onToggle(item.id);
   };
 
@@ -450,53 +388,10 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
     latest: (id) => latest.current.props.latestText(id),
   }));
 
-  // -- drag -----------------------------------------------------------------------
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const onDragStart = (event: DragStartEvent): void => {
-    setDrag({ activeId: String(event.active.id), depthDelta: 0 });
-  };
-
-  const onDragMove = (event: DragMoveEvent): void => {
-    const id = String(event.active.id);
-    const depth = byId.get(id)?.depth ?? 0;
-    const wanted = Math.round(event.delta.x / INDENT_STEP);
-    const delta = Math.max(-depth, Math.min(MAX_ITEM_DEPTH - depth, wanted));
-    setDrag((d) => (d && d.depthDelta !== delta ? { ...d, depthDelta: delta } : d));
-  };
-
-  const onDragEnd = (event: DragEndEvent): void => {
-    const current = drag;
-    setDrag(null);
-    if (!current) {
-      return;
-    }
-    const next = dropBlock(items, {
-      order,
-      composingId: composing?.id ?? null,
-      checked,
-      activeId: current.activeId,
-      overId: event.over ? String(event.over.id) : null,
-      depthDelta: current.depthDelta,
-    });
-    // The reorder lands in place: the row is already where it was dropped.
-    setSuppressLayout(true);
-    requestAnimationFrame(() => setSuppressLayout(false));
-    if (!sameRows(next, items)) {
-      props.onReplace(next);
-    }
-  };
-
   // -- render -----------------------------------------------------------------------
 
   const rowTransition = transitionFor(TRANSITION.base, reduced);
-  const layoutMode = suppressLayout || drag ? false : "position";
-  // A row ticked or unticked glides between the list and the checked section
-  // as one element (`layoutId`), rather than leaving one and entering the other.
+  const layoutMode = landing || drag ? false : "position";
   const shownChecked = showChecked ? checked.map((i) => i.id) : NO_IDS;
   if (!sameIds(sections.open, visibleOrder) || !sameIds(sections.checked, shownChecked)) {
     setSections({ open: visibleOrder, checked: shownChecked, wasOpen: new Set(sections.open), wasChecked: new Set(sections.checked) });
@@ -505,7 +400,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   const checkedShown = new Set(shownChecked);
   const shareId = (id: string): string | undefined => (layoutMode ? `${CHECKLIST_LAYOUT}-${id}` : undefined);
 
-  const row = (item: ChecklistItem, extra: Partial<React.ComponentProps<typeof ChecklistRow>> = {}): ReactNode => (
+  const row = (item: ChecklistItem, extra: Partial<ComponentProps<typeof ChecklistRow>> = {}): ReactNode => (
     <ChecklistRow
       item={item}
       reminder={props.reminders[item.id]}
@@ -528,63 +423,71 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
     <LayoutGroup id={CHECKLIST_LAYOUT}>
       <div className="relative py-1">
         <DndContext
-          sensors={sensors}
+          sensors={dnd.sensors}
           collisionDetection={closestCenter}
-          onDragStart={onDragStart}
-          onDragMove={onDragMove}
-          onDragEnd={onDragEnd}
-          onDragCancel={() => setDrag(null)}
+          onDragStart={dnd.onDragStart}
+          onDragMove={dnd.onDragMove}
+          onDragEnd={dnd.onDragEnd}
+          onDragCancel={dnd.onDragCancel}
+          modifiers={dnd.modifiers}
         >
-          <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
-            <AnimatePresence initial={false} custom={checkedShown}>
-              {visibleOrder.map((id) => {
-                const item = byId.get(id);
-                if (!item) {
-                  return null;
-                }
-                return (
-                  <motion.div
-                    key={id}
-                    layout={layoutMode}
-                    // Only a row crossing sections shares its layout, so a drag reorder never replays as a glide.
-                    layoutId={item.done || sections.wasChecked.has(id) ? shareId(id) : undefined}
-                    custom={checkedShown}
-                    variants={rowVariants(id, drag !== null)}
-                    initial={noEntrance.has(id) || sections.wasChecked.has(id) ? false : "enter"}
-                    animate="shown"
-                    exit="gone"
-                    transition={rowTransition}
-                  >
-                    <SortableRow id={id} disabled={readOnly || item.done}>
-                      {(sortable) =>
-                        row(item, {
-                          dragging: sortable.dragging,
-                          depthPreview: sortable.dragging ? (drag?.depthDelta ?? 0) : 0,
-                          handleProps: sortable.handle,
-                          setSortableNode: sortable.setNode,
-                          sortableStyle: sortable.style,
-                          carried:
-                            sortable.dragging && carried.length > 0 ? (
-                              <div className="rounded-b-md bg-surface-container-high shadow-raised">
-                                {carried.map((childId) => {
-                                  const child = byId.get(childId);
-                                  return child ? <div key={childId}>{row(child, { depthPreview: drag?.depthDelta ?? 0 })}</div> : null;
-                                })}
-                              </div>
-                            ) : undefined,
-                        })
-                      }
-                    </SortableRow>
-                  </motion.div>
-                );
-              })}
-            </AnimatePresence>
-          </SortableContext>
+          <div ref={listRef}>
+            <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
+              <AnimatePresence initial={false} custom={checkedShown}>
+                {visibleOrder.map((id) => {
+                  const item = byId.get(id);
+                  if (!item) {
+                    return null;
+                  }
+                  return (
+                    <motion.div
+                      key={id}
+                      layout={layoutMode}
+                      // Only a row crossing sections shares its layout, so a drag reorder never replays as a glide.
+                      layoutId={item.done || sections.wasChecked.has(id) ? shareId(id) : undefined}
+                      custom={checkedShown}
+                      variants={rowVariants(id, drag !== null)}
+                      initial={noEntrance.has(id) || sections.wasChecked.has(id) ? false : "enter"}
+                      animate="shown"
+                      exit="gone"
+                      transition={rowTransition}
+                    >
+                      <SortableRow id={id} disabled={readOnly || item.done}>
+                        {(sortable) =>
+                          row(item, {
+                            dragging: sortable.dragging,
+                            depthPreview: sortable.dragging ? (drag?.depthDelta ?? 0) : 0,
+                            handleProps: sortable.handle,
+                            setSortableNode: sortable.setNode,
+                            sortableStyle: sortable.style,
+                            carried:
+                              sortable.dragging && carried.length > 0 ? (
+                                <div className="rounded-b-md bg-surface-container-high shadow-raised">
+                                  {carried.map((childId) => {
+                                    const child = byId.get(childId);
+                                    return child ? <div key={childId}>{row(child, { depthPreview: drag?.depthDelta ?? 0 })}</div> : null;
+                                  })}
+                                </div>
+                              ) : undefined,
+                          })
+                        }
+                      </SortableRow>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </SortableContext>
+          </div>
         </DndContext>
 
         {readOnly ? null : (
           // Glides down for a row added above it instead of jumping a row's height.
-          <motion.div layout={layoutMode} transition={rowTransition} style={{ paddingLeft: composerDepth * INDENT_STEP }} className="transition-[padding] duration-150 ease-standard">
+          <motion.div
+            layout={layoutMode}
+            transition={rowTransition}
+            style={{ paddingLeft: composerDepth * INDENT_STEP }}
+            className="transition-[padding] duration-150 ease-standard"
+          >
             <div className="group/row relative flex min-h-11 items-start rounded-md focus-within:bg-primary/[0.035]">
               <span className="w-6 shrink-0" />
               <ComposerLeading
@@ -598,18 +501,16 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
                 }}
               />
               <div className="flex min-w-0 flex-1 py-2.5">
-                <textarea
+                <GrowingTextarea
                   ref={composer}
-                  rows={1}
-                  aria-label="List item"
-                  placeholder="List item"
+                  defaultValue=""
+                  aria-label={t.listItem}
+                  placeholder={t.listItem}
                   autoCapitalize="sentences"
                   enterKeyHint="next"
-                  className="block w-full resize-none overflow-hidden bg-transparent text-base leading-6 text-on-surface outline-none placeholder:text-on-surface-variant/70"
-                  onInput={(e) => {
-                    fitHeight(e.currentTarget);
-                    composerInput(e.currentTarget.value);
-                  }}
+                  boxClassName="text-base leading-6"
+                  className="text-on-surface placeholder:text-on-surface-variant/70"
+                  onInput={(e) => composerInput(e.currentTarget.value)}
                   onKeyDown={(e) => {
                     if (composerKey(e)) {
                       e.preventDefault();
@@ -633,7 +534,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
               >
                 <IconButton
                   size="sm"
-                  label={composing ? "Remove item" : "Close keyboard"}
+                  label={composing ? t.removeItem : t.closeKeyboard}
                   icon={<X />}
                   onPointerDown={(e) => e.preventDefault()}
                   onClick={() => {
@@ -665,22 +566,12 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
               transition={rowTransition}
               className="overflow-hidden"
             >
-              <div className="flex items-center gap-2 py-1">
-                <button
-                  type="button"
-                  aria-expanded={showChecked}
-                  onClick={() => setShowChecked((v) => !v)}
-                  className="flex min-h-9 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  <ChevronRight aria-hidden className={cn("size-5 transition-transform duration-150 ease-standard", showChecked && "rotate-90")} />
-                  {checked.length} checked {checked.length === 1 ? "item" : "items"}
-                </button>
-                {readOnly ? null : (
-                  <Button variant="ghost" size="sm" onClick={props.onClearChecked}>
-                    Clear checked
-                  </Button>
-                )}
-              </div>
+              <CheckedHeader
+                count={checked.length}
+                expanded={showChecked}
+                onToggle={() => setShowChecked((v) => !v)}
+                onClear={readOnly ? null : props.onClearChecked}
+              />
             </motion.div>
           ) : null}
           {showChecked
@@ -705,7 +596,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
 
         {celebration !== null ? (
           <div className="pointer-events-none absolute inset-0">
-            <AllDoneBurst key={celebration} onDone={() => setCelebration(null)} />
+            <AllDoneBurst key={celebration} onDone={endCelebration} />
           </div>
         ) : null}
       </div>
@@ -713,38 +604,25 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   );
 }
 
-const CHECKLIST_LAYOUT = "checklist-row";
-const NO_IDS: readonly string[] = [];
-const INSTANT_OUT = { opacity: 0, transition: { duration: 0 } };
-
-interface Sections {
-  readonly open: readonly string[];
-  readonly checked: readonly string[];
-  readonly wasOpen: ReadonlySet<string>;
-  readonly wasChecked: ReadonlySet<string>;
-}
-
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
-}
-
-/**
- * An open row: slides in when new, folds away when removed, and leaves at
- * once when it is crossing to the checked section, whose copy takes over.
- */
-function rowVariants(id: string, dragging: boolean): Variants {
-  return {
-    enter: { opacity: 0, x: 20 },
-    shown: { opacity: 1, x: 0 },
-    gone: (elsewhere: ReadonlySet<string> | undefined) => (dragging || elsewhere?.has(id) ? INSTANT_OUT : { opacity: 0, height: 0 }),
-  };
-}
-
-/** A checked row: unfolds with its section, and hands over to the list when unticked. */
-function checkedVariants(id: string): Variants {
-  return {
-    enter: { opacity: 0, height: 0 },
-    shown: { opacity: 1, height: "auto" },
-    gone: (elsewhere: ReadonlySet<string> | undefined) => (elsewhere?.has(id) ? INSTANT_OUT : { opacity: 0, height: 0 }),
-  };
+/** "N checked items", folding the section open and shut, with Clear beside it. */
+function CheckedHeader({ count, expanded, onToggle, onClear }: { count: number; expanded: boolean; onToggle(): void; onClear: (() => void) | null }) {
+  const t = useT();
+  return (
+    <div className="flex items-center gap-2 py-1">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={onToggle}
+        className="flex min-h-9 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <ChevronRight aria-hidden className={cn("size-5 transition-transform duration-150 ease-standard", expanded && "rotate-90")} />
+        <RollingText value={count} label={t.checkedItems(count)} />
+      </button>
+      {onClear ? (
+        <Button variant="ghost" size="sm" onClick={onClear}>
+          {t.clearChecked}
+        </Button>
+      ) : null}
+    </div>
+  );
 }

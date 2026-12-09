@@ -1,17 +1,18 @@
 "use client";
 
 import { memo, type ReactElement } from "react";
-import { Check, FilePen, FilePlus2, LoaderCircle, StickyNote, Undo2 } from "lucide-react";
+import { Check, FilePen, FilePlus2, LoaderCircle, StickyNote, Undo2 } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
+import { L10n, useT } from "@/lib/i18n";
 import type { ChatSource } from "@/lib/models/misc";
 import { navigate } from "@/lib/router";
 import { plainNoteLinks } from "@/lib/state/note-links";
 import { useNote } from "@/lib/store/hooks";
 import { EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { NoteMarkdown } from "@/features/notes/note-markdown";
+import { NoteMarkdown } from "@/features/notes/markdown/note-markdown";
 import type { Turn } from "./chat-conversation";
 
 // One turn of the conversation (`_Bubble`): a question, or an answer with the
@@ -27,6 +28,7 @@ const DOTS = 3;
 const openNote = (noteId: string): void => navigate({ name: "note", noteId });
 
 export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Turn; onUndo(turnId: number): void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const isUser = turn.role === "user";
   // Failed before any text: the error is the bubble. Otherwise the partial answer stays.
@@ -41,7 +43,7 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
     >
       <Reveal>
         {turn.sources.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 pb-1.5" aria-label="Sources">
+          <div className="flex flex-wrap gap-1.5 pb-1.5" aria-label={t.chatSources}>
             {turn.sources.map((source) => (
               <NoteChip key={source.id} source={source} icon={<StickyNote />} />
             ))}
@@ -68,8 +70,10 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
         ) : (
           <NoteMarkdown source={turn.text} variant="editor" />
         )}
-        <Reveal>{turn.status === "error" && turn.text !== "" ? <p className="pt-1.5 text-xs text-error">Interrupted: {turn.error}</p> : null}</Reveal>
-        <Reveal>{turn.status === "stopped" ? <p className="pt-1.5 text-xs text-on-surface-variant">Stopped</p> : null}</Reveal>
+        <Reveal>
+          {turn.status === "error" && turn.text !== "" ? <p className="pt-1.5 text-xs text-error">{t.chatInterrupted(turn.error ?? "")}</p> : null}
+        </Reveal>
+        <Reveal>{turn.status === "stopped" ? <p className="pt-1.5 text-xs text-on-surface-variant">{t.chatStopped}</p> : null}</Reveal>
       </div>
 
       <Reveal>
@@ -78,20 +82,14 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
             <NoteChip
               source={turn.write.note}
               icon={turn.write.action === "create" ? <FilePlus2 /> : <FilePen />}
-              prefix={turn.write.action === "create" ? "Created" : "Updated"}
+              label={turn.write.action === "create" ? t.chatCreated : t.chatUpdated}
             />
             {Object.keys(turn.write.undo).length > 0 ? (
               <Button variant="ghost" size="xs" disabled={turn.write.undoState !== "idle"} onClick={() => onUndo(turn.id)}>
                 <CrossFade stateKey={turn.write.undoState}>
                   <span className="inline-flex items-center gap-1">
-                    {turn.write.undoState === "undoing" ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : turn.write.undoState === "undone" ? (
-                      <Check />
-                    ) : (
-                      <Undo2 />
-                    )}
-                    {turn.write.undoState === "undone" ? "Undone" : "Undo"}
+                    {turn.write.undoState === "undoing" ? <LoaderCircle className="animate-spin" /> : turn.write.undoState === "undone" ? <Check /> : <Undo2 />}
+                    {turn.write.undoState === "undone" ? t.undone : t.undo}
                   </span>
                 </CrossFade>
               </Button>
@@ -104,34 +102,35 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
 });
 
 /** A cited or written note; subscribes to that one note for a fallback title. */
-function NoteChip({ source, icon, prefix }: { source: ChatSource; icon: ReactElement; prefix?: string }) {
+function NoteChip({ source, icon, label }: { source: ChatSource; icon: ReactElement; label?: (title: string) => string }) {
   const note = useNote(source.id);
   const title = chipTitle(source.title, note?.content ?? "");
   return (
     <Button variant="outline" size="xs" className="max-w-full" onClick={() => openNote(source.id)}>
       {icon}
-      <span className="truncate">{prefix ? `${prefix}: ${title}` : title}</span>
+      <span className="truncate">{label ? label(title) : title}</span>
     </Button>
   );
 }
 
-/** The source's title, else the first line of the note as this device holds it, else "Untitled". */
+/** The source's title, else the first line of the note as this device holds it, else "Untitled" in the shown language. */
 export function chipTitle(title: string, content: string): string {
   if (title.trim() !== "") {
     return title.trim();
   }
   const line = plainNoteLinks(content).trim().split("\n")[0] ?? "";
   if (line === "") {
-    return "Untitled";
+    return L10n.current.untitled;
   }
   return line.length > CHIP_TITLE_MAX ? `${line.slice(0, CHIP_TITLE_MAX)}…` : line;
 }
 
 /** Three softly pulsing dots while the first words are on their way. */
 function TypingDots() {
+  const t = useT();
   const reduced = useReducedMotion();
   return (
-    <span className="flex h-5 items-center gap-1" role="status" aria-label="Thinking">
+    <span className="flex h-5 items-center gap-1" role="status" aria-label={t.chatThinking}>
       {Array.from({ length: DOTS }, (_, i) =>
         reduced ? (
           <span key={i} className="size-1.5 rounded-full bg-on-surface-variant/60" />

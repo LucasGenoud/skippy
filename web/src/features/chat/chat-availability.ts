@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { switchesAllow, type WorkspaceAi } from "@/lib/models/workspace";
 
 // Whether notes chat can run over a workspace (`HomeTopBar._chatAvailable`):
@@ -32,11 +33,11 @@ export function chatAvailability(input: { settingsLoaded: boolean; semanticSearc
 export function unavailableMessage(availability: ChatAvailability, role: "owner" | "member"): string | null {
   switch (availability) {
     case "noSearch":
-      return "Chat needs semantic search, which this server doesn't have set up.";
+      return L10n.current.chatNoSearch;
     case "switchedOff":
-      return role === "owner" ? "AI chat is turned off in this workspace." : "The owner of this workspace has turned AI chat off.";
+      return role === "owner" ? L10n.current.chatOffOwner : L10n.current.chatOffMember;
     case "noProvider":
-      return role === "owner" ? "Connect an AI provider to chat with your notes." : "This workspace's owner hasn't connected an AI provider yet.";
+      return role === "owner" ? L10n.current.chatNoProviderOwner : L10n.current.chatNoProviderMember;
     default:
       return null;
   }

@@ -1,11 +1,23 @@
+import { linkPreviewUrls } from "@/lib/state/note-preview-links";
 import { describe, expect, it } from "vitest";
 import { makeNote, type ChecklistItem } from "@/lib/models/note";
 
-import { cardClickIntent, checklistPreview, linkPreviewUrls, MAX_CHECKLIST_PREVIEW_ITEMS, rangeSelection, rewriteFailureSentence, sharedByLabel, swipeCommitDistance, swipeOpacity, swipeOutcome, titleHasMarkdown } from "./card-rules";
-import { cardTags } from "./card-tags";
-import { highlightCode } from "./code-highlight";
-import { gridMetrics, mergeDuringDrag, orderAtPoint, packMasonry } from "./masonry-layout";
-import { draftHasContent } from "./quick-add-bar";
+import {
+  cardClickIntent,
+  checklistPreview,
+  MAX_CHECKLIST_PREVIEW_ITEMS,
+  rangeSelection,
+  rewriteFailureSentence,
+  sharedByLabel,
+  swipeCommitDistance,
+  swipeOpacity,
+  swipeOutcome,
+  titleHasMarkdown,
+} from "./card/card-rules";
+import { cardTags } from "./card/card-tags";
+import { highlightCode } from "./markdown/code-highlight";
+import { gridMetrics, mergeDuringDrag, orderAtPoint, packMasonry } from "./masonry/layout";
+import { draftHasContent } from "./quick-add/draft";
 
 const item = (id: string, text: string, done = false, depth = 0): ChecklistItem => ({ id, text, done, depth });
 
@@ -147,7 +159,11 @@ describe("card rules", () => {
 describe("highlightCode", () => {
   it("always concatenates back to the source", () => {
     const source = 'fn main() {\n  // hi\n  let x = "a\\"b" + 42;\n  Thing::new(x)\n}';
-    expect(highlightCode(source, "rust").map((t) => t.text).join("")).toBe(source);
+    expect(
+      highlightCode(source, "rust")
+        .map((t) => t.text)
+        .join(""),
+    ).toBe(source);
   });
 
   it("colours keywords, strings, numbers, comments, calls and types", () => {

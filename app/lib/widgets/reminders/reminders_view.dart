@@ -17,10 +17,12 @@ import '../animated_presence.dart';
 import '../animated_reveal.dart';
 import '../empty_state.dart';
 import '../page_header.dart';
+import '../roll_switcher.dart';
 import '../home_top_bar.dart';
 import 'reminder_calendar.dart';
 import 'reminder_editing.dart';
 import 'reminder_tiles.dart';
+import '../../l10n/l10n.dart';
 
 /// Below this the calendar and the agenda take turns; above it they sit side
 /// by side.
@@ -34,15 +36,7 @@ const double _listMaxWidth = 720;
 /// Room under the last row for the phone's floating new-note buttons.
 const double _fabClearance = 96;
 
-const List<String> _weekdayNames = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
+List<String> get _weekdayNames => L10n.current.weekdayNames;
 
 /// How a narrow screen shows reminders. Wide screens show both at once.
 enum _Mode { agenda, calendar }
@@ -80,6 +74,9 @@ class _RemindersViewState extends State<RemindersView> {
   _Mode _mode = _Mode.agenda;
   DateTime? _selectedDay;
   bool _showEarlier = false;
+
+  /// Which way the picked day last moved through time, for its roll.
+  RollDirection _roll = RollDirection.up;
   DateTime _now = DateTime.now();
 
   /// Keeps "past" styling and the Today group honest while the view sits open.
@@ -109,18 +106,32 @@ class _RemindersViewState extends State<RemindersView> {
     ];
   }
 
+  /// Picks [day], or none for the agenda, which starts today; the day pane
+  /// rolls up to a later day and down to an earlier one.
+  void _pick(DateTime? day) => setState(() {
+    final today = dayOf(_now);
+    final before = _selectedDay ?? today;
+    final after = day ?? today;
+    _selectedDay = day;
+    if (after == before) {
+      return;
+    }
+    _roll = after.isAfter(before) ? RollDirection.up : RollDirection.down;
+  });
+
   /// A wide calendar's day narrows the agenda; picking it again widens it.
-  void _toggleDay(DateTime day) =>
-      setState(() => _selectedDay = _selectedDay == day ? null : day);
+  void _toggleDay(DateTime day) => _pick(_selectedDay == day ? null : day);
 
   void _moveToDay(ReminderOccurrence reminder, DateTime day) {
     final store = context.read<NotesStore>();
     final settings = context.read<SettingsStore>();
     rescheduleReminder(store, reminder, movedToDay(reminder.at, day));
     showAppSnack(
-      'Moved to ${settings.formatDate(day, withYear: day.year != _now.year)}',
+      L10n.current.movedToDate(
+        settings.formatDate(day, withYear: day.year != _now.year),
+      ),
       icon: Icons.event_outlined,
-      actionLabel: 'Undo',
+      actionLabel: L10n.current.undo,
       onAction: () => rescheduleReminder(store, reminder, reminder.at),
     );
   }
@@ -131,11 +142,9 @@ class _RemindersViewState extends State<RemindersView> {
       rescheduleReminder(store, reminder, null);
     }
     showAppSnack(
-      earlier.length == 1
-          ? 'Cleared 1 past reminder'
-          : 'Cleared ${earlier.length} past reminders',
+      L10n.current.clearedPastReminders(earlier.length),
       icon: Icons.notifications_off_outlined,
-      actionLabel: 'Undo',
+      actionLabel: L10n.current.undo,
       onAction: () {
         for (final reminder in earlier) {
           rescheduleReminder(store, reminder, reminder.at);
@@ -207,13 +216,14 @@ class _RemindersViewState extends State<RemindersView> {
                 ),
                 const SizedBox(width: 24),
                 Expanded(
-                  child: _Fade(
+                  child: RollSwitcher(
+                    direction: _roll,
                     child: _selectedDay == null
                         ? _agenda(scheduled, places, _Panes.two)
                         : _dayList(
                             scheduled,
                             _selectedDay!,
-                            onClose: () => setState(() => _selectedDay = null),
+                            onClose: () => _pick(null),
                           ),
                   ),
                 ),
@@ -262,12 +272,11 @@ class _RemindersViewState extends State<RemindersView> {
         .length;
     final upcoming = scheduled.where((r) => r.at.isAfter(_now)).length;
     final parts = [
-      if (laterToday > 0) '$laterToday later today',
-      if (upcoming > 0) '$upcoming upcoming',
-      if (places.isNotEmpty)
-        places.length == 1 ? '1 at a place' : '${places.length} at places',
+      if (laterToday > 0) L10n.current.laterToday(laterToday),
+      if (upcoming > 0) L10n.current.upcomingCount(upcoming),
+      if (places.isNotEmpty) L10n.current.atPlacesCount(places.length),
     ];
-    return parts.isEmpty ? 'Nothing coming up' : parts.join(' · ');
+    return parts.isEmpty ? L10n.current.nothingComingUp : parts.join(' · ');
   }
 
   /// Every reminder from today on, one group per day, after a folded group of
@@ -287,9 +296,9 @@ class _RemindersViewState extends State<RemindersView> {
         key: const ValueKey('empty'),
         icon: searching ? Icons.search_off : Icons.notifications_outlined,
         message: switch ((searching, places.isEmpty)) {
-          (true, _) => 'No matching reminders',
-          (false, true) => 'Notes with reminders appear here',
-          (false, false) => 'Nothing scheduled for a time',
+          (true, _) => context.l10n.noMatchingReminders,
+          (false, true) => context.l10n.emptyReminders,
+          (false, false) => context.l10n.nothingScheduled,
         },
       );
     }
@@ -303,7 +312,7 @@ class _RemindersViewState extends State<RemindersView> {
             key: const ValueKey('earlier'),
             children: [
               ReminderGroupHeader(
-                title: 'Earlier',
+                title: context.l10n.earlier,
                 count: _showEarlier ? null : earlier.length,
                 trailing: _EarlierActions(
                   expanded: _showEarlier,
@@ -387,16 +396,20 @@ class _RemindersViewState extends State<RemindersView> {
               scheduled: scheduled,
               now: _now,
               selectedDay: day,
-              onDaySelected: (day) => setState(() => _selectedDay = day),
+              onDaySelected: _pick,
               onReminderDropped: _moveToDay,
             ),
           ),
         ),
-        _DaySection(
+        RollSwitcher(
           key: const ValueKey('picked'),
-          day: day,
-          now: _now,
-          scheduled: scheduled,
+          direction: _roll,
+          child: _DaySection(
+            key: ValueKey(day),
+            day: day,
+            now: _now,
+            scheduled: scheduled,
+          ),
         ),
       ],
     );
@@ -425,23 +438,25 @@ class _Header extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: kSpaceLg),
       child: PageHeader(
-        title: HomeTopBar.showsTitle(context) ? null : 'Reminders',
+        title: HomeTopBar.showsTitle(context)
+            ? null
+            : context.l10n.settingsReminders,
         subtitle: summary,
         trailing: mode == null
             ? null
             : SegmentedButton<_Mode>(
                 showSelectedIcon: false,
                 style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: _Mode.agenda,
                     icon: Icon(Icons.view_agenda_outlined),
-                    tooltip: 'Agenda',
+                    tooltip: context.l10n.agenda,
                   ),
                   ButtonSegment(
                     value: _Mode.calendar,
                     icon: Icon(Icons.calendar_month_outlined),
-                    tooltip: 'Calendar',
+                    tooltip: context.l10n.layoutCalendar,
                   ),
                 ],
                 selected: {mode},
@@ -483,9 +498,9 @@ class _DayHeader extends StatelessWidget {
     final weekday = _weekdayNames[day.weekday - 1];
     final offset = _daysBetween(now, day);
     final relative = switch (offset) {
-      -1 => 'Yesterday',
-      0 => 'Today',
-      1 => 'Tomorrow',
+      -1 => context.l10n.yesterday,
+      0 => context.l10n.today,
+      1 => context.l10n.tomorrow,
       > 1 && < DateTime.daysPerWeek => weekday,
       _ => null,
     };
@@ -540,7 +555,7 @@ class _DaySection extends StatelessWidget {
               : TextButton.icon(
                   onPressed: onClose,
                   icon: const Icon(Icons.close, size: 18),
-                  label: const Text('All reminders'),
+                  label: Text(context.l10n.allReminders),
                 ),
         ),
         AnimatedSize(
@@ -551,7 +566,7 @@ class _DaySection extends StatelessWidget {
               ? Padding(
                   padding: const EdgeInsets.all(kSpaceLg),
                   child: Text(
-                    'No reminders on this day',
+                    context.l10n.noRemindersThisDay,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -590,12 +605,12 @@ class _PlacesSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ReminderGroupHeader(
-                  title: 'At a place',
+                  title: context.l10n.atAPlace,
                   // Places are watched by the phone; say so where they are
                   // shown but cannot fire.
                   subtitle: LocationGeofences.supported
                       ? null
-                      : 'Arrives on your phone',
+                      : context.l10n.arrivesOnPhone,
                   count: places.length,
                 ),
                 ReminderGroup(
@@ -635,11 +650,16 @@ class _EarlierActions extends StatelessWidget {
           switchInCurve: Motion.standard,
           switchOutCurve: Motion.standard,
           child: expanded
-              ? TextButton(onPressed: onClear, child: const Text('Clear all'))
+              ? TextButton(
+                  onPressed: onClear,
+                  child: Text(context.l10n.clearAll),
+                )
               : const SizedBox.shrink(),
         ),
         IconButton(
-          tooltip: expanded ? 'Hide earlier' : 'Show earlier',
+          tooltip: expanded
+              ? context.l10n.hideEarlier
+              : context.l10n.showEarlier,
           onPressed: onToggle,
           icon: AnimatedRotation(
             turns: expanded ? 0.5 : 0,
@@ -730,7 +750,7 @@ class _ScrollingList extends StatelessWidget {
   }
 }
 
-/// Cross-fades between the view's panes (agenda, a picked day, the month).
+/// Cross-fades between the phone's tabs (agenda, calendar).
 class _Fade extends StatelessWidget {
   final Widget child;
 

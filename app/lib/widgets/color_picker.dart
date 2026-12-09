@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
 import 'note_pattern.dart';
+import '../l10n/l10n.dart';
 
 /// Horizontal strip of the user's note colors (personalized in Settings),
 /// shown in a phone sheet or compact web dialog. Selection updates live.
@@ -63,13 +64,9 @@ class ColorPickerSheet extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     final scheme = Theme.of(context).colorScheme;
     final entries = [
-      (key: 'default', name: 'Default', fill: null as Color?),
+      (key: 'default', name: context.l10n.colorDefault, fill: null as Color?),
       for (final entry in settings.palette)
-        (
-          key: entry.key,
-          name: entry.name,
-          fill: entry.fill(brightness),
-        ),
+        (key: entry.key, name: entry.label, fill: entry.fill(brightness)),
     ];
     return SafeArea(
       child: Column(
@@ -77,7 +74,9 @@ class ColorPickerSheet extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ModalHeader(
-            title: onSelectPattern == null ? 'Note color' : 'Background',
+            title: onSelectPattern == null
+                ? context.l10n.noteColor
+                : context.l10n.noteBackground,
           ),
           Padding(
             padding: modalBodyPadding(hasFooter: onSelectPattern != null),
@@ -92,7 +91,7 @@ class ColorPickerSheet extends StatelessWidget {
                 0,
               ),
               child: Text(
-                'Pattern',
+                context.l10n.notePattern,
                 style: sectionLabelStyle(Theme.of(context)),
               ),
             ),

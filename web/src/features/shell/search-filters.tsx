@@ -1,18 +1,13 @@
 "use client";
 
 import { useRef } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Ban, BookmarkPlus, Check } from "lucide-react";
+import { BookmarkPlus } from "@/lib/theme/material-icons";
 import { cn } from "cn";
-import { CrossFade } from "@/components/common/reveal";
-import { SectionLabel } from "@/components/common/section-label";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useLabels, useUi, useUiController } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
-import { cycleSearchFilter } from "@/lib/util/search-query";
+import { useT } from "@/lib/i18n";
+import { useUi, useUiController } from "@/lib/store";
 import { AdaptiveSurface } from "./adaptive-surface";
-import { chipHint, chipState, chipText, filterGroups } from "./search-rules";
+import { SearchFilterChips } from "./search-filter-chips";
 import { useShellDialogs } from "./shell-dialogs";
 
 /**
@@ -23,12 +18,11 @@ import { useShellDialogs } from "./shell-dialogs";
  * teaches the syntax. The footer saves the search as a smart view.
  */
 export function SearchFiltersSurface({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
   const ui = useUiController();
   const dialogs = useShellDialogs();
   const query = useUi((s) => s.query);
-  const labels = useLabels();
   const saving = useRef(false);
-  const groups = filterGroups(labels.map((l) => l.name));
   const trimmed = query.trim();
 
   const close = (next: boolean): void => {
@@ -49,76 +43,22 @@ export function SearchFiltersSurface({ open, onOpenChange }: { open: boolean; on
     <AdaptiveSurface
       open={open}
       onOpenChange={close}
-      title="Search filters"
-      description="Tap to match, again to exclude, again to clear. Every filter narrows the search further, and typing words narrows it more."
+      title={t.searchFilters}
+      description={t.searchFiltersHint}
       className="sm:max-w-[480px]"
       footer={
         <div className="flex w-full min-w-0 items-center gap-3">
           <span className={cn("min-w-0 flex-1 truncate text-xs text-on-surface-variant", trimmed !== "" && "font-mono")}>
-            {trimmed === "" ? "Build a search to save it as a smart view" : trimmed}
+            {trimmed === "" ? t.buildSearchToSave : trimmed}
           </span>
           <Button variant="secondary" size="sm" disabled={trimmed === ""} onClick={save}>
             <BookmarkPlus />
-            Save as smart view
+            {t.saveAsSmartView}
           </Button>
         </div>
       }
     >
-      <div className="flex flex-col gap-4 py-1">
-        {groups.map((group) => (
-          <div key={group.title} className="flex flex-col gap-2">
-            <SectionLabel className="px-0">{group.title}</SectionLabel>
-            <div className="flex flex-wrap gap-2">
-              {group.tokens.map((token) => (
-                <FilterChip key={token} token={token} query={query} onCycle={() => ui.setQuery(cycleSearchFilter(ui.state.query, token))} />
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
+      <SearchFilterChips query={query} onChange={(next) => ui.setQuery(next)} />
     </AdaptiveSurface>
-  );
-}
-
-function FilterChip({ token, query, onCycle }: { token: string; query: string; onCycle(): void }) {
-  const state = chipState(query, token);
-  const reduced = useReducedMotion();
-  const text = chipText(state, token);
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <motion.button
-          layout="size"
-          transition={transitionFor(TRANSITION.fast, reduced)}
-          type="button"
-          onClick={onCycle}
-          aria-pressed={state !== "off"}
-          aria-label={state === "excluding" ? `Excluding ${token}` : token}
-          className={cn(
-            "relative inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 font-mono text-xs transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            state === "off" && "border-outline-variant text-on-surface hover:bg-hover",
-            state === "matching" && "border-transparent bg-secondary-container text-on-secondary-container",
-            state === "excluding" && "border-transparent bg-excluded text-on-surface",
-          )}
-        >
-          <AnimatePresence initial={false} mode="popLayout">
-            {state !== "off" ? (
-              <motion.span
-                key={state}
-                className="inline-flex"
-                initial={{ opacity: 0, scale: 0.5 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.5 }}
-                transition={transitionFor(TRANSITION.pop, reduced)}
-              >
-                {state === "matching" ? <Check aria-hidden className="size-3.5" /> : <Ban aria-hidden className="size-3.5 text-error" />}
-              </motion.span>
-            ) : null}
-          </AnimatePresence>
-          <CrossFade stateKey={text}>{text}</CrossFade>
-        </motion.button>
-      </TooltipTrigger>
-      <TooltipContent>{chipHint(state, token)}</TooltipContent>
-    </Tooltip>
   );
 }

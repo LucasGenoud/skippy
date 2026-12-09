@@ -11,19 +11,7 @@ import { findUrls } from "@/lib/util/linkify";
 //     mirror     the same text, split into these segments
 
 export type BodyStyle =
-  | "url"
-  | "linkSyntax"
-  | "linkTitle"
-  | "marker"
-  | "bold"
-  | "italic"
-  | "strike"
-  | "code"
-  | "heading"
-  | "mdLinkLabel"
-  | "mdLinkUrl"
-  | "match"
-  | "current";
+  "url" | "linkSyntax" | "linkTitle" | "marker" | "bold" | "italic" | "strike" | "code" | "heading" | "mdLinkLabel" | "mdLinkUrl" | "match" | "current";
 
 export interface BodySegment {
   readonly text: string;
@@ -107,10 +95,7 @@ function markdownRanges(text: string): StyleRange[] {
  * The body cut into runs of one style set. [markdown] adds the markdown
  * structure; [matches] are find-in-note hits, [current] the one navigated to.
  */
-export function bodySegments(
-  text: string,
-  options: { markdown: boolean; matches?: readonly TextRange[]; current?: number },
-): BodySegment[] {
+export function bodySegments(text: string, options: { markdown: boolean; matches?: readonly TextRange[]; current?: number }): BodySegment[] {
   const ranges: StyleRange[] = options.markdown ? markdownRanges(text) : [];
   for (const url of findUrls(text)) {
     ranges.push({ start: url.start, end: url.end, style: "url" });

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTIFY_CHANNELS, channelConfiguredIn } from "@/lib/models/notify-channels";
 import { FakeApi } from "@/tests/fake-api";
-import { configuredNotifyChannels, DEFAULT_ACCENT, DEFAULT_PALETTE, editedLabel, formatClock, formatDate, isManaged, notifyConfigured, reminderLabel, resolveNoteColor, SettingsStore } from "./settings-store";
+import { DEFAULT_PALETTE } from "@/lib/theme/palette";
+import { editedLabel, formatClock, formatDate, reminderLabel } from "./settings-format";
+import { configuredNotifyChannels, DEFAULT_ACCENT, isManaged, notifyConfigured, resolveNoteColor } from "./settings-state";
+import { SettingsStore } from "./settings-store";
 
 // Ported from `app/test/settings_store_test.dart`.
 
@@ -41,7 +44,13 @@ it("persists mutations to the server and round-trips them", async () => {
   settings.setBoardExitColumn("c1", "archive", true);
   settings.addPaletteColor("Mint", "#aaffcc", "#113322");
   await settleSave();
-  expect(api.settings).toMatchObject({ theme: "dark", accent: "#123ABC", grid_density: "compact", time_format: "12h", board_exit_columns: { c1: ["archive"] } });
+  expect(api.settings).toMatchObject({
+    theme: "dark",
+    accent: "#123ABC",
+    grid_density: "compact",
+    time_format: "12h",
+    board_exit_columns: { c1: ["archive"] },
+  });
 
   const reloaded = new SettingsStore(api);
   await reloaded.load();
@@ -75,13 +84,59 @@ it("cycles the theme through the system default", () => {
 });
 
 it("falls back to defaults per malformed field and keeps unknown native data", async () => {
-  api.settings = { theme: 42, accent: "nope", grid_width: "huge", palette: [{ key: "x" }], saved_locations: [{ id: "home" }] };
+  api.settings = { theme: 42, accent: "nope", grid_width: "huge", palette: [{ key: "x" }], saved_locations: [HOME, { id: "bad" }] };
   await settings.load();
   expect(settings.state).toMatchObject({ themeMode: "system", accentColor: DEFAULT_ACCENT, gridWidth: "medium" });
   expect(settings.state.palette).toEqual(DEFAULT_PALETTE);
   settings.setThemeMode("dark");
   await settleSave();
-  expect(api.settings.saved_locations).toEqual([{ id: "home" }]);
+  expect(api.settings.saved_locations).toEqual([HOME]);
+});
+
+const HOME = { id: "home", name: "Home", latitude: 46.9, longitude: 7.4, radius_meters: 150 };
+
+describe("place reminders", () => {
+  it("drops reminders whose place is gone and keeps one per note", async () => {
+    api.settings = {
+      saved_locations: [HOME],
+      location_reminders: [
+        { note_id: "a", location_id: "home", trigger: "arrive" },
+        { note_id: "b", location_id: "gone", trigger: "leave" },
+      ],
+    };
+    await settings.load();
+    expect(settings.state.locationReminders).toEqual([{ noteId: "a", locationId: "home", trigger: "arrive", repeats: false }]);
+    expect(settings.setLocationReminder("a", "home", "leave", true)).toBe(true);
+    expect(settings.state.locationReminders).toEqual([{ noteId: "a", locationId: "home", trigger: "leave", repeats: true }]);
+    expect(settings.setLocationReminder("c", "gone", "arrive")).toBe(false);
+  });
+
+  it("refuses a 21st reminder but still replaces an existing one", async () => {
+    api.settings = { saved_locations: [HOME] };
+    await settings.load();
+    for (let i = 0; i < 20; i++) {
+      expect(settings.setLocationReminder(`n${i}`, "home", "arrive")).toBe(true);
+    }
+    expect(settings.setLocationReminder("n20", "home", "arrive")).toBe(false);
+    expect(settings.setLocationReminder("n0", "home", "leave")).toBe(true);
+  });
+
+  it("removing a place removes its reminders", async () => {
+    api.settings = { saved_locations: [HOME], location_reminders: [{ note_id: "a", location_id: "home", trigger: "arrive" }] };
+    await settings.load();
+    settings.removeSavedLocation("home");
+    await settleSave();
+    expect(api.settings.saved_locations).toEqual([]);
+    expect(api.settings.location_reminders).toEqual([]);
+  });
+
+  it("refuses an invalid place", async () => {
+    await settings.load();
+    expect(() => settings.addSavedLocation({ name: " ", latitude: 0, longitude: 0, radiusMeters: 150 })).toThrow();
+    const office = settings.addSavedLocation({ name: " Office ", latitude: 1, longitude: 2, radiusMeters: 300 });
+    expect(office.name).toBe("Office");
+    expect(settings.state.savedLocations).toEqual([office]);
+  });
 });
 
 it("overrides, locks and hides managed keys", async () => {
@@ -111,7 +166,14 @@ it("never overwrites the user's own value for a managed key", async () => {
   await settings.load();
   settings.setThemeMode("dark");
   await settleSave();
-  expect(api.settings).toMatchObject({ llm_base_url: "http://user/v1", llm_api_key: "sk-user", llm_model: "user-model", smtp_host: "mail.mine", smtp_password: "pw", theme: "dark" });
+  expect(api.settings).toMatchObject({
+    llm_base_url: "http://user/v1",
+    llm_api_key: "sk-user",
+    llm_model: "user-model",
+    smtp_host: "mail.mine",
+    smtp_password: "pw",
+    theme: "dark",
+  });
 });
 
 it("counts a channel the server completes as configured", async () => {
@@ -151,12 +213,12 @@ describe("formatting", () => {
     expect(editedLabel(new Date(now.getTime() - 5 * 60_000), { use24hTime: true, dateFormat: "dayFirst" }, now)).toBe("5m ago");
   });
 
-  it("resolves note colours from the palette, then the defaults", async () => {
+  it("resolves note colours from the palette, then the defaults, stock ones drawn soft", async () => {
     await settings.load();
     expect(resolveNoteColor(settings.state, "default", "light")).toBeNull();
-    expect(resolveNoteColor(settings.state, "red", "dark")).toBe("#5C2B29");
+    expect(resolveNoteColor(settings.state, "red", "dark")).toBe("#3D2423");
     settings.removePaletteColor("red");
-    expect(resolveNoteColor(settings.state, "red", "light")).toBe("#F28B82");
+    expect(resolveNoteColor(settings.state, "red", "light")).toBe("#F4B9B3");
     expect(resolveNoteColor(settings.state, "nope", "light")).toBeNull();
   });
 });

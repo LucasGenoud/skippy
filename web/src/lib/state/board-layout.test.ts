@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type Note, type Stage } from "@/lib/models/note";
-import { boardHasNoStages, boardPositionForInsertion, boardPositionForReorder, buildBoard, columnTitle, hiddenCount, UNASSIGNED_PREVIEW_LIMIT } from "./board-layout";
+import {
+  boardHasNoStages,
+  boardPositionsForInsertion,
+  boardPositionsForReorder,
+  buildBoard,
+  columnTitle,
+  hiddenCount,
+  UNASSIGNED_PREVIEW_LIMIT,
+} from "./board-layout";
 
 // Ported from `app/test/board_test.dart`.
 
@@ -32,7 +40,12 @@ describe("buildBoard", () => {
 
   it("drops archived and trashed notes; unknown stages read as unassigned", () => {
     const board = buildBoard({
-      notes: [note("live", { stageId: "s" }), note("arch", { stageId: "s", archived: true }), note("bin", { stageId: "s", trashed: true }), note("orphan", { stageId: "gone" })],
+      notes: [
+        note("live", { stageId: "s" }),
+        note("arch", { stageId: "s", archived: true }),
+        note("bin", { stageId: "s", trashed: true }),
+        note("orphan", { stageId: "gone" }),
+      ],
       stages: [stage("s", 1)],
     });
     expect(ids(board.columns[1]?.notes ?? [])).toEqual(["live"]);
@@ -54,7 +67,10 @@ describe("buildBoard", () => {
     const column = capped.columns[0];
     expect(column?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT);
     expect(column && hiddenCount(column)).toBe(5);
-    expect(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] && hiddenCount(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] as never)).toBe(0);
+    expect(
+      buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] &&
+        hiddenCount(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] as never),
+    ).toBe(0);
     const staged = many.map((n) => ({ ...n, stageId: "s" }));
     expect(buildBoard({ notes: staged, stages: [stage("s", 1)] }).columns[1]?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT + 5);
     expect(boardHasNoStages(capped)).toBe(true);
@@ -66,26 +82,47 @@ describe("board reorder positions", () => {
     const a = note("a", { stagePosition: 1024 });
     const b = note("b", { stagePosition: 2048 });
     const moved = note("moved", { stagePosition: 4096 });
-    expect(boardPositionForInsertion(moved, [moved])).toBe(1024);
-    expect(boardPositionForInsertion(moved, [moved, a, b])).toBeLessThan(1024);
-    expect(boardPositionForInsertion(moved, [a, b, moved])).toBeGreaterThan(2048);
-    expect(boardPositionForInsertion(moved, [a, moved, b])).toBe(1536);
+    expect(boardPositionsForInsertion(moved, [moved])?.get(moved.id)).toBe(1024);
+    expect(boardPositionsForInsertion(moved, [moved, a, b])?.get(moved.id)).toBeLessThan(1024);
+    expect(boardPositionsForInsertion(moved, [a, b, moved])?.get(moved.id)).toBeGreaterThan(2048);
+    expect(boardPositionsForInsertion(moved, [a, moved, b])?.get(moved.id)).toBe(1536);
   });
 
   it("uses only the dragged card's pin group as neighbours", () => {
     const pinned = note("p", { stagePosition: 4096, pinned: true });
     const a = note("a", { stagePosition: 1024 });
     const b = note("b", { stagePosition: 2048 });
-    expect(boardPositionForReorder(b, [pinned, a, b], [pinned, b, a])).toBeLessThan(1024);
+    expect(boardPositionsForReorder(b, [pinned, a, b], [pinned, b, a])?.get(b.id)).toBeLessThan(1024);
     const incoming = note("incoming", { stagePosition: 8192 });
-    expect(boardPositionForInsertion(incoming, [incoming, pinned, a])).toBeLessThan(1024);
+    expect(boardPositionsForInsertion(incoming, [incoming, pinned, a])?.get(incoming.id)).toBeLessThan(1024);
   });
 
   it("treats crossing the pin boundary or an incomplete group as no move", () => {
     const pinned = note("p", { stagePosition: 4096, pinned: true });
     const plain = note("a", { stagePosition: 1024 });
-    expect(boardPositionForReorder(plain, [pinned, plain], [plain, pinned])).toBeNull();
+    expect(boardPositionsForReorder(plain, [pinned, plain], [plain, pinned])).toBeNull();
     const b = note("b", { stagePosition: 2048 });
-    expect(boardPositionForReorder(b, [plain, b], [b])).toBeNull();
+    expect(boardPositionsForReorder(b, [plain, b], [b])).toBeNull();
+  });
+
+  it("respaces a column whose gap ran out instead of tying two cards", () => {
+    const a = note("a", { stagePosition: 1 });
+    const b = note("b", { stagePosition: 1 + Number.EPSILON });
+    const c = note("c", { stagePosition: 3 });
+    const writes = boardPositionsForReorder(c, [a, b, c], [a, c, b]);
+    expect(writes && Object.fromEntries(writes)).toEqual({ a: 1024, c: 2048, b: 3072 });
+  });
+
+  it("reminder sort orders each column soonest first, undated by stage position", () => {
+    const board = buildBoard({
+      notes: [
+        note("b", { stageId: "todo", stagePosition: 2048 }),
+        note("a", { stageId: "todo", stagePosition: 1024 }),
+        note("due", { stageId: "todo", stagePosition: 4096, reminderAt: new Date(2026, 0, 2) }),
+      ],
+      stages: [stage("todo", 1024)],
+      sortMode: "reminder",
+    });
+    expect(board.columns[1]?.notes.map((n) => n.id)).toEqual(["due", "a", "b"]);
   });
 });

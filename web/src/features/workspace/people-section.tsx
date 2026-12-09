@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { LoaderCircle, LogOut, Send, UserPlus, X } from "lucide-react";
+import { LoaderCircle, LogOut, Send, UserPlus, X } from "@/lib/theme/material-icons";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/errors";
+import { useT } from "@/lib/i18n";
 import type { Workspace } from "@/lib/models";
 import { closeTo } from "@/lib/router";
-import { useAuth, useNotesController } from "@/lib/store";
-import { cn } from "@/lib/utils";
-import { Hint } from "@/features/settings/kit/rows";
+import { useAuth, useAvatarUrl, useNotesController } from "@/lib/store";
+import { Hint } from "@/components/common/settings-rows";
 import { RevocableList } from "@/features/settings/sharing/revocable-list";
 
 /** A workspace's or person's first character, for the avatar that stands in for them. */
@@ -19,19 +20,34 @@ export function initialOf(name: string): string {
   return first ? first.toUpperCase() : "?";
 }
 
-/** One person on the roster; [initialFrom] is whose initial the avatar shows when [name] is a label like "You". */
-function Person({ name, initialFrom = name, role, tone, action }: { name: string; initialFrom?: string; role: string; tone: "owner" | "member"; action?: React.ReactNode }) {
+/** People's avatars on the roster: Flutter's 16 px radius. */
+const AVATAR_SIZE = 32;
+
+/**
+ * One person on the roster, with their picture when they have one;
+ * [initialFrom] is whose initial stands in when [name] is a label like "You".
+ */
+function Person({
+  userId,
+  avatar,
+  name,
+  initialFrom = name,
+  role,
+  tone,
+  action,
+}: {
+  userId: string | null;
+  avatar: number | null | undefined;
+  name: string;
+  initialFrom?: string;
+  role: string;
+  tone: "owner" | "member";
+  action?: React.ReactNode;
+}) {
+  const src = useAvatarUrl(userId, avatar);
   return (
     <div className="flex min-h-14 items-center gap-4 rounded-md px-3 py-2">
-      <span
-        aria-hidden
-        className={cn(
-          "inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-          tone === "owner" ? "bg-primary-container text-on-primary-container" : "bg-secondary-container text-on-secondary-container",
-        )}
-      >
-        {initialOf(initialFrom)}
-      </span>
+      <UserAvatar name={initialFrom} src={src} size={AVATAR_SIZE} tone={tone === "owner" ? "accent" : "wash"} fallback={initialOf(initialFrom)} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-on-surface">{name}</span>
         <span className="text-xs text-on-surface-variant">{role}</span>
@@ -43,6 +59,7 @@ function Person({ name, initialFrom = name, role, tone, action }: { name: string
 
 /** The owner, the members, and (for the owner) an invite field. */
 export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; isOwner: boolean }) {
+  const t = useT();
   const notes = useNotesController();
   const me = notes.currentUserId;
   const myName = useAuth((s) => s.user?.name ?? "");
@@ -61,7 +78,7 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
       await notes.addWorkspaceMember(workspace.id, trimmed);
       setEmail("");
     } catch (e) {
-      setError(e instanceof ApiError ? e.serverMessage : "Can't reach the server right now");
+      setError(e instanceof ApiError ? e.serverMessage : t.serverUnreachableNow);
     } finally {
       setBusy(false);
     }
@@ -77,18 +94,32 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
 
   return (
     <>
-      <Person name={isOwner ? "You" : workspace.owner?.name || "Owner"} initialFrom={isOwner ? myName : undefined} role="Owner" tone="owner" />
+      <Person
+        userId={workspace.owner?.id ?? null}
+        avatar={workspace.owner?.avatar}
+        name={isOwner ? t.you : workspace.owner?.name || t.owner}
+        initialFrom={isOwner ? myName : undefined}
+        role={t.owner}
+        tone="owner"
+      />
       <RevocableList items={workspace.members} keyOf={(m) => m.id}>
         {(member) => {
           const self = member.id === me;
           return (
             <Person
-              name={self ? `${member.name} (you)` : member.name}
-              role="Member"
+              userId={member.id}
+              avatar={member.avatar}
+              name={self ? t.nameYou(member.name) : member.name}
+              role={t.member}
               tone="member"
               action={
                 isOwner || self ? (
-                  <IconButton size="sm" label={self ? "Leave workspace" : `Remove ${member.name}`} icon={self ? <LogOut /> : <X />} onClick={() => remove(member.id)} />
+                  <IconButton
+                    size="sm"
+                    label={self ? t.leaveWorkspace : t.removeThing(member.name)}
+                    icon={self ? <LogOut /> : <X />}
+                    onClick={() => remove(member.id)}
+                  />
                 ) : undefined
               }
             />
@@ -108,8 +139,8 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
               <UserPlus aria-hidden className="pointer-events-none absolute top-2.5 left-3 size-4 text-on-surface-variant" />
               <Input
                 type="email"
-                aria-label="Invite people by email"
-                placeholder="Invite people by email"
+                aria-label={t.inviteByEmail}
+                placeholder={t.inviteByEmail}
                 className="pl-9"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -117,20 +148,16 @@ export function PeopleSection({ workspace, isOwner }: { workspace: Workspace; is
             </div>
             {busy ? (
               <span className="inline-flex size-9 items-center justify-center">
-                <LoaderCircle aria-label="Inviting" className="size-5 animate-spin text-on-surface-variant" />
+                <LoaderCircle aria-label={t.invite} className="size-5 animate-spin text-on-surface-variant" />
               </span>
             ) : (
-              <IconButton type="submit" label="Invite" icon={<Send />} />
+              <IconButton type="submit" label={t.invite} icon={<Send />} />
             )}
           </form>
           <AnimatedFormError message={error} className="pt-2" />
         </div>
       ) : null}
-      <Hint className="pt-3">
-        {isOwner
-          ? "Everyone here can see and edit this workspace's notes and labels."
-          : "Everyone here can see and edit this workspace's notes and labels. Only the owner can invite people."}
-      </Hint>
+      <Hint className="pt-3">{isOwner ? t.membersHint : t.membersHintNotOwner}</Hint>
     </>
   );
 }
