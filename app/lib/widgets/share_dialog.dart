@@ -252,11 +252,17 @@ class BulkShareDialog extends StatefulWidget {
   final List<String> noteIds;
   const BulkShareDialog({super.key, required this.noteIds});
 
-  static Future<void> show(BuildContext context, Iterable<String> noteIds) {
+  /// [anchor] is the control that opened it ([showFormDialog]).
+  static Future<void> show(
+    BuildContext context,
+    Iterable<String> noteIds, {
+    Rect? anchor,
+  }) {
     final ids = noteIds.toList(growable: false);
     if (ids.isEmpty) return Future.value();
     return showFormDialog<void>(
       context,
+      anchor: anchor,
       builder: (_) => BulkShareDialog(noteIds: ids),
     );
   }

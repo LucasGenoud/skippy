@@ -32,10 +32,14 @@ class ColorPickerSheet extends StatelessWidget {
     required ValueChanged<String> onSelect,
     NotePattern Function()? selectedPattern,
     ValueChanged<NotePattern>? onSelectPattern,
+
+    /// The control that opened it ([showAdaptiveSelectionSurface]).
+    Rect? anchor,
   }) {
     final settings = context.read<SettingsStore>();
     return showAdaptiveSelectionSurface<void>(
       context,
+      anchor: anchor,
       builder: (context) => ChangeNotifierProvider.value(
         value: settings,
         child: StatefulBuilder(

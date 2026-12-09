@@ -80,6 +80,15 @@ export function knownAspect(attachmentId: string): number | null {
   return known.get(attachmentId)?.aspect ?? aspects().get(attachmentId) ?? null;
 }
 
+/** Records a picture's shape seen elsewhere (the editor's tile), for every later view of it. */
+export function learnAspect(attachmentId: string, aspect: number): void {
+  const entry = known.get(attachmentId);
+  if (entry) {
+    entry.aspect = aspect;
+  }
+  rememberAspect(attachmentId, aspect);
+}
+
 function sourceFor(attachment: Attachment, url: string): Known {
   const entry = known.get(attachment.id);
   if (entry) {

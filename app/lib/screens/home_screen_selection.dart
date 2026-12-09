@@ -44,43 +44,65 @@ extension _HomeSelection on _HomeScreenState {
       if (store.noteById(id) case final Note note) note,
   ];
 
-  Future<void> _addLabelToSelected(NotesStore store) =>
+  Future<void> _addLabelToSelected(NotesStore store, Rect? anchor) =>
       LabelsSheet.showForNotes(
         context,
         _selectedNotes(store).map((note) => note.id),
+        anchor: anchor,
       );
 
   /// Bulk-file the selection into a column, then leave selection mode, the
   /// selection was a means to the move, not a state to stay in.
-  Future<void> _moveSelectedToStage(NotesStore store) async {
+  Future<void> _moveSelectedToStage(NotesStore store, Rect? anchor) async {
     await MoveToStageSheet.showForNotes(
       context,
       _selectedNotes(store).map((note) => note.id),
+      anchor: anchor,
     );
     if (mounted) _cancelSelection();
   }
 
-  Future<void> _setColorForSelected(NotesStore store) => ColorPickerSheet.show(
-    context,
-    selected: () {
-      final colors = {for (final note in _selectedNotes(store)) note.color};
-      return colors.length == 1 ? colors.single : 'default';
-    },
-    onSelect: (color) {
-      for (final note in _selectedNotes(store)) {
-        store.setColor(note.id, color);
-      }
-    },
-    selectedPattern: () {
-      final patterns = {for (final note in _selectedNotes(store)) note.pattern};
-      return patterns.length == 1 ? patterns.single : NotePattern.none;
-    },
-    onSelectPattern: (pattern) {
-      for (final note in _selectedNotes(store)) {
-        store.setPattern(note.id, pattern);
-      }
-    },
-  );
+  /// Refile the selection in another collection or workspace, then leave
+  /// selection mode as [_moveSelectedToStage] does.
+  Future<void> _moveSelected(
+    NotesStore store,
+    NoteMoveTarget target,
+    Rect? anchor,
+  ) async {
+    await MoveNoteSheet.showForNotes(
+      context,
+      _selectedNotes(store).map((note) => note.id),
+      targets: [target],
+      anchor: anchor,
+    );
+    if (mounted) _cancelSelection();
+  }
+
+  Future<void> _setColorForSelected(NotesStore store, Rect? anchor) =>
+      ColorPickerSheet.show(
+        context,
+        anchor: anchor,
+        selected: () {
+          final colors = {for (final note in _selectedNotes(store)) note.color};
+          return colors.length == 1 ? colors.single : 'default';
+        },
+        onSelect: (color) {
+          for (final note in _selectedNotes(store)) {
+            store.setColor(note.id, color);
+          }
+        },
+        selectedPattern: () {
+          final patterns = {
+            for (final note in _selectedNotes(store)) note.pattern,
+          };
+          return patterns.length == 1 ? patterns.single : NotePattern.none;
+        },
+        onSelectPattern: (pattern) {
+          for (final note in _selectedNotes(store)) {
+            store.setPattern(note.id, pattern);
+          }
+        },
+      );
 
   void _setPinnedForSelected(NotesStore store, bool pinned) {
     final notes = _selectedNotes(store);
@@ -89,10 +111,12 @@ extension _HomeSelection on _HomeScreenState {
     }
   }
 
-  Future<void> _shareSelected(NotesStore store) => BulkShareDialog.show(
-    context,
-    _selectedNotes(store).map((note) => note.id),
-  );
+  Future<void> _shareSelected(NotesStore store, Rect? anchor) =>
+      BulkShareDialog.show(
+        context,
+        _selectedNotes(store).map((note) => note.id),
+        anchor: anchor,
+      );
 
   void _setArchivedForSelected(NotesStore store, bool archived) {
     final notes = _selectedNotes(

@@ -88,16 +88,19 @@ class LabelsSheet extends StatefulWidget {
 
   /// Adds labels to every selected note. Existing labels are left in place,
   /// so applying the same label twice is harmless.
+  /// [anchor] is the control that opened it ([showAdaptiveSelectionSurface]).
   static Future<void> showForNotes(
     BuildContext context,
-    Iterable<String> noteIds,
-  ) {
+    Iterable<String> noteIds, {
+    Rect? anchor,
+  }) {
     final ids = noteIds.toList(growable: false);
     if (ids.isEmpty) return Future.value();
     return showAdaptiveSelectionSurface<void>(
       context,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
       isScrollControlled: true,
+      anchor: anchor,
       builder: (sheetContext) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,

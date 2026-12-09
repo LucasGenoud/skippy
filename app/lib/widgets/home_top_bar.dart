@@ -37,11 +37,24 @@ import '../l10n/l10n.dart';
       ),
     };
 
-enum _SelectionAction { stage, label, share, copy, color, pin }
+enum _SelectionAction {
+  stage,
+  collection,
+  workspace,
+  label,
+  share,
+  copy,
+  color,
+  pin,
+}
 
 /// What the selection bar shows and does: how many notes are picked, and what
 /// the open view lets you do to them. The home screen owns the selection and
 /// builds one of these while it lasts.
+/// Runs a selection action; [anchor] is the control that asked, on screen, for
+/// a picker to hang from. Null from the phone's top bar menu.
+typedef AnchoredAction = void Function(Rect? anchor);
+
 class SelectionActions {
   final int count;
 
@@ -61,16 +74,23 @@ class SelectionActions {
   /// Bulk-file the selection into a board column. Only offered on the board,
   /// where columns are the thing on screen.
   final bool canMoveToStage;
+
+  /// Refile the selection in another collection, or workspace. Neither is
+  /// offered in the trash; a workspace needs a second one to go to.
+  final bool canMoveToCollection;
+  final bool canMoveToWorkspace;
   final VoidCallback onCancel;
   final VoidCallback onToggleSelectAll;
   final VoidCallback onArchive;
   final VoidCallback onRestore;
   final VoidCallback onTrash;
-  final VoidCallback onAddLabel;
-  final VoidCallback onMoveToStage;
-  final VoidCallback onSetColor;
+  final AnchoredAction onAddLabel;
+  final AnchoredAction onMoveToStage;
+  final AnchoredAction onMoveToCollection;
+  final AnchoredAction onMoveToWorkspace;
+  final AnchoredAction onSetColor;
   final VoidCallback onPin;
-  final VoidCallback onShare;
+  final AnchoredAction onShare;
 
   /// Puts every selected note on the clipboard as plain text.
   final VoidCallback onCopy;
@@ -85,6 +105,8 @@ class SelectionActions {
     required this.canRestore,
     required this.canTrash,
     required this.canMoveToStage,
+    required this.canMoveToCollection,
+    required this.canMoveToWorkspace,
     required this.onCancel,
     required this.onToggleSelectAll,
     required this.onArchive,
@@ -92,6 +114,8 @@ class SelectionActions {
     required this.onTrash,
     required this.onAddLabel,
     required this.onMoveToStage,
+    required this.onMoveToCollection,
+    required this.onMoveToWorkspace,
     required this.onSetColor,
     required this.onPin,
     required this.onShare,
@@ -557,15 +581,19 @@ class HomeTopBar extends StatelessWidget {
           }
           switch (action) {
             case _SelectionAction.label:
-              selection.onAddLabel();
+              selection.onAddLabel(null);
             case _SelectionAction.stage:
-              selection.onMoveToStage();
+              selection.onMoveToStage(null);
+            case _SelectionAction.collection:
+              selection.onMoveToCollection(null);
+            case _SelectionAction.workspace:
+              selection.onMoveToWorkspace(null);
             case _SelectionAction.share:
-              selection.onShare();
+              selection.onShare(null);
             case _SelectionAction.copy:
               selection.onCopy();
             case _SelectionAction.color:
-              selection.onSetColor();
+              selection.onSetColor(null);
             case _SelectionAction.pin:
               selection.onPin();
           }
@@ -577,6 +605,22 @@ class HomeTopBar extends StatelessWidget {
               child: MenuRow(
                 icon: Icons.view_kanban_outlined,
                 label: context.l10n.moveToColumn,
+              ),
+            ),
+          if (selection.canMoveToCollection)
+            PopupMenuItem(
+              value: _SelectionAction.collection,
+              child: MenuRow(
+                icon: Icons.folder_outlined,
+                label: context.l10n.moveToCollection,
+              ),
+            ),
+          if (selection.canMoveToWorkspace)
+            PopupMenuItem(
+              value: _SelectionAction.workspace,
+              child: MenuRow(
+                icon: Icons.drive_file_move_outlined,
+                label: context.l10n.moveToWorkspace,
               ),
             ),
           PopupMenuItem(

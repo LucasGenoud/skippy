@@ -51,14 +51,18 @@ String? notePlaceHint(
 /// kinds are tabs over the destinations themselves, so a move is still two
 /// taps from the menu, and a note with a single kind of destination shows that
 /// list with no tabs at all.
+///
+/// It also files a whole selection at once: a destination is ticked only
+/// when every note is already there, and a note that cannot go somewhere (a
+/// workspace move by someone who does not own it) stays where it is.
 class MoveNoteSheet extends StatefulWidget {
-  final String noteId;
+  final List<String> noteIds;
   final List<NoteMoveTarget> targets;
   final NoteMoveTarget initial;
 
   const MoveNoteSheet({
     super.key,
-    required this.noteId,
+    required this.noteIds,
     required this.targets,
     required this.initial,
   });
@@ -68,18 +72,29 @@ class MoveNoteSheet extends StatefulWidget {
     String noteId, {
     required List<NoteMoveTarget> targets,
     NoteMoveTarget? initial,
+  }) => showForNotes(context, [noteId], targets: targets, initial: initial);
+
+  /// [anchor] is the control that opened it ([showAdaptiveSelectionSurface]).
+  static Future<void> showForNotes(
+    BuildContext context,
+    Iterable<String> noteIds, {
+    required List<NoteMoveTarget> targets,
+    NoteMoveTarget? initial,
+    Rect? anchor,
   }) {
-    if (targets.isEmpty) {
+    final ids = noteIds.toList(growable: false);
+    if (targets.isEmpty || ids.isEmpty) {
       return Future.value();
     }
     final store = context.read<NotesStore>();
     return showAdaptiveSelectionSurface<void>(
       context,
       isScrollControlled: true,
+      anchor: anchor,
       builder: (_) => ChangeNotifierProvider.value(
         value: store,
         child: MoveNoteSheet(
-          noteId: noteId,
+          noteIds: ids,
           targets: targets,
           initial: initial ?? targets.first,
         ),
@@ -97,8 +112,11 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<NotesStore>();
-    final note = store.noteById(widget.noteId);
-    if (note == null) {
+    final notes = [
+      for (final id in widget.noteIds)
+        if (store.noteById(id) case final Note note) note,
+    ];
+    if (notes.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -161,7 +179,7 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _destinations(context, store, note),
+                      children: _destinations(context, store, notes),
                     ),
                   ),
                 ),
@@ -176,53 +194,65 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
   List<Widget> _destinations(
     BuildContext context,
     NotesStore store,
-    Note note,
-  ) => switch (_target) {
-    NoteMoveTarget.stage => [
-      _Destination(
-        leading: _dot(context, null),
-        label: L10n.current.unassigned,
-        selected: note.stageId == null,
-        onTap: () => _done(() => store.setNoteStage(note.id, null)),
-      ),
-      for (final stage in store.stagesForNote(note))
+    List<Note> notes,
+  ) {
+    final note = notes.first;
+    bool all(bool Function(Note) test) => notes.every(test);
+    void each(void Function(Note) move) => _done(() => notes.forEach(move));
+    return switch (_target) {
+      NoteMoveTarget.stage => [
         _Destination(
-          leading: _dot(context, PaletteEntry.hexToColor(stage.color)),
-          label: stage.name,
-          selected: note.stageId == stage.id,
-          onTap: () => _done(() => store.setNoteStage(note.id, stage.id)),
+          leading: _dot(context, null),
+          label: L10n.current.unassigned,
+          selected: all((n) => n.stageId == null),
+          onTap: () => each((n) => store.setNoteStage(n.id, null)),
         ),
-    ],
-    NoteMoveTarget.collection => [
-      for (final collection
-          in store.workspaceById(note.workspaceId)?.collections ?? const [])
-        _Destination(
-          leading: Icon(
-            collection.icon == null
-                ? Icons.folder_outlined
-                : labelIconFor(collection.icon),
-            color: PaletteEntry.hexToColor(collection.color),
+        for (final stage in store.stagesForNote(note))
+          _Destination(
+            leading: _dot(context, PaletteEntry.hexToColor(stage.color)),
+            label: stage.name,
+            selected: all((n) => n.stageId == stage.id),
+            onTap: () => each((n) => store.setNoteStage(n.id, stage.id)),
           ),
-          label: collection.name,
-          selected: note.collectionId == collection.id,
-          onTap: () =>
-              _done(() => store.moveToCollection(note.id, collection.id)),
-        ),
-    ],
-    NoteMoveTarget.workspace => [
-      for (final workspace in store.workspaces)
-        _Destination(
-          leading: const Icon(Icons.workspaces_outlined),
-          label: workspace.name,
-          subtitle: workspace.isShared
-              ? L10n.current.peopleCount(workspace.members.length + 1)
-              : null,
-          selected: note.workspaceId == workspace.id,
-          onTap: () =>
-              _done(() => moveNoteToWorkspace(store, note.id, workspace.id)),
-        ),
-    ],
-  };
+      ],
+      NoteMoveTarget.collection => [
+        for (final collection
+            in store.workspaceById(note.workspaceId)?.collections ?? const [])
+          _Destination(
+            leading: Icon(
+              collection.icon == null
+                  ? Icons.folder_outlined
+                  : labelIconFor(collection.icon),
+              color: PaletteEntry.hexToColor(collection.color),
+            ),
+            label: collection.name,
+            selected: all((n) => n.collectionId == collection.id),
+            // A collection belongs to one workspace; notes filed elsewhere stay.
+            onTap: () => each((n) {
+              if (n.workspaceId == note.workspaceId) {
+                store.moveToCollection(n.id, collection.id);
+              }
+            }),
+          ),
+      ],
+      NoteMoveTarget.workspace => [
+        for (final workspace in store.workspaces)
+          _Destination(
+            leading: const Icon(Icons.workspaces_outlined),
+            label: workspace.name,
+            subtitle: workspace.isShared
+                ? L10n.current.peopleCount(workspace.members.length + 1)
+                : null,
+            selected: all((n) => n.workspaceId == workspace.id),
+            onTap: () => _done(
+              () => moveNotesToWorkspace(store, [
+                for (final n in notes) n.id,
+              ], workspace.id),
+            ),
+          ),
+      ],
+    };
+  }
 
   /// Closes the sheet, then moves: the move can take the note out of the
   /// view behind the sheet, and that should not happen under it.

@@ -4413,6 +4413,92 @@ void main() {
       await flushTimers(tester);
     });
 
+    testWidgets('a phone moves the selected notes to another workspace', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'First note', content: 'One');
+      api.notes['n2'] = serverNote('n2', title: 'Second note', content: 'Two');
+      await store.load();
+      store.createWorkspace('Other workspace');
+      final other = store.activeWorkspaceId;
+      store.setActiveWorkspace('w-default');
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('First note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Second note'));
+      await tester.pumpAndSettle();
+      await tester.tap(findAction('More selected-note actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to workspace'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other workspace'));
+      await tester.pumpAndSettle();
+
+      expect(store.noteById('n1')!.workspaceId, other);
+      expect(store.noteById('n2')!.workspaceId, other);
+      expect(findAction('More selected-note actions'), findsNothing);
+      await flushTimers(tester);
+    });
+
+    testWidgets('a wide window opens selection pickers over their button', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'First note');
+      api.notes['n2'] = serverNote('n2', title: 'Second note');
+      await store.load();
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('First note'));
+      await tester.pumpAndSettle();
+      final button = tester.getRect(findAction('Change selected note colors'));
+      await tester.tap(findAction('Change selected note colors'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsNothing);
+      final picker = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Background'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(picker.bottom, lessThanOrEqualTo(button.top));
+      expect(picker.left, lessThanOrEqualTo(button.center.dx));
+      expect(picker.right, greaterThanOrEqualTo(button.center.dx));
+      await tester.tapAt(const Offset(8, 80));
+      await tester.pumpAndSettle();
+
+      // The "more" menu's forms hang over its button too.
+      final more = tester.getRect(findAction('More selected-note actions'));
+      await tester.tap(findAction('More selected-note actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      final share = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Share 1 note'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(share.bottom, lessThanOrEqualTo(more.top));
+      await tester.tapAt(const Offset(8, 80));
+      await tester.pumpAndSettle();
+      await flushTimers(tester);
+    });
+
     testWidgets('Escape leaves selection mode', (tester) async {
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1.0;

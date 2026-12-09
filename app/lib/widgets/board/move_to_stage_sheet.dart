@@ -22,15 +22,18 @@ class MoveToStageSheet extends StatelessWidget {
   static Future<void> show(BuildContext context, String noteId) =>
       showForNotes(context, [noteId]);
 
+  /// [anchor] is the control that opened it ([showAdaptiveSelectionSurface]).
   static Future<void> showForNotes(
     BuildContext context,
-    Iterable<String> noteIds,
-  ) {
+    Iterable<String> noteIds, {
+    Rect? anchor,
+  }) {
     final ids = noteIds.toList(growable: false);
     if (ids.isEmpty) return Future.value();
     final store = context.read<NotesStore>();
     return showAdaptiveSelectionSurface<void>(
       context,
+      anchor: anchor,
       builder: (_) => ChangeNotifierProvider.value(
         value: store,
         child: MoveToStageSheet(noteIds: ids),

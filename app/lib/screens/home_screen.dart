@@ -33,6 +33,7 @@ import '../widgets/selection_pill.dart';
 import '../widgets/home_top_bar.dart';
 import '../widgets/journal/journal_view.dart';
 import '../widgets/labels_sheet.dart';
+import '../widgets/move_note_sheet.dart';
 import '../widgets/masonry.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_card.dart';
@@ -886,20 +887,27 @@ class _HomeScreenState extends State<HomeScreen> {
       canRestore: _selection.view == NoteView.trash,
       canTrash: _selection.view != NoteView.trash,
       canMoveToStage: _selection.view == NoteView.board,
+      canMoveToCollection: _selection.view != NoteView.trash,
+      canMoveToWorkspace:
+          _selection.view != NoteView.trash && store.workspaces.length > 1,
       onCancel: _cancelSelection,
       onToggleSelectAll: () => _toggleSelectAll(visibleNotes),
       onArchive: () =>
           _setArchivedForSelected(store, _selection.view != NoteView.archive),
       onRestore: () => _restoreSelected(store),
       onTrash: () => _trashSelected(store),
-      onAddLabel: () => _addLabelToSelected(store),
-      onMoveToStage: () => _moveSelectedToStage(store),
-      onSetColor: () => _setColorForSelected(store),
+      onAddLabel: (anchor) => _addLabelToSelected(store, anchor),
+      onMoveToStage: (anchor) => _moveSelectedToStage(store, anchor),
+      onMoveToCollection: (anchor) =>
+          _moveSelected(store, NoteMoveTarget.collection, anchor),
+      onMoveToWorkspace: (anchor) =>
+          _moveSelected(store, NoteMoveTarget.workspace, anchor),
+      onSetColor: (anchor) => _setColorForSelected(store, anchor),
       onPin: () => _setPinnedForSelected(
         store,
         _selectedNotes(store).any((note) => !note.pinned),
       ),
-      onShare: () => _shareSelected(store),
+      onShare: (anchor) => _shareSelected(store, anchor),
       onCopy: () => copyNotesText(_selectedNotes(store)),
     );
   }

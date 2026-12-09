@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import {
@@ -26,13 +26,16 @@ import { MenuLabel } from "@/components/common/menu-label";
 import { setToastBottomClearance } from "@/components/ui/sonner";
 import { RollingCount } from "@/components/common/rolling-count";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
+import { MoveToStageChoices, moveToStageTitle } from "@/features/board/move-to-stage-dialog";
 import { useT } from "@/lib/i18n";
 import { useBoard, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useTitledBar } from "./responsive";
 import { allSelected } from "./selection-rules";
+import { BulkColorChoices, BulkShareForm, MoveToCollectionChoices, MoveToWorkspaceChoices, useShareTitle } from "./bulk-dialogs";
 import { useBoardOpen, useSelectionModel } from "./selection-model";
 
 // The desktop's selection controls (`SelectionPill` in Flutter): a dark bar
@@ -43,6 +46,9 @@ import { useBoardOpen, useSelectionModel } from "./selection-model";
 //
 // The accent chip is the count and the select-all toggle at once. It is the
 // pill's one coloured element, the same accent as the selected cards' ring.
+//
+// A picker a button opens hangs over that button, as the "more" menu does,
+// rather than in the middle of the window.
 
 /** How far the pill rises into place, and sinks away. */
 const RISE_PX = 16;
@@ -97,6 +103,9 @@ function BoardPill() {
   return <Pill visible={board.columns.flatMap((c) => c.notes.map((n) => n.id))} />;
 }
 
+/** A picker opened from the "more" menu, hung over its button. */
+type MorePanel = "share" | "collection" | "workspace";
+
 interface MenuAction {
   readonly key: string;
   readonly icon: ReactNode;
@@ -104,6 +113,8 @@ interface MenuAction {
   /** The word under its icon when it stands alone in the pill. */
   readonly caption: string;
   run(): void;
+  /** Opens this picker over the button instead of running [run]. */
+  readonly panel?: MorePanel;
 }
 
 function Pill({ visible }: { visible: readonly string[] }) {
@@ -112,14 +123,24 @@ function Pill({ visible }: { visible: readonly string[] }) {
   const model = useSelectionModel();
   const { ids, offer, pins, inTrash, board } = model;
   const everything = allSelected(visible, ids);
+  const [panel, setPanel] = useState<MorePanel | null>(null);
+  const shareTitle = useShareTitle(ids);
+  // The picker a menu item asked for, opened only once the menu has closed:
+  // opening it alongside the closing menu lets the menu's dismissal take it
+  // down too, and its focus return pull focus off the picker.
+  const pendingPanel = useRef<MorePanel | null>(null);
+  const finish = (): void => {
+    setPanel(null);
+    model.done();
+  };
 
   // The rarer actions; one alone is shown inline rather than behind a menu.
   const more: MenuAction[] = [{ key: "copy", icon: <Copy />, label: t.copyToClipboard, caption: t.copy, run: model.copy }];
   if (!inTrash) {
     more.push(
-      { key: "share", icon: <UserPlus />, label: t.share, caption: t.share, run: model.share },
-      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, caption: t.moveToCollection, run: model.moveToCollection },
-      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, caption: t.moveToWorkspace, run: model.moveToWorkspace },
+      { key: "share", icon: <UserPlus />, label: t.share, caption: t.share, run: model.share, panel: "share" },
+      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, caption: t.moveToCollection, run: model.moveToCollection, panel: "collection" },
+      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, caption: t.moveToWorkspace, run: model.moveToWorkspace, panel: "workspace" },
     );
   }
   const [onlyMore] = more;
@@ -141,9 +162,17 @@ function Pill({ visible }: { visible: readonly string[] }) {
       <CountChip count={ids.length} total={visible.length} everything={everything} onToggle={() => ui.toggleSelectAll(visible)} />
       <Divider />
       {board ? (
-        <PillButton label={t.moveSelectedToColumn} caption={t.column} onClick={model.moveToStage}>
-          <Columns3 />
-        </PillButton>
+        <PillPicker label={t.moveSelectedToColumn} caption={t.column} icon={<Columns3 />} title={moveToStageTitle(ids)}>
+          {(close) => (
+            <MoveToStageChoices
+              noteIds={ids}
+              onDone={() => {
+                close();
+                model.done();
+              }}
+            />
+          )}
+        </PillPicker>
       ) : null}
       {inTrash ? null : (
         <NoteLabelPicker noteIds={[...ids]}>
@@ -154,9 +183,9 @@ function Pill({ visible }: { visible: readonly string[] }) {
       )}
       {inTrash ? null : (
         <>
-          <PillButton label={t.colorSelected} caption={t.color} onClick={model.color}>
-            <Palette />
-          </PillButton>
+          <PillPicker label={t.colorSelected} caption={t.color} icon={<Palette />} title={t.noteBackground} body="wide">
+            {() => <BulkColorChoices noteIds={ids} />}
+          </PillPicker>
           <PillButton label={pins ? t.pinSelected : t.unpinSelected} caption={pins ? t.pin : t.unpin} onClick={model.setPinned}>
             <Swap id={pins ? "pin" : "unpin"}>{pins ? <Pin /> : <PinOff />}</Swap>
           </PillButton>
@@ -181,21 +210,59 @@ function Pill({ visible }: { visible: readonly string[] }) {
           {onlyMore.icon}
         </PillButton>
       ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <PillButton label={t.moreSelectionActions} caption={t.more}>
-              <EllipsisVertical />
-            </PillButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="end" sideOffset={8}>
-            {more.map((item) => (
-              <DropdownMenuItem key={item.key} onSelect={item.run}>
-                {item.icon}
-                <MenuLabel label={item.label} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Popover open={panel !== null} onOpenChange={(open) => (open ? undefined : setPanel(null))}>
+          <DropdownMenu>
+            <PopoverAnchor asChild>
+              <DropdownMenuTrigger asChild>
+                <PillButton label={t.moreSelectionActions} caption={t.more}>
+                  <EllipsisVertical />
+                </PillButton>
+              </DropdownMenuTrigger>
+            </PopoverAnchor>
+            <DropdownMenuContent
+              side="top"
+              align="end"
+              sideOffset={8}
+              onCloseAutoFocus={(event) => {
+                const next = pendingPanel.current;
+                if (next) {
+                  event.preventDefault();
+                  pendingPanel.current = null;
+                  setPanel(next);
+                }
+              }}
+            >
+              {more.map((item) => (
+                <DropdownMenuItem
+                  key={item.key}
+                  onSelect={() => {
+                    if (!item.panel) {
+                      item.run();
+                      return;
+                    }
+                    pendingPanel.current = item.panel;
+                  }}
+                >
+                  {item.icon}
+                  <MenuLabel label={item.label} />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {panel === "share" ? (
+            <PanelContent title={shareTitle} body="wide">
+              <BulkShareForm noteIds={ids} onDone={() => setPanel(null)} />
+            </PanelContent>
+          ) : panel === "collection" ? (
+            <PanelContent title={t.moveToCollection}>
+              <MoveToCollectionChoices noteIds={ids} onDone={finish} />
+            </PanelContent>
+          ) : panel === "workspace" ? (
+            <PanelContent title={t.moveToWorkspace}>
+              <MoveToWorkspaceChoices noteIds={ids} onDone={finish} />
+            </PanelContent>
+          ) : null}
+        </Popover>
       )}
       {offer.trash ? (
         <>
@@ -206,6 +273,77 @@ function Pill({ visible }: { visible: readonly string[] }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A pill button whose picker hangs over it; [children] gets a function that closes it. */
+function PillPicker({
+  label,
+  caption,
+  icon,
+  title,
+  body = "list",
+  children,
+}: {
+  label: string;
+  caption: string;
+  icon: ReactNode;
+  title: string;
+  body?: PanelBody;
+  children(close: () => void): ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <PillButton label={label} caption={caption}>
+          {icon}
+        </PillButton>
+      </PopoverTrigger>
+      {open ? (
+        <PanelContent title={title} body={body}>
+          {children(() => setOpen(false))}
+        </PanelContent>
+      ) : null}
+    </Popover>
+  );
+}
+
+/**
+ * What a picker holds: rows, whose own padding lines their text up with the
+ * title, or a wide grid (the colour swatches) set on the title's edge.
+ */
+type PanelBody = "list" | "wide";
+
+/** A picker's surface over the pill: its title, then its choices. */
+function PanelContent({ title, body = "list", children }: { title: string; body?: PanelBody; children: ReactNode }) {
+  return (
+    <PopoverContent
+      side="top"
+      align="center"
+      sideOffset={8}
+      collisionPadding={8}
+      aria-label={title}
+      tabIndex={-1}
+      className={cn("flex flex-col p-0", body === "wide" ? "w-[25rem]" : "w-80")}
+      // A form's field takes focus. Otherwise the surface does, not its first
+      // choice, whose tooltip would pop open with it; Tab walks into them.
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        const surface = event.currentTarget as HTMLElement;
+        (surface.querySelector<HTMLInputElement>("input:not([disabled])") ?? surface).focus();
+      }}
+    >
+      <p className="truncate px-3 pt-3 pb-1 text-base font-semibold text-on-surface">{title}</p>
+      <div
+        className={cn(
+          "max-h-[min(26rem,calc(var(--radix-popover-content-available-height)-3rem))] overflow-y-auto",
+          body === "wide" ? "px-3 pb-3" : "px-1.5 pb-1.5",
+        )}
+      >
+        {children}
+      </div>
+    </PopoverContent>
   );
 }
 

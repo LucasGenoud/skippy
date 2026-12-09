@@ -14,6 +14,7 @@ import { formatBytes } from "@/lib/util/mime";
 import { canCopyImages, copyImageUrl, isSvg } from "../lib/image-clipboard";
 import { downloadUrl } from "@/lib/browser/files";
 import { ImageViewer } from "./image-viewer";
+import { knownAspect, learnAspect } from "@/features/notes/card/note-image";
 
 // What a note carries besides its text (`attachment_tiles.dart`,
 // `image_mosaic.dart` in its editor style): every picture in one mosaic, then
@@ -155,7 +156,9 @@ const ImageTile = memo(function ImageTile({
 }) {
   const t = useT();
   const [broken, setBroken] = useState(false);
-  const [aspect, setAspect] = useState<number | null>(null);
+  // A picture the card already showed opens at its shape, with no resize.
+  const [aspect, setAspect] = useState<number | null>(() => knownAspect(attachment.id));
+  const [loaded, setLoaded] = useState(false);
   const name = attachment.filename || t.imageWord;
   const box = tileBox(single, aspect);
   const copy = async (): Promise<void> => {
@@ -189,11 +192,14 @@ const ImageTile = memo(function ImageTile({
             onLoad={(e) => {
               const img = e.currentTarget;
               if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                setAspect(img.naturalWidth / img.naturalHeight);
+                const ratio = img.naturalWidth / img.naturalHeight;
+                learnAspect(attachment.id, ratio);
+                setAspect(ratio);
               }
+              setLoaded(true);
             }}
             onError={() => setBroken(true)}
-            className={cn("size-full object-cover transition-opacity duration-240 ease-standard", aspect === null ? "opacity-0" : "opacity-100")}
+            className={cn("size-full object-cover transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
           />
         )}
       </button>

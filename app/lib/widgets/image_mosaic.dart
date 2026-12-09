@@ -31,6 +31,34 @@ const double _editorThreeColumnWidth = 520;
 // A banner-shaped picture still gets a tile worth tapping.
 const double _minSingleHeight = 48;
 
+// The box a lead picture is decoded into just to learn its shape: enough
+// pixels for an accurate ratio, far fewer than the full photo.
+const int _probeBox = 256;
+
+/// Every lead picture's shape seen so far, by provider.
+///
+/// A mosaic mounts afresh whenever its card or editor does (opening a note,
+/// switching to a board). Without this it would lay out at an estimate and
+/// then resize once the picture decoded again.
+final _KnownAspects _knownAspects = _KnownAspects();
+
+class _KnownAspects {
+  static const int _cap = 400;
+  final Map<ImageProvider, double> _byProvider = {};
+
+  double? operator [](ImageProvider provider) => _byProvider[provider];
+
+  void remember(ImageProvider provider, double aspect) {
+    // Re-inserted to the end, so the oldest falls off first.
+    _byProvider
+      ..remove(provider)
+      ..[provider] = aspect;
+    if (_byProvider.length > _cap) {
+      _byProvider.remove(_byProvider.keys.first);
+    }
+  }
+}
+
 /// Arranges [count] tiles across [width].
 ///
 /// Card, at most [kCardMosaicTiles] tiles:
@@ -284,15 +312,39 @@ class _ImageMosaicState extends State<ImageMosaic>
     });
   }
 
+  ImageProvider? get _leadProvider =>
+      widget.tiles.length == 1 ? widget.leadImage : null;
+
   void _probeAspect() {
-    final provider = widget.tiles.length == 1 ? widget.leadImage : null;
+    final provider = _leadProvider;
     if (provider == null) {
       _detach();
       _stream = null;
       return;
     }
 
-    final stream = provider.resolve(createLocalImageConfiguration(context));
+    // Seen before: take its shape now rather than decoding it again.
+    final known = _knownAspects[provider];
+    if (known != null) {
+      _detach();
+      _stream = null;
+      if (known != _aspect) {
+        _aspect = known;
+        _move();
+      }
+      return;
+    }
+
+    // Decoded small and fitted, which keeps the ratio: the full photo would
+    // cost tens of megabytes and evict itself from the image cache.
+    final probe = ResizeImage(
+      provider,
+      width: _probeBox,
+      height: _probeBox,
+      policy: ResizeImagePolicy.fit,
+      allowUpscaling: true,
+    );
+    final stream = probe.resolve(createLocalImageConfiguration(context));
     if (stream.key == _stream?.key) {
       return;
     }
@@ -306,6 +358,7 @@ class _ImageMosaicState extends State<ImageMosaic>
       }
 
       final aspect = width / height;
+      _knownAspects.remember(provider, aspect);
       if (aspect == _aspect) {
         return;
       }
