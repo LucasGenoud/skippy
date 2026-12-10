@@ -94,8 +94,12 @@ services:
       OIDC_NAME: ${OIDC_NAME:-}
       OIDC_SCOPES: ${OIDC_SCOPES:-}
       PASSWORD_LOGIN: ${PASSWORD_LOGIN:-}
+      BACKUP_TIME: ${BACKUP_TIME:-}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-}
     volumes:
       - app_data:/data
+      - ./backups:/backups
     depends_on:
       whisper:
         condition: service_healthy
@@ -164,6 +168,10 @@ Common commands:
 | See the logs | `docker compose logs -f server` |
 | Apply a change to `.env` | `docker compose up -d` |
 
+Skippy backs everything up each night to the `backups` folder next to the
+Compose file. Copy that folder somewhere else too; see
+[Backups](mkdocs-material/docs/setup.md#backups) to restore one.
+
 For Skippy alone, or with Garage for S3-compatible attachment storage, see
 [Set up Skippy](mkdocs-material/docs/setup.md). The repository has all three as
 `docker-compose.yml`, `docker-compose.simple.yml`, and `docker-compose.all.yml`.
@@ -183,6 +191,7 @@ them from `.env`. Leave one unset to keep its feature off.
 | Voice notes | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
 | Image text | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | Attachment storage | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Disk or S3 |
+| Backups | `BACKUP_*` | Nightly backups |
 | Private network | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |
 | Server | `ADDR`, `DB`, `WEB` | Paths and listen address |
 

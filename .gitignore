@@ -40,6 +40,9 @@ app/android/signing/
 *.backup
 *.dump
 
+# Nightly backups, when a Compose file is run from here.
+/backups/
+
 # Runtime data — SQLite DB, uploaded files, downloaded embedding model.
 # The glob also covers sidecars (-wal/-shm) and hand-made backups, so a
 # multi-megabyte database can't be committed by accident.

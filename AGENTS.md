@@ -149,6 +149,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/store/sqlite_schema.rs`: current clean-break schema creation.
 - `backend/src/store/sqlite_rows.rs`: SQL row structs and conversion into domain models.
 - `backend/src/cleanup.rs`: durable retry worker for attachment and vector cleanup enqueued by relational deletes.
+- `backend/src/backup.rs`: nightly backups (database copy, shared attachments, retention) and the `restore` command; `store/sqlite_backup.rs` copies and verifies the database, `tests/backup.rs` covers both.
 - `backend/src/telemetry.rs`: structured request/background events, request IDs, and background failure accounting.
 - `backend/src/rate_limit.rs`: bounded in-process limiter for unauthenticated authentication attempts.
 - `backend/src/files.rs`: independent `FileStore` seam, disk and S3 implementations, signing helpers.

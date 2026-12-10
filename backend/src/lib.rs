@@ -1,5 +1,6 @@
 pub mod assist;
 pub mod auth;
+pub mod backup;
 pub mod cleanup;
 pub mod config;
 pub mod error;

@@ -33,6 +33,7 @@ services:
       - "8787:8787"
     volumes:
       - app_data:/data
+      - ./backups:/backups
     restart: unless-stopped
 
 volumes:
@@ -54,7 +55,8 @@ docker compose -f docker-compose.yml up -d server
 ```
 
 Notes and attachments are saved in the `app_data` volume. They are kept when
-the container restarts or updates.
+the container restarts or updates. Skippy also backs them up every night to
+the `backups` folder next to the Compose file; see [Backups](#backups).
 
 ## Voice and image text
 
@@ -75,6 +77,7 @@ services:
       OCR_LANGUAGES: eng
     volumes:
       - app_data:/data
+      - ./backups:/backups
     depends_on:
       whisper:
         condition: service_healthy
@@ -151,6 +154,7 @@ in `app_data`; only attachments go to Garage.
           S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
         volumes:
           - app_data:/data
+          - ./backups:/backups
         depends_on:
           whisper:
             condition: service_healthy
@@ -284,6 +288,64 @@ Replace `<file>` with the Compose file you use.
 | See the logs | `docker compose -f <file> logs -f server` |
 | Apply a change to `.env` | Run your start command again |
 
+## Backups
+
+Every night at 03:00, Skippy saves everything on the server, for every
+account, in the `backups` folder next to your Compose file:
+
+- one `skippy-<date>-<time>Z.db` file per night, with all the notes, accounts
+  and settings
+- an `attachments` folder, shared by every backup, so each file is stored once
+
+It keeps the last 7 days and the last 4 weeks. A backup missed while Skippy
+was off runs when it starts. Failures are in the server's logs.
+
+!!! warning "Copy the folder somewhere else too"
+
+    The folder is on the same machine as Skippy, so it does not survive a
+    dead disk. Sync it to another machine or a cloud drive. It is not
+    encrypted and holds your notes and any saved API keys, so keep it private.
+
+If your Compose file is older than this feature, add the `./backups` line to
+the `server` service, then run your start command again:
+
+```yaml
+    volumes:
+      - app_data:/data
+      - ./backups:/backups
+```
+
+### Restore a backup
+
+Replace `<file>` with the Compose file you use.
+
+1. Stop Skippy:
+
+    ```sh
+    docker compose -f <file> stop server
+    ```
+
+2. List the backups:
+
+    ```sh
+    docker compose -f <file> run --rm server /app/sticky-notes-server restore
+    ```
+
+3. Restore one by its name, or `latest` for the newest:
+
+    ```sh
+    docker compose -f <file> run --rm server /app/sticky-notes-server restore latest
+    ```
+
+4. Run your start command again.
+
+The database it replaces is kept beside the restored one in the `app_data`
+volume, named `sticky_notes.db.before-restore-...`. Everything goes back to
+how it was that night, passwords and sign-ins included.
+
+To move to a new machine, copy the `backups` folder and the Compose file
+there, with `.env` if you have one, then follow steps 3 and 4.
+
 ## Switch to another setup
 
 Keep every setup in the same folder. All three files use the same `app_data`
@@ -314,6 +376,7 @@ or each user sets it up in the app.
 | [Voice notes](#voice-notes-transcription) | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
 | [Image text](#image-text-tesseract) | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | [Attachment storage](#attachment-storage) | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Where files are kept |
+| [Backups](#backup-settings) | `BACKUP_*` | Nightly backups |
 | [Private network](#private-network) | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What Skippy may connect to |
 | [Server](#server) | `ADDR`, `DB`, `WEB` | Paths and listen address |
 | [Documentation site](#documentation-site-port) | `DOCS_PORT` | Port of the local docs |
@@ -463,6 +526,17 @@ writes the first three.
 | `GARAGE_DEFAULT_ACCESS_KEY` | Access key Garage creates. Must equal `S3_ACCESS_KEY`. | Unset | Yes |
 | `GARAGE_DEFAULT_SECRET_KEY` | Secret key Garage creates. Must equal `S3_SECRET_KEY`. | Unset | Yes |
 | `GARAGE_DEFAULT_BUCKET` | Bucket Garage creates. Must be `<S3_BUCKET_PREFIX>attachments`. | `sticky-notes-attachments` | No |
+
+### Backup settings
+
+See [Backups](#backups).
+
+| Variable | What it sets | Default | `.env` |
+| --- | --- | --- | --- |
+| `BACKUP_TIME` | When to back up each day, such as `03:00`, or `off`. On the server's clock, which is UTC in Docker. | `03:00` | Yes |
+| `BACKUP_KEEP_DAILY` | How many daily backups to keep. | `7` | Yes |
+| `BACKUP_KEEP_WEEKLY` | How many weekly backups to keep. | `4` | Yes |
+| `BACKUP_DIR` | Backup folder. It must already exist. Outside Docker there is none until you set it, and backups are off. | `/backups` | No |
 
 ### Private network
 
@@ -675,6 +749,7 @@ services:
       OCR_LANGUAGES: eng
     volumes:
       - app_data:/data
+      - ./backups:/backups
     depends_on:
       transcribe:
         condition: service_healthy

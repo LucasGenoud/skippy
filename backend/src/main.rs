@@ -10,6 +10,7 @@ use axum::{
     response::{Redirect, Response},
     routing::get,
 };
+use sticky_notes_server::backup::{self, BackupConfig};
 use sticky_notes_server::config::ManagedSettings;
 use sticky_notes_server::files::{DiskStore, FileStore, S3Config, S3Store};
 use sticky_notes_server::llm::OpenAiCompatLlm;
@@ -329,13 +330,90 @@ fn init_sign_in(mut state: AppState) -> anyhow::Result<AppState> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    if let Some(argument) = std::env::args().nth(1) {
-        anyhow::bail!(
-            "sticky-notes-server does not accept command-line arguments (got '{argument}')"
-        );
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => serve().await,
+        ["restore"] => list_backups().await,
+        ["restore", name] => restore_backup(name).await,
+        _ => anyhow::bail!("usage: sticky-notes-server [restore [latest | <backup>]]"),
     }
-    let db_path = std::env::var("DB").unwrap_or_else(|_| "sticky_notes.db".to_string());
-    let uploads = std::env::var("UPLOADS").unwrap_or_else(|_| "uploads".to_string());
+}
+
+fn backup_config() -> anyhow::Result<Option<BackupConfig>> {
+    BackupConfig::from_lookup(|key| std::env::var(key).ok())
+}
+
+/// The backup folder, for the `restore` command: needed even with scheduled
+/// backups turned off.
+fn backup_dir() -> anyhow::Result<PathBuf> {
+    std::env::var("BACKUP_DIR")
+        .ok()
+        .filter(|dir| !dir.trim().is_empty())
+        .map(|dir| dir.trim().into())
+        .ok_or_else(|| anyhow::anyhow!("BACKUP_DIR is not set"))
+}
+
+async fn list_backups() -> anyhow::Result<()> {
+    let dir = backup_dir()?;
+    let backups = backup::list(&dir).await?;
+    if backups.is_empty() {
+        println!("no backups in {}", dir.display());
+        return Ok(());
+    }
+    println!("backups in {}, oldest first:", dir.display());
+    for backup in backups {
+        println!("  {}", backup.name());
+    }
+    Ok(())
+}
+
+async fn restore_backup(name: &str) -> anyhow::Result<()> {
+    let dir = backup_dir()?;
+    let files = init_file_store(&uploads_path())?;
+    let report = backup::restore(Path::new(&db_path()), files.as_ref(), &dir, name).await?;
+    println!("restored {}", report.file.display());
+    println!("attachments put back: {}", report.restored);
+    if report.missing > 0 {
+        println!("attachments not found: {}", report.missing);
+    }
+    if let Some(previous) = report.previous {
+        println!("the database it replaced is now {}", previous.display());
+    }
+    Ok(())
+}
+
+fn db_path() -> String {
+    std::env::var("DB").unwrap_or_else(|_| "sticky_notes.db".to_string())
+}
+
+fn uploads_path() -> String {
+    std::env::var("UPLOADS").unwrap_or_else(|_| "uploads".to_string())
+}
+
+/// Starts nightly backups when they are configured.
+fn start_backups(state: &AppState, db: &str) -> anyhow::Result<()> {
+    let Some(config) = backup_config()? else {
+        println!("backups: off");
+        return Ok(());
+    };
+    // Never created here: in Docker, a folder that is not mounted would be
+    // lost with the container.
+    if !config.dir.is_dir() {
+        eprintln!(
+            "backups: OFF, the folder {} does not exist. Mount or create it to turn them on.",
+            config.dir.display()
+        );
+        return Ok(());
+    }
+    println!("backups: daily at {} in {}", config.time.format("%H:%M"), config.dir.display());
+    backup::spawn_backups(state.clone(), db.into(), config);
+    Ok(())
+}
+
+async fn serve() -> anyhow::Result<()> {
+    let db_path = db_path();
+    let uploads = uploads_path();
+    let _in_use = backup::lock_database(Path::new(&db_path))?;
     let repo = Arc::new(SqliteRepository::connect(&db_path).await?);
     let file_secret = load_file_secret(repo.as_ref()).await?;
     let files = init_file_store(&uploads)?;
@@ -416,6 +494,7 @@ async fn main() -> anyhow::Result<()> {
         state.report_background_failure("startup_trash_purge", &format!("status: {error:?}"));
     }
     sticky_notes_server::cleanup::spawn_cleanup_worker(state.clone());
+    start_backups(&state, &db_path)?;
     // Due reminders push to each user's configured channels (ntfy, Telegram).
     sticky_notes_server::notify::spawn_reminder_scheduler(state.clone());
 

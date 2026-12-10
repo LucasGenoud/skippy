@@ -2,6 +2,7 @@ pub mod sqlite;
 mod sqlite_accounts;
 mod sqlite_attachments;
 mod sqlite_avatars;
+pub(crate) mod sqlite_backup;
 mod sqlite_history;
 mod sqlite_infrastructure;
 mod sqlite_labels;

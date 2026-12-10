@@ -43,8 +43,12 @@ services:
       OIDC_NAME: ${OIDC_NAME:-}
       OIDC_SCOPES: ${OIDC_SCOPES:-}
       PASSWORD_LOGIN: ${PASSWORD_LOGIN:-}
+      BACKUP_TIME: ${BACKUP_TIME:-}
+      BACKUP_KEEP_DAILY: ${BACKUP_KEEP_DAILY:-}
+      BACKUP_KEEP_WEEKLY: ${BACKUP_KEEP_WEEKLY:-}
     volumes:
       - app_data:/data
+      - ./backups:/backups
     depends_on:
       whisper:
         condition: service_healthy

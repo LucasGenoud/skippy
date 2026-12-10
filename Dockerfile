@@ -64,7 +64,8 @@ COPY --chmod=0755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV WEB=/app/web \
     WEB_NEXT=/app/web-next \
     DB=/data/sticky_notes.db \
-    UPLOADS=/data/uploads
+    UPLOADS=/data/uploads \
+    BACKUP_DIR=/backups
 
 VOLUME ["/data"]
 EXPOSE 8787
