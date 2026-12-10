@@ -365,3 +365,32 @@ async fn vllm_without_sleep_mode_is_asked_once() {
     tokio::time::sleep(SETTLE).await;
     assert_eq!(*log.lock().unwrap(), ["/sleep?level=1", "transcribe"]);
 }
+
+#[tokio::test]
+async fn a_transcript_never_replaces_text_already_there() {
+    let app = build_app(state_with_transcription().await);
+    let (token, _) = register(&app, "ada").await;
+    let note = create_note(
+        &app,
+        &token,
+        json!({"kind": "audio", "content": "typed by hand"}),
+    )
+    .await;
+    let id = note["id"].as_str().unwrap().to_string();
+
+    upload(&app, &token, &id, "audio/webm", b"first").await;
+    settle_index().await;
+    let after_first = "typed by hand\n\ntranscript of 5 bytes";
+    assert_eq!(
+        list_notes(&app, &token).await[0]["content"],
+        json!(after_first)
+    );
+
+    // A second clip adds its words below the first one's.
+    upload(&app, &token, &id, "audio/webm", b"second clip").await;
+    settle_index().await;
+    assert_eq!(
+        list_notes(&app, &token).await[0]["content"],
+        json!(format!("{after_first}\n\ntranscript of 11 bytes"))
+    );
+}

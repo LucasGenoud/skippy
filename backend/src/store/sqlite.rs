@@ -845,11 +845,17 @@ impl SqliteRepository {
         status: &str,
         content: Option<&str>,
     ) -> RepoResult<()> {
-        // COALESCE keeps the existing content when we only move the status
-        // (pending/failed pass content = NULL).
+        // A transcript goes below whatever the note already says, so it never
+        // replaces typed words or an earlier clip's. NULL (pending/failed
+        // only move the status) and one already there change nothing.
         sqlx::query(
-            "UPDATE notes SET transcript_status = ?,
-             content = COALESCE(?, content), updated_at = ? WHERE id = ?",
+            "UPDATE notes SET transcript_status = ?1,
+             content = CASE
+                 WHEN ?2 IS NULL OR instr(content, ?2) > 0 THEN content
+                 WHEN trim(content, char(9, 10, 13, 32)) = '' THEN ?2
+                 ELSE content || char(10, 10) || ?2
+             END,
+             updated_at = ?3 WHERE id = ?4",
         )
         .bind(status)
         .bind(content)
