@@ -11,7 +11,7 @@ extension NotesStoreAttachments on NotesStore {
     String mime,
     String filename,
   ) async {
-    await _materializeForAttachment(noteId);
+    _materializeForAttachment(noteId);
     await _drainQueue();
     final attachment = await api.uploadAttachment(
       noteId,
@@ -30,14 +30,14 @@ extension NotesStoreAttachments on NotesStore {
     return attachment;
   }
 
-  Future<void> _materializeForAttachment(String noteId) async {
+  void _materializeForAttachment(String noteId) {
     if (_drafts.contains(noteId)) {
       // Force-create even while textually empty; the file is the content.
       _drafts.remove(noteId);
       final note = noteById(noteId);
       if (note != null) {
-        final created = await api.createNote(note);
-        _serverUpdatedAt[noteId] = created.updatedAt.toUtc().toIso8601String();
+        // Queued like any other create, so the note outlives a failed upload.
+        _enqueue(_createOp(note));
       }
     }
   }

@@ -2122,7 +2122,7 @@ export class NotesStore {
 
   /** Awaited: the editor shows progress and needs the server's attachment. */
   async uploadFile(noteId: string, body: UploadBody, mime: string, filename: string): Promise<Attachment> {
-    await this.materializeForAttachment(noteId);
+    this.materializeForAttachment(noteId);
     await this.sync.drain();
     const attachment = await this.api.uploadAttachment(noteId, body, mime, filename);
     // A refetch nudged by this very upload can land first and already hold
@@ -2136,15 +2136,15 @@ export class NotesStore {
   }
 
   /** Force-create a draft even while textually empty: the file is the content. */
-  private async materializeForAttachment(noteId: string): Promise<void> {
+  private materializeForAttachment(noteId: string): void {
     if (!this.isDraftInternal(noteId)) {
       return;
     }
     this.setDraft(noteId, false);
     const note = this.noteById(noteId);
     if (note) {
-      const created = await this.api.createNote(note);
-      this.serverUpdatedAt.set(noteId, noteServerStamp(created));
+      // Queued like any other create, so the note outlives a failed upload.
+      this.enqueue(this.createOp(note));
     }
   }
 

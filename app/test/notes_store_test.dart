@@ -1416,6 +1416,112 @@ void main() {
     );
   });
 
+  group('writes interrupted by the network', () {
+    late _LosesAnswersApi flaky;
+    late NotesStore flakyStore;
+
+    setUp(() {
+      flaky = _LosesAnswersApi();
+      flakyStore = testStore(flaky);
+    });
+
+    tearDown(() => flakyStore.dispose());
+
+    test(
+      'a file that fails to upload leaves its new note to sync later',
+      () async {
+        await flakyStore.load();
+        final draft = flakyStore.createDraft();
+        flaky.failWith = Exception('network down');
+        await expectLater(
+          flakyStore.uploadFile(draft.id, Uint8List(3), 'image/png', 'a.png'),
+          throwsException,
+        );
+
+        flakyStore.updateNoteContent(draft.id, title: '', content: 'precious');
+        await settle();
+        flaky.failWith = null;
+        await flakyStore.retryNow();
+        await settle();
+
+        expect(flakyStore.syncIssues, isEmpty);
+        expect(flaky.notes[draft.id]?.content, 'precious');
+        await flakyStore.load();
+        expect(flakyStore.noteById(draft.id)?.content, 'precious');
+      },
+    );
+
+    test(
+      'a saved edit whose answer was lost does not block the next one',
+      () async {
+        flaky.notes['n1'] = serverNote('n1', title: 'a');
+        await flakyStore.load();
+        flaky.loseNext = true;
+        flakyStore.updateNoteContent('n1', title: 'a', content: 'one');
+        await settle();
+        flakyStore.updateNoteContent('n1', title: 'a', content: 'one two');
+        await settle();
+        await flakyStore.retryNow();
+        await settle();
+
+        expect(flakyStore.syncIssues, isEmpty);
+        expect(flaky.notes['n1']!.content, 'one two');
+      },
+    );
+
+    test(
+      'an edit made elsewhere while the answer was lost still conflicts',
+      () async {
+        flaky.notes['n1'] = serverNote('n1', title: 'a');
+        await flakyStore.load();
+        flaky.loseNext = true;
+        flakyStore.updateNoteContent('n1', title: 'a', content: 'mine');
+        await settle();
+        flaky.notes['n1'] = flaky.notes['n1']!.copyWith(content: 'theirs');
+        await flakyStore.retryNow();
+        await settle();
+
+        expect(flakyStore.syncIssues.single.statusCode, 409);
+        expect(flaky.notes['n1']!.content, 'theirs');
+      },
+    );
+
+    test(
+      'a created note whose answer was lost is not reported as refused',
+      () async {
+        await flakyStore.load();
+        flaky.loseNext = true;
+        final draft = flakyStore.createDraft();
+        flakyStore.updateNoteContent(draft.id, title: 'a', content: 'one');
+        await settle();
+        flakyStore.updateNoteContent(draft.id, title: 'a', content: 'one two');
+        await settle();
+        await flakyStore.retryNow();
+        await settle();
+
+        expect(flakyStore.syncIssues, isEmpty);
+        expect(flaky.notes[draft.id]!.content, 'one two');
+      },
+    );
+
+    test(
+      'a note deleted before it was ever sent is not reported as refused',
+      () async {
+        await flakyStore.load();
+        flaky.failWith = Exception('network down');
+        final draft = flakyStore.createDraft();
+        flakyStore.updateNoteContent(draft.id, title: 'a', content: '');
+        await settle();
+        flakyStore.deleteForever(draft.id);
+        flaky.failWith = null;
+        await flakyStore.retryNow();
+        await settle();
+
+        expect(flakyStore.syncIssues, isEmpty);
+      },
+    );
+  });
+
   group('createTextNote (shared text/links)', () {
     test('shared text becomes one persisted text note', () async {
       final id = await store.createTextNote('https://example.com');
@@ -2293,6 +2399,32 @@ void main() {
       second.dispose();
     });
   });
+}
+
+/// Applies the next create or patch, then loses its answer on the way back.
+class _LosesAnswersApi extends FakeApi {
+  bool loseNext = false;
+
+  Future<Note> _answer(Note saved) async {
+    if (!loseNext) {
+      return saved;
+    }
+    loseNext = false;
+    notes[saved.id] = saved.copyWith(
+      updatedAt: DateTime.now().add(const Duration(milliseconds: 1)),
+    );
+    throw Exception('connection reset');
+  }
+
+  @override
+  Future<Note> createNote(Note note, {bool preserveTimestamps = false}) async =>
+      _answer(
+        await super.createNote(note, preserveTimestamps: preserveTimestamps),
+      );
+
+  @override
+  Future<Note> patchNote(String id, Map<String, dynamic> fields) async =>
+      _answer(await super.patchNote(id, fields));
 }
 
 /// Models the server's change nudge arriving before the upload's own response:

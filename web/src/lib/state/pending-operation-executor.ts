@@ -1,5 +1,6 @@
 import type { Api } from "@/lib/api/client";
-import { noteServerStamp, noteToJson, parseNote, reminderRepeatFromWire, type Note } from "@/lib/models/note";
+import { ApiError } from "@/lib/api/errors";
+import { itemsToJson, noteServerStamp, noteToJson, parseNote, reminderRepeatFromWire, type Note } from "@/lib/models/note";
 import { parseAiSwitches, parseCollection, parseSavedView } from "@/lib/models/workspace";
 import { optNum, optStr, str, strings, type JsonObject } from "@/lib/util/json";
 import type { PendingOp } from "./pending-operation";
@@ -8,6 +9,8 @@ import type { PendingOp } from "./pending-operation";
 // retries and optimistic state stay in the notes store. Ported from
 // `state/pending_operation_executor.dart`.
 
+const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
 const CONTENT_FIELDS = new Set(["kind", "title", "content", "items"]);
 
 export class PendingOperationExecutor {
@@ -36,7 +39,7 @@ export class PendingOperationExecutor {
       case "patch":
         return this.patch(op);
       case "delete":
-        return this.api.deleteNote(id);
+        return this.delete(id);
       case "reorder":
         return this.api.reorderNotes(strings(d.ids));
       case "labelCreate":
@@ -116,8 +119,32 @@ export class PendingOperationExecutor {
     if (!note) {
       return;
     }
-    const created = await this.api.createNote(parseNote({ ...noteToJson(note), ...op.data }));
+    const created = await this.createOnce(parseNote({ ...noteToJson(note), ...op.data }));
     this.serverUpdatedAt.set(id, noteServerStamp(created));
+  }
+
+  /** A refused id that is already among this user's notes is an earlier try whose answer was lost. */
+  private async createOnce(note: Note): Promise<Note> {
+    try {
+      return await this.api.createNote(note);
+    } catch (error) {
+      const saved = isConflict(error) ? await this.fetchNote(note.id) : null;
+      if (saved === null) {
+        throw error;
+      }
+      return saved;
+    }
+  }
+
+  /** Already gone (or never sent) is what a delete asked for. */
+  private async delete(id: string): Promise<void> {
+    try {
+      await this.api.deleteNote(id);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.statusCode === HTTP_NOT_FOUND)) {
+        throw error;
+      }
+    }
   }
 
   private async patch(op: PendingOp): Promise<void> {
@@ -127,7 +154,37 @@ export class PendingOperationExecutor {
     if (expected !== undefined && Object.keys(fields).some((k) => CONTENT_FIELDS.has(k))) {
       fields.if_unmodified_since = expected;
     }
-    const updated = await this.api.patchNote(id, fields);
+    const updated = await this.patchOnce(id, fields);
     this.serverUpdatedAt.set(id, noteServerStamp(updated));
   }
+
+  /**
+   * A conflict with a note that already says what [fields] do is an earlier
+   * try whose answer was lost: send it again against that version.
+   */
+  private async patchOnce(id: string, fields: JsonObject): Promise<Note> {
+    try {
+      return await this.api.patchNote(id, fields);
+    } catch (error) {
+      const saved = isConflict(error) ? await this.fetchNote(id) : null;
+      if (saved === null || !hasContent(saved, fields)) {
+        throw error;
+      }
+      return this.api.patchNote(id, { ...fields, if_unmodified_since: noteServerStamp(saved) });
+    }
+  }
+
+  private async fetchNote(id: string): Promise<Note | null> {
+    return (await this.api.fetchNotes()).find((note) => note.id === id) ?? null;
+  }
+}
+
+function isConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.statusCode === HTTP_CONFLICT;
+}
+
+/** Whether [note] already holds every content field of [fields]. */
+function hasContent(note: Note, fields: JsonObject): boolean {
+  const content: JsonObject = { kind: note.kind, title: note.title, content: note.content, items: itemsToJson(note.items) };
+  return Object.keys(content).every((key) => !(key in fields) || JSON.stringify(fields[key]) === JSON.stringify(content[key]));
 }
