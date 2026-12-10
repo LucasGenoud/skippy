@@ -256,8 +256,68 @@ async fn verified_email_links_an_existing_account() {
     )
     .await;
     assert_eq!(body["user"]["id"], user_id.as_str());
-    assert_eq!(body["user"]["has_password"], true);
     assert_eq!(body["created"], false);
+}
+
+/// Registration never proves an email, so whoever set the password may not
+/// own the address. Linking hands the account to the person who does.
+#[tokio::test]
+async fn linking_an_account_shuts_out_whoever_registered_it() {
+    let (app, idp, _) = sso_app().await;
+    let (squatter, _) = register(&app, "ada").await;
+    let (status, api_token) = send(
+        &app,
+        "POST",
+        "/api/tokens",
+        Some(&squatter),
+        Some(json!({"name": "left behind", "scope": "read"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "token: {api_token}");
+
+    let claims = json!({"sub": "ada-sub", "email": test_email("ada"), "email_verified": true});
+    let body = sign_in(&app, &idp, claims).await;
+    assert_eq!(body["user"]["has_password"], false);
+
+    let (status, _) = send(&app, "GET", "/api/notes", Some(&squatter), None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "old session");
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some(json!({"email": test_email("ada"), "password": "hunter22"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED, "old password");
+
+    let owner = body["token"].as_str().unwrap();
+    let (status, tokens) = send(&app, "GET", "/api/tokens", Some(owner), None).await;
+    assert_eq!(status, StatusCode::OK, "the new session works");
+    assert_eq!(tokens, json!([]), "old access tokens");
+}
+
+/// An identity linked before the address changed hands stops working too.
+#[tokio::test]
+async fn linking_an_account_drops_identities_linked_before() {
+    let (app, idp, state) = sso_app().await;
+    let (_, user_id) = register(&app, "ada").await;
+    let issuer = idp.lock().unwrap().issuer.clone();
+    state
+        .repo
+        .link_identity(&user_id, &issuer, "squatter-sub")
+        .await
+        .unwrap();
+
+    let claims = json!({"sub": "ada-sub", "email": test_email("ada"), "email_verified": true});
+    sign_in(&app, &idp, claims).await;
+
+    let squatter = state
+        .repo
+        .user_by_identity(&issuer, "squatter-sub")
+        .await
+        .unwrap();
+    assert!(squatter.is_none());
 }
 
 #[tokio::test]

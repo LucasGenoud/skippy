@@ -590,8 +590,13 @@ async fn sso_account(
                 "an account with this email already exists, and the identity provider has not verified the address",
             ));
         }
-        repo.link_identity(&user.id, &identity.issuer, &identity.subject)
+        repo.claim_by_identity(&user.id, &identity.issuer, &identity.subject)
             .await?;
+        // Re-read: the claim removed its password.
+        let user = repo
+            .user_by_id(&user.id)
+            .await?
+            .ok_or(SsoRefusal::Refused("this account no longer exists"))?;
         return Ok((user, false));
     }
 

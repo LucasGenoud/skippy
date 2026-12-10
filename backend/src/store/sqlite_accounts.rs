@@ -76,6 +76,42 @@ impl SqliteRepository {
         Ok(())
     }
 
+    /// Hand an existing account to the person the provider says owns its
+    /// email. Registration never verified that address, so every other way in
+    /// (password, sessions, access tokens, identities) goes with the link.
+    pub async fn claim_by_identity(
+        &self,
+        user_id: &str,
+        issuer: &str,
+        subject: &str,
+    ) -> RepoResult<()> {
+        let mut tx = self.pool.begin().await?;
+        for revoke in [
+            "DELETE FROM sessions WHERE user_id = ?",
+            "DELETE FROM api_tokens WHERE user_id = ?",
+            "DELETE FROM user_identities WHERE user_id = ?",
+        ] {
+            sqlx::query(revoke).bind(user_id).execute(&mut *tx).await?;
+        }
+        sqlx::query("UPDATE users SET password_hash = ? WHERE id = ?")
+            .bind(NO_PASSWORD)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "INSERT INTO user_identities (issuer, subject, user_id, created_at)
+             VALUES (?, ?, ?, ?)",
+        )
+        .bind(issuer)
+        .bind(subject)
+        .bind(user_id)
+        .bind(now())
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
     pub async fn user_by_id(&self, id: &str) -> RepoResult<Option<User>> {
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {USER_COLUMNS} FROM users WHERE id = ?"
