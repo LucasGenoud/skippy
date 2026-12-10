@@ -434,7 +434,7 @@ never sees the key. See [AI in a workspace](#ai-in-a-workspace).
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
 | `LLM_BASE_URL` | Address of an OpenAI-compatible API, including its version, such as `https://api.openai.com/v1` or `http://ollama:11434/v1`. | Unset | Yes |
-| `LLM_API_KEY` | Key for that API, if it needs one. | Unset | Yes |
+| `LLM_API_KEY` | Key for that API, if it needs one. Ignored unless `LLM_BASE_URL` is set. | Unset | Yes |
 | `LLM_MODEL` | Model name, such as `gpt-5-mini` or `llama3.1`. | Unset | Yes |
 | `LLM_LABELING` | Automatic labeling on or off in every workspace. | Unset: each workspace owner decides | Yes |
 | `LLM_CHAT` | Notes chat on or off in every workspace. | Unset: each workspace owner decides | Yes |
@@ -467,7 +467,7 @@ reminders.
 | `SMTP_SECURITY` | `tls`, `starttls`, or `none`. | `tls` | Yes |
 | `SMTP_PORT` | Port, only when it is not the usual one. | 465 for `tls`, 587 for `starttls`, 25 for `none` | Yes |
 | `SMTP_USERNAME` | Sign-in name for the mail server. | Unset | Yes |
-| `SMTP_PASSWORD` | Password for the mail server. It stays on the server. | Unset | Yes |
+| `SMTP_PASSWORD` | Password for the mail server. It stays on the server. Ignored unless `SMTP_HOST` is set. | Unset | Yes |
 | `SMTP_FROM` | Sender address. | `SMTP_USERNAME` | Yes |
 
 `SMTP_HOST` may be on your private network.
@@ -589,7 +589,8 @@ the apps.
 - The first sign-in creates an account with the name and email the provider
   shares.
 - If an account already uses that email, Skippy signs into it only when the
-  provider marks the email as verified.
+  provider marks the email as verified. Linking them removes the account's
+  password and signs it out everywhere else, including access tokens.
 - After the first sign-in, the account follows the provider's user ID, so a
   changed email at the provider keeps the same account.
 - An account created by single sign-on has no password. Its email is managed

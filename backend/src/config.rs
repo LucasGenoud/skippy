@@ -111,6 +111,13 @@ pub const MANAGED_KEYS: &[ManagedKey] = &[
     },
 ];
 
+/// Secrets that are only pinned alongside the address they are sent to: alone,
+/// a user could name a server of their own and be handed the secret.
+const SECRET_ADDRESSES: &[(&str, &str)] = &[
+    ("llm_api_key", "llm_base_url"),
+    ("smtp_password", "smtp_host"),
+];
+
 /// A resolved managed value plus whether it should be hidden from the frontend.
 #[derive(Debug, Clone, PartialEq)]
 struct ManagedEntry {
@@ -178,6 +185,16 @@ impl ManagedSettings {
                     secret: spec.secret,
                 },
             );
+        }
+
+        for (secret, address) in SECRET_ADDRESSES {
+            if !values.contains_key(*address) && values.remove(*secret).is_some() {
+                eprintln!(
+                    "warning: ignoring {}: it needs {} set too",
+                    secret.to_uppercase(),
+                    address.to_uppercase()
+                );
+            }
         }
         Self { values }
     }
@@ -273,6 +290,25 @@ mod tests {
         assert_eq!(m.get("llm_chat"), None);
         assert!(!m.is_empty());
         assert!(ManagedSettings::default().is_empty());
+    }
+
+    /// A pinned secret without its pinned address would go wherever the user
+    /// points it.
+    #[test]
+    fn a_secret_needs_its_address_pinned_too() {
+        let alone = managed(&[("LLM_API_KEY", "sk"), ("SMTP_PASSWORD", "pw")]);
+        assert!(alone.is_empty());
+        let doc = alone.overlay(Some(r#"{"llm_base_url":"http://mine/v1"}"#));
+        assert!(doc.get("llm_api_key").is_none());
+
+        let paired = managed(&[
+            ("LLM_BASE_URL", "http://x/v1"),
+            ("LLM_API_KEY", "sk"),
+            ("SMTP_HOST", "mail.x"),
+            ("SMTP_PASSWORD", "pw"),
+        ]);
+        assert_eq!(paired.text("llm_api_key"), Some("sk"));
+        assert_eq!(paired.text("smtp_password"), Some("pw"));
     }
 
     #[test]
