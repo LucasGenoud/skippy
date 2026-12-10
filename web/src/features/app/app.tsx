@@ -9,6 +9,7 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { AuthProvider, useAuth } from "@/lib/store/hooks";
 import { LoginScreen, ResetPasswordScreen } from "@/features/auth";
 import { PublicShareScreen } from "@/features/public";
+import { OfflineWorker } from "./offline-worker";
 import { getRuntime, type Runtime } from "./runtime";
 import { SignedInApp } from "./signed-in-app";
 import { Splash } from "./splash";
@@ -92,6 +93,7 @@ export function App() {
         <TooltipProvider>
           <Routes runtime={runtime} />
           <Toaster />
+          <OfflineWorker />
         </TooltipProvider>
       </MotionConfig>
     </AuthProvider>

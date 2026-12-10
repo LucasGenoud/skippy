@@ -172,6 +172,10 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/tests/api/workspace_ai.rs`: owner-provider AI for members, per-workspace switches, and what members learn about the owner's setup.
 - `backend/tests/s3.rs`: S3 file-store behavior against a local fake server.
 
+### Offline web
+
+- `web/service-worker/worker.js`, `app/web/sw.js`: the service worker of each web client, both served as `/sw.js`. `npm run build` fills in the first one's file list (`web/scripts/build-service-worker.mjs`); neither touches `/api`.
+
 ### Flutter client
 
 - `app/lib/main.dart`: dependency wiring, authentication gate, user-scoped stores, theme binding.
