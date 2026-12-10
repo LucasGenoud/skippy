@@ -43,10 +43,17 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 
 ## Docker deployment
 
-Skippy is published as `ghcr.io/lucasgenoud/skippy:latest`. This setup runs
-Skippy with Whisper, which turns recordings into text, and Tesseract, which
-reads text in pictures so search can find it. Save it as `docker-compose.yml`
-in a new folder:
+Skippy is published as `ghcr.io/lucasgenoud/skippy:latest`. The setup below
+is the repository's `docker-compose.simple.yml`. It runs:
+
+| Service | Port | What it does |
+| --- | --- | --- |
+| `server` | 8787 | Skippy: the API, the web app, and the database |
+| `whisper` | 127.0.0.1:9000 | Turns voice recordings into text |
+| `tesseract` | 127.0.0.1:8884 | Reads text in pictures so search can find it |
+| `docs` | 8123 | This documentation, served locally |
+
+Save it as `docker-compose.yml` in a new folder:
 
 ```yaml
 services:
@@ -55,9 +62,38 @@ services:
     ports:
       - "8787:8787"
     environment:
+      FORCE_FLUTTER_WEB: ${FORCE_FLUTTER_WEB:-false}
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      EMBED_URL: ${EMBED_URL:-}
+      EMBED_MODEL: ${EMBED_MODEL:-bge-m3}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      TRANSCRIBE_URL: ${TRANSCRIBE_URL:-}
+      TRANSCRIBE_MODEL: ${TRANSCRIBE_MODEL:-}
+      TRANSCRIBE_API_KEY: ${TRANSCRIBE_API_KEY:-}
+      TRANSCRIBE_IDLE_SLEEP: ${TRANSCRIBE_IDLE_SLEEP:-}
       WHISPER_URL: http://whisper:9000
       OCR_URL: http://tesseract:8884
-      OCR_LANGUAGES: eng
+      OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
+      STORAGE: disk
+      ALLOW_PRIVATE_USER_ENDPOINTS: ${ALLOW_PRIVATE_USER_ENDPOINTS:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_LABELING: ${LLM_LABELING:-}
+      LLM_CHAT: ${LLM_CHAT:-}
+      LLM_WRITING: ${LLM_WRITING:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-}
+      PASSWORD_LOGIN: ${PASSWORD_LOGIN:-}
     volumes:
       - app_data:/data
     depends_on:
@@ -69,6 +105,8 @@ services:
 
   whisper:
     image: onerahmet/openai-whisper-asr-webservice:latest
+    ports:
+      - "127.0.0.1:9000:9000"
     environment:
       ASR_MODEL: base
       ASR_ENGINE: faster_whisper
@@ -78,6 +116,14 @@ services:
 
   tesseract:
     image: hertzg/tesseract-server:latest
+    ports:
+      - "127.0.0.1:8884:8884"
+    restart: unless-stopped
+
+  docs:
+    image: ghcr.io/lucasgenoud/skippy-docs:latest
+    ports:
+      - "${DOCS_PORT:-8123}:8123"
     restart: unless-stopped
 
 volumes:
@@ -91,8 +137,32 @@ Then start it and open <http://localhost:8787>:
 docker compose up -d
 ```
 
-The first start waits for Whisper to load. Each person can turn automatic
+Create an account on the sign-in page; the first start waits a minute or two
+for Whisper to load. Notes, accounts, and attachments live in the `app_data`
+volume, so they survive updates and restarts. Each person can turn automatic
 transcription off in Settings, AI & search.
+
+Every `${...}` value is optional and read from a `.env` file next to the
+Compose file; leave it out to keep that feature off. For example, to serve
+Skippy at a public address, read French and English in pictures, and add an
+AI provider:
+
+```dotenv
+PUBLIC_URL=https://notes.example.com
+OCR_LANGUAGES=fra+eng
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_API_KEY=sk-...
+LLM_MODEL=gpt-4o-mini
+```
+
+Common commands:
+
+| Task | Command |
+| --- | --- |
+| Update | `docker compose pull`, then `docker compose up -d` |
+| Stop | `docker compose down` (your data is kept) |
+| See the logs | `docker compose logs -f server` |
+| Apply a change to `.env` | `docker compose up -d` |
 
 For Skippy alone, or with Garage for S3-compatible attachment storage, see
 [Set up Skippy](mkdocs-material/docs/setup.md). The repository has all three as
