@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../models/share_link.dart';
 import '../state/drawing.dart';
+import '../state/inline_images.dart';
 import '../state/settings_store.dart' show kDefaultPalette;
 import '../state/tracker.dart';
 import '../theme.dart';
@@ -14,14 +16,12 @@ import '../util/motion.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/checklist/check_mark.dart';
 import '../widgets/drawing/drawing_painter.dart';
+import '../widgets/inline_note_image.dart';
 import '../widgets/linked_text.dart';
 import '../widgets/masonry.dart';
-import '../widgets/state_cross_fade.dart';
-import '../state/inline_images.dart';
-import '../widgets/inline_note_image.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/note_pattern.dart';
-import '../l10n/l10n.dart';
+import '../widgets/state_cross_fade.dart';
 
 /// The page behind a public link: someone else's notes, read only, with no
 /// account and no session.

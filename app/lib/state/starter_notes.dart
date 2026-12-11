@@ -1,6 +1,6 @@
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import 'note_links.dart';
-import '../l10n/l10n.dart';
 
 /// Whether the signed-in account existed before this session.
 enum AccountOrigin { existing, justCreated }

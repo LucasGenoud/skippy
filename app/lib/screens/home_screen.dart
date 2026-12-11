@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
 import '../models/saved_view.dart';
@@ -25,16 +26,15 @@ import '../widgets/board/board_view.dart';
 import '../widgets/board/move_to_stage_sheet.dart';
 import '../widgets/collection_settings.dart';
 import '../widgets/color_picker.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_drop.dart';
-import '../widgets/form_dialog.dart';
 import '../widgets/home_fabs.dart';
-import '../widgets/selection_pill.dart';
 import '../widgets/home_top_bar.dart';
 import '../widgets/journal/journal_view.dart';
 import '../widgets/labels_sheet.dart';
-import '../widgets/move_note_sheet.dart';
 import '../widgets/masonry.dart';
+import '../widgets/move_note_sheet.dart';
 import '../widgets/note_actions.dart';
 import '../widgets/note_card.dart';
 import '../widgets/note_zoom.dart';
@@ -47,13 +47,15 @@ import '../widgets/saved_view_dialog.dart';
 import '../widgets/screen_width.dart';
 import '../widgets/search_filters_sheet.dart';
 import '../widgets/search_query_controller.dart';
+import '../widgets/selection_pill.dart';
 import '../widgets/share_dialog.dart';
 import '../widgets/shortcut_help.dart';
 import '../widgets/skeleton.dart';
-import 'editor_screen.dart';
+import '../widgets/small_spinner.dart';
 import '../widgets/view_swap.dart';
-import '../l10n/l10n.dart';
+import 'editor_screen.dart';
 
+part 'home_screen_banners.dart';
 part 'home_screen_selection.dart';
 part 'home_screen_shortcuts.dart';
 
@@ -553,25 +555,14 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _confirmEmptyTrash(NotesStore store) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.emptyTrashTitle),
-        content: Text(context.l10n.emptyTrashBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.emptyTrash),
-          ),
-        ],
-      ),
+  Future<void> _confirmEmptyTrash(NotesStore store) async {
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.emptyTrashTitle,
+      body: context.l10n.emptyTrashBody,
+      action: context.l10n.emptyTrash,
     );
-    if (confirmed == true) {
+    if (confirmed) {
       store.emptyTrash();
       showAppSnack(
         L10n.current.trashEmptied,
@@ -729,7 +720,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onFiles: _createNoteFromDrop,
             child: GestureDetector(
               excludeFromSemantics: true,
-              onTap: () => _pageFocus.requestFocus(),
+              onTap: _pageFocus.requestFocus,
               child: Scaffold(
                 key: _scaffoldKey,
                 drawer: AppDrawer(selection: _selection, onSelect: _selectView),
@@ -1489,118 +1480,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
-class _ViewHeader extends StatelessWidget {
-  final String title;
-  final bool isTrash;
-  final bool hasTrashedNotes;
-  final VoidCallback onEmptyTrash;
-
-  const _ViewHeader({
-    required this.title,
-    required this.isTrash,
-    required this.hasTrashedNotes,
-    required this.onEmptyTrash,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return PageHeader(
-      title: HomeTopBar.showsTitle(context) ? null : title,
-      subtitle: isTrash ? context.l10n.trashAutoDelete : null,
-      trailing: isTrash && hasTrashedNotes
-          ? TextButton.icon(
-              onPressed: onEmptyTrash,
-              icon: const Icon(Icons.delete_forever_outlined, size: 20),
-              label: Text(context.l10n.emptyTrash),
-            )
-          : null,
-    );
-  }
-}
-
-/// Shown once an outage is confirmed: says what the user is looking at (their
-/// own cached notes), that edits aren't lost, and offers an immediate retry
-/// rather than leaving them to wait out the background one.
-class _OfflineBanner extends StatefulWidget {
-  final Future<void> Function() onRetry;
-  const _OfflineBanner({required this.onRetry});
-
-  @override
-  State<_OfflineBanner> createState() => _OfflineBannerState();
-}
-
-class _OfflineBannerState extends State<_OfflineBanner> {
-  bool _retrying = false;
-
-  Future<void> _retry() async {
-    if (_retrying) return;
-    setState(() => _retrying = true);
-    try {
-      await widget.onRetry();
-    } finally {
-      // The banner is gone the moment the retry succeeds, so guard the setState.
-      if (mounted) setState(() => _retrying = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      padding: const EdgeInsets.symmetric(
-        horizontal: kSpaceLg,
-        vertical: kSpaceSm,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: kBorderRadius,
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.cloud_off_outlined,
-            size: 20,
-            color: scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: kSpaceMd),
-          Expanded(
-            child: Text(
-              context.l10n.offlineBanner,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          TextButton(
-            onPressed: _retrying ? null : _retry,
-            child: AnimatedSwitcher(
-              duration: Motion.fast,
-              switchInCurve: Motion.standard,
-              switchOutCurve: Motion.standard,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: ScaleTransition(scale: animation, child: child),
-              ),
-              child: _retrying
-                  ? const SizedBox(
-                      key: ValueKey('retrying'),
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Retry', key: ValueKey('retry')),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Keyboard shortcut intents. `whileTyping` marks bindings that may also fire
-// while a text field has focus (modifier chords, Escape); printable keys
-// leave it false so their action stays disabled during typing and the
-// keystroke falls through to the field.

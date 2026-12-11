@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../state/reminder_agenda.dart' show dayOf;
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'roll_switcher.dart';
-import '../l10n/l10n.dart';
 
 /// A calendar week is always drawn as six rows, so paging between months
 /// never changes the calendar's height.

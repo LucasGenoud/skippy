@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../util/widget_payload.dart';
-import '../l10n/l10n.dart';
 
 /// Links between notes, written into a note's text as `[[id|Title]]`.
 ///

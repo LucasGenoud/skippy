@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -8,12 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../util/network_error.dart';
 import '../util/sso_browser.dart' as sso;
 import 'local_cache.dart';
 import 'starter_notes.dart';
-import '../l10n/l10n.dart';
 
 enum AuthStatus { restoring, signedOut, signedIn }
 

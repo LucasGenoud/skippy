@@ -1,5 +1,5 @@
-import 'note.dart';
 import '../l10n/l10n.dart';
+import 'note.dart';
 
 /// What a public link points at. The wire values are shared with the backend
 /// (`models.rs`, `SHARE_TARGETS`).

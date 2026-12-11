@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import '../util/snack.dart';
 import 'paste_events.dart';
-import '../l10n/l10n.dart';
 
 /// Rich content the Android keyboard can hand a field. Kept to the image
 /// types the note surfaces render inline; anything else the keyboard offers

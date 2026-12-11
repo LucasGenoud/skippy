@@ -1,28 +1,28 @@
 import 'dart:async';
 
-import 'package:skippy/models/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
-import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/screens/editor_screen.dart';
-import 'package:skippy/theme.dart';
+import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
+import 'package:skippy/theme.dart';
+import 'package:skippy/util/motion.dart';
+import 'package:skippy/util/snack.dart';
 import 'package:skippy/widgets/board/board_column_view.dart';
 import 'package:skippy/widgets/board/board_view.dart';
 import 'package:skippy/widgets/board/move_to_stage_sheet.dart';
-import 'package:skippy/widgets/move_note_sheet.dart';
-import 'package:skippy/util/motion.dart';
-import 'package:skippy/util/snack.dart';
 import 'package:skippy/widgets/form_dialog.dart';
 import 'package:skippy/widgets/masonry.dart';
+import 'package:skippy/widgets/move_note_sheet.dart';
 import 'package:skippy/widgets/note_card.dart';
 
 import 'fake_api.dart';
+import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
 import 'widget_test.dart' show homeApp;
-import 'finders.dart';
 
 /// [theme] is only worth passing for tests that judge colour, everything else
 /// reads the same under Material's default.

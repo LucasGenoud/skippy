@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/api_token.dart';
 import '../../models/workspace.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../../util/motion.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
+import '../confirm_dialog.dart';
 import '../form_dialog.dart';
 import '../state_cross_fade.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 const _maxNameLength = 80;
 
@@ -99,24 +100,13 @@ class _AiAccessSectionState extends State<AiAccessSection> {
 
   Future<void> _revoke(ApiToken token) async {
     final api = context.read<NotesStore>().api;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.tokenRevokeTitle(token.name)),
-        content: Text(context.l10n.tokenRevokeBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.revoke),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.tokenRevokeTitle(token.name),
+      body: context.l10n.tokenRevokeBody,
+      action: context.l10n.revoke,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await api.deleteApiToken(token.id);
       if (!mounted) return;

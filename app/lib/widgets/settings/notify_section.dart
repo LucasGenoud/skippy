@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/notify_channels.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../form_dialog.dart';
 import 'probe_row.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 /// Summary row for the user's notification channels; taps into the config
 /// dialog. Like the AI-provider tile there is no server capability,

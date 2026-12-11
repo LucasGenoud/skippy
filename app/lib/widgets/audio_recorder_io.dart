@@ -44,7 +44,7 @@ class AudioRecorder {
         .onAmplitudeChanged(const Duration(milliseconds: 60))
         .listen((amp) {
           final level = ((amp.current + 50) / 50).clamp(0.0, 1.0);
-          if (!_amplitude.isClosed) _amplitude.add(level.toDouble());
+          if (!_amplitude.isClosed) _amplitude.add(level);
         });
   }
 

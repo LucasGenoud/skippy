@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/screens/history_screen.dart';
 import 'package:skippy/screens/workspace_settings_screen.dart';
 import 'package:skippy/screens/workspace_stats_screen.dart';
 import 'package:skippy/state/notes_store.dart';
-import 'package:skippy/models/collection.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/widgets/move_note_sheet.dart';
 import 'package:skippy/widgets/public_link_dialog.dart';
@@ -15,7 +15,7 @@ import 'package:skippy/widgets/user_avatar.dart';
 
 import 'fake_api.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, homeApp;
 
 /// Left edge of [text] on screen.
 double _left(WidgetTester tester, String text) =>

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../form_dialog.dart';
-import '../../l10n/l10n.dart';
 
 /// The editor's bottom action strip: everything that puts something *into* the
 /// note on the left, the edited stamp in the middle, undo/redo on the right.

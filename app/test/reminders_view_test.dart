@@ -15,8 +15,8 @@ import 'package:skippy/widgets/reminders/reminders_view.dart';
 
 import 'board_widget_test.dart' show flushTimers, setViewport;
 import 'fake_api.dart';
-import 'notes_store_test.dart' show serverNote;
 import 'finders.dart';
+import 'notes_store_test.dart' show serverNote;
 
 void main() {
   late FakeApi api;

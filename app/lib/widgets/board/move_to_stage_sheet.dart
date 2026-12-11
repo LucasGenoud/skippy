@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../form_dialog.dart';
-import '../../l10n/l10n.dart';
 
 /// Picks the column one or more notes belong in.
 ///

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/saved_location.dart';
 import '../../state/notes_store.dart';
 import '../../state/reminder_agenda.dart';
@@ -9,7 +10,6 @@ import '../../util/location_geofences.dart';
 import '../../util/location_reminder_grants.dart';
 import '../../util/snack.dart';
 import '../reminder_picker.dart';
-import '../../l10n/l10n.dart';
 
 /// Most location reminders one account may hold at once; the settings store
 /// refuses the next one.

@@ -1,27 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
-import '../../util/motion.dart';
 import '../form_dialog.dart';
-import '../../l10n/l10n.dart';
-
-/// A handful of pleasant seeds to pick from, the amber ([kDefaultAccent])
-/// first so the out-of-the-box state reads as selected. Any hex is reachable
-/// through the custom picker.
-const List<Color> kAccentPresets = [
-  kDefaultAccent, // Amber
-  Color(0xFFFF7043), // Deep orange
-  Color(0xFFEA4335), // Red
-  Color(0xFFD81B60), // Pink
-  Color(0xFF9334E6), // Purple
-  Color(0xFF3F51B5), // Indigo
-  Color(0xFF1A73E8), // Blue
-  Color(0xFF00897B), // Teal
-  Color(0xFF188038), // Green
-  Color(0xFF5F6368), // Slate
-];
+import '../glyph_picker.dart';
 
 /// Accent-color row: preset seeds plus a custom slot. The chosen seed reseeds
 /// the whole Material scheme via [buildTheme] (see [SettingsStore.accentColor]),
@@ -45,97 +29,25 @@ class AccentColorTile extends StatelessWidget {
           runSpacing: kSpaceSm,
           children: [
             for (final color in kAccentPresets)
-              _AccentDot(
+              ColorDot(
                 color: color,
                 selected: color == selected,
                 onTap: () => settings.setAccentColor(color),
               ),
-            _AccentDot(
-              // A non-preset current value lives in the custom slot, selected.
-              color: isPreset ? null : selected,
-              custom: true,
-              selected: !isPreset,
-              onTap: () => _AccentCustomDialog.show(context, selected),
+            Tooltip(
+              message: context.l10n.accentCustomEllipsis,
+              child: ColorDot(
+                // A non-preset current value lives here, selected.
+                color: isPreset ? null : selected,
+                emptyIcon: Icons.add,
+                selected: !isPreset,
+                onTap: () => _AccentCustomDialog.show(context, selected),
+              ),
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-/// One tappable circle in the accent row. A [custom] dot with no [color] shows
-/// a "+"; otherwise the fill is the seed, with a contrast-aware check when
-/// selected.
-class _AccentDot extends StatelessWidget {
-  final Color? color;
-  final bool selected;
-  final bool custom;
-  final VoidCallback onTap;
-
-  const _AccentDot({
-    required this.color,
-    required this.onTap,
-    this.selected = false,
-    this.custom = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final fill = color;
-    final onFill =
-        fill != null &&
-            ThemeData.estimateBrightnessForColor(fill) == Brightness.dark
-        ? Colors.white
-        : Colors.black87;
-    final dot = InkWell(
-      onTap: onTap,
-      customBorder: const CircleBorder(),
-      // Same motion as the note and label swatches: the ring thickens and the
-      // check pops in, so the accent visibly moves to the dot you picked.
-      child: AnimatedContainer(
-        duration: Motion.fast,
-        curve: Motion.standard,
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color: fill ?? scheme.surfaceContainerHighest,
-          shape: BoxShape.circle,
-          border: Border.all(
-            color: selected ? scheme.onSurface : scheme.outlineVariant,
-            width: selected ? 2.5 : 1,
-          ),
-        ),
-        child: AnimatedSwitcher(
-          duration: Motion.fast,
-          switchInCurve: Motion.pop,
-          switchOutCurve: Motion.standard,
-          transitionBuilder: (child, animation) =>
-              ScaleTransition(scale: animation, child: child),
-          child: fill == null
-              ? Icon(
-                  Icons.add,
-                  key: const ValueKey('custom'),
-                  size: 18,
-                  color: scheme.onSurfaceVariant,
-                )
-              : selected
-              ? Icon(
-                  Icons.check,
-                  key: const ValueKey('check'),
-                  size: 18,
-                  color: onFill,
-                )
-              : const SizedBox.shrink(key: ValueKey('none')),
-        ),
-      ),
-    );
-    // Tooltip asserts on a null message, so only wrap the custom slot (the one
-    // dot whose purpose isn't obvious from its color).
-    return custom
-        ? Tooltip(message: context.l10n.accentCustomEllipsis, child: dot)
-        : dot;
   }
 }
 

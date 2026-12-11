@@ -1,19 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../screens/editor_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
+import '../theme.dart';
 import '../util/motion.dart';
 import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'note_zoom.dart';
 import 'recording_sheet.dart';
-import '../l10n/l10n.dart';
 
 /// The note-creation button. One button at rest, so nothing covers the grid;
 /// tapping it unfolds the kinds of note above it:

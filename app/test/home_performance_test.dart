@@ -16,7 +16,7 @@ import 'package:skippy/widgets/note_card.dart';
 import 'fake_api.dart';
 import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, homeApp;
 
 void main() {
   test(

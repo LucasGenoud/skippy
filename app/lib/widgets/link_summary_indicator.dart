@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
+
 import '../l10n/l10n.dart';
+import '../theme.dart';
 
 /// A quiet progress cue for the server-side automatic link summary job.
 class LinkSummaryIndicator extends StatelessWidget {

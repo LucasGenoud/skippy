@@ -10,8 +10,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'reminder_schedule.dart';
 import '../l10n/l10n.dart';
+import 'reminder_schedule.dart';
 
 /// Android notification channel for reminders. Created on first use by the
 /// plugin; the id must stay stable or Android treats it as a new channel and

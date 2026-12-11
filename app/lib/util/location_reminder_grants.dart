@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart' show Icons;
 
+import '../l10n/l10n.dart';
 import 'location_geofences.dart';
 import 'snack.dart';
-import '../l10n/l10n.dart';
 
 /// Asks this device for what a location reminder needs of it, which on most
 /// of them is nothing at all.

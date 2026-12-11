@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import '../models/collection.dart';
 import '../api/api_client.dart';
+import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/workspace.dart';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../state/notes_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
@@ -8,7 +9,6 @@ import '../util/search_query.dart';
 import 'form_dialog.dart';
 import 'roll_switcher.dart';
 import 'search_query_controller.dart';
-import '../l10n/l10n.dart';
 
 /// What the sheet asked the search box to do once it closes. Filter toggling
 /// is not in here: the sheet edits the query directly and stays open, so

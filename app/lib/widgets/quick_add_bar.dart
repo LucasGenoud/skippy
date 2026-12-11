@@ -1,42 +1,44 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
-import 'note_pattern.dart';
 import '../models/saved_location.dart';
 import '../state/note_conversion.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
+import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/location_geofences.dart';
 import '../util/location_reminder_grants.dart';
 import '../util/motion.dart';
 import '../util/skippy_icons.dart';
 import '../util/snack.dart';
-import 'checklist/animated_checklist.dart';
 import 'animated_presence.dart';
 import 'animated_reveal.dart';
 import 'app_logo.dart';
+import 'checklist/animated_checklist.dart';
+import 'chip_row.dart';
 import 'color_picker.dart';
 import 'editor/highlighted_text_field.dart';
 import 'file_drop.dart';
 import 'labels_sheet.dart';
 import 'markdown_toolbar.dart';
 import 'note_actions.dart';
+import 'note_pattern.dart';
 import 'paste_files.dart';
 import 'pick_image.dart';
 import 'pin_icon.dart';
 import 'reminder_picker.dart';
 import 'reminders/reminder_editing.dart';
 import 'share_dialog.dart';
+import 'small_spinner.dart';
 import 'state_cross_fade.dart';
-import '../l10n/l10n.dart';
 
 /// Pads the 18px upload spinner to the 48px of the button it replaces.
 const double _kBusyInset = 15;
@@ -634,11 +636,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                 child: _uploading
                     ? const Padding(
                         padding: EdgeInsets.symmetric(horizontal: _kBusyInset),
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
+                        child: SmallSpinner(),
                       )
                     : IconButton(
                         icon: const Icon(Icons.image_outlined, size: 22),
@@ -892,20 +890,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
           onDeleted: () => setState(() => _labelIds.remove(label.id)),
         ),
     ];
-    return Padding(
+    return ChipRow(
+      chips: chips,
       padding: const EdgeInsets.only(top: kSpaceSm),
-      child: AnimatedPresence(
-        axis: Axis.horizontal,
-        layout: (children) => Wrap(runSpacing: 8, children: children),
-        children: [
-          for (final chip in chips)
-            Padding(
-              key: chip.key,
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: chip,
-            ),
-        ],
-      ),
     );
   }
 

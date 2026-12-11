@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../models/note.dart';
+import '../l10n/l10n.dart';
 import '../models/collection.dart';
+import '../models/note.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
+import '../util/label_style.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
-import '../util/label_style.dart';
 import 'note_actions.dart';
-import '../l10n/l10n.dart';
 
 /// Where a note can be filed from its editor.
 enum NoteMoveTarget { stage, collection, workspace }

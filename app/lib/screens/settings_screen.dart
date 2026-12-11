@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../state/auth_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
@@ -8,7 +9,6 @@ import '../widgets/screen_width.dart';
 import '../widgets/settings/settings_pages.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/user_avatar.dart';
-import '../l10n/l10n.dart';
 
 export '../widgets/settings/settings_pages.dart' show SettingsPage;
 

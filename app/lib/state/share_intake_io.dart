@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import 'notes_store.dart';
 import 'share_payload.dart';
-import '../l10n/l10n.dart';
 
 /// Mobile intake for the OS share sheet: listens for content shared into the
 /// app and creates a note for it (text/link → text note; media/files → an

@@ -1,11 +1,11 @@
 import 'dart:convert';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
+import '../models/workspace.dart';
 import '../state/inline_images.dart';
 import '../state/note_links.dart';
 import '../state/tracker.dart';
-import '../models/workspace.dart';
-import '../l10n/l10n.dart';
 
 /// Serialization targets for a bulk note export.
 enum ExportFormat {

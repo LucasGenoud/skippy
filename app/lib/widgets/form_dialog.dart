@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'screen_width.dart';
-import '../l10n/l10n.dart';
 
 /// Phone-sized viewport, matching the breakpoint the home screen uses.
 bool isNarrowScreen(BuildContext context) =>

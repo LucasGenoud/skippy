@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
-import '../form_dialog.dart';
 import '../../theme.dart';
 import '../app_icon_button.dart';
+import '../form_dialog.dart';
 import '../menu_label.dart';
 import '../move_note_sheet.dart';
 import '../note_actions.dart' show askRewriteInstruction;
-import '../../l10n/l10n.dart';
 
 /// Everything you do *to* a note, as opposed to what you put *into* it.
 ///

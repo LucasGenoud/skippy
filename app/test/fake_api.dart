@@ -1,13 +1,13 @@
-import 'package:skippy/models/collection.dart';
-import 'package:skippy/models/saved_view.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:skippy/api/api_client.dart';
 import 'package:skippy/models/api_token.dart';
 import 'package:skippy/models/chat.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/link_preview.dart';
 import 'package:skippy/models/note.dart';
+import 'package:skippy/models/saved_view.dart';
 import 'package:skippy/models/search_stats.dart';
 import 'package:skippy/models/share_link.dart';
 import 'package:skippy/models/workspace.dart';

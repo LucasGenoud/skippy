@@ -124,7 +124,7 @@ class _AudioWaveformState extends State<AudioWaveform>
     final duration = widget.duration;
     final seconds = _dragSeconds ?? _predicted;
     _progress.value = duration > 0
-        ? (seconds / duration).clamp(0.0, 1.0).toDouble()
+        ? (seconds / duration).clamp(0.0, 1.0)
         : 0.0;
   }
 

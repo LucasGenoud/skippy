@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../theme.dart';
+
+import '../l10n/l10n.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
+import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
 import '../util/platform.dart';
@@ -10,7 +12,6 @@ import 'collection_settings.dart';
 import 'labels_sheet.dart';
 import 'saved_view_dialog.dart';
 import 'workspace_menu.dart';
-import '../l10n/l10n.dart';
 
 /// How far a sidebar row's highlight sits in from the sidebar's edges.
 const double _kRowInset = kSpaceMd;

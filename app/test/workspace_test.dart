@@ -1,9 +1,9 @@
-import 'package:skippy/models/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/workspace.dart';
 import 'package:skippy/screens/workspace_settings_screen.dart';
@@ -17,8 +17,8 @@ import 'package:skippy/widgets/board/board_view.dart';
 import 'package:skippy/widgets/workspace_menu.dart';
 
 import 'fake_api.dart';
-import 'widget_test.dart' show homeApp;
 import 'finders.dart';
+import 'widget_test.dart' show homeApp;
 
 Note noteIn(
   String workspaceId,

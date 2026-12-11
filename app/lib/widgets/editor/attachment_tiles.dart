@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/dropped_file.dart';
 import '../../models/note.dart';
+import '../../theme.dart';
 import '../../util/attachment_image.dart';
 import '../../util/download.dart';
 import '../../util/image_clipboard.dart';
@@ -14,7 +15,7 @@ import '../../util/motion.dart';
 import '../../util/note_image.dart';
 import '../../util/snack.dart';
 import '../image_mosaic.dart';
-import '../../l10n/l10n.dart';
+import '../small_spinner.dart';
 
 part 'image_viewer.dart';
 
@@ -325,11 +326,7 @@ class UploadingAttachmentTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const SmallSpinner(size: 16),
             ],
           ),
         ),

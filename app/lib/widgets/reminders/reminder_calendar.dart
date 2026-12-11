@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/reminder_agenda.dart';
 import '../month_calendar.dart';
-import '../../l10n/l10n.dart';
 
 /// A month of days, each marked with how many reminders fall on it. Swipe or
 /// use the arrows to change month; tap a day to see its reminders.

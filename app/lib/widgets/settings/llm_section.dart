@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../form_dialog.dart';
 import 'managed_note.dart';
 import 'probe_row.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 /// Summary row for the user's LLM endpoint; taps into the config dialog.
 /// There is no server capability involved, availability is purely whether

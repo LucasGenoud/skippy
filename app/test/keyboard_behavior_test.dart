@@ -7,7 +7,7 @@ import 'package:skippy/util/motion.dart';
 
 import 'fake_api.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show harness, flushTimers;
+import 'widget_test.dart' show flushTimers, harness;
 
 /// How the app behaves around the soft keyboard: what it moves out of the
 /// way, and the gestures that put it away again.

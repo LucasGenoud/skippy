@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/saved_location.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../../util/location_geofences.dart';
 import '../../util/snack.dart';
 import '../form_dialog.dart';
+import '../small_spinner.dart';
 import 'location_map_picker.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 class SavedLocationsSection extends StatelessWidget {
   const SavedLocationsSection({super.key});
@@ -281,11 +282,7 @@ class _SavedLocationDialogState extends State<SavedLocationDialog> {
                   tooltip: context.l10n.placeUseCurrent,
                   onPressed: _locating ? null : _useCurrentPosition,
                   icon: _locating
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
+                      ? const SmallSpinner()
                       : const Icon(Icons.my_location),
                 ),
               ],

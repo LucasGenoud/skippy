@@ -2,15 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/share_link.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
 import '../../util/motion.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
-import '../form_dialog.dart';
+import '../confirm_dialog.dart';
 import '../state_cross_fade.dart';
-import '../../l10n/l10n.dart';
 
 /// Every public link this account has published, with a way to take each one
 /// down.
@@ -65,24 +65,13 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
 
   Future<void> _revoke(ShareLink link) async {
     final api = context.read<NotesStore>().api;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.linkRevokeTitle(link.title)),
-        content: Text(context.l10n.linkRevokeBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.revoke),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.linkRevokeTitle(link.title),
+      body: context.l10n.linkRevokeBody,
+      action: context.l10n.revoke,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await api.deleteShareLink(link.token);
       if (!mounted) return;

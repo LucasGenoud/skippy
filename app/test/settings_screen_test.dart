@@ -12,8 +12,8 @@ import 'package:skippy/state/local_cache.dart';
 import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/util/app_fonts.dart';
-import 'package:skippy/util/backup.dart';
 import 'package:skippy/util/app_version.dart';
+import 'package:skippy/util/backup.dart';
 import 'package:skippy/widgets/settings/export_section.dart';
 import 'package:skippy/widgets/settings/location_map_picker.dart';
 

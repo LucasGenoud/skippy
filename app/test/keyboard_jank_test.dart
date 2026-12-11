@@ -6,7 +6,7 @@ import 'package:skippy/state/notes_store.dart';
 
 import 'fake_api.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show harness, homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, harness, homeApp;
 
 /// What the soft keyboard costs while it slides.
 ///

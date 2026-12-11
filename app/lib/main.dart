@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'api/api_client.dart';
@@ -18,8 +18,8 @@ import 'state/auth_store.dart';
 import 'state/avatar_cache.dart';
 import 'state/home_widget_bridge.dart';
 import 'state/link_preview_cache.dart';
-import 'state/location_reminder_scheduler.dart';
 import 'state/local_cache.dart';
+import 'state/location_reminder_scheduler.dart';
 import 'state/notes_store.dart';
 import 'state/reminder_scheduler.dart';
 import 'state/settings_store.dart';
@@ -316,7 +316,7 @@ class _SkippyAppState extends State<SkippyApp> {
               accountOrigin: _auth.accountOrigin,
               starterContent: _auth.starterContent,
               // Settings changes on other devices arrive on the same socket.
-              onRemoteChange: () => settings.load(),
+              onRemoteChange: settings.load,
             )
             ..load()
             ..startSync();

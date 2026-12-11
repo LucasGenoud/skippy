@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../form_dialog.dart';
-import '../../theme.dart';
 import '../../l10n/l10n.dart';
+import '../../theme.dart';
+import '../form_dialog.dart';
 
 /// How to add a widget where the app cannot do it itself.
 ///

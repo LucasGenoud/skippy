@@ -1,13 +1,14 @@
-import '../form_dialog.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../models/workspace.dart';
 import '../../state/notes_store.dart';
+import '../../theme.dart';
 import '../../util/backup.dart';
 import '../../util/download.dart';
 import '../../util/keep_import.dart';
@@ -15,8 +16,7 @@ import '../../util/note_export.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
 import '../file_drop.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
+import '../form_dialog.dart';
 
 /// Human-readable exports plus a portable zip backup/restore that includes
 /// attachment bytes. All paths are shared by web, desktop, Android, and iOS:
@@ -110,7 +110,7 @@ class _ExportSectionState extends State<ExportSection> {
       if (mounted) {
         showAppSnack(
           error is StateError
-              ? error.message.toString()
+              ? error.message
               : L10n.current.backupFailed,
           icon: Icons.error_outline,
           kind: SnackKind.danger,

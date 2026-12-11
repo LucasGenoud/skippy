@@ -26,6 +26,22 @@ import 'util/page_slide.dart';
 /// seed, so one color reseeds the whole Material scheme for both brightnesses.
 const Color kDefaultAccent = Color(0xFFFBBC04);
 
+/// A handful of pleasant seeds to pick from, the amber ([kDefaultAccent])
+/// first so the out-of-the-box state reads as selected. Any hex is reachable
+/// through the custom picker.
+const List<Color> kAccentPresets = [
+  kDefaultAccent, // Amber
+  Color(0xFFFF7043), // Deep orange
+  Color(0xFFEA4335), // Red
+  Color(0xFFD81B60), // Pink
+  Color(0xFF9334E6), // Purple
+  Color(0xFF3F51B5), // Indigo
+  Color(0xFF1A73E8), // Blue
+  Color(0xFF00897B), // Teal
+  Color(0xFF188038), // Green
+  Color(0xFF5F6368), // Slate
+];
+
 /// The corner ladder. The bigger a surface, the rounder its corner, so a
 /// control inside a card inside a dialog stays concentric:
 ///

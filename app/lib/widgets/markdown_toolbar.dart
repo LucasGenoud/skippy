@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
 import '../l10n/l10n.dart';
+import '../theme.dart';
 
 /// Formatting accessory bar for markdown notes: each button inserts the
 /// matching markdown around the current selection (or at the caret), so

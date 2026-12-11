@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/search_stats.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
-import '../../l10n/l10n.dart';
+import '../small_spinner.dart';
 
 /// Diagnostics for the semantic-search index, embedding model, vector width,
 /// and how many of the user's notes are embedded, plus a button to re-run the
@@ -100,11 +101,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
         padding: EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            SmallSpinner(size: 16),
             SizedBox(width: kSpaceMd),
             Text(context.l10n.embedLoading),
           ],
@@ -136,11 +133,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
             child: FilledButton.tonalIcon(
               onPressed: _reindexing ? null : _reindex,
               icon: _reindexing
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const SmallSpinner(size: 16)
                   : const Icon(Icons.refresh),
               label: Text(
                 _reindexing

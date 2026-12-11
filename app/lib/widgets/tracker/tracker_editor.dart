@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/settings_store.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
 import '../roll_switcher.dart';
 import '../state_cross_fade.dart';
-import '../../l10n/l10n.dart';
 
 /// The big counter button and its smaller undo neighbour.
 const double _plusSize = 72;

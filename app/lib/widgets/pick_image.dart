@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../util/mime.dart';
 import 'form_dialog.dart';
-import '../l10n/l10n.dart';
 
 /// Whether this device can hand back a freshly taken picture. Only the mobile
 /// platforms carry a real camera intent: the web picker's camera support

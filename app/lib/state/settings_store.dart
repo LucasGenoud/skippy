@@ -4,11 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
-import '../models/notify_channels.dart';
+import '../l10n/l10n.dart';
 import '../models/note.dart';
+import '../models/notify_channels.dart';
 import '../models/saved_location.dart';
 import '../theme.dart';
-import '../l10n/l10n.dart';
 import '../util/app_fonts.dart';
 
 /// One entry in the user's note-color palette.
@@ -318,7 +318,6 @@ class SettingsStore extends ChangeNotifier {
 
   bool get semanticSearchAvailable =>
       semanticSearchCapable && semanticSearchEnabled;
-  bool get audioNotesAvailable => true;
 
   /// Whether a new recording is transcribed without asking. Read by the
   /// server from `transcribe_audio`; retrying a clip still transcribes it.

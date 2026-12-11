@@ -77,7 +77,7 @@ void main() {
       );
       final payload = buildWidgetNote(n, resolveColor: noColors, maxItems: 3);
 
-      expect((payload['items'] as List), hasLength(3));
+      expect(payload['items'] as List, hasLength(3));
       // Totals describe the whole note, so "+N more" can be honest past the cap.
       expect(payload['itemCount'], 10);
       expect(payload['pendingCount'], 5);

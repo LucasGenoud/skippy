@@ -1,5 +1,5 @@
-import 'package:flutter/physics.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 /// Shared motion tokens so every animation in the app feels like one system.
 /// Two rules keep it coherent: durations stay short (no transition over [slow]

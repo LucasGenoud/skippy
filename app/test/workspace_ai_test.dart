@@ -9,8 +9,8 @@ import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
 
 import 'fake_api.dart';
-import 'widget_test.dart' show homeApp;
 import 'finders.dart';
+import 'widget_test.dart' show homeApp;
 
 const _team = 'w-team';
 

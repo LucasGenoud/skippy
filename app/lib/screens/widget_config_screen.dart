@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../state/notes_store.dart';
+import '../theme.dart';
 import '../util/home_widgets.dart';
 import '../util/motion.dart';
 import '../util/skippy_icons.dart';
 import '../util/widget_payload.dart';
 import '../widgets/state_cross_fade.dart';
-import '../theme.dart';
-import '../l10n/l10n.dart';
 
 /// Picks the note a newly added Android widget will show.
 ///

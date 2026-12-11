@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
+import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
 import '../util/platform.dart';
 import 'form_dialog.dart';
-import '../l10n/l10n.dart';
 
 /// The colour and icon pickers shared by everything that carries the app's
 /// label glyph vocabulary: labels themselves, and saved smart views. One
 /// implementation so the two never drift apart visually.
 
-/// One tappable colour circle in the editor. A null [color] is the "default"
-/// slot (theme colour, shown as a neutral swatch).
+/// One tappable colour circle. A null [color] is the "default" slot (theme
+/// colour, shown as a neutral swatch) or the way to one, as [emptyIcon] says.
 class ColorDot extends StatelessWidget {
   final Color? color;
+  final IconData emptyIcon;
   final bool selected;
   final VoidCallback onTap;
   const ColorDot({
@@ -22,6 +24,7 @@ class ColorDot extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onTap,
+    this.emptyIcon = Icons.format_color_reset_outlined,
   });
 
   @override
@@ -66,14 +69,45 @@ class ColorDot extends StatelessWidget {
                 )
               : fill == null
               ? Icon(
-                  Icons.format_color_reset_outlined,
-                  key: const ValueKey('reset'),
+                  emptyIcon,
+                  key: const ValueKey('empty'),
                   size: 18,
                   color: scheme.onSurfaceVariant,
                 )
               : const SizedBox.shrink(key: ValueKey('none')),
         ),
       ),
+    );
+  }
+}
+
+/// The colours a label or a smart view may take: a "default" slot, then the
+/// accent presets. [color] and [onChanged] speak `#RRGGBB`, null for default.
+class ColorDotRow extends StatelessWidget {
+  final String? color;
+  final ValueChanged<String?> onChanged;
+
+  const ColorDotRow({super.key, required this.color, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = color == null ? null : PaletteEntry.hexToColor(color);
+    return Wrap(
+      spacing: kSpaceSm,
+      runSpacing: kSpaceSm,
+      children: [
+        ColorDot(
+          color: null,
+          selected: color == null,
+          onTap: () => onChanged(null),
+        ),
+        for (final preset in kAccentPresets)
+          ColorDot(
+            color: preset,
+            selected: preset == selected,
+            onTap: () => onChanged(PaletteEntry.colorToHex(preset)),
+          ),
+      ],
     );
   }
 }

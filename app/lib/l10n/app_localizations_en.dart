@@ -2079,12 +2079,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labelSelected => 'Add label to selected notes';
 
   @override
-  String get shareSelected => 'Share selected notes';
-
-  @override
-  String get copySelected => 'Copy selected notes';
-
-  @override
   String get colorSelected => 'Change selected note colors';
 
   @override
@@ -2273,9 +2267,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newNote => 'New note';
-
-  @override
-  String get otherKinds => 'Other kinds of note';
 
   @override
   String get sortNewestFirst => 'Newest first';
@@ -2476,37 +2467,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moveToEllipsis => 'Move to…';
 
   @override
-  String get versionHistoryHint => 'Restore an earlier copy';
-
-  @override
   String get duplicate => 'Duplicate';
 
   @override
-  String get duplicateHint => 'Make a copy';
-
-  @override
   String get addToHomeScreen => 'Add to Home Screen';
-
-  @override
-  String get asWidget => 'As a widget';
-
-  @override
-  String get moveStageHint => 'Another column on this board';
-
-  @override
-  String get moveCollectionHint => 'Within this workspace';
-
-  @override
-  String get moveWorkspaceHint => 'To another workspace';
 
   @override
   String get noteActions => 'Note actions';
 
   @override
   String get noteType => 'Type';
-
-  @override
-  String get turnInto => 'Turn into';
 
   @override
   String get rewriteWithAi => 'Rewrite with AI';
@@ -2609,18 +2579,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get journalTimeline => 'Timeline';
-
-  @override
-  String get journalCreated => 'Created';
-
-  @override
-  String get journalCreatedHint => 'File notes on the day they were written';
-
-  @override
-  String get journalEditedLabel => 'Edited';
-
-  @override
-  String get journalEditedHint => 'File notes on the day they last changed';
 
   @override
   String get hideCalendar => 'Hide calendar';
@@ -4159,12 +4117,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreHint => 'Back to its collection';
 
   @override
-  String get restoreToHint => 'Its collection is gone';
-
-  @override
-  String get copyAsPlainText => 'As plain text';
-
-  @override
   String get cannotBeUndone => 'Cannot be undone';
 
   @override
@@ -4175,16 +4127,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This note and its files will be permanently deleted.';
 
   @override
-  String get findInNoteHint => 'Highlight matches';
-
-  @override
-  String get shareHint => 'Share with people';
-
-  @override
   String get working => 'Working…';
-
-  @override
-  String get cardWidthStandard => 'Standard';
 
   @override
   String get markNotDone => 'Mark not done';

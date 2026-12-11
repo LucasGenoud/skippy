@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/saved_view.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart' show PaletteEntry;
+import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/search_query.dart';
+import 'confirm_dialog.dart';
 import 'drag_reorder_list.dart';
 import 'form_dialog.dart';
 import 'glyph_picker.dart';
 import 'search_filters_sheet.dart';
-import 'settings/accent_color.dart' show kAccentPresets;
 import 'staggered_entrance.dart';
-import '../theme.dart';
-import '../l10n/l10n.dart';
 
 /// Create or edit a smart view: a name for the sidebar, the search it stands
 /// for, and the glyph it wears. Deliberately the same shape as the label
@@ -150,24 +150,13 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
   Future<void> _delete() async {
     final store = context.read<NotesStore>();
     final navigator = Navigator.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.deleteThingTitle(_name.text.trim())),
-        content: Text(context.l10n.smartViewDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.delete),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.deleteThingTitle(_name.text.trim()),
+      body: context.l10n.smartViewDeleteBody,
+      action: context.l10n.delete,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     if (store.activeWorkspaceId == _workspaceId) {
       store.removeSavedView(widget.savedViewId!);
     }
@@ -234,24 +223,9 @@ class _SavedViewDialogState extends State<SavedViewDialog> {
           const SizedBox(height: 20),
           FormSectionLabel(context.l10n.color),
           const SizedBox(height: kSpaceMd),
-          Wrap(
-            spacing: kSpaceSm,
-            runSpacing: kSpaceSm,
-            children: [
-              ColorDot(
-                color: null,
-                selected: _color == null,
-                onTap: () => setState(() => _color = null),
-              ),
-              for (final c in kAccentPresets)
-                ColorDot(
-                  color: c,
-                  selected:
-                      _color != null && PaletteEntry.hexToColor(_color) == c,
-                  onTap: () =>
-                      setState(() => _color = PaletteEntry.colorToHex(c)),
-                ),
-            ],
+          ColorDotRow(
+            color: _color,
+            onChanged: (color) => setState(() => _color = color),
           ),
           const SizedBox(height: 20),
           FormSectionLabel(context.l10n.icon),

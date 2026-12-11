@@ -2111,12 +2111,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get labelSelected => 'Étiqueter les notes sélectionnées';
 
   @override
-  String get shareSelected => 'Partager les notes sélectionnées';
-
-  @override
-  String get copySelected => 'Copier les notes sélectionnées';
-
-  @override
   String get colorSelected => 'Changer la couleur des notes sélectionnées';
 
   @override
@@ -2310,9 +2304,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get newNote => 'Nouvelle note';
-
-  @override
-  String get otherKinds => 'Autres types de notes';
 
   @override
   String get sortNewestFirst => 'Plus récentes d\'abord';
@@ -2515,37 +2506,16 @@ class AppLocalizationsFr extends AppLocalizations {
   String get moveToEllipsis => 'Déplacer vers…';
 
   @override
-  String get versionHistoryHint => 'Restaurer une copie antérieure';
-
-  @override
   String get duplicate => 'Dupliquer';
 
   @override
-  String get duplicateHint => 'Faire une copie';
-
-  @override
   String get addToHomeScreen => 'Ajouter à l\'écran d\'accueil';
-
-  @override
-  String get asWidget => 'Sous forme de widget';
-
-  @override
-  String get moveStageHint => 'Une autre colonne de ce tableau';
-
-  @override
-  String get moveCollectionHint => 'Dans cet espace de travail';
-
-  @override
-  String get moveWorkspaceHint => 'Vers un autre espace de travail';
 
   @override
   String get noteActions => 'Actions de la note';
 
   @override
   String get noteType => 'Type';
-
-  @override
-  String get turnInto => 'Transformer en';
 
   @override
   String get rewriteWithAi => 'Réécrire avec l\'IA';
@@ -2651,19 +2621,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get journalTimeline => 'Chronologie';
-
-  @override
-  String get journalCreated => 'Créées';
-
-  @override
-  String get journalCreatedHint => 'Classer les notes au jour de leur écriture';
-
-  @override
-  String get journalEditedLabel => 'Modifiées';
-
-  @override
-  String get journalEditedHint =>
-      'Classer les notes au jour de leur dernière modification';
 
   @override
   String get hideCalendar => 'Masquer le calendrier';
@@ -4224,12 +4181,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get restoreHint => 'Retour dans sa collection';
 
   @override
-  String get restoreToHint => 'Sa collection n\'existe plus';
-
-  @override
-  String get copyAsPlainText => 'En texte brut';
-
-  @override
   String get cannotBeUndone => 'Irréversible';
 
   @override
@@ -4240,16 +4191,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette note et ses fichiers seront supprimés définitivement.';
 
   @override
-  String get findInNoteHint => 'Surligner les correspondances';
-
-  @override
-  String get shareHint => 'Partager avec d\'autres personnes';
-
-  @override
   String get working => 'En cours…';
-
-  @override
-  String get cardWidthStandard => 'Standard';
 
   @override
   String get markNotDone => 'Marquer comme non fait';

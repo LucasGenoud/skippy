@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
 import '../state/note_availability.dart';
 import '../state/notes_store.dart';
+import '../theme.dart';
 import '../util/mime.dart';
 import '../util/note_export.dart';
-import '../theme.dart';
 import '../util/snack.dart';
 import 'form_dialog.dart';
 import 'share_dialog.dart';
-import '../l10n/l10n.dart';
 
 // What the note card, the editor and the home screen all do to a note,
 // written once so they cannot drift apart: each changes the store and says

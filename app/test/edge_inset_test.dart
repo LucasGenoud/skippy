@@ -9,7 +9,7 @@ import 'package:skippy/widgets/masonry.dart';
 import 'fake_api.dart';
 import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, homeApp;
 
 /// Closest a button's hover shape may come to the edge of the surface it is
 /// drawn on: a pill, a bar, a card, a dialog.

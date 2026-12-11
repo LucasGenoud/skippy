@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skippy/models/collection.dart';
@@ -14,10 +15,11 @@ import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/theme.dart';
 import 'package:skippy/widgets/app_drawer.dart';
+import 'package:skippy/widgets/board/board_view.dart';
 import 'package:skippy/widgets/collection_settings.dart';
 import 'package:skippy/widgets/duplicate_workspace_dialog.dart';
-import 'package:skippy/widgets/board/board_view.dart';
 import 'package:skippy/widgets/form_dialog.dart';
+
 import 'fake_api.dart';
 import 'widget_test.dart' show homeApp;
 
@@ -85,7 +87,7 @@ void main() {
         ..addFont(
           File(
             '$root/${entry.value}',
-          ).readAsBytes().then((v) => ByteData.sublistView(v)),
+          ).readAsBytes().then(ByteData.sublistView),
         );
       await loader.load();
     }

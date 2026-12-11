@@ -1,5 +1,5 @@
-import 'pending_operation.dart';
 import '../l10n/l10n.dart';
+import 'pending_operation.dart';
 
 /// A queued write the server refused for good. Kept, with the note as it
 /// stood, so the user can copy their text out, retry, or dismiss it.

@@ -3,10 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
-import '../../l10n/l10n.dart';
 
 /// Inset of the miniature grid inside its fixed-height preview tile.
 const double _kPreviewInset = 10;

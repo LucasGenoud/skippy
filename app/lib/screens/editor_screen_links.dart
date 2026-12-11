@@ -40,18 +40,7 @@ extension _EditorNoteLinks on _EditorScreenState {
     _contentFocus.requestFocus();
   }
 
-  void _openLinkedNote(String id) {
-    openNoteEditor(
-      context,
-      noteId: id,
-      openFullscreen: () => Navigator.of(context).push(
-        NoteZoomRoute(
-          settings: RouteSettings(name: noteRouteName(id)),
-          builder: (_) => EditorScreen(noteId: id),
-        ),
-      ),
-    );
-  }
+  void _openLinkedNote(String id) => openLinkedNote(context, id);
 
   /// The notes [note] links to and the notes linking to it; null when there
   /// are neither.

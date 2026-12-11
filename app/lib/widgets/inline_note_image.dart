@@ -86,7 +86,7 @@ class InlineNoteImage extends StatelessWidget {
     width: double.infinity,
     fit: BoxFit.contain,
     alignment: Alignment.centerLeft,
-    placeholderBuilder: (context) => _placeholder(context),
+    placeholderBuilder: _placeholder,
   );
 
   Widget _raster(BuildContext context) {

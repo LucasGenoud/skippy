@@ -1,14 +1,14 @@
-import '../models/collection.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../l10n/l10n.dart';
+import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/workspace.dart';
 import 'mime.dart';
-import '../l10n/l10n.dart';
 
 const _backupFormat = 'skippy-backup';
 const _backupVersion = 3;
@@ -693,7 +693,7 @@ BackupWorkspace _parseWorkspaceContents(
         archived: note['archived'] == true,
         trashed: note['trashed'] == true,
         position: _number(note['position'], 0),
-        gridSpan: (_number(note['grid_span'], 1)).toInt().clamp(1, 3),
+        gridSpan: _number(note['grid_span'], 1).toInt().clamp(1, 3),
         stageId: stageId != null && stageIds.contains(stageId) ? stageId : null,
         stagePosition: _number(note['stage_position'], 0),
         reminderAt: _optionalDate(note['reminder_at']),

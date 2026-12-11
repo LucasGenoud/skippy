@@ -9,7 +9,7 @@ import 'package:skippy/util/note_export.dart';
 import 'fake_api.dart';
 import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show harness, homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, harness, homeApp;
 
 void main() {
   late FakeApi api;

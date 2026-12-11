@@ -2,11 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import '../theme.dart';
 
+import '../l10n/l10n.dart';
+import '../theme.dart';
 import '../util/motion.dart';
 import 'audio_recorder.dart';
-import '../l10n/l10n.dart';
+import 'small_spinner.dart';
 
 /// How quickly the mic button follows the input level: fast enough to track
 /// speech, which a transition token would smooth away.
@@ -246,13 +247,7 @@ class _RecordingSheetState extends State<RecordingSheet>
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(_kActionHeight),
               ),
-              icon: _stopping
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.stop),
+              icon: _stopping ? const SmallSpinner() : const Icon(Icons.stop),
               label: Text(_stopping ? L10n.current.saving : L10n.current.stop),
             ),
           ),

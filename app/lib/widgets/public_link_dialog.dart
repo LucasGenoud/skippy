@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/share_link.dart';
 import '../theme.dart';
 import '../util/snack.dart';
+import 'confirm_dialog.dart';
 import 'form_dialog.dart';
 import 'form_error_banner.dart';
 import 'state_cross_fade.dart';
-import '../l10n/l10n.dart';
 
 /// What a [PublicLinkDialog] publishes: one target, plus the words to describe
 /// it. Built by the caller because only it knows whether "this" is a note, the
@@ -171,24 +172,13 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
   Future<void> _revoke() async {
     final link = _link;
     if (link == null || _busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.revokeThisLink),
-        content: Text(context.l10n.linkRevokeBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.revoke),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.revokeThisLink,
+      body: context.l10n.linkRevokeBody,
+      action: context.l10n.revoke,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -341,7 +331,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
           )
         else if (link != null)
           FilledButton.icon(
-            onPressed: () => _copy(),
+            onPressed: _copy,
             icon: const Icon(Icons.content_copy, size: 18),
             label: Text(context.l10n.copy),
           ),

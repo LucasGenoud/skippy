@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/collection.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
@@ -29,7 +30,6 @@ import 'starter_notes.dart';
 import 'sync_issue.dart';
 import 'sync_retry_policy.dart';
 import 'workspace_reconciliation.dart';
-import '../l10n/l10n.dart';
 
 export 'note_collection.dart'
     show NoteSections, NoteView, SortMode, ViewSelection, WorkspaceScope;
@@ -347,10 +347,6 @@ class NotesStore extends ChangeNotifier {
     isDefault: workspaceId != null && workspaceId == defaultWorkspace?.id,
     known: {for (final workspace in _workspaces) workspace.id},
   );
-
-  /// Notes in the open workspace, whatever their view, used by the pickers
-  /// and counts that must agree with what the grid shows.
-  List<Note> get notesInActiveWorkspace => notesInWorkspace(_activeWorkspaceId);
 
   List<Note> get displayNotesInActiveWorkspace {
     final scope = workspaceScope;
@@ -1773,15 +1769,7 @@ class NotesStore extends ChangeNotifier {
   /// Await-based (not queued): the dialog wants immediate success/failure.
   /// Throws [ApiException] with a friendly `serverMessage` on rejection.
   Future<void> addCollaborator(String noteId, String email) async {
-    // Sharing needs the note on the server first.
-    final timer = _saveDebounce.remove(noteId);
-    timer?.cancel();
-    if (_drafts.contains(noteId)) {
-      _materializeIfNeeded(noteId);
-    } else if (timer != null) {
-      _enqueueContentPatch(noteId);
-    }
-    await _drainQueue();
+    await _pushPending(noteId);
     final updated = await api.addCollaborator(noteId, email);
     final local = noteById(noteId);
     if (local != null) {
@@ -1818,8 +1806,9 @@ class NotesStore extends ChangeNotifier {
   // Version history
 
   /// Ensure the server has this note and every pending edit to it before an
-  /// await-based call that reads or mutates server-side state (history lives
-  /// on the server, so it must reflect edits still sitting in the local queue).
+  /// await-based call that reads or mutates server-side state: history must
+  /// reflect edits still sitting in the local queue, and sharing needs the
+  /// note to exist there.
   Future<void> _pushPending(String noteId) async {
     final timer = _saveDebounce.remove(noteId);
     timer?.cancel();

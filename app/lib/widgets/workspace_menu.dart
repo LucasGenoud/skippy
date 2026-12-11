@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/workspace.dart';
 import '../screens/workspace_settings_screen.dart';
 import '../state/notes_store.dart';
@@ -9,7 +10,6 @@ import '../util/motion.dart';
 import 'form_dialog.dart';
 import 'menu_label.dart';
 import 'note_actions.dart';
-import '../l10n/l10n.dart';
 
 /// The workspace switcher that heads the drawer and the sidebar: the open
 /// workspace's name, and a menu to switch, create, or manage.
