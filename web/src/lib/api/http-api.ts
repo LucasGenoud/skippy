@@ -59,7 +59,7 @@ import { HttpTransport, type TransportOptions } from "./transport";
 const ATTACHMENT_TIMEOUT_MS = 60_000;
 const DEFAULT_SEARCH_LIMIT = 20;
 
-export type HttpApiOptions = TransportOptions;
+type HttpApiOptions = TransportOptions;
 
 export class HttpApi implements Api {
   private readonly http: HttpTransport;

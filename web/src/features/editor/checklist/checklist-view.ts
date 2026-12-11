@@ -133,7 +133,7 @@ export function prunedRows(items: Items): readonly ChecklistItem[] | null {
   return kept.length === items.length ? null : kept;
 }
 
-export type RowKeyAction =
+type RowKeyAction =
   | { readonly kind: "indent"; readonly delta: 1 | -1 }
   | { readonly kind: "outdentEmpty" }
   | { readonly kind: "removeEmpty" }

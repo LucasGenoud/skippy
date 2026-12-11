@@ -14,7 +14,7 @@ import { useT } from "@/lib/i18n";
 
 type InputProps = Omit<ComponentProps<"input">, "id" | "className">;
 
-export interface LoginFieldProps extends InputProps {
+interface LoginFieldProps extends InputProps {
   label: string;
   icon: LucideIcon;
   error?: string | null;

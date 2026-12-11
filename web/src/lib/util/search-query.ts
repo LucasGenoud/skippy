@@ -10,19 +10,19 @@ import { findUrls } from "./linkify";
  * (`https://x` must not parse as the field `https`). Every field has a
  * spelling that excludes: `hasnot:link` is `-has:link`.
  */
-export const FILTER_FIELDS = {
+const FILTER_FIELDS = {
   label: { keywords: ["label", "tag"], negated: ["notlabel", "nottag"] },
   state: { keywords: ["is"], negated: ["isnot"] },
   has: { keywords: ["has"], negated: ["hasnot"] },
   color: { keywords: ["color", "colour"], negated: ["notcolor", "notcolour"] },
   kind: { keywords: ["kind", "type"], negated: ["notkind", "nottype"] },
 } as const;
-export type FilterField = keyof typeof FILTER_FIELDS;
+type FilterField = keyof typeof FILTER_FIELDS;
 
 const FIELD_ORDER: readonly FilterField[] = ["label", "state", "has", "color", "kind"];
 
 /** The canonical spelling of [field] for a filter that does or does not negate. */
-export function filterKeyword(field: FilterField, negated: boolean): string {
+function filterKeyword(field: FilterField, negated: boolean): string {
   const spec = FILTER_FIELDS[field];
   return negated ? spec.negated[0] : spec.keywords[0];
 }
@@ -41,20 +41,20 @@ function resolveKeyword(word: string): { field: FilterField; negated: boolean } 
 }
 
 /** Values `is:` accepts. Anything else matches nothing. */
-export const STATE_VALUES = ["pinned", "archived", "trashed", "shared", "done", "open"] as const;
+const STATE_VALUES = ["pinned", "archived", "trashed", "shared", "done", "open"] as const;
 
 /** Values `has:` accepts. */
-export const HAS_VALUES = ["reminder", "attachment", "image", "audio", "link", "label"] as const;
+const HAS_VALUES = ["reminder", "attachment", "image", "audio", "link", "label"] as const;
 
 /** One `field:value` term. Equality is about meaning, not spelling. */
-export interface SearchFilter {
+interface SearchFilter {
   readonly field: FilterField;
   /** Lowercased, quotes stripped. */
   readonly value: string;
   readonly negated: boolean;
 }
 
-export function filtersEqual(a: SearchFilter | null, b: SearchFilter | null): boolean {
+function filtersEqual(a: SearchFilter | null, b: SearchFilter | null): boolean {
   if (a === null || b === null) {
     return a === b;
   }
@@ -67,7 +67,7 @@ export function filterToString(filter: SearchFilter): string {
 }
 
 /** One run of free text; quoted runs keep their spaces. */
-export interface SearchTerm {
+interface SearchTerm {
   readonly text: string;
   readonly negated: boolean;
 }
@@ -130,7 +130,7 @@ export function unknownFilters(q: SearchQuery): SearchFilter[] {
 }
 
 /** Workspace facts a query needs beyond the note itself. */
-export interface SearchContext {
+interface SearchContext {
   readonly labelsById: ReadonlyMap<string, Label>;
   /** Lowercased name to every id carrying it (names repeat across workspaces). */
   readonly labelIdsByName: ReadonlyMap<string, ReadonlySet<string>>;
@@ -164,7 +164,7 @@ export function queryMatches(q: SearchQuery, note: Note, context: SearchContext)
 }
 
 /** One whitespace-separated run of the raw query, with its offsets. */
-export interface QueryToken {
+interface QueryToken {
   readonly start: number;
   /** Exclusive. */
   readonly end: number;

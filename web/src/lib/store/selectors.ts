@@ -30,7 +30,7 @@ export function workspaceOf(notes: NotesState, id: string | null | undefined): W
   return notes.workspaces.find((w) => w.id === id) ?? null;
 }
 
-export function defaultWorkspaceOf(notes: NotesState): Workspace | null {
+function defaultWorkspaceOf(notes: NotesState): Workspace | null {
   return notes.workspaces.find((w) => w.isDefault) ?? notes.workspaces[0] ?? null;
 }
 
@@ -48,7 +48,7 @@ export function activeCollectionOf(notes: NotesState, ui: UiState): NoteCollecti
 }
 
 /** How [workspaceId] narrows what this device holds (default workspace catches foreign notes). */
-export function scopeOf(notes: NotesState, workspaceId: string | null, collectionId: string | null = null): WorkspaceScope {
+function scopeOf(notes: NotesState, workspaceId: string | null, collectionId: string | null = null): WorkspaceScope {
   return {
     workspaceId,
     collectionId,
@@ -74,7 +74,7 @@ export function stagesOfCollection(notes: NotesState, workspaceId: string | null
   return notes.stages.filter((s) => scopeContainsWorkspace(scope, s.workspaceId) && filedCollectionId(s) === collectionId);
 }
 
-export function savedViewOf(notes: NotesState, ui: UiState, id: string): SavedView | null {
+function savedViewOf(notes: NotesState, ui: UiState, id: string): SavedView | null {
   return activeWorkspaceOf(notes, ui)?.savedViews.find((v) => v.id === id) ?? null;
 }
 

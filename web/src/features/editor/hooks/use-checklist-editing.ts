@@ -6,7 +6,7 @@ import type { EditKind } from "@/lib/state/editor-history";
 import { useNotesController } from "@/lib/store";
 import { newId } from "@/lib/util/id";
 
-export interface ChecklistEditing {
+interface ChecklistEditing {
   /** Appends a row; returns its id. */
   add(text: string): string;
   /** Inserts an empty row after [afterId]; returns its id. */

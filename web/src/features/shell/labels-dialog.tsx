@@ -25,7 +25,7 @@ function collectionName(collections: readonly { id: string; name: string }[], id
  * The question before deleting [label] (`_confirmDelete`): it comes off every
  * note carrying it, for everyone in the workspace, with no undo.
  */
-export function deleteLabelConfirm(notes: NotesStore, label: Label, t: Messages): ShellDialog {
+function deleteLabelConfirm(notes: NotesStore, label: Label, t: Messages): ShellDialog {
   const count = notes.notesInWorkspace(label.workspaceId).filter((n) => n.labelIds.includes(label.id)).length;
   return {
     type: "confirm",

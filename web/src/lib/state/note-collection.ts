@@ -7,7 +7,7 @@ import { parseSearchQuery, queryMatches, searchContext, stateOverride, type Sear
 // store's persistence and sync.
 
 /** Notes/board render a collection; labels and smart views narrow it. */
-export type NoteView = "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
+type NoteView = "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
 
 export type SortMode = "custom" | "edited" | "newest" | "oldest" | "reminder";
 
@@ -70,7 +70,7 @@ export interface NoteSections {
   readonly others: readonly Note[];
 }
 
-export interface SelectNotesInput {
+interface SelectNotesInput {
   readonly notes: Iterable<Note>;
   readonly labels: Iterable<Label>;
   readonly selection: ViewSelection;
@@ -96,7 +96,7 @@ export function selectNotes(input: SelectNotesInput): NoteSections {
   return { pinned: visible.filter((n) => n.pinned), others: visible.filter((n) => !n.pinned) };
 }
 
-export interface FilterNotesInput {
+interface FilterNotesInput {
   readonly notes: Iterable<Note>;
   readonly labels: Iterable<Label>;
   readonly selection: ViewSelection;

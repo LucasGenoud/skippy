@@ -157,7 +157,7 @@ export function remindersByDay(scheduled: Iterable<ReminderOccurrence>, from: Da
   return days;
 }
 
-export interface AgendaDay {
+interface AgendaDay {
   readonly day: Date;
   readonly reminders: ReminderOccurrence[];
 }
@@ -186,7 +186,7 @@ export function agendaFor(scheduled: readonly ReminderOccurrence[], now: Date): 
 /** When "morning" is for day-moving snoozes. */
 const MORNING_HOUR = 9;
 
-export type ReminderSnooze = "hour" | "tomorrow" | "nextWeek";
+type ReminderSnooze = "hour" | "tomorrow" | "nextWeek";
 
 function snoozeLabel(snooze: ReminderSnooze): string {
   const l10n = L10n.current;

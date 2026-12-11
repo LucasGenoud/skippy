@@ -41,7 +41,7 @@ import { TranscribingIndicator, TranscriptFailed } from "../transcribing-indicat
 
 const MAX_MARKDOWN_PREVIEW_HEIGHT = 440;
 /** The hover row's reserved slot under the content. */
-export const ACTIONS_SLOT_HEIGHT = 48;
+const ACTIONS_SLOT_HEIGHT = 48;
 /** A tick shows on the box for this long before the row files itself away. */
 const CHECK_SETTLE_MS = 160;
 /**
@@ -52,7 +52,7 @@ const WIDE_METADATA_FROM = 840;
 const FILES_SHOWN = { compact: 1, wide: 2 } as const;
 const LABELS_SHOWN = { compact: 2, wide: 3 } as const;
 
-export interface CardContentProps {
+interface CardContentProps {
   note: Note;
   query: string;
   /** Leave room for the desktop hover row (labels show there instead). */

@@ -24,7 +24,7 @@ export function copyName(name: string): string {
   return L10n.current.copyOf(Array.from(name).slice(0, COPY_NAME_PREFIX).join(""));
 }
 
-export interface DuplicateWorkspaceDialogProps {
+interface DuplicateWorkspaceDialogProps {
   workspaceId: string;
   open: boolean;
   onOpenChange(open: boolean): void;

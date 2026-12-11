@@ -29,7 +29,7 @@ export interface MosaicTileBox {
   readonly height: string;
 }
 
-export interface MosaicFrame {
+interface MosaicFrame {
   readonly tiles: readonly MosaicTileBox[];
   readonly height: string;
 }

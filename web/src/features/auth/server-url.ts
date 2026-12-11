@@ -9,7 +9,7 @@ export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 }
 
-export type ServerUrlCheck = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly error: string };
+type ServerUrlCheck = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly error: string };
 
 /**
  * [input] as a server address to save, or why it is not one. Only http(s)

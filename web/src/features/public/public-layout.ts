@@ -10,13 +10,13 @@ const TARGET_CARD_WIDTH = 250;
 const MAX_GRID_COLUMNS = 4;
 
 /** A card previews this many checklist rows; the single-note page shows all. */
-export const CHECKLIST_PREVIEW_ROWS = 8;
+const CHECKLIST_PREVIEW_ROWS = 8;
 
 export function gridColumnCount(width: number): number {
   return Math.min(MAX_GRID_COLUMNS, Math.max(1, Math.floor(width / TARGET_CARD_WIDTH)));
 }
 
-export interface PublicBoardColumn {
+interface PublicBoardColumn {
   readonly key: string;
   readonly title: string;
   readonly notes: readonly Note[];

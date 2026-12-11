@@ -23,7 +23,7 @@ const OPEN_LINK_PATTERN = new RegExp(`\\[\\[([^\\[\\]\\n|]{0,${MAX_QUERY_LENGTH}
 const TITLE_UNSAFE = /[[\]|\r\n]/g;
 const SPACES = /\s+/g;
 
-export interface NoteLink {
+interface NoteLink {
   /** Bounds of the whole token. */
   readonly start: number;
   readonly end: number;
@@ -138,7 +138,7 @@ export function snapOutOfLinks(text: string, offset: number, previous: number): 
   return offset;
 }
 
-export interface TextEdit {
+interface TextEdit {
   readonly text: string;
   /** Collapsed caret offset after the edit. */
   readonly caret: number;

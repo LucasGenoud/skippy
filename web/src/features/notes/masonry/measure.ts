@@ -17,13 +17,13 @@ interface Size {
 const knownHeights = new Map<string, Size>();
 
 /** What the grid is doing, read when a measurement lands. */
-export interface MeasureContext {
+interface MeasureContext {
   readonly opening: RefObject<boolean>;
   readonly arriving: RefObject<ReadonlySet<string>>;
   readonly dragging: RefObject<unknown>;
 }
 
-export interface CardHeights {
+interface CardHeights {
   /** Heights the observer reported, by card id. */
   readonly measured: ReadonlyMap<string, number>;
   /** The same, current inside handlers and frame callbacks. */
@@ -115,7 +115,7 @@ function changedHeights(entries: readonly ResizeObserverEntry[], ids: WeakMap<El
   return changed;
 }
 
-export interface SeedInput {
+interface SeedInput {
   readonly order: readonly string[];
   readonly spans: ReadonlyMap<string, number>;
   readonly columns: number;

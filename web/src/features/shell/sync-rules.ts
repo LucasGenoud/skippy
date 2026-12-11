@@ -3,14 +3,14 @@ import type { SyncStatus } from "@/lib/store";
 
 // Shared status wording for the avatar menu and sync details.
 
-export interface SyncFacts {
+interface SyncFacts {
   readonly status: SyncStatus;
   readonly pending: number;
   readonly issues: number;
   readonly cacheFailure: boolean;
 }
 
-export function issuesLabel(count: number, t: Messages = L10n.current): string {
+function issuesLabel(count: number, t: Messages = L10n.current): string {
   return t.changesNeedAttention(count);
 }
 

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type Remote<T> = { readonly state: "loading" } | { readonly state: "failed" } | { readonly state: "ready"; readonly value: T };
+type Remote<T> = { readonly state: "loading" } | { readonly state: "failed" } | { readonly state: "ready"; readonly value: T };
 
 /**
  * A server read a section shows (share links, tokens, index stats): loading

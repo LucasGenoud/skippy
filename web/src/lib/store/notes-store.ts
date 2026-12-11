@@ -137,7 +137,7 @@ export interface NotesState extends NotesData {
   readonly restoringBackup: boolean;
 }
 
-export interface NotesStoreOptions {
+interface NotesStoreOptions {
   readonly api: Api;
   readonly ui: UiController;
   readonly cache?: KeyValueStore;

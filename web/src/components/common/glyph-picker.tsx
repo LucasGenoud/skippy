@@ -21,7 +21,7 @@ import { Swatch, SwatchCheck } from "./swatch";
  * A label's (or smart view's, or collection's) colour row: a "default" slot
  * and the accent presets. The check takes white or ink to suit the fill.
  */
-export function GlyphColorRow({ value, onChange }: { value: string | null; onChange: (hex: string | null) => void }) {
+function GlyphColorRow({ value, onChange }: { value: string | null; onChange: (hex: string | null) => void }) {
   const current = labelColor(value);
   return (
     <div role="radiogroup" aria-label="Color" className="flex flex-wrap gap-2.5">

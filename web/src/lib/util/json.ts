@@ -2,7 +2,6 @@
 // reader falls back instead of throwing, mirroring the Dart `as T? ?? x` idiom
 // the models were ported from.
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type JsonObject = { [key: string]: unknown };
 
 export function asObject(value: unknown): JsonObject | null {

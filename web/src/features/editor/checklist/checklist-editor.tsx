@@ -1,24 +1,19 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronRight, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { DndContext, closestCenter } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { cn } from "cn";
 
-import { Button } from "@/components/ui/button";
 import { AllDoneBurst } from "@/components/common/all-done-burst";
-import { IconButton } from "@/components/common/icon-button";
 import type { ReminderValue } from "@/components/common/reminder-picker";
 import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { canShiftDepth, removeItem, reopenWhereWritten } from "@/lib/state/checklist-tree";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { rowsForOneScreen } from "../lib/deferred";
-import { RollingText } from "@/components/common/roll-switcher";
-import { useT } from "@/lib/i18n";
-import { GrowingTextarea } from "../parts/growing-textarea";
-import { ChecklistRow, ComposerLeading, Suggestions, fitHeight, type RowActions } from "./checklist-row";
+import { CheckedHeader } from "./checked-header";
+import { ChecklistComposer } from "./checklist-composer";
+import { ChecklistRow, Suggestions, fitHeight, type RowActions } from "./checklist-row";
 import { useChecklistDrag, SortableRow } from "./checklist-drag";
 import { CHECKLIST_LAYOUT, NO_IDS, NO_SECTIONS, checkedVariants, rowVariants, sameIds, type Sections } from "./checklist-motion";
 import { INDENT_STEP, activeTexts, blockFor, checkedRows, completesList, cycleIndex, matchingRows, rowKeyAction, uncheckedIds } from "./checklist-view";
@@ -37,7 +32,7 @@ import { useCelebration, useTickSettling } from "./use-tick-settling";
 
 const COMPOSER = "__composer__";
 
-export interface ChecklistEditorProps {
+interface ChecklistEditorProps {
   items: readonly ChecklistItem[];
   reminders: Readonly<Record<string, ItemReminder>>;
   readOnly: boolean;
@@ -79,7 +74,6 @@ interface SuggestionState {
 
 export function ChecklistEditor(props: ChecklistEditorProps) {
   const { items, readOnly } = props;
-  const t = useT();
   const reduced = useReducedMotion();
   const [composingId, setComposingId] = useState<string | null>(null);
   const [showChecked, setShowChecked] = useState(false);
@@ -488,70 +482,41 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
             style={{ paddingLeft: composerDepth * INDENT_STEP }}
             className="transition-[padding] duration-150 ease-standard"
           >
-            <div className="group/row relative flex min-h-11 items-start rounded-md focus-within:bg-primary/[0.035]">
-              <span className="w-6 shrink-0" />
-              <ComposerLeading
-                composing={composing !== null}
-                onTick={() => {
-                  const item = composing;
-                  commitComposing();
-                  if (item) {
-                    toggle(item);
-                  }
-                }}
-              />
-              <div className="flex min-w-0 flex-1 py-2.5">
-                <GrowingTextarea
-                  ref={composer}
-                  defaultValue=""
-                  aria-label={t.listItem}
-                  placeholder={t.listItem}
-                  autoCapitalize="sentences"
-                  enterKeyHint="next"
-                  boxClassName="text-base leading-6"
-                  className="text-on-surface placeholder:text-on-surface-variant/70"
-                  onInput={(e) => composerInput(e.currentTarget.value)}
-                  onKeyDown={(e) => {
-                    if (composerKey(e)) {
-                      e.preventDefault();
-                    }
-                  }}
-                  onFocus={() => {
-                    setFocusedId(COMPOSER);
-                    setSuggestion({ rowId: COMPOSER, text: composer.current?.value ?? "", typed: false, hidden: false });
-                  }}
-                  onBlur={() => {
-                    setFocusedId((id) => (id === COMPOSER ? null : id));
-                    commitComposing();
-                  }}
-                />
-              </div>
-              <span
-                className={cn(
-                  "flex h-11 items-center pr-1 transition-opacity duration-150 ease-standard",
-                  focusedId === COMPOSER ? "opacity-100" : "pointer-events-none opacity-0",
-                )}
-              >
-                <IconButton
-                  size="sm"
-                  label={composing ? t.removeItem : t.closeKeyboard}
-                  icon={<X />}
-                  onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    if (composing) {
-                      const id = composing.id;
-                      releaseComposer();
-                      props.onRemove(id);
-                    } else {
-                      composer.current?.blur();
-                    }
-                  }}
-                />
-              </span>
+            <ChecklistComposer
+              ref={composer}
+              composing={composing !== null}
+              focused={focusedId === COMPOSER}
+              onTick={() => {
+                const item = composing;
+                commitComposing();
+                if (item) {
+                  toggle(item);
+                }
+              }}
+              onInput={composerInput}
+              onKey={composerKey}
+              onFocus={() => {
+                setFocusedId(COMPOSER);
+                setSuggestion({ rowId: COMPOSER, text: composer.current?.value ?? "", typed: false, hidden: false });
+              }}
+              onBlur={() => {
+                setFocusedId((id) => (id === COMPOSER ? null : id));
+                commitComposing();
+              }}
+              onClear={() => {
+                if (composing) {
+                  const id = composing.id;
+                  releaseComposer();
+                  props.onRemove(id);
+                } else {
+                  composer.current?.blur();
+                }
+              }}
+            >
               {focusedId === COMPOSER && suggestionList.length > 0 ? (
-                <Suggestions suggestions={suggestionList} query={suggestion?.text ?? ""} active={activeSuggestion} onPick={(t) => pick(COMPOSER, t)} />
+                <Suggestions suggestions={suggestionList} query={suggestion?.text ?? ""} active={activeSuggestion} onPick={(text) => pick(COMPOSER, text)} />
               ) : null}
-            </div>
+            </ChecklistComposer>
           </motion.div>
         )}
 
@@ -601,28 +566,5 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
         ) : null}
       </div>
     </LayoutGroup>
-  );
-}
-
-/** "N checked items", folding the section open and shut, with Clear beside it. */
-function CheckedHeader({ count, expanded, onToggle, onClear }: { count: number; expanded: boolean; onToggle(): void; onClear: (() => void) | null }) {
-  const t = useT();
-  return (
-    <div className="flex items-center gap-2 py-1">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={onToggle}
-        className="flex min-h-9 flex-1 items-center gap-2 rounded-md px-1 text-left text-xs text-on-surface-variant transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <ChevronRight aria-hidden className={cn("size-5 transition-transform duration-150 ease-standard", expanded && "rotate-90")} />
-        <RollingText value={count} label={t.checkedItems(count)} />
-      </button>
-      {onClear ? (
-        <Button variant="ghost" size="sm" onClick={onClear}>
-          {t.clearChecked}
-        </Button>
-      ) : null}
-    </div>
   );
 }

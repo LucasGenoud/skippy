@@ -30,7 +30,7 @@ import { useDialog } from "@/hooks/use-dialog";
 import { useRemote } from "../kit/use-remote";
 import { DenseRow, RevocableList } from "./revocable-list";
 
-export const MAX_TOKEN_NAME_LENGTH = 80;
+const MAX_TOKEN_NAME_LENGTH = 80;
 
 /** The select value for "every workspace" (a Radix item cannot be empty). */
 const EVERY_WORKSPACE = "*";

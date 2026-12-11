@@ -11,7 +11,7 @@ import { StaggeredEntrance } from "@/components/common/staggered-entrance";
 /** Pixels a press must travel before it becomes a drag, so a tap still opens the row. */
 const DRAG_ACTIVATION_PX = 4;
 
-export interface SortableHandle {
+interface SortableHandle {
   /** Spread on the element that starts a drag (the row, or a grip). */
   readonly handleProps: Record<string, unknown>;
   readonly dragging: boolean;

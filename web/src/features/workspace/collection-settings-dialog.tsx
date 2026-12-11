@@ -30,7 +30,7 @@ import { COLLECTION_POSITION_STEP, LAYOUT_OPTIONS, SORT_OPTIONS } from "./collec
 const MAX_COLLECTION_NAME = 60;
 
 /** Create (no collectionId) or edit one collection of [workspaceId]. */
-export interface CollectionSettingsDialogProps {
+interface CollectionSettingsDialogProps {
   workspaceId: string;
   collectionId?: string;
   open: boolean;
@@ -124,12 +124,7 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
   }
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={editing ? t.collectionSettings : t.newCollection}
-      onSubmit={save}
-    >
+    <FormDialog open={open} onOpenChange={onOpenChange} title={editing ? t.collectionSettings : t.newCollection} onSubmit={save}>
       <div className="flex flex-col gap-5">
         <Field label={t.paletteName} htmlFor={`${ids}-name`} error={nameError}>
           <Input

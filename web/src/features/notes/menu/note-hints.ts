@@ -9,7 +9,7 @@ import { useLabelsForNote, useNote, useStagesForNote, useWorkspace } from "@/lib
 
 const SEPARATOR = " · ";
 
-export interface NoteHints {
+interface NoteHints {
   readonly labels: string | null;
   readonly place: string | null;
 }

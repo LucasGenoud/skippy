@@ -19,7 +19,7 @@ import { ServerUrlDialog, type ServerProbe } from "./server-url-dialog";
 /** Whether the active server answered the login screen's capabilities probe. */
 export type Reachability = "checking" | "reachable" | "unreachable";
 
-export interface ServerPickerProps {
+interface ServerPickerProps {
   activeUrl: string;
   savedUrls: readonly string[];
   /** The server this page would use with nothing saved. */

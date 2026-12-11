@@ -117,7 +117,7 @@ export function savedViewToJson(view: SavedView): JsonObject {
   return json;
 }
 
-export type AiFeature = "labeling" | "chat" | "writing";
+type AiFeature = "labeling" | "chat" | "writing";
 
 /** What AI a workspace allows. Only the owner flips these. */
 export interface AiSwitches {
@@ -188,7 +188,7 @@ export function aiAllows(ai: WorkspaceAi, feature: AiFeature): boolean {
   return ai.providerReady && switchesAllow(ai.switches, feature);
 }
 
-export function parseWorkspaceAi(json: unknown): WorkspaceAi {
+function parseWorkspaceAi(json: unknown): WorkspaceAi {
   const map = asObject(json) ?? {};
   const rewriteTasks: NoteRewriteTask[] = [];
   for (const task of asArray(map.rewrite_tasks)) {
@@ -204,7 +204,7 @@ export function parseWorkspaceAi(json: unknown): WorkspaceAi {
   };
 }
 
-export function workspaceAiToJson(ai: WorkspaceAi): JsonObject {
+function workspaceAiToJson(ai: WorkspaceAi): JsonObject {
   return {
     ...aiSwitchesToJson(ai.switches),
     provider_ready: ai.providerReady,

@@ -61,7 +61,7 @@ function segmentDistance(p: Point, a: Point, b: Point): number {
 }
 
 /** Whether any part of [stroke] passes within [radius] of [point]. */
-export function strokeTouches(stroke: Stroke, point: Point, radius: number): boolean {
+function strokeTouches(stroke: Stroke, point: Point, radius: number): boolean {
   const reach = radius + stroke.width / 2;
   const first = stroke.points[0];
   if (stroke.points.length === 1 && first) {

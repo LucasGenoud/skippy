@@ -2,7 +2,7 @@
 // rewrites the body around the selection and says where the selection lands,
 // so the change goes through the editor's ordinary save and undo path.
 
-export interface TextSelectionEdit {
+interface TextSelectionEdit {
   readonly text: string;
   readonly start: number;
   readonly end: number;
@@ -19,7 +19,7 @@ function clampRange(text: string, start: number, end: number): [number, number] 
 }
 
 /** Wrap the selection in [left]/[right]; an empty one parks the caret between them. */
-export function wrapSelection(edit: TextSelectionEdit, left: string, right: string): TextSelectionEdit {
+function wrapSelection(edit: TextSelectionEdit, left: string, right: string): TextSelectionEdit {
   const [start, end] = clampRange(edit.text, edit.start, edit.end);
   const selected = edit.text.slice(start, end);
   const text = `${edit.text.slice(0, start)}${left}${selected}${right}${edit.text.slice(end)}`;
@@ -28,7 +28,7 @@ export function wrapSelection(edit: TextSelectionEdit, left: string, right: stri
 }
 
 /** Rewrite every line the selection touches through [transform]. */
-export function rewriteLines(edit: TextSelectionEdit, transform: (line: string) => string): TextSelectionEdit {
+function rewriteLines(edit: TextSelectionEdit, transform: (line: string) => string): TextSelectionEdit {
   const [start, end] = clampRange(edit.text, edit.start, edit.end);
   const lineStart = start === 0 ? 0 : edit.text.lastIndexOf("\n", start - 1) + 1;
   let lineEnd = edit.text.indexOf("\n", end);
@@ -47,7 +47,7 @@ export function headingLine(level: number, line: string): string {
 }
 
 /** Add [marker] to the line, or strip it when it is already there. */
-export function togglePrefix(marker: string, line: string): string {
+function togglePrefix(marker: string, line: string): string {
   return line.startsWith(marker) ? line.slice(marker.length) : `${marker}${line}`;
 }
 
@@ -65,7 +65,7 @@ export function toggleTaskLine(line: string): string {
 }
 
 /** `[label](url)` with the "url" placeholder selected, so the address is typed next. */
-export function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
+function insertLink(edit: TextSelectionEdit): TextSelectionEdit {
   const [start, end] = clampRange(edit.text, edit.start, edit.end);
   const label = start === end ? LINK_LABEL_PLACEHOLDER : edit.text.slice(start, end);
   const text = `${edit.text.slice(0, start)}[${label}](${LINK_PLACEHOLDER})${edit.text.slice(end)}`;

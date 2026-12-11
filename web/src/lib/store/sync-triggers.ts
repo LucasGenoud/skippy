@@ -4,7 +4,7 @@
 
 type Timer = ReturnType<typeof setTimeout>;
 
-export interface SyncTriggerHandlers {
+interface SyncTriggerHandlers {
   /** Subscribes to the server's change nudges; returns the unsubscribe. */
   readonly subscribe: (onEvent: () => void) => () => void;
   /** A burst of nudges settled. */

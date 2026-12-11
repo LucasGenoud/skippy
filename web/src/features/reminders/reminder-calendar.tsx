@@ -14,7 +14,7 @@ import { REMINDER_DRAG_TYPE } from "./reminder-tiles";
 // With a pointer, a reminder dragged from a list can be dropped on a day to
 // move it there, keeping its time.
 
-export const dayDroppableId = (day: Date): string => `day:${day.getTime()}`;
+const dayDroppableId = (day: Date): string => `day:${day.getTime()}`;
 
 export function ReminderCalendar({
   scheduled,

@@ -54,7 +54,7 @@ import { completeReminderItem, removePlaceReminder, removeReminder, rescheduleRe
 // note. With a pointer, a stored reminder can be carried onto a calendar day.
 
 /** How a row writes its time: under a day header "09:00", elsewhere "Yesterday 09:00". */
-export type ReminderTimeStyle = "clock" | "dayAndClock";
+type ReminderTimeStyle = "clock" | "dayAndClock";
 
 export const REMINDER_DRAG_TYPE = "reminder";
 
@@ -346,7 +346,7 @@ function useStoredValue(reminder: ReminderOccurrence): ReminderValue | null {
   return stored.repeat ? { at: stored.at, repeat: stored.repeat } : { at: stored.at };
 }
 
-export function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
+function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
   const notes = useNotesController();
   const value = useStoredValue(reminder);
   const item = reminder.item;

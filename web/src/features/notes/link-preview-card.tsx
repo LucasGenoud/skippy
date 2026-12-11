@@ -15,7 +15,7 @@ import { Spinner } from "./link-summary-indicator";
 /** Fixed height of one strip, so a card can reserve room for its previews. */
 export const LINK_PREVIEW_HEIGHT = 60;
 
-export interface LinkPreviewCardProps {
+interface LinkPreviewCardProps {
   /** The note the link is in (kept for the editor's summary action). */
   noteId: string;
   url: string;

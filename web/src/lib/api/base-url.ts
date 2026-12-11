@@ -14,7 +14,7 @@ export const ACTIVE_URL_KEY = "sticky_notes_active_url";
 export const SAVED_URLS_KEY = "sticky_notes_backend_urls";
 
 /** The URL the server stamped into the page, or null when unset. */
-export function injectedApiBase(): string | null {
+function injectedApiBase(): string | null {
   if (typeof window === "undefined") {
     return null;
   }

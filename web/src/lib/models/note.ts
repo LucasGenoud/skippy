@@ -73,7 +73,7 @@ const REPEAT_IDS = ["daily", "weekly", "monthly", "yearly"] as const;
 export type ReminderRepeat = (typeof REPEAT_IDS)[number];
 
 /** Optional cadence for a reminder; null means one-shot. `label` is in the shown language. */
-export const REMINDER_REPEATS: readonly { readonly id: ReminderRepeat; readonly label: string }[] = REPEAT_IDS.map((id) => ({
+const REMINDER_REPEATS: readonly { readonly id: ReminderRepeat; readonly label: string }[] = REPEAT_IDS.map((id) => ({
   id,
   get label() {
     return L10n.current.repeatName(id);
@@ -147,7 +147,7 @@ export function itemReminderToJson(reminder: ItemReminder): JsonObject {
   };
 }
 
-export function parseItemReminders(json: unknown): Record<string, ItemReminder> {
+function parseItemReminders(json: unknown): Record<string, ItemReminder> {
   const parsed: Record<string, ItemReminder> = {};
   for (const entry of asArray(json)) {
     const reminder = parseItemReminder(entry);
@@ -163,7 +163,7 @@ export function itemRemindersToJson(reminders: Readonly<Record<string, ItemRemin
 }
 
 /** Audio transcription state, server-owned. */
-export type TranscriptStatus = "none" | "pending" | "done" | "failed" | (string & {});
+type TranscriptStatus = "none" | "pending" | "done" | "failed" | (string & {});
 
 export interface Note {
   readonly id: string;

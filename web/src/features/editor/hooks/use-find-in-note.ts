@@ -5,7 +5,7 @@ import type { Note } from "@/lib/models";
 import { matchingRows } from "../checklist/checklist-view";
 import { findMatches } from "../lib/body-segments";
 
-export interface FindInNote {
+interface FindInNote {
   readonly finding: boolean;
   readonly query: string;
   /** How many places match. */

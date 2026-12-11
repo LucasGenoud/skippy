@@ -3,7 +3,7 @@ import type { Label, Note } from "@/lib/models/note";
 // Removing one workspace from a user's shelf while keeping notes that also
 // carry a direct share for them. Ported from `state/workspace_reconciliation.dart`.
 
-export interface WorkspaceDeparture {
+interface WorkspaceDeparture {
   readonly notes: Note[];
   readonly directlySharedIds: ReadonlySet<string>;
 }

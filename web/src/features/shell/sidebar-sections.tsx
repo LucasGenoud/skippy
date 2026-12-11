@@ -18,7 +18,7 @@ import { useOpenDestination } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
 import { SectionHeader, SidebarRow, WashSection } from "./sidebar-row";
 
-export interface SectionProps {
+interface SectionProps {
   readonly compact: boolean;
   readonly destination: Destination;
   readonly done: () => void;

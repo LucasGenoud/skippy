@@ -18,7 +18,7 @@ function pendingFor(notes: NotesStore): Map<string, ReturnType<typeof setTimeout
 }
 
 /** What closing the editor does to its note (`_finalize`). */
-export function finalizeEditing(notes: NotesStore, settings: SettingsStore, noteId: string): void {
+function finalizeEditing(notes: NotesStore, settings: SettingsStore, noteId: string): void {
   const note = notes.noteById(noteId);
   if (note && isChecklist(note)) {
     // Rows that are only whitespace go before the final save.

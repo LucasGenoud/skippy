@@ -25,7 +25,7 @@ const SWIPE_SHARE = 0.2;
 const SWIPE_VELOCITY = 500;
 const ON_DARK = "text-white hover:bg-white/15 hover:text-white disabled:text-white/40";
 
-export interface ImageViewerProps {
+interface ImageViewerProps {
   images: readonly Attachment[];
   /** The picture shown first, or null while closed. */
   index: number | null;

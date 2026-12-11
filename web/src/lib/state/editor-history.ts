@@ -20,7 +20,7 @@ function itemsEqual(a: readonly ChecklistItem[], b: readonly ChecklistItem[]): b
   });
 }
 
-export function snapshotsEqual(a: EditorSnapshot, b: EditorSnapshot): boolean {
+function snapshotsEqual(a: EditorSnapshot, b: EditorSnapshot): boolean {
   return a.kind === b.kind && a.title === b.title && a.content === b.content && itemsEqual(a.items, b.items);
 }
 

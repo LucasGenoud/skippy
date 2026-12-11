@@ -47,7 +47,7 @@ export interface UiState {
   readonly sidebarOpen: boolean;
 }
 
-export const INITIAL_UI_STATE: UiState = {
+const INITIAL_UI_STATE: UiState = {
   activeWorkspaceId: null,
   collectionChoices: {},
   lastWorkspaceViews: {},
@@ -82,7 +82,7 @@ export function isWorkspaceWide(destination: Destination): boolean {
 }
 
 /** What the ui controller needs from the rest of the session. */
-export interface UiDependencies {
+interface UiDependencies {
   /** Ranked ids for [query] in the open workspace; rejects with ApiError 503 when disabled. */
   semanticSearch(query: string): Promise<string[]>;
   /** Whether the user wants ranking and the server offers it. */

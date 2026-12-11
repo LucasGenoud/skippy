@@ -26,7 +26,7 @@ import { useBrightness } from "@/lib/theme/use-brightness";
 // they were written with: the reader cannot open the notes they point at.
 
 /** "full" on the single-note page; "preview" caps long notes in the grid and board. */
-export type CardExtent = "full" | "preview";
+type CardExtent = "full" | "preview";
 
 export function PublicNoteCard({ note, api, labels, extent }: { note: Note; api: Api; labels: ReadonlyMap<string, Label>; extent: CardExtent }) {
   const t = useT();

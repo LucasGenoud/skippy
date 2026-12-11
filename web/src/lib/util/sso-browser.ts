@@ -6,7 +6,7 @@
 
 /** The app path the server sends a web sign-in back to. */
 import { BASE_PATH } from "./base-path";
-export const SSO_RETURN_PATH = "/sso";
+const SSO_RETURN_PATH = "/sso";
 
 /** Bytes of randomness in a PKCE verifier (43 base64url characters). */
 const VERIFIER_BYTES = 32;

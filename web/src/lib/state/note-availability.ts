@@ -6,7 +6,7 @@ import { holdsData, isNoteEmpty, isNoteOwnedBy, type Note, type NoteRewriteTask,
 // `state/note_availability.dart`.
 
 /** What availability needs from the notes store. */
-export interface AvailabilitySource {
+interface AvailabilitySource {
   readonly currentUserId: string | null;
   readonly workspaces: readonly Workspace[];
   canAutoDiscard(id: string): boolean;

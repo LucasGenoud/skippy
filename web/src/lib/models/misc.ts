@@ -131,7 +131,7 @@ export interface SearchStats {
   readonly indexedNotes: number;
 }
 
-export const DISABLED_SEARCH_STATS: SearchStats = {
+const DISABLED_SEARCH_STATS: SearchStats = {
   enabled: false,
   model: "",
   dimensions: 0,
@@ -179,14 +179,14 @@ function shareNoun(target: ShareTarget): string {
 }
 
 /** `noun` is in the shown language. */
-export const SHARE_TARGETS: readonly { readonly id: ShareTarget; readonly noun: string }[] = SHARE_TARGET_IDS.map((id) => ({
+const SHARE_TARGETS: readonly { readonly id: ShareTarget; readonly noun: string }[] = SHARE_TARGET_IDS.map((id) => ({
   id,
   get noun() {
     return shareNoun(id);
   },
 }));
 
-export function shareTargetFromWire(value: unknown): ShareTarget | null {
+function shareTargetFromWire(value: unknown): ShareTarget | null {
   return SHARE_TARGETS.find((t) => t.id === value)?.id ?? null;
 }
 
@@ -224,7 +224,7 @@ export function parseShareLink(json: unknown): ShareLink {
   };
 }
 
-export const shareLinkPath = (link: ShareLink): string => `/s/${link.token}`;
+const shareLinkPath = (link: ShareLink): string => `/s/${link.token}`;
 
 /** The full URL to hand out, built from the backend's origin. */
 export function publicShareUrl(baseUrl: string, link: ShareLink): string {

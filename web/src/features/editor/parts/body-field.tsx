@@ -44,7 +44,7 @@ export interface BodyFieldHandle {
   element(): HTMLTextAreaElement | null;
 }
 
-export interface BodyFieldProps {
+interface BodyFieldProps {
   initialText: string;
   markdown: boolean;
   readOnly: boolean;

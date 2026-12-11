@@ -10,7 +10,7 @@ import { useActiveLayout, useNoteAvailability, useNotesController } from "@/lib/
 import type { NoteMoveTarget } from "../parts/move-note-dialog";
 import type { EditorHistoryApi } from "./use-editor-history";
 
-export interface EditorActions {
+interface EditorActions {
   archive(): void;
   restore(): void;
   deleteForever(): void;

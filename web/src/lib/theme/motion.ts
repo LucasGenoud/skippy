@@ -35,7 +35,7 @@ export const DURATION = {
   pulse: 1400,
 } as const;
 
-export type Bezier = readonly [number, number, number, number];
+type Bezier = readonly [number, number, number, number];
 
 /** Cubic-bezier control points, usable as a `motion` `ease`. */
 export const EASE = {
@@ -108,7 +108,7 @@ export const TRANSITION = {
  * Overlays open with BASE/emphasized and close over FAST on `standard` played
  * backwards (`Motion.menu`'s reverseCurve), as Flutter reverses them.
  */
-export const OVERLAY = {
+const OVERLAY = {
   open: TRANSITION.base,
   close: { duration: seconds(DURATION.fast), ease: [...EASE.exit] },
 } as const satisfies Record<string, Transition>;
@@ -144,7 +144,7 @@ const PAGE_SHIFT_PX = 24;
  * one beneath stays put. Use as `motion` variants with `initial="enter"`,
  * `animate="shown"` and `exit="leave"`.
  */
-export const PAGE = {
+const PAGE = {
   enter: { opacity: 0, x: PAGE_SHIFT_PX },
   shown: { opacity: 1, x: 0, transition: TRANSITION.base },
   leave: { opacity: 0, x: PAGE_SHIFT_PX, transition: OVERLAY.close },
@@ -162,13 +162,13 @@ export function pageVariants(reduced: boolean | null): Variants {
 }
 
 /** How far a view's notes rise when they replace another view's (`Motion.viewSlide`). */
-export const VIEW_SHIFT_PX = 12;
+const VIEW_SHIFT_PX = 12;
 
 /**
  * Share of its entrance an incoming view waits before showing, so it arrives
  * as the outgoing one is nearly gone (`_viewEnterDelay`).
  */
-export const VIEW_ENTER_DELAY = 0.35;
+const VIEW_ENTER_DELAY = 0.35;
 
 /**
  * One set of notes replacing another (a view, collection or workspace switch,

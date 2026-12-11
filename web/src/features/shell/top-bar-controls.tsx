@@ -63,7 +63,7 @@ import { viewLink } from "./view-rules";
 import { ViewLinkDialog, type PublicLinkTarget } from "@/features/editor/public-link-dialog";
 
 /** A sort mode's name (`_sortModes`). */
-export function sortLabel(mode: SortMode, t: Messages): string {
+function sortLabel(mode: SortMode, t: Messages): string {
   switch (mode) {
     case "custom":
       return t.sortCustom;

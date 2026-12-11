@@ -41,7 +41,7 @@ export interface DragSession {
   readonly startOrder: readonly string[];
 }
 
-export interface MasonryDragOptions {
+interface MasonryDragOptions {
   readonly containerRef: RefObject<HTMLElement | null>;
   /** The grid's latest pack, order and heights, for hit-testing the pointer. */
   readonly layoutRef: RefObject<MasonryLayout | null>;
@@ -55,7 +55,7 @@ export interface MasonryDragOptions {
   readonly onLongPress?: (id: string) => void;
 }
 
-export interface MasonryDrag {
+interface MasonryDrag {
   readonly sensors: SensorDescriptor<SensorOptions>[];
   readonly dragging: DragSession | null;
   /** The order while a drag reflows the grid; null otherwise. */

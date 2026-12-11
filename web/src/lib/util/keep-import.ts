@@ -29,18 +29,18 @@ const COLORS: Record<string, string> = {
   GRAY: "gray",
 };
 
-export interface KeepItem {
+interface KeepItem {
   readonly text: string;
   readonly done: boolean;
 }
 
-export interface KeepAttachment {
+interface KeepAttachment {
   readonly filename: string;
   readonly mime: string;
   readonly bytes: Uint8Array;
 }
 
-export interface KeepNote {
+interface KeepNote {
   readonly title: string;
   readonly kind: NoteKind;
   readonly content: string;

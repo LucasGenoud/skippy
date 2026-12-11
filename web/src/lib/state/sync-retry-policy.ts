@@ -1,7 +1,7 @@
 // Classifies HTTP failures for the durable optimistic-write queue. Ported from
 // `state/sync_retry_policy.dart`.
 
-export type SyncFailureDecision = { readonly kind: "drop" } | { readonly kind: "retry"; readonly markConnectionDown: boolean; readonly retryDelayMs: number };
+type SyncFailureDecision = { readonly kind: "drop" } | { readonly kind: "retry"; readonly markConnectionDown: boolean; readonly retryDelayMs: number };
 
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_REQUEST_TIMEOUT = 408;

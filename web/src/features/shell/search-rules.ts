@@ -4,9 +4,9 @@ import { negateSearchFilter, searchQueryHas, tokenizeSearchQuery } from "@/lib/u
 // The search box's painting and the filter sheet's vocabulary
 // (`search_query_controller.dart`, `search_filters_sheet.dart`).
 
-export type SegmentKind = "text" | "filter" | "excluded";
+type SegmentKind = "text" | "filter" | "excluded";
 
-export interface QuerySegment {
+interface QuerySegment {
   readonly text: string;
   readonly kind: SegmentKind;
 }
@@ -39,7 +39,7 @@ export function quotedToken(field: string, value: string): string {
   return value.includes(" ") ? `${field}:"${value}"` : `${field}:${value}`;
 }
 
-export interface FilterGroup {
+interface FilterGroup {
   readonly title: string;
   /** Positive tokens only; each one's negative is derived. */
   readonly tokens: readonly string[];
@@ -61,7 +61,7 @@ export function filterGroups(labelNames: readonly string[], t: Messages = L10n.c
 }
 
 /** What one chip currently asks of the search. A tap cycles off, match, exclude. */
-export type ChipState = "off" | "matching" | "excluding";
+type ChipState = "off" | "matching" | "excluding";
 
 export function chipState(query: string, token: string): ChipState {
   if (searchQueryHas(query, token)) {

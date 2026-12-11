@@ -27,7 +27,7 @@ export interface ShortcutKey {
 }
 
 /** Whether focus is in something that takes text. */
-export type FocusContext = "typing" | "idle";
+type FocusContext = "typing" | "idle";
 
 const CHARACTER_SHORTCUTS: Readonly<Record<string, ShortcutAction>> = {
   c: { type: "newNote", kind: null },

@@ -9,7 +9,7 @@
 //   | C  | +----+
 //   +----+ | D  |
 
-export type FocusDirection = "left" | "right" | "up" | "down";
+type FocusDirection = "left" | "right" | "up" | "down";
 
 export interface CardBox {
   readonly left: number;
@@ -104,7 +104,7 @@ function focusableCards(root: HTMLElement): HTMLElement[] {
 }
 
 /** Focuses the card [id] in [root], bringing it into view. */
-export function focusCard(root: HTMLElement, id: string): boolean {
+function focusCard(root: HTMLElement, id: string): boolean {
   const target = focusableCards(root).find((el) => el.getAttribute(CARD_FOCUS_ATTR) === id);
   if (!target) {
     return false;
@@ -115,7 +115,7 @@ export function focusCard(root: HTMLElement, id: string): boolean {
 }
 
 /** The card next to [card] in [direction], within [root]. */
-export function neighbourOf(root: HTMLElement, card: HTMLElement, direction: FocusDirection): string | null {
+function neighbourOf(root: HTMLElement, card: HTMLElement, direction: FocusDirection): string | null {
   const from = card.getBoundingClientRect();
   const candidates = focusableCards(root)
     .filter((el) => el !== card)

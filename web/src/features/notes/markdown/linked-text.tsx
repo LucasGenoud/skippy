@@ -7,7 +7,7 @@ import { findNoteLinks } from "@/lib/state/note-links";
 import { useOptionalSession } from "@/lib/store";
 import { linkedSegments, safeLinkHref } from "@/lib/util/linkify";
 
-export interface LinkedTextProps {
+interface LinkedTextProps {
   text: string;
   /** Free words to tint (the search's text, without operators). */
   highlight?: string;

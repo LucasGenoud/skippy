@@ -22,7 +22,7 @@ import { useViewportBounds } from "./viewport";
 /** Before the grid knows where the screen is: the first cards that could be on it. */
 const FIRST_SCREEN_CARDS = 20;
 
-export interface MasonryProps {
+interface MasonryProps {
   /** Ids in display order. */
   ids: readonly string[];
   spans: ReadonlyMap<string, number>;

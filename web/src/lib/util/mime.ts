@@ -32,7 +32,7 @@ export function mimeFromName(name: string): string {
 }
 
 /** A file extension (no dot) for a mime type, or null. */
-export function extensionFromMime(mime: string): string | null {
+function extensionFromMime(mime: string): string | null {
   const lower = mime.trim().toLowerCase();
   const known = MIME_BY_EXTENSION.find(([, m]) => m === lower);
   if (known) {

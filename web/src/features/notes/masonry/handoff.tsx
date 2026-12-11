@@ -27,7 +27,7 @@ interface Departure {
 }
 
 /** What a grid's tiles ask for as they mount: where their card was a moment ago. */
-export interface CardHandoff {
+interface CardHandoff {
   claim(id: string): DOMRect | null;
 }
 

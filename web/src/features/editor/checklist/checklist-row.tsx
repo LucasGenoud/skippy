@@ -211,7 +211,7 @@ function ReminderButton({
   );
 }
 
-export interface ChecklistRowProps {
+interface ChecklistRowProps {
   item: ChecklistItem;
   reminder: ItemReminder | undefined;
   readOnly: boolean;

@@ -13,7 +13,7 @@ const WIDTHS = {
   wide: "sm:max-w-[520px]",
 } as const;
 
-export type FormDialogWidth = keyof typeof WIDTHS;
+type FormDialogWidth = keyof typeof WIDTHS;
 
 /**
  * A settings form (`FormDialog`): a centred dialog on wide screens, the whole

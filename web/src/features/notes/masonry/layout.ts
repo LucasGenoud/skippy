@@ -28,7 +28,7 @@ export interface MasonryLayout {
   readonly totalHeight: number;
 }
 
-export interface PackInput {
+interface PackInput {
   readonly order: readonly string[];
   /** Grid span per id (1..3); missing ids span one column. */
   readonly spans: ReadonlyMap<string, number>;
@@ -69,7 +69,7 @@ export function packMasonry({ order, spans, heights, columns, spacing, width }: 
   return { slots, columnWidth, totalHeight: total <= 0 ? 0 : total - spacing };
 }
 
-export interface DragTarget {
+interface DragTarget {
   readonly order: readonly string[];
   readonly layout: MasonryLayout;
   readonly heights: ReadonlyMap<string, number>;
@@ -150,7 +150,7 @@ export function mergeDuringDrag(current: readonly string[], incoming: readonly s
   return [...current.filter((id) => keep.has(id)), ...incoming.filter((id) => !existing.has(id))];
 }
 
-export interface GridMetrics {
+interface GridMetrics {
   /** Gutter either side. */
   readonly pad: number;
   /** The widest the cards may spread. */
@@ -191,7 +191,7 @@ export interface Band {
 /** How many off-screen cards in the margin join per frame (`_marginBatchSize`). */
 export const MARGIN_BATCH = 3;
 
-export interface MountInput {
+interface MountInput {
   readonly order: readonly string[];
   readonly layout: MasonryLayout;
   readonly heights: ReadonlyMap<string, number>;

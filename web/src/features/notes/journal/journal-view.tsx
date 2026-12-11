@@ -40,12 +40,12 @@ import { DaySection, EmptyMonth, MonthBar, OnThisDay } from "./journal-parts";
 // stays in view beside the timeline.
 
 /** Below this the calendar folds into a bar over the timeline; above it the two sit side by side. */
-export const JOURNAL_TWO_PANE_FROM = 840;
+const JOURNAL_TWO_PANE_FROM = 840;
 const CALENDAR_PANE_WIDTH = 360;
 /** Entries read best as one column; wider and a card's text runs too long. */
 const TIMELINE_MAX_WIDTH = 640;
 
-export interface JournalViewProps {
+interface JournalViewProps {
   /** The collection's notes, already filtered by the open view and search. */
   notes: readonly Note[];
   query: string;

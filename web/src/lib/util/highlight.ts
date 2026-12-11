@@ -1,6 +1,6 @@
 // Search-match highlighting as plain segments. Ported from `util/highlight.dart`.
 
-export interface HighlightSegment {
+interface HighlightSegment {
   readonly text: string;
   readonly match: boolean;
 }
