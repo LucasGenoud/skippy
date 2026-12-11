@@ -48,6 +48,5 @@ lettre = { version = "0.11", default-features = false, features = ["smtp-transpo
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
-uuid = "1"
 # WS client for exercising the /api/chat websocket end to end.
 tokio-tungstenite = "0.30"

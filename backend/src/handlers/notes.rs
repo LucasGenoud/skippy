@@ -44,7 +44,7 @@ pub(super) fn validate_kind(kind: &str) -> ApiResult<()> {
     }
 }
 
-fn validate_reminder(value: &Option<String>) -> ApiResult<()> {
+fn validate_reminder(value: Option<&str>) -> ApiResult<()> {
     if let Some(v) = value {
         chrono::DateTime::parse_from_rfc3339(v)
             .map_err(|_| ApiError::BadRequest("reminder_at must be RFC3339".to_string()))?;
@@ -67,7 +67,7 @@ fn validate_reminder_repeat(value: Option<&str>) -> ApiResult<()> {
 /// of that note must exist to carry it: the reminder's whole meaning is "this
 /// row, still to do".
 fn validate_item_reminder(record: &NoteRecord, reminder: &ItemReminder) -> ApiResult<()> {
-    validate_reminder(&Some(reminder.reminder_at.clone()))?;
+    validate_reminder(Some(&reminder.reminder_at))?;
     validate_reminder_repeat(reminder.reminder_repeat.as_deref())?;
     let item = record
         .items
@@ -107,7 +107,7 @@ fn validate_update(record: &NoteRecord, is_owner: bool, body: &UpdateNote) -> Ap
         validate_grid_span(span)?;
     }
     if let Some(reminder) = &body.reminder_at {
-        validate_reminder(reminder)?;
+        validate_reminder(reminder.as_deref())?;
     }
     if let Some(repeat) = &body.reminder_repeat {
         validate_reminder_repeat(repeat.as_deref())?;
@@ -221,7 +221,7 @@ pub async fn create_note_for_user(
 ) -> ApiResult<NoteView> {
     let kind = body.kind.unwrap_or_else(|| KIND_TEXT.to_string());
     validate_kind(&kind)?;
-    validate_reminder(&body.reminder_at)?;
+    validate_reminder(body.reminder_at.as_deref())?;
     validate_reminder_repeat(body.reminder_repeat.as_deref())?;
     if body.reminder_repeat.is_some() && body.reminder_at.is_none() {
         return Err(ApiError::BadRequest(

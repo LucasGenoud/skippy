@@ -33,6 +33,20 @@ pub(super) fn visible_notes(alias: &str) -> String {
     )
 }
 
+/// Queues the blobs of a note's attachments for removal, before deleting the
+/// note cascades their rows away.
+async fn enqueue_note_blobs_tx(tx: &mut Transaction<'_, Sqlite>, note_id: &str) -> RepoResult<()> {
+    let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
+        .bind(note_id)
+        .fetch_all(&mut **tx)
+        .await?;
+    for row in attachments {
+        let attachment_id: String = row.get("id");
+        enqueue_cleanup_tx(tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
+    }
+    Ok(())
+}
+
 pub(super) async fn enqueue_cleanup_tx(
     tx: &mut Transaction<'_, Sqlite>,
     kind: CleanupKind,
@@ -291,14 +305,6 @@ impl SqliteRepository {
         Ok(row.as_ref().map(workspace_from_row))
     }
 
-    pub async fn default_workspace(&self, user_id: &str) -> RepoResult<Option<Workspace>> {
-        let row = sqlx::query("SELECT * FROM workspaces WHERE owner_id = ? AND is_default = 1")
-            .bind(user_id)
-            .fetch_optional(&self.pool)
-            .await?;
-        Ok(row.as_ref().map(workspace_from_row))
-    }
-
     pub async fn insert_workspace(&self, workspace: &Workspace) -> RepoResult<()> {
         let result = sqlx::query(
             "INSERT OR IGNORE INTO workspaces
@@ -374,14 +380,7 @@ impl SqliteRepository {
             })
             .collect();
         for note in &purged_notes {
-            let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-                .bind(&note.note_id)
-                .fetch_all(&mut *tx)
-                .await?;
-            for row in attachments {
-                let attachment_id: String = row.get("id");
-                enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-            }
+            enqueue_note_blobs_tx(&mut tx, &note.note_id).await?;
         }
 
         // Capture everyone whose visible state changes before note shares and
@@ -697,14 +696,7 @@ impl SqliteRepository {
         if exists == 0 {
             return Ok(false);
         }
-        let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-            .bind(note_id)
-            .fetch_all(&mut *tx)
-            .await?;
-        for row in attachments {
-            let attachment_id: String = row.get("id");
-            enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-        }
+        enqueue_note_blobs_tx(&mut tx, note_id).await?;
         enqueue_cleanup_tx(&mut tx, CleanupKind::NoteVector, note_id).await?;
         sqlx::query("DELETE FROM notes WHERE id = ?")
             .bind(note_id)
@@ -765,14 +757,7 @@ impl SqliteRepository {
             })
             .collect();
         for note in &purged {
-            let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-                .bind(&note.note_id)
-                .fetch_all(&mut *tx)
-                .await?;
-            for row in attachments {
-                let attachment_id: String = row.get("id");
-                enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-            }
+            enqueue_note_blobs_tx(&mut tx, &note.note_id).await?;
             enqueue_cleanup_tx(&mut tx, CleanupKind::NoteVector, &note.note_id).await?;
             sqlx::query("DELETE FROM notes WHERE id = ?")
                 .bind(&note.note_id)

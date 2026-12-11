@@ -92,6 +92,26 @@ fn new_token() -> String {
     hex::encode(bytes)
 }
 
+/// The account behind an address the owner is inviting, refusing their own.
+async fn invited_user(
+    state: &AppState,
+    email: &str,
+    owner_id: &str,
+) -> ApiResult<crate::models::User> {
+    let email = email.trim();
+    let target = state
+        .repo
+        .user_by_email(email)
+        .await?
+        .ok_or_else(|| ApiError::BadRequest(format!("no account for '{email}'")))?;
+    if target.id == owner_id {
+        return Err(ApiError::Conflict(
+            "that's you, the owner already has access".to_string(),
+        ));
+    }
+    Ok(target)
+}
+
 /// Load a note, requiring workspace membership or a direct share. Strangers
 /// get 404 rather than 403 so note ids leak nothing.
 async fn require_participant(

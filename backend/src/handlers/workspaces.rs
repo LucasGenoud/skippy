@@ -14,7 +14,7 @@ use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
 use crate::models::*;
 
-use super::{CHANGED_MSG, new_id, now, workspace_ai};
+use super::{CHANGED_MSG, invited_user, new_id, now, workspace_ai};
 
 fn validate_name(name: &str) -> ApiResult<String> {
     let name = name.trim();
@@ -216,16 +216,7 @@ pub async fn add_workspace_member(
     Json(body): Json<AddMember>,
 ) -> ApiResult<Json<WorkspaceView>> {
     require_owner(&state, &id, &user_id, "only the owner can invite members").await?;
-    let target = state
-        .repo
-        .user_by_email(body.email.trim())
-        .await?
-        .ok_or_else(|| ApiError::BadRequest(format!("no account for '{}'", body.email.trim())))?;
-    if target.id == user_id {
-        return Err(ApiError::Conflict(
-            "that's you, the owner already has access".to_string(),
-        ));
-    }
+    let target = invited_user(&state, &body.email, &user_id).await?;
     state.repo.add_workspace_member(&id, &target.id).await?;
     state.notify_workspace(&id).await;
     Ok(Json(view_of(&state, &id, &user_id).await?))

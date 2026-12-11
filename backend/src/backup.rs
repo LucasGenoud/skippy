@@ -530,7 +530,7 @@ mod tests {
         let taken: Vec<_> = (1..=30)
             .map(|day| at(&format!("2026-11-{day:02}T03:00:00Z")))
             .collect();
-        let mut days: Vec<_> = keep(&taken, 3, 4).iter().map(|at| at.day()).collect();
+        let mut days: Vec<_> = keep(&taken, 3, 4).iter().map(Datelike::day).collect();
         days.sort_unstable();
         assert_eq!(days, [15, 22, 28, 29, 30]);
     }

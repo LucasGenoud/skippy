@@ -35,7 +35,7 @@ pub(crate) fn allow_private_user_endpoints() -> bool {
         std::env::var("ALLOW_PRIVATE_USER_ENDPOINTS")
             .ok()
             .as_deref(),
-        Some("1") | Some("true") | Some("yes") | Some("on")
+        Some("1" | "true" | "yes" | "on")
     )
 }
 
@@ -122,7 +122,7 @@ pub(crate) async fn read_body_capped(
     while let Some(chunk) = stream.next().await {
         let chunk = chunk?;
         if body.len().saturating_add(chunk.len()) > limit {
-            bail!("upstream response exceeded {} bytes", limit);
+            bail!("upstream response exceeded {limit} bytes");
         }
         body.extend_from_slice(&chunk);
     }
@@ -178,6 +178,18 @@ pub(crate) fn ip_is_blocked(ip: IpAddr) -> bool {
 }
 
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Turn a non-2xx response into an error carrying a truncated body (and never
+/// a credential).
+pub async fn status_error(service: &str, response: reqwest::Response) -> anyhow::Error {
+    let status = response.status();
+    let body = read_body_prefix(response, 16 * 1024).await;
+    let body = String::from_utf8_lossy(&body)
+        .chars()
+        .take(300)
+        .collect::<String>();
+    anyhow::anyhow!("{service} returned {status}: {body}")
+}
 
 #[cfg(test)]
 mod tests {

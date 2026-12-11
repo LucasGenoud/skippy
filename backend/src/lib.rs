@@ -261,7 +261,7 @@ pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<Header
         )
         .route(
             "/auth/me/avatar",
-            axum::routing::put(handlers::put_avatar).delete(handlers::delete_avatar),
+            put(handlers::put_avatar).delete(handlers::delete_avatar),
         )
         .route("/users/{id}/avatar", get(handlers::get_avatar))
         .route(

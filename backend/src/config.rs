@@ -226,7 +226,7 @@ impl ManagedSettings {
         let mut doc = user
             .and_then(|s| serde_json::from_str::<Value>(s).ok())
             .filter(Value::is_object)
-            .unwrap_or_else(|| Value::Object(Default::default()));
+            .unwrap_or_else(|| Value::Object(serde_json::Map::default()));
         self.overlay_onto(&mut doc);
         doc
     }

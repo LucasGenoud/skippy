@@ -107,7 +107,7 @@ pub async fn create_share_link(
     // a stray `label_id` on a note link cannot end up stored.
     let (note_id, workspace_id, label_id) = match target.as_str() {
         SHARE_TARGET_NOTE => {
-            let id = required(&body.note_id, "note_id")?;
+            let id = required(body.note_id.as_ref(), "note_id")?;
             // `_for_user` rather than a bare record lookup: a stranger must
             // get 404 so note ids stay unguessable, and only someone who can
             // already see the note is told that publishing is the owner's.
@@ -129,12 +129,12 @@ pub async fn create_share_link(
             (Some(id), None, None)
         }
         SHARE_TARGET_NOTES | SHARE_TARGET_BOARD => {
-            let id = required(&body.workspace_id, "workspace_id")?;
+            let id = required(body.workspace_id.as_ref(), "workspace_id")?;
             require_workspace_owner(&state, &id, &user_id).await?;
             (None, Some(id), None)
         }
         SHARE_TARGET_LABEL => {
-            let id = required(&body.label_id, "label_id")?;
+            let id = required(body.label_id.as_ref(), "label_id")?;
             let label = state
                 .repo
                 .labels_for_user(&user_id)
@@ -283,7 +283,7 @@ pub async fn public_share(
                 .into_iter()
                 .find(|v| v.note.id == note_id && !v.note.trashed)
                 .ok_or(ApiError::NotFound)?;
-            (title_of_note(&view), vec![view], vec![])
+            (shown_title(&view.note.title), vec![view], vec![])
         }
         SHARE_TARGET_NOTES => {
             let workspace_id = link.workspace_id.clone().unwrap_or_default();
@@ -349,18 +349,7 @@ pub async fn public_share(
         .filter(|label| used.contains(&label.id))
         .collect();
 
-    let title = if let Some(id) = &link.collection_id {
-        state
-            .repo
-            .collections_for_user(&link.created_by)
-            .await?
-            .into_iter()
-            .find(|c| c.id == *id)
-            .map(|c| c.name)
-            .unwrap_or(title)
-    } else {
-        title
-    };
+    let title = collection_name(&state, &link).await?.unwrap_or(title);
     let share = PublicShare {
         target: link.target.clone(),
         title,
@@ -424,18 +413,31 @@ fn public_note(view: &NoteView) -> PublicNote {
     }
 }
 
-fn title_of_note(view: &NoteView) -> String {
-    let title = view.note.title.trim();
-    if !title.is_empty() {
-        return title.to_string();
+/// What a shared note without a title is called.
+const UNTITLED: &str = "Shared note";
+
+fn shown_title(title: &str) -> String {
+    match title.trim() {
+        "" => UNTITLED.to_string(),
+        title => title.to_string(),
     }
-    "Shared note".to_string()
 }
 
-fn required(value: &Option<String>, field: &str) -> ApiResult<String> {
+/// The name of the collection the link is limited to, if it is and it exists.
+async fn collection_name(state: &AppState, link: &ShareLink) -> ApiResult<Option<String>> {
+    let Some(id) = &link.collection_id else {
+        return Ok(None);
+    };
+    let collections = state.repo.collections_for_user(&link.created_by).await?;
+    Ok(collections
+        .into_iter()
+        .find(|c| c.id == *id)
+        .map(|c| c.name))
+}
+
+fn required(value: Option<&String>, field: &str) -> ApiResult<String> {
     value
-        .as_deref()
-        .map(str::trim)
+        .map(|v| v.trim())
         .filter(|v| !v.is_empty())
         .map(str::to_string)
         .ok_or_else(|| ApiError::BadRequest(format!("{field} is required for this target")))
@@ -471,16 +473,8 @@ async fn view_of(state: &AppState, link: &ShareLink) -> ApiResult<ShareLinkView>
                 .repo
                 .note_record(id)
                 .await?
-                .map(|record| {
-                    let title = record.title.trim().to_string();
-                    if title.is_empty() {
-                        "Shared note".to_string()
-                    } else {
-                        title
-                    }
-                })
-                .unwrap_or_else(|| "Shared note".to_string()),
-            None => "Shared note".to_string(),
+                .map_or_else(|| UNTITLED.to_string(), |record| shown_title(&record.title)),
+            None => UNTITLED.to_string(),
         },
         SHARE_TARGET_NOTES | SHARE_TARGET_BOARD => match &link.workspace_id {
             Some(id) => state
@@ -503,18 +497,7 @@ async fn view_of(state: &AppState, link: &ShareLink) -> ApiResult<ShareLinkView>
             None => "Label".to_string(),
         },
     };
-    let title = if let Some(id) = &link.collection_id {
-        state
-            .repo
-            .collections_for_user(&link.created_by)
-            .await?
-            .into_iter()
-            .find(|c| c.id == *id)
-            .map(|c| c.name)
-            .unwrap_or(title)
-    } else {
-        title
-    };
+    let title = collection_name(state, link).await?.unwrap_or(title);
     Ok(ShareLinkView {
         token: public_token(&state.file_secret, &link.token),
         target: link.target.clone(),

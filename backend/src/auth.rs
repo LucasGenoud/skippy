@@ -137,7 +137,7 @@ mod tests {
     fn login_without_an_account_still_runs_argon2() {
         assert!(PasswordHash::new(&DECOY_HASH).is_ok());
         assert!(!verify_login("hunter22", None));
-        assert!(!verify_login("", Some(crate::models::NO_PASSWORD)));
+        assert!(!verify_login("", Some(NO_PASSWORD)));
         let stored = hash_password("hunter22").unwrap();
         assert!(verify_login("hunter22", Some(&stored)));
     }
