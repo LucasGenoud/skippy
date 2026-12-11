@@ -129,14 +129,6 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
       onOpenChange={onOpenChange}
       title={editing ? t.collectionSettings : t.newCollection}
       onSubmit={save}
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t.cancel}
-          </Button>
-          <Button onClick={save}>{t.save}</Button>
-        </>
-      }
     >
       <div className="flex flex-col gap-5">
         <Field label={t.paletteName} htmlFor={`${ids}-name`} error={nameError}>

@@ -33,6 +33,63 @@ function ChipRemove({ label, onRemove }: { label: string; onRemove(): void }) {
   );
 }
 
+const REMINDER_CHIP = cn(CHIP, "border-outline-variant bg-on-surface/6 pr-2 pl-2 text-on-surface-variant");
+
+/** A reminder's chip content: opens the picker, with a button that clears it. */
+function ReminderChip({
+  icon: Icon,
+  text,
+  struck = false,
+  reminder,
+  readOnly,
+  use24h,
+  onReminder,
+  placeOptions,
+  onRemove,
+}: {
+  icon: typeof CalendarDays;
+  text: string;
+  struck?: boolean;
+  reminder: ReminderValue | null;
+  readOnly: boolean;
+  use24h: boolean;
+  onReminder(value: ReminderValue | null): void;
+  placeOptions: PlaceOptions;
+  onRemove(): void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild disabled={readOnly}>
+          <button type="button" className="inline-flex min-w-0 items-center gap-1.5 outline-none">
+            <Icon aria-hidden className="size-3.5 shrink-0" />
+            <span className={cn("truncate", struck && "line-through")}>{text}</span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className={REMINDER_POPOVER_CLASS} align="start">
+          <ReminderPicker
+            title={t.setReminder}
+            value={reminder}
+            use24h={use24h}
+            {...placeOptions}
+            onChange={(value) => {
+              onReminder(value);
+              setOpen(false);
+            }}
+            onPlace={(choice) => {
+              placeOptions.onPlace(choice);
+              setOpen(false);
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={onRemove} />}
+    </>
+  );
+}
+
 export function MetaChips({
   noteId,
   reminder,
@@ -60,10 +117,9 @@ export function MetaChips({
   onRemoveLabel(labelId: string): void;
 }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [placeOpen, setPlaceOpen] = useState(false);
   const place = placeOptions.place;
   const [openedAt] = useState(Date.now);
+  const picker = { reminder, readOnly, use24h, onReminder, placeOptions };
   const reduced = useReducedMotion();
   const transition = transitionFor(TRANSITION.fast, reduced);
   const chipMotion = { initial: { opacity: 0, scale: 0.9 }, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0, scale: 0.9 }, transition };
@@ -71,61 +127,13 @@ export function MetaChips({
     <div className="flex flex-wrap gap-2 pt-3">
       <AnimatePresence initial={false} mode="popLayout">
         {reminder ? (
-          <motion.span key="reminder" layout {...chipMotion} className={cn(CHIP, "border-outline-variant bg-on-surface/6 pr-2 pl-2 text-on-surface-variant")}>
-            <Popover open={open} onOpenChange={setOpen}>
-              <PopoverTrigger asChild disabled={readOnly}>
-                <button type="button" className="inline-flex min-w-0 items-center gap-1.5 outline-none">
-                  <CalendarDays aria-hidden className="size-3.5 shrink-0" />
-                  <span className={cn("truncate", reminder.at.getTime() < openedAt && "line-through")}>{reminderText}</span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className={REMINDER_POPOVER_CLASS} align="start">
-                <ReminderPicker
-                  title={t.setReminder}
-                  value={reminder}
-                  use24h={use24h}
-                  {...placeOptions}
-                  onChange={(value) => {
-                    onReminder(value);
-                    setOpen(false);
-                  }}
-                  onPlace={(choice) => {
-                    placeOptions.onPlace(choice);
-                    setOpen(false);
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-            {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={() => onReminder(null)} />}
+          <motion.span key="reminder" layout {...chipMotion} className={REMINDER_CHIP}>
+            <ReminderChip icon={CalendarDays} text={reminderText} struck={reminder.at.getTime() < openedAt} onRemove={() => onReminder(null)} {...picker} />
           </motion.span>
         ) : null}
         {place && placeLocation ? (
-          <motion.span key="place" layout {...chipMotion} className={cn(CHIP, "border-outline-variant bg-on-surface/6 pr-2 pl-2 text-on-surface-variant")}>
-            <Popover open={placeOpen} onOpenChange={setPlaceOpen}>
-              <PopoverTrigger asChild disabled={readOnly}>
-                <button type="button" className="inline-flex min-w-0 items-center gap-1.5 outline-none">
-                  <MapPin aria-hidden className="size-3.5 shrink-0" />
-                  <span className="truncate">{`${locationReminderLabel(place)} · ${placeLocation.name}`}</span>
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className={REMINDER_POPOVER_CLASS} align="start">
-                <ReminderPicker
-                  title={t.setReminder}
-                  value={reminder}
-                  use24h={use24h}
-                  {...placeOptions}
-                  onChange={(value) => {
-                    onReminder(value);
-                    setPlaceOpen(false);
-                  }}
-                  onPlace={(choice) => {
-                    placeOptions.onPlace(choice);
-                    setPlaceOpen(false);
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
-            {readOnly ? null : <ChipRemove label={t.removeReminder} onRemove={onRemovePlace} />}
+          <motion.span key="place" layout {...chipMotion} className={REMINDER_CHIP}>
+            <ReminderChip icon={MapPin} text={`${locationReminderLabel(place)} · ${placeLocation.name}`} onRemove={onRemovePlace} {...picker} />
           </motion.span>
         ) : null}
         {labels.map((label) => (

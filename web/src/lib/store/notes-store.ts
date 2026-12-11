@@ -466,11 +466,6 @@ export class NotesStore {
     return this.noteById(id);
   }
 
-  /** Every note this device holds, in store order. */
-  allNotes(): Note[] {
-    return this.notesList();
-  }
-
   labelById(id: string): Label | null {
     return this.data.labels.find((l) => l.id === id) ?? null;
   }
@@ -697,10 +692,6 @@ export class NotesStore {
   /** Notes a link being typed as `[[query` could point at. */
   linkTargets(query: string, excludeId?: string | null): Note[] {
     return linkCandidates(this.notesList(), query, excludeId);
-  }
-
-  lastWorkspaceView(workspaceId: string | null): Destination | null {
-    return workspaceId === null ? null : (this.ui.state.lastWorkspaceViews[workspaceId] ?? null);
   }
 
   /**
@@ -2164,18 +2155,6 @@ export class NotesStore {
       this.deleteForever(note.id);
       return null;
     }
-    return note.id;
-  }
-
-  /** Shared text or a link becomes one text note; null when there was nothing. */
-  createTextNote(content: string, title = ""): string | null {
-    const body = content.trim();
-    const heading = title.trim();
-    if (!body && !heading) {
-      return null;
-    }
-    const note = this.createDraft();
-    this.updateNoteContent(note.id, { title: heading, content: body });
     return note.id;
   }
 

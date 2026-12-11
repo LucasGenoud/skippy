@@ -215,10 +215,6 @@ export class UiController {
     }
   }
 
-  setSidebarOpen(open: boolean): void {
-    this.set({ sidebarOpen: open });
-  }
-
   toggleSidebar(): void {
     this.set({ sidebarOpen: !this.state.sidebarOpen });
   }

@@ -103,11 +103,6 @@ export class SettingsStore {
     return writeSettingsDoc(s, this.ownManagedValues);
   }
 
-  /** Size of the document as it would be saved, against SETTINGS_DOCUMENT_MAX_BYTES. */
-  documentBytes(): number {
-    return new TextEncoder().encode(JSON.stringify(this.toJson())).length;
-  }
-
   private mutate(change: (s: SettingsState) => Partial<SettingsState>): void {
     if (this.disposed) {
       return;
@@ -213,10 +208,6 @@ export class SettingsStore {
     this.mutate(() => ({ use24hTime }));
   }
 
-  setDefaultListMode(defaultListMode: boolean): void {
-    this.mutate(() => ({ defaultListMode }));
-  }
-
   setGridDensity(gridDensity: GridDensity): void {
     this.mutate(() => ({ gridDensity }));
   }
@@ -289,10 +280,6 @@ export class SettingsStore {
 
   setReminderNotificationsEnabled(value: boolean): void {
     this.mutate(() => ({ reminderNotificationsEnabled: value }));
-  }
-
-  setDeviceNotificationsEnabled(value: boolean): void {
-    this.mutate(() => ({ deviceNotificationsEnabled: value }));
   }
 
   addPaletteColor(name: string, light: string, dark: string): void {

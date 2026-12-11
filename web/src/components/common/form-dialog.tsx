@@ -4,6 +4,9 @@ import { useRef, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "cn";
 
+import { Button } from "@/components/ui/button";
+import { useT } from "@/lib/i18n";
+
 const WIDTHS = {
   compact: "sm:max-w-[360px]",
   default: "sm:max-w-[420px]",
@@ -34,12 +37,14 @@ export function FormDialog({
   title: ReactNode;
   description?: ReactNode;
   children: ReactNode;
-  footer: ReactNode;
+  /** The actions; Cancel and Save when left out. */
+  footer?: ReactNode;
   width?: FormDialogWidth;
   busy?: boolean;
   /** Enter in a single-line field submits (the form's default button). */
   onSubmit?: () => void;
 }) {
+  const t = useT();
   const submitRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={(next) => (busy && !next ? undefined : onOpenChange(next))}>
@@ -73,7 +78,16 @@ export function FormDialog({
           <button ref={submitRef} type="submit" className="sr-only" aria-hidden tabIndex={-1} />
           {children}
         </form>
-        <DialogFooter>{footer}</DialogFooter>
+        <DialogFooter>
+          {footer ?? (
+            <>
+              <Button variant="ghost" onClick={() => onOpenChange(false)}>
+                {t.cancel}
+              </Button>
+              <Button onClick={onSubmit}>{t.save}</Button>
+            </>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

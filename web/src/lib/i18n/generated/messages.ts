@@ -1146,10 +1146,6 @@ export interface Messages {
   readonly moveSelectedToColumn: string;
   /** Add label to selected notes */
   readonly labelSelected: string;
-  /** Share selected notes */
-  readonly shareSelected: string;
-  /** Copy selected notes */
-  readonly copySelected: string;
   /** Change selected note colors */
   readonly colorSelected: string;
   /** Pin selected notes */
@@ -1254,8 +1250,6 @@ export interface Messages {
   readonly close: string;
   /** New note */
   readonly newNote: string;
-  /** Other kinds of note */
-  readonly otherKinds: string;
   /** Newest first */
   readonly sortNewestFirst: string;
   /** New */
@@ -1354,28 +1348,14 @@ export interface Messages {
   readonly moveToTarget: (target: string) => string;
   /** Move to… */
   readonly moveToEllipsis: string;
-  /** Restore an earlier copy */
-  readonly versionHistoryHint: string;
   /** Duplicate */
   readonly duplicate: string;
-  /** Make a copy */
-  readonly duplicateHint: string;
   /** Add to Home Screen */
   readonly addToHomeScreen: string;
-  /** As a widget */
-  readonly asWidget: string;
-  /** Another column on this board */
-  readonly moveStageHint: string;
-  /** Within this workspace */
-  readonly moveCollectionHint: string;
-  /** To another workspace */
-  readonly moveWorkspaceHint: string;
   /** Note actions */
   readonly noteActions: string;
   /** Type */
   readonly noteType: string;
-  /** Turn into */
-  readonly turnInto: string;
   /** Rewrite with AI */
   readonly rewriteWithAi: string;
   /** Custom… */
@@ -1420,14 +1400,6 @@ export interface Messages {
   readonly goTo: (target: string) => string;
   /** Timeline */
   readonly journalTimeline: string;
-  /** Created */
-  readonly journalCreated: string;
-  /** File notes on the day they were written */
-  readonly journalCreatedHint: string;
-  /** Edited */
-  readonly journalEditedLabel: string;
-  /** File notes on the day they last changed */
-  readonly journalEditedHint: string;
   /** Hide calendar */
   readonly hideCalendar: string;
   /** Show calendar */
@@ -2218,24 +2190,14 @@ export interface Messages {
   readonly restoreTo: string;
   /** Back to its collection */
   readonly restoreHint: string;
-  /** Its collection is gone */
-  readonly restoreToHint: string;
-  /** As plain text */
-  readonly copyAsPlainText: string;
   /** Cannot be undone */
   readonly cannotBeUndone: string;
   /** Delete forever? */
   readonly deleteForeverTitle: string;
   /** This note and its files will be permanently deleted. */
   readonly deleteForeverBody: string;
-  /** Highlight matches */
-  readonly findInNoteHint: string;
-  /** Share with people */
-  readonly shareHint: string;
   /** Working… */
   readonly working: string;
-  /** Standard */
-  readonly cardWidthStandard: string;
   /** Mark not done */
   readonly markNotDone: string;
   /** New list item */

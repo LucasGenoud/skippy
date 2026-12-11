@@ -132,14 +132,6 @@ function SavedPlaceDialog({ place, open, onOpenChange }: { place: SavedLocation 
       onOpenChange={onOpenChange}
       title={place ? t.placeEdit : t.placeAdd}
       onSubmit={save}
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t.cancel}
-          </Button>
-          <Button onClick={save}>{t.save}</Button>
-        </>
-      }
     >
       <div className="flex flex-col gap-4">
         <Field label={t.paletteName} htmlFor="place-name" error={nameError}>
