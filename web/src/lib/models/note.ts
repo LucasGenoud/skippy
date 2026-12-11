@@ -1,6 +1,15 @@
 import { L10n } from "@/lib/i18n";
 import { asArray, asObject, bool, clamp, num, optNum, optStr, parseDate, str, strings, type JsonObject } from "@/lib/util/json";
 
+import { attachmentToJson, isAudioAttachment, parseAttachment, type Attachment } from "./attachment";
+import { parseUserRef, userRefToJson, type UserRef } from "./user";
+
+export * from "./attachment";
+export * from "./label";
+export * from "./rewrite-task";
+export * from "./stage";
+export * from "./user";
+
 // Domain types for notes and their parts, with the wire parsers and
 // serializers. Ported from `app/lib/models/note.dart`; the wire semantics
 // (omitted vs null, clamps, fallbacks) are kept exactly.
@@ -73,64 +82,6 @@ export const REMINDER_REPEATS: readonly { readonly id: ReminderRepeat; readonly 
 
 export function reminderRepeatFromWire(value: unknown): ReminderRepeat | null {
   return REMINDER_REPEATS.find((r) => r.id === value)?.id ?? null;
-}
-
-/** One user-configurable AI action shown in note menus. */
-export interface NoteRewriteTask {
-  readonly id: string;
-  readonly name: string;
-  readonly prompt: string;
-}
-
-export function parseRewriteTask(json: unknown): NoteRewriteTask | null {
-  const map = asObject(json);
-  if (!map) {
-    return null;
-  }
-  const id = str(map.id).trim();
-  const name = str(map.name).trim();
-  const prompt = str(map.prompt).trim();
-  if (!id || !name || !prompt) {
-    return null;
-  }
-  return { id, name, prompt };
-}
-
-/** The empty id no parsed task has, so a free-text task meets no saved one. */
-const FREE_TEXT_TASK_ID = "";
-
-/** An instruction written for one rewrite rather than saved in settings. */
-export function freeTextRewriteTask(instruction: string): NoteRewriteTask {
-  return { id: FREE_TEXT_TASK_ID, name: instruction, prompt: instruction };
-}
-
-export function isFreeTextTask(task: NoteRewriteTask): boolean {
-  return task.id === FREE_TEXT_TASK_ID;
-}
-
-export const DEFAULT_REWRITE_TASKS: readonly NoteRewriteTask[] = [
-  {
-    id: "concise",
-    name: "Make concise",
-    prompt: "Clean up this note and make it concise. Preserve every important fact, intent, and task; do not add new information.",
-  },
-  {
-    id: "grammar",
-    name: "Fix grammar",
-    prompt: "Fix grammar, spelling, punctuation, and syntax only. Do not summarize, rephrase for style, add information, remove information, or change tone.",
-  },
-];
-
-/**
- * The name to show: a stock task still under its stock name in the shown
- * language, one the user renamed as they wrote it.
- */
-export function rewriteTaskLabel(task: NoteRewriteTask): string {
-  if (isFreeTextTask(task)) {
-    return L10n.current.rewriteCustomDone;
-  }
-  const stock = DEFAULT_REWRITE_TASKS.some((t) => t.id === task.id && t.name === task.name);
-  return stock ? L10n.current.rewriteTaskName(task.id) : task.name;
 }
 
 /** Deepest a checklist row may be nested (three levels). Mirrors the backend. */
@@ -209,68 +160,6 @@ export function parseItemReminders(json: unknown): Record<string, ItemReminder> 
 
 export function itemRemindersToJson(reminders: Readonly<Record<string, ItemReminder>>): JsonObject[] {
   return Object.values(reminders).map(itemReminderToJson);
-}
-
-export interface UserRef {
-  readonly id: string;
-  readonly name: string;
-  /** Version of the person's profile picture; null (or absent) when they have none. */
-  readonly avatar?: number | null;
-}
-
-function avatarVersion(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : null;
-}
-
-export function parseUserRef(json: unknown): UserRef {
-  const map = asObject(json) ?? {};
-  // Old caches carried `username`.
-  return { id: str(map.id), name: str(map.name, str(map.username)), avatar: avatarVersion(map.avatar) };
-}
-
-export function userRefToJson(user: UserRef): JsonObject {
-  const json: JsonObject = { id: user.id, name: user.name };
-  if (user.avatar != null) {
-    json.avatar = user.avatar;
-  }
-  return json;
-}
-
-export interface Attachment {
-  readonly id: string;
-  readonly mime: string;
-  readonly filename: string;
-  readonly size: number;
-  /** Signed, time-limited path from the server; null for a local one. */
-  readonly url: string | null;
-  /** Text the server read out of the picture; empty for everything else. */
-  readonly ocrText: string;
-}
-
-export const isImageAttachment = (a: Attachment): boolean => a.mime.startsWith("image/");
-export const isAudioAttachment = (a: Attachment): boolean => a.mime.startsWith("audio/");
-
-export function parseAttachment(json: unknown): Attachment {
-  const map = asObject(json) ?? {};
-  return {
-    id: str(map.id),
-    mime: str(map.mime),
-    filename: str(map.filename),
-    size: Math.trunc(num(map.size)),
-    url: optStr(map.url),
-    ocrText: str(map.ocr_text),
-  };
-}
-
-export function attachmentToJson(a: Attachment): JsonObject {
-  const json: JsonObject = { id: a.id, mime: a.mime, filename: a.filename, size: a.size };
-  if (a.url !== null) {
-    json.url = a.url;
-  }
-  if (a.ocrText) {
-    json.ocr_text = a.ocrText;
-  }
-  return json;
 }
 
 /** Audio transcription state, server-owned. */
@@ -517,132 +406,4 @@ export function parseNoteVersion(json: unknown): NoteVersion {
     editedBy: map.edited_by == null ? null : parseUserRef(map.edited_by),
     createdAt: parseDate(map.created_at) ?? new Date(),
   };
-}
-
-export interface Label {
-  readonly id: string;
-  readonly workspaceId: string;
-  readonly name: string;
-  /** `#RRGGBB`, or null for the theme default. */
-  readonly color: string | null;
-  /** Key into the curated icon set, or null. */
-  readonly icon: string | null;
-  readonly position: number;
-  /**
-   * The one collection the label is offered in, or null for every collection
-   * of its workspace (absent reads as null). A note filed elsewhere never
-   * carries it.
-   */
-  readonly collectionId?: string | null;
-}
-
-export function parseLabel(json: unknown): Label {
-  const map = asObject(json) ?? {};
-  return {
-    id: str(map.id),
-    workspaceId: str(map.workspace_id),
-    name: str(map.name),
-    color: optStr(map.color),
-    icon: optStr(map.icon),
-    position: num(map.position),
-    collectionId: optStr(map.collection_id),
-  };
-}
-
-/** Whether a note filed in [collectionId] may carry [label]. */
-export function labelFits(label: Label, collectionId: string | null | undefined): boolean {
-  return label.collectionId == null || label.collectionId === collectionId;
-}
-
-/**
- * A label's new scope on update: one collection, or the whole workspace when
- * `collectionId` is null. Passing no scope leaves the label's as it is.
- */
-export interface LabelScope {
-  readonly collectionId: string | null;
-}
-
-export function labelToJson(label: Label): JsonObject {
-  const json: JsonObject = { id: label.id, workspace_id: label.workspaceId, name: label.name };
-  if (label.color !== null) {
-    json.color = label.color;
-  }
-  if (label.icon !== null) {
-    json.icon = label.icon;
-  }
-  json.position = label.position;
-  if (label.collectionId != null) {
-    json.collection_id = label.collectionId;
-  }
-  return json;
-}
-
-/** A board column. Independent of labels by design. */
-export interface Stage {
-  readonly id: string;
-  readonly workspaceId: string;
-  readonly collectionId: string | null;
-  readonly name: string;
-  readonly color: string | null;
-  readonly position: number;
-}
-
-export function parseStage(json: unknown): Stage {
-  const map = asObject(json) ?? {};
-  return {
-    id: str(map.id),
-    workspaceId: str(map.workspace_id),
-    collectionId: optStr(map.collection_id),
-    name: str(map.name),
-    color: optStr(map.color),
-    position: num(map.position),
-  };
-}
-
-export function stageToJson(stage: Stage): JsonObject {
-  const json: JsonObject = {
-    id: stage.id,
-    workspace_id: stage.workspaceId,
-    collection_id: stage.collectionId,
-    name: stage.name,
-  };
-  if (stage.color !== null) {
-    json.color = stage.color;
-  }
-  json.position = stage.position;
-  return json;
-}
-
-export interface AuthUser {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  /**
-   * False for an account made by single sign-on: it has no password to
-   * confirm an email change or a deletion with.
-   */
-  readonly hasPassword: boolean;
-  /** Version of the profile picture; null (or absent) when there is none. */
-  readonly avatar?: number | null;
-}
-
-export function parseAuthUser(json: unknown): AuthUser {
-  const map = asObject(json) ?? {};
-  return {
-    id: str(map.id),
-    name: str(map.name, str(map.username)),
-    email: str(map.email),
-    // Absent from servers older than single sign-on, and from older caches;
-    // every account had a password then.
-    hasPassword: map.has_password !== false,
-    avatar: avatarVersion(map.avatar),
-  };
-}
-
-export function authUserToJson(user: AuthUser): JsonObject {
-  const json: JsonObject = { id: user.id, name: user.name, email: user.email, has_password: user.hasPassword };
-  if (user.avatar != null) {
-    json.avatar = user.avatar;
-  }
-  return json;
 }
