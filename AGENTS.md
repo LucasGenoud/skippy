@@ -115,6 +115,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 ### Backend
 
 - `backend/src/main.rs`: process composition and environment-dependent service construction.
+- `backend/src/web_client.rs`: which web client the binary serves, and how its files are found and cached.
 - `backend/src/lib.rs`: shared state, middleware, route registration, static web fallback.
 - `backend/src/config.rs`: managed setting descriptors and environment parsing.
 - `backend/src/models.rs`: domain structures plus HTTP request/response payloads.
@@ -146,7 +147,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/store/mod.rs`: shared SQLite result and cleanup types.
 - `backend/src/store/sqlite.rs`: SQLite account, workspace, note, and taxonomy implementation plus shared helpers.
 - `backend/src/store/sqlite_accounts.rs` (users, sessions, password resets), `sqlite_reminders.rs`, `sqlite_labels.rs`, `sqlite_stages.rs`, `sqlite_attachments.rs`, `sqlite_avatars.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`, `sqlite_views.rs`: focused SQLite repository implementations. `sqlite.rs` keeps the pool, shared query fragments, workspaces, collections and notes.
-- `backend/src/store/sqlite_schema.rs`: current clean-break schema creation.
+- `backend/src/store/sqlite_schema.rs`: current schema creation; `sqlite_schema/migrations.rs` brings older databases up to it.
 - `backend/src/store/sqlite_rows.rs`: SQL row structs and conversion into domain models.
 - `backend/src/cleanup.rs`: durable retry worker for attachment and vector cleanup enqueued by relational deletes.
 - `backend/src/backup.rs`: nightly backups (database copy, shared attachments, retention) and the `restore` command; `store/sqlite_backup.rs` copies and verifies the database, `tests/backup.rs` covers both.
@@ -159,8 +160,8 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/assist/`: the pure LLM helpers, one file per feature: `settings.rs` (effective LLM settings, rewrite tasks), `labeling.rs`, `chat.rs` (routing, retrieval query, answer prompts) and `write_plan.rs` (chat write planning and its structured-output parsing). `mod.rs` re-exports them, so callers keep writing `assist::name`.
 - `backend/src/llm.rs`: OpenAI-compatible completion and streaming client.
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
-  the ntfy/Telegram/SMTP connectors.
-- `backend/src/unfurl.rs`: outbound URL validation, SSRF protections, fetching, and metadata parsing.
+  the ntfy/Telegram connectors; SMTP is in `notify/email.rs`, the due-reminder sweeps in `notify/reminders.rs`.
+- `backend/src/unfurl.rs`: outbound URL validation, SSRF protections and fetching; `unfurl/html.rs` parses the metadata, `unfurl/images.rs` handles preview pictures.
 - `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
@@ -182,7 +183,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/main.dart`: dependency wiring, authentication gate, user-scoped stores, theme binding.
 - `app/lib/l10n/`: the interface's languages. `app_en.arb` is the template and `app_fr.arb` must carry every key (`test/l10n_test.dart` checks); `flutter gen-l10n` writes `app_localizations*.dart`, which are committed. Widgets read strings through `context.l10n`; stores, formatters and enum labels, which have no context, through `L10n.current`, which the app's builder keeps on the shown language. The language is the per-user `language` setting, the device's by default.
 - `app/lib/theme.dart`: the whole colour system. Surfaces follow one depth model: the canvas (`surfaceDim`) is the ground, surfaces (`surface`) rise off it for cards, chrome, dialogs, menus and toasts, and troughs (`boardColumnColor`) recess into it. Neutrals are the accent's hue at a fixed low saturation, so changing the accent retints the app. The accent has two roles: `primary` for text and icons that need contrast on a surface, `primaryContainer` for the accent as a fill, at full strength, with `onPrimaryContainer` chosen for legibility on it. Change colours here, not in individual widgets.
-- `app/lib/api/api_client.dart`: `Api` abstraction and feature-level HTTP implementation. `api_transport.dart` owns shared URL, auth, timeout, decode, and WebSocket transport. UI/state code should depend on `Api`, not directly on HTTP.
+- `app/lib/api/api_client.dart`: feature-level HTTP implementation of the `Api` abstraction in its `api_interface.dart` part. `api_transport.dart` owns shared URL, auth, timeout, decode, and WebSocket transport. UI/state code should depend on `Api`, not directly on HTTP.
 - `app/lib/models/note.dart`: notes, checklist items, labels, collaborators, versions, attachments, settings-related value types.
 - `app/lib/models/workspace.dart`: workspace and its roster.
 - `app/lib/models/chat.dart`: chat frames, citations, tool/write states.
@@ -206,7 +207,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/screens/settings_screen.dart`: the account settings index. A phone opens one page at a time; a wide window keeps the index beside the open page.
 - `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows.
 - `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI.
-- `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder.
+- `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder; each tile's motion is in `masonry_tiles.dart`.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
 - `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
@@ -216,6 +217,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
+- `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
 - `app/lib/widgets/reminder_chip.dart`: the shared "when" pill, used by the card
   for a note's reminder and by the checklist editor for a row's.
 - `app/lib/widgets/swipe_to_archive.dart`: the touch-only swipe that archives a card from the grid.
