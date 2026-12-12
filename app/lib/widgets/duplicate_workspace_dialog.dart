@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/workspace.dart';
 import '../state/notes_store.dart';
 import '../theme.dart';
 import 'animated_reveal.dart';
 import 'form_dialog.dart';
 import 'form_error_banner.dart';
-import '../l10n/l10n.dart';
 
 class DuplicateWorkspaceDialog extends StatefulWidget {
   final Workspace workspace;

@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSharingSummary.
   ///
   /// In en, this message translates to:
-  /// **'Public links and assistant tokens'**
+  /// **'Public links'**
   String get settingsSharingSummary;
 
   /// No description provided for @settingsDataSummary.
@@ -1721,7 +1721,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantAccessHint.
   ///
   /// In en, this message translates to:
-  /// **'Let an AI assistant such as Claude search and read your notes, and add to them if you allow it.'**
+  /// **'Let an AI assistant such as Claude search and read your notes, and change them if you allow it.'**
   String get assistantAccessHint;
 
   /// No description provided for @tokensLive.
@@ -1811,7 +1811,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenWriteHint.
   ///
   /// In en, this message translates to:
-  /// **'Also create notes and add to existing ones. It cannot delete, move or share anything.'**
+  /// **'Also create notes, add to them and edit them. It cannot archive, move or delete anything.'**
   String get tokenWriteHint;
 
   /// No description provided for @create.
@@ -1871,8 +1871,50 @@ abstract class AppLocalizations {
   /// No description provided for @tokenScopeWrite.
   ///
   /// In en, this message translates to:
-  /// **'Read and add'**
+  /// **'Read and write'**
   String get tokenScopeWrite;
+
+  /// No description provided for @tokenScopeManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Full control'**
+  String get tokenScopeManage;
+
+  /// No description provided for @tokenManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Also archive, move, delete and restore notes. Deleted notes go to the trash.'**
+  String get tokenManageHint;
+
+  /// No description provided for @tokenChangeScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Change what it may do'**
+  String get tokenChangeScope;
+
+  /// No description provided for @tokenUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Token updated'**
+  String get tokenUpdated;
+
+  /// No description provided for @tokenUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the token'**
+  String get tokenUpdateFailed;
+
+  /// No description provided for @settingsAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get settingsAssistants;
+
+  /// No description provided for @copyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy. Select the text and copy it instead.'**
+  String get copyFailed;
 
   /// No description provided for @shareTargetNote.
   ///
@@ -3530,18 +3572,6 @@ abstract class AppLocalizations {
   /// **'Add label to selected notes'**
   String get labelSelected;
 
-  /// No description provided for @shareSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Share selected notes'**
-  String get shareSelected;
-
-  /// No description provided for @copySelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy selected notes'**
-  String get copySelected;
-
   /// No description provided for @colorSelected.
   ///
   /// In en, this message translates to:
@@ -3854,12 +3884,6 @@ abstract class AppLocalizations {
   /// **'New note'**
   String get newNote;
 
-  /// No description provided for @otherKinds.
-  ///
-  /// In en, this message translates to:
-  /// **'Other kinds of note'**
-  String get otherKinds;
-
   /// No description provided for @sortNewestFirst.
   ///
   /// In en, this message translates to:
@@ -4154,53 +4178,17 @@ abstract class AppLocalizations {
   /// **'Move to…'**
   String get moveToEllipsis;
 
-  /// No description provided for @versionHistoryHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore an earlier copy'**
-  String get versionHistoryHint;
-
   /// No description provided for @duplicate.
   ///
   /// In en, this message translates to:
   /// **'Duplicate'**
   String get duplicate;
 
-  /// No description provided for @duplicateHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Make a copy'**
-  String get duplicateHint;
-
   /// No description provided for @addToHomeScreen.
   ///
   /// In en, this message translates to:
   /// **'Add to Home Screen'**
   String get addToHomeScreen;
-
-  /// No description provided for @asWidget.
-  ///
-  /// In en, this message translates to:
-  /// **'As a widget'**
-  String get asWidget;
-
-  /// No description provided for @moveStageHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Another column on this board'**
-  String get moveStageHint;
-
-  /// No description provided for @moveCollectionHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Within this workspace'**
-  String get moveCollectionHint;
-
-  /// No description provided for @moveWorkspaceHint.
-  ///
-  /// In en, this message translates to:
-  /// **'To another workspace'**
-  String get moveWorkspaceHint;
 
   /// No description provided for @noteActions.
   ///
@@ -4213,12 +4201,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Type'**
   String get noteType;
-
-  /// No description provided for @turnInto.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn into'**
-  String get turnInto;
 
   /// No description provided for @rewriteWithAi.
   ///
@@ -4351,30 +4333,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Timeline'**
   String get journalTimeline;
-
-  /// No description provided for @journalCreated.
-  ///
-  /// In en, this message translates to:
-  /// **'Created'**
-  String get journalCreated;
-
-  /// No description provided for @journalCreatedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'File notes on the day they were written'**
-  String get journalCreatedHint;
-
-  /// No description provided for @journalEditedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Edited'**
-  String get journalEditedLabel;
-
-  /// No description provided for @journalEditedHint.
-  ///
-  /// In en, this message translates to:
-  /// **'File notes on the day they last changed'**
-  String get journalEditedHint;
 
   /// No description provided for @hideCalendar.
   ///
@@ -6746,18 +6704,6 @@ abstract class AppLocalizations {
   /// **'Back to its collection'**
   String get restoreHint;
 
-  /// No description provided for @restoreToHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Its collection is gone'**
-  String get restoreToHint;
-
-  /// No description provided for @copyAsPlainText.
-  ///
-  /// In en, this message translates to:
-  /// **'As plain text'**
-  String get copyAsPlainText;
-
   /// No description provided for @cannotBeUndone.
   ///
   /// In en, this message translates to:
@@ -6776,29 +6722,11 @@ abstract class AppLocalizations {
   /// **'This note and its files will be permanently deleted.'**
   String get deleteForeverBody;
 
-  /// No description provided for @findInNoteHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Highlight matches'**
-  String get findInNoteHint;
-
-  /// No description provided for @shareHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Share with people'**
-  String get shareHint;
-
   /// No description provided for @working.
   ///
   /// In en, this message translates to:
   /// **'Working…'**
   String get working;
-
-  /// No description provided for @cardWidthStandard.
-  ///
-  /// In en, this message translates to:
-  /// **'Standard'**
-  String get cardWidthStandard;
 
   /// No description provided for @markNotDone.
   ///

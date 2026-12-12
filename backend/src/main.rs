@@ -2,14 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use axum::{
-    Router,
-    extract::OriginalUri,
-    http::HeaderValue,
-    middleware,
-    response::{Redirect, Response},
-    routing::get,
-};
+use sticky_notes_server::backup::{self, BackupConfig};
 use sticky_notes_server::config::ManagedSettings;
 use sticky_notes_server::files::{DiskStore, FileStore, S3Config, S3Store};
 use sticky_notes_server::llm::OpenAiCompatLlm;
@@ -22,63 +15,15 @@ use sticky_notes_server::transcribe::{OpenAiTranscriber, Transcriber, WhisperSer
 use sticky_notes_server::{
     AppState, build_app_with_cors_origin, cors_origin_from_public_url, handlers, notify,
 };
-use tower_http::services::{ServeDir, ServeFile};
 
-fn web_service(web_dir: &str, index: PathBuf) -> Router {
-    Router::new()
-        .fallback_service(
-            ServeDir::new(web_dir)
-                .append_index_html_on_directories(false)
-                .fallback(ServeFile::new(index)),
-        )
-        .layer(middleware::map_response(
-            |mut response: Response| async move {
-                // Flutter's Wasm renderer needs an isolated page to use worker threads.
-                response.headers_mut().insert(
-                    "cross-origin-opener-policy",
-                    HeaderValue::from_static("same-origin"),
-                );
-                response.headers_mut().insert(
-                    "cross-origin-embedder-policy",
-                    HeaderValue::from_static("credentialless"),
-                );
-                response
-            },
-        ))
-}
+mod web_client;
+
+use web_client::{mount_web_client, serve_index_path, web_client_dir};
 
 /// How many unread images one start hands to the OCR service. The jobs run
 /// two at a time behind `AppState::ocr_slots`, so this bounds how long a
 /// backlog pass keeps the container busy, not how much memory it costs.
 const OCR_BACKLOG_PER_START: u32 = 500;
-
-fn web_client_dir<'a>(flutter: &'a str, next: &'a str, force_flutter: bool) -> Option<&'a str> {
-    let has_index = |dir: &str| Path::new(dir).join("index.html").is_file();
-    if !force_flutter && has_index(next) {
-        Some(next)
-    } else if has_index(flutter) {
-        Some(flutter)
-    } else {
-        None
-    }
-}
-
-async fn redirect_legacy_web(OriginalUri(uri): OriginalUri) -> Redirect {
-    let path = uri.path().strip_prefix("/web").unwrap_or("");
-    let mut destination = format!("/{}", path.trim_start_matches(['/', '\\']));
-    if let Some(query) = uri.query() {
-        destination.push('?');
-        destination.push_str(query);
-    }
-    Redirect::temporary(&destination)
-}
-
-fn mount_web_client(app: Router, directory: &str, index: PathBuf) -> Router {
-    app.route("/web", get(redirect_legacy_web))
-        .route("/web/", get(redirect_legacy_web))
-        .route("/web/{*path}", get(redirect_legacy_web))
-        .fallback_service(web_service(directory, index))
-}
 
 /// Load the persistent HMAC key used to sign file-access URLs, creating and
 /// storing one on first run. Persisting it means signed URLs stay valid across
@@ -100,63 +45,6 @@ async fn load_file_secret(repo: &SqliteRepository) -> anyhow::Result<Vec<u8>> {
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?;
     Ok(bytes)
-}
-
-/// Resolve the index.html to serve as the SPA fallback. `PUBLIC_URL`, when
-/// set, is also injected as the web app's API base.
-fn serve_index_path(web_dir: &str) -> PathBuf {
-    let index = Path::new(web_dir).join("index.html");
-    let url = std::env::var("PUBLIC_URL")
-        .ok()
-        .map(|url| url.trim().trim_end_matches('/').to_string())
-        .filter(|url| !url.is_empty());
-    if url.is_none() {
-        return index;
-    }
-    let html = match std::fs::read_to_string(&index) {
-        Ok(h) => h,
-        Err(_) => return index,
-    };
-    let injected = inject_api_base(&html, url.as_deref().unwrap_or_default());
-    // Namespace the temp copy by its public URL so two instances on one host
-    // cannot clobber each other's generated index.
-    let tag = {
-        use std::hash::{Hash, Hasher};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        injected.hash(&mut h);
-        h.finish()
-    };
-    let out = std::env::temp_dir().join(format!("sticky-notes-index-{tag:x}.html"));
-    match std::fs::write(&out, injected) {
-        Ok(()) => {
-            if let Some(url) = url {
-                println!("web app default backend URL pinned to {url}");
-            }
-            out
-        }
-        Err(_) => index,
-    }
-}
-
-/// Insert `window.stickyNotesApiBase = "<url>"` into an index.html, just before
-/// the first `</head>`. The URL is JSON-encoded so an operator-supplied value
-/// can't break out of the `<script>`. If there's no `</head>` (unexpected), the
-/// snippet is prepended so the global is still defined before the app boots.
-fn inject_api_base(html: &str, url: &str) -> String {
-    let literal = serde_json::to_string(url)
-        .unwrap_or_else(|_| "\"\"".to_string())
-        // Inside a <script>, the HTML parser still scans for `</script>` etc.
-        // regardless of JS string context; escape the HTML-significant chars to
-        // their \uXXXX forms (valid JS, invisible to the HTML tokenizer).
-        .replace('<', "\\u003c")
-        .replace('>', "\\u003e")
-        .replace('&', "\\u0026");
-    let snippet = format!("<script>window.stickyNotesApiBase={literal};</script>");
-    if html.contains("</head>") {
-        html.replacen("</head>", &format!("{snippet}\n</head>"), 1)
-    } else {
-        format!("{snippet}\n{html}")
-    }
 }
 
 /// Semantic search wiring: an external OpenAI-compatible embeddings API plus
@@ -329,13 +217,90 @@ fn init_sign_in(mut state: AppState) -> anyhow::Result<AppState> {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    if let Some(argument) = std::env::args().nth(1) {
-        anyhow::bail!(
-            "sticky-notes-server does not accept command-line arguments (got '{argument}')"
-        );
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    match arguments.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => serve().await,
+        ["restore"] => list_backups().await,
+        ["restore", name] => restore_backup(name).await,
+        _ => anyhow::bail!("usage: sticky-notes-server [restore [latest | <backup>]]"),
     }
-    let db_path = std::env::var("DB").unwrap_or_else(|_| "sticky_notes.db".to_string());
-    let uploads = std::env::var("UPLOADS").unwrap_or_else(|_| "uploads".to_string());
+}
+
+fn backup_config() -> anyhow::Result<Option<BackupConfig>> {
+    BackupConfig::from_lookup(|key| std::env::var(key).ok())
+}
+
+/// The backup folder, for the `restore` command: needed even with scheduled
+/// backups turned off.
+fn backup_dir() -> anyhow::Result<PathBuf> {
+    std::env::var("BACKUP_DIR")
+        .ok()
+        .filter(|dir| !dir.trim().is_empty())
+        .map(|dir| dir.trim().into())
+        .ok_or_else(|| anyhow::anyhow!("BACKUP_DIR is not set"))
+}
+
+async fn list_backups() -> anyhow::Result<()> {
+    let dir = backup_dir()?;
+    let backups = backup::list(&dir).await?;
+    if backups.is_empty() {
+        println!("no backups in {}", dir.display());
+        return Ok(());
+    }
+    println!("backups in {}, oldest first:", dir.display());
+    for backup in backups {
+        println!("  {}", backup.name());
+    }
+    Ok(())
+}
+
+async fn restore_backup(name: &str) -> anyhow::Result<()> {
+    let dir = backup_dir()?;
+    let files = init_file_store(&uploads_path())?;
+    let report = backup::restore(Path::new(&db_path()), files.as_ref(), &dir, name).await?;
+    println!("restored {}", report.file.display());
+    println!("attachments put back: {}", report.restored);
+    if report.missing > 0 {
+        println!("attachments not found: {}", report.missing);
+    }
+    if let Some(previous) = report.previous {
+        println!("the database it replaced is now {}", previous.display());
+    }
+    Ok(())
+}
+
+fn db_path() -> String {
+    std::env::var("DB").unwrap_or_else(|_| "sticky_notes.db".to_string())
+}
+
+fn uploads_path() -> String {
+    std::env::var("UPLOADS").unwrap_or_else(|_| "uploads".to_string())
+}
+
+/// Starts nightly backups when they are configured.
+fn start_backups(state: &AppState, db: &str) -> anyhow::Result<()> {
+    let Some(config) = backup_config()? else {
+        println!("backups: off");
+        return Ok(());
+    };
+    // Never created here: in Docker, a folder that is not mounted would be
+    // lost with the container.
+    if !config.dir.is_dir() {
+        eprintln!(
+            "backups: OFF, the folder {} does not exist. Mount or create it to turn them on.",
+            config.dir.display()
+        );
+        return Ok(());
+    }
+    println!("backups: daily at {} in {}", config.time.format("%H:%M"), config.dir.display());
+    backup::spawn_backups(state.clone(), db.into(), config);
+    Ok(())
+}
+
+async fn serve() -> anyhow::Result<()> {
+    let db_path = db_path();
+    let uploads = uploads_path();
+    let _in_use = backup::lock_database(Path::new(&db_path))?;
     let repo = Arc::new(SqliteRepository::connect(&db_path).await?);
     let file_secret = load_file_secret(repo.as_ref()).await?;
     let files = init_file_store(&uploads)?;
@@ -416,8 +381,9 @@ async fn main() -> anyhow::Result<()> {
         state.report_background_failure("startup_trash_purge", &format!("status: {error:?}"));
     }
     sticky_notes_server::cleanup::spawn_cleanup_worker(state.clone());
+    start_backups(&state, &db_path)?;
     // Due reminders push to each user's configured channels (ntfy, Telegram).
-    sticky_notes_server::notify::spawn_reminder_scheduler(state.clone());
+    notify::spawn_reminder_scheduler(state.clone());
 
     let cors_origin = std::env::var("PUBLIC_URL")
         .ok()
@@ -440,112 +406,4 @@ async fn main() -> anyhow::Result<()> {
     println!("sticky-notes-server listening on http://{addr} (db: {db_path})");
     axum::serve(listener, app).await?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{inject_api_base, mount_web_client, web_client_dir, web_service};
-    use axum::{Router, body::Body, http::Request};
-    use tower::ServiceExt;
-
-    #[tokio::test]
-    async fn web_client_defaults_to_next_and_can_switch_to_flutter() {
-        let root = std::env::temp_dir().join(format!("skippy-web-{}", uuid::Uuid::new_v4()));
-        let flutter = root.join("flutter");
-        let next = root.join("next");
-        std::fs::create_dir_all(&flutter).unwrap();
-        std::fs::create_dir_all(&next).unwrap();
-        std::fs::write(flutter.join("index.html"), "flutter").unwrap();
-        let flutter_dir = flutter.to_str().unwrap();
-        let next_dir = next.to_str().unwrap();
-        assert_eq!(
-            web_client_dir(flutter_dir, next_dir, false),
-            Some(flutter_dir)
-        );
-        std::fs::write(next.join("index.html"), "next").unwrap();
-
-        for (force_flutter, expected) in [(false, "next"), (true, "flutter")] {
-            let directory = web_client_dir(flutter_dir, next_dir, force_flutter).unwrap();
-            let app = mount_web_client(
-                Router::new(),
-                directory,
-                std::path::Path::new(directory).join("index.html"),
-            );
-            for path in ["/", "/sso?sso_code=example"] {
-                let response = app
-                    .clone()
-                    .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
-                    .await
-                    .unwrap();
-                let body = axum::body::to_bytes(response.into_body(), 32)
-                    .await
-                    .unwrap();
-                assert_eq!(body.as_ref(), expected.as_bytes());
-            }
-            let response = app
-                .oneshot(
-                    Request::builder()
-                        .uri("/web/sso?sso_code=example")
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(
-                response.status(),
-                axum::http::StatusCode::TEMPORARY_REDIRECT
-            );
-            assert_eq!(response.headers()["location"], "/sso?sso_code=example");
-        }
-        std::fs::remove_dir_all(root).unwrap();
-    }
-
-    #[tokio::test]
-    async fn web_responses_enable_wasm_threads() {
-        let dir = std::env::temp_dir().join(format!("skippy-web-{}", uuid::Uuid::new_v4()));
-        std::fs::create_dir(&dir).unwrap();
-        let index = dir.join("index.html");
-        std::fs::write(&index, "<html></html>").unwrap();
-        let response = web_service(dir.to_str().unwrap(), index)
-            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        assert_eq!(
-            response.headers()["cross-origin-opener-policy"],
-            "same-origin"
-        );
-        assert_eq!(
-            response.headers()["cross-origin-embedder-policy"],
-            "credentialless"
-        );
-        std::fs::remove_dir_all(dir).unwrap();
-    }
-
-    #[test]
-    fn injects_before_head_close() {
-        let out = inject_api_base(
-            "<html><head><title>x</title></head><body></body></html>",
-            "https://notes.example.com",
-        );
-        assert!(out.contains(r#"window.stickyNotesApiBase="https://notes.example.com";"#));
-        // Placed inside <head>, before the app's own scripts run.
-        let script = out.find("stickyNotesApiBase").unwrap();
-        assert!(script < out.find("</head>").unwrap());
-    }
-
-    #[test]
-    fn escapes_url_so_it_cannot_break_out_of_the_script() {
-        let out = inject_api_base("<head></head>", r#"https://x/"</script><script>alert(1)"#);
-        // No literal </script> can appear in the injected value, it's \u-escaped.
-        let value_end = out.find(";</script>").unwrap();
-        assert!(!out[..value_end].contains("</script>"));
-        assert!(out.contains("\\u003c"));
-    }
-
-    #[test]
-    fn falls_back_when_no_head() {
-        let out = inject_api_base("<body>app</body>", "http://localhost:8787");
-        assert!(out.starts_with("<script>window.stickyNotesApiBase="));
-        assert!(out.contains("<body>app</body>"));
-    }
 }

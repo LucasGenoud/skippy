@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/api_token.dart';
 import '../../models/workspace.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../../util/motion.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
+import '../confirm_dialog.dart';
 import '../form_dialog.dart';
 import '../state_cross_fade.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 const _maxNameLength = 80;
 
@@ -97,26 +98,51 @@ class _AiAccessSectionState extends State<AiAccessSection> {
     );
   }
 
+  Future<void> _changeScope(ApiToken token) async {
+    final api = context.read<NotesStore>().api;
+    final scope = await showFormDialog<TokenScope>(
+      context,
+      builder: (_) => _ScopeDialog(token: token, where: _where(token)),
+    );
+    if (scope == null || scope == token.scope || !mounted) return;
+    try {
+      final updated = await api.updateApiTokenScope(token.id, scope);
+      if (!mounted) return;
+      setState(
+        () => _tokens = [
+          for (final other in _tokens ?? const <ApiToken>[])
+            other.id == updated.id ? updated : other,
+        ],
+      );
+      showAppSnack(L10n.current.tokenUpdated, icon: Icons.key_outlined);
+    } catch (_) {
+      showAppSnack(
+        L10n.current.tokenUpdateFailed,
+        icon: Icons.error_outline,
+        kind: SnackKind.danger,
+      );
+    }
+  }
+
+  /// Where [token] reaches, in words, for its scope's hint.
+  String _where(ApiToken token) {
+    final id = token.workspaceId;
+    if (id == null) {
+      return context.l10n.tokenEveryWorkspace;
+    }
+    return context.read<NotesStore>().workspaceById(id)?.name ??
+        context.l10n.tokenOneWorkspace;
+  }
+
   Future<void> _revoke(ApiToken token) async {
     final api = context.read<NotesStore>().api;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.tokenRevokeTitle(token.name)),
-        content: Text(context.l10n.tokenRevokeBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.revoke),
-          ),
-        ],
-      ),
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.tokenRevokeTitle(token.name),
+      body: context.l10n.tokenRevokeBody,
+      action: context.l10n.revoke,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await api.deleteApiToken(token.id);
       if (!mounted) return;
@@ -212,13 +238,9 @@ class _AiAccessSectionState extends State<AiAccessSection> {
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.only(left: 32, right: 8),
-      leading: Icon(
-        token.scope == TokenScope.write
-            ? Icons.edit_note_outlined
-            : Icons.visibility_outlined,
-        size: 20,
-      ),
+      leading: Icon(token.scope.icon, size: 20),
       title: Text(token.name, overflow: TextOverflow.ellipsis),
+      onTap: () => _changeScope(token),
       subtitle: Text(
         '${token.scope.label} · $reach'
         '${used == null ? context.l10n.tokenNeverUsed : context.l10n.tokenLastUsed(settings.formatDate(used))}',
@@ -282,7 +304,6 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return FormDialog(
       title: Text(context.l10n.tokenNewTitle),
       content: Column(
@@ -303,15 +324,9 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
           ),
           const SizedBox(height: kSpaceSm),
           FormSectionLabel(context.l10n.tokenWhatItMayDo),
-          SegmentedButton<TokenScope>(
-            showSelectedIcon: false,
-            segments: [
-              for (final scope in TokenScope.values)
-                ButtonSegment(value: scope, label: Text(scope.label)),
-            ],
-            selected: {_scope},
-            onSelectionChanged: (selection) =>
-                setState(() => _scope = selection.single),
+          _ScopeButtons(
+            scope: _scope,
+            onChanged: (scope) => setState(() => _scope = scope),
           ),
           // One workspace leaves nothing to choose.
           if (widget.workspaces.length > 1) ...[
@@ -339,14 +354,7 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
             ),
           ],
           const SizedBox(height: kSpaceSm),
-          Text(
-            _scope == TokenScope.read
-                ? context.l10n.tokenReadHint(_where())
-                : context.l10n.tokenWriteHint,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
+          _ScopeHint(scope: _scope, where: _where()),
         ],
       ),
       actions: [
@@ -362,6 +370,105 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
       ],
     );
   }
+}
+
+/// Changes what an existing token may do. Its secret and reach stay.
+class _ScopeDialog extends StatefulWidget {
+  final ApiToken token;
+  final String where;
+
+  const _ScopeDialog({required this.token, required this.where});
+
+  @override
+  State<_ScopeDialog> createState() => _ScopeDialogState();
+}
+
+class _ScopeDialogState extends State<_ScopeDialog> {
+  late TokenScope _scope = widget.token.scope;
+
+  @override
+  Widget build(BuildContext context) {
+    return FormDialog(
+      title: Text(widget.token.name),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FormSectionLabel(context.l10n.tokenWhatItMayDo),
+          _ScopeButtons(
+            scope: _scope,
+            onChanged: (scope) => setState(() => _scope = scope),
+          ),
+          const SizedBox(height: kSpaceSm),
+          _ScopeHint(scope: _scope, where: widget.where),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.cancel),
+        ),
+        FilledButton(
+          key: const Key('save-api-token-scope'),
+          onPressed: _scope == widget.token.scope
+              ? null
+              : () => Navigator.pop(context, _scope),
+          child: Text(context.l10n.save),
+        ),
+      ],
+    );
+  }
+}
+
+class _ScopeButtons extends StatelessWidget {
+  final TokenScope scope;
+  final ValueChanged<TokenScope> onChanged;
+
+  const _ScopeButtons({required this.scope, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return SegmentedButton<TokenScope>(
+      showSelectedIcon: false,
+      segments: [
+        for (final scope in TokenScope.values)
+          ButtonSegment(value: scope, label: Text(scope.label)),
+      ],
+      selected: {scope},
+      onSelectionChanged: (selection) => onChanged(selection.single),
+    );
+  }
+}
+
+/// What [scope] lets a token do, in [where] for a read-only one.
+class _ScopeHint extends StatelessWidget {
+  final TokenScope scope;
+  final String where;
+
+  const _ScopeHint({required this.scope, required this.where});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      switch (scope) {
+        TokenScope.read => context.l10n.tokenReadHint(where),
+        TokenScope.write => context.l10n.tokenWriteHint,
+        TokenScope.manage => context.l10n.tokenManageHint,
+      },
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+extension on TokenScope {
+  IconData get icon => switch (this) {
+    TokenScope.read => Icons.visibility_outlined,
+    TokenScope.write => Icons.edit_note_outlined,
+    TokenScope.manage => Icons.shield_outlined,
+  };
 }
 
 /// The token's secret, shown this once, with what to paste where.
@@ -447,7 +554,16 @@ class _CopyField extends StatelessWidget {
                 icon: const Icon(Icons.content_copy, size: 18),
                 tooltip: context.l10n.copyThing(label.toLowerCase()),
                 onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: value));
+                  try {
+                    await Clipboard.setData(ClipboardData(text: value));
+                  } catch (_) {
+                    showAppSnack(
+                      L10n.current.copyFailed,
+                      icon: Icons.error_outline,
+                      kind: SnackKind.danger,
+                    );
+                    return;
+                  }
                   showAppSnack(
                     L10n.current.thingCopied(label),
                     icon: Icons.content_copy,

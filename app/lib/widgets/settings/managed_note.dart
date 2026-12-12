@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../theme.dart';
+
 import '../../l10n/l10n.dart';
+import '../../theme.dart';
 
 /// Small "managed by the server" hint shown under a locked setting.
 class ManagedNote extends StatelessWidget {

@@ -11,7 +11,7 @@ import { useOpenKey } from "@/hooks/use-open-key";
 
 export const MAX_WORKSPACE_NAME = 60;
 
-export interface WorkspaceDialogProps {
+interface WorkspaceDialogProps {
   open: boolean;
   onOpenChange(open: boolean): void;
   /** The workspace being renamed; ignored when creating. */

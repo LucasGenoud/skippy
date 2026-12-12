@@ -5,7 +5,7 @@
 // player then pools those into however many bars fit its width.
 
 /** Loudness values kept per clip, enough for the widest player. */
-export const PEAK_RESOLUTION = 240;
+const PEAK_RESOLUTION = 240;
 
 // Decoding resamples to this rate; a waveform needs no more, and it keeps a
 // long clip's decoded buffer small.

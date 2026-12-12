@@ -1,27 +1,26 @@
-import '../widgets/duplicate_workspace_dialog.dart';
-import '../widgets/collection_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/workspace.dart';
 import '../state/notes_store.dart';
-import '../util/motion.dart';
-import '../util/label_style.dart';
 import '../theme.dart';
-import '../state/settings_store.dart' show PaletteEntry;
+import '../util/motion.dart';
 import '../util/snack.dart';
 import '../util/workspace_stats.dart';
+import '../widgets/collection_settings.dart';
+import '../widgets/duplicate_workspace_dialog.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/form_dialog.dart';
+import '../widgets/form_error_banner.dart';
+import '../widgets/row_aligned_field.dart';
+import '../widgets/small_spinner.dart';
+import '../widgets/user_avatar.dart';
 import '../widgets/workspace_ai_section.dart';
 import '../widgets/workspace_menu.dart';
 import 'workspace_stats_screen.dart';
-import '../widgets/form_error_banner.dart';
-import '../widgets/row_aligned_field.dart';
-import '../widgets/user_avatar.dart';
-import '../l10n/l10n.dart';
 
 /// Settings for one workspace: its name, which views it offers, who is in it,
 /// what AI it allows, what it holds, and how to delete or leave it.
@@ -92,20 +91,8 @@ class WorkspaceSettingsScreen extends StatelessWidget {
               const Divider(height: 32),
               SectionHeader(context.l10n.collections),
               for (final c in workspace.collections)
-                ListTile(
-                  leading: Icon(
-                    c.icon == null
-                        ? Icons.folder_outlined
-                        : labelIconFor(c.icon),
-                    color: PaletteEntry.hexToColor(c.color),
-                  ),
-                  title: Text(c.name, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(switch (c.layout) {
-                    'board' => context.l10n.layoutBoard,
-                    'calendar' => context.l10n.layoutCalendar,
-                    'list' => context.l10n.layoutList,
-                    _ => context.l10n.layoutMasonry,
-                  }),
+                CollectionTile(
+                  collection: c,
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => CollectionSettings.show(context, collection: c),
                 ),
@@ -318,11 +305,7 @@ class _PeopleSectionState extends State<_PeopleSection> {
                 ),
                 const SizedBox(width: kSpaceSm),
                 _busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SmallSpinner(size: 20)
                     : IconButton(
                         icon: const Icon(Icons.send),
                         tooltip: context.l10n.invite,

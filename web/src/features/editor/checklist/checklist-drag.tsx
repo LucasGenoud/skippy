@@ -24,13 +24,13 @@ import { INDENT_STEP, clampDragOffset, dropBlock, sameRows } from "./checklist-v
 /** A pointer drag starts after this much movement, so a tap still checks. */
 const DRAG_DISTANCE_PX = 4;
 
-export interface RowDrag {
+interface RowDrag {
   readonly activeId: string;
   /** The depth change the sideways offset asks for, clamped to what is allowed. */
   readonly depthDelta: number;
 }
 
-export interface ChecklistDragInput {
+interface ChecklistDragInput {
   readonly items: readonly ChecklistItem[];
   readonly byId: ReadonlyMap<string, ChecklistItem>;
   /** Open rows in display order. */
@@ -40,7 +40,7 @@ export interface ChecklistDragInput {
   readonly onReplace: (items: readonly ChecklistItem[]) => void;
 }
 
-export interface ChecklistDrag {
+interface ChecklistDrag {
   readonly sensors: SensorDescriptor<SensorOptions>[];
   readonly modifiers: Modifier[];
   /** The list the dragged row is kept inside. */
@@ -113,7 +113,7 @@ export function useChecklistDrag({ items, byId, order, composingId, checked, onR
   return { sensors, modifiers, listRef, drag, landing, onDragStart, onDragMove, onDragEnd, onDragCancel: () => setDrag(null) };
 }
 
-export interface SortableRowState {
+interface SortableRowState {
   setNode(el: HTMLElement | null): void;
   style: CSSProperties;
   handle: Record<string, unknown>;

@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'form_dialog.dart';
-import '../l10n/l10n.dart';
 
 /// The app's keyboard shortcut reference. This dialog is the in-app source of
 /// truth for the bindings declared in home_screen.dart (plus the editor's and

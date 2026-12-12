@@ -29,9 +29,9 @@ import { CollectionMarker, SelectionBadge } from "./card-badges";
 import { FOOTER_HEIGHT, FooterLabels } from "./card-footer-labels";
 
 /** Keys a focused card answers to (shown in its tooltips). */
-export const CARD_KEYS = { pin: "p", archive: "e" } as const;
+const CARD_KEYS = { pin: "p", archive: "e" } as const;
 
-export interface NoteCardProps {
+interface NoteCardProps {
   noteId: string;
   variant: "grid" | "list" | "board";
   /** A board's drag listeners and attributes, spread on the card. */

@@ -34,23 +34,37 @@ pub async fn ws_handler(
     Query(params): Query<LegacyWsParams>,
     upgrade: WebSocketUpgrade,
 ) -> Response {
+    let upgrade = limit_frames(upgrade, MAX_FRAME_BYTES);
+    match admit_socket(&state, params).await {
+        Ok((user, permit)) => {
+            upgrade.on_upgrade(move |socket| ws_loop(socket, state, user, permit))
+        }
+        Err(status) => status.into_response(),
+    }
+}
+
+/// Largest frame an events socket accepts; a client only ever sends its token.
+const MAX_FRAME_BYTES: usize = 4 * 1024;
+
+pub(super) fn limit_frames(upgrade: WebSocketUpgrade, bytes: usize) -> WebSocketUpgrade {
+    upgrade.max_message_size(bytes).max_frame_size(bytes)
+}
+
+/// Who a new socket belongs to: the user its legacy query token names, or
+/// nobody yet plus a permit to wait for the token in its first frame.
+pub(super) async fn admit_socket(
+    state: &AppState,
+    params: LegacyWsParams,
+) -> Result<(Option<String>, Option<OwnedSemaphorePermit>), StatusCode> {
     if let Some(token) = params.token.filter(|token| !token.is_empty()) {
         return match state.repo.user_id_for_token(&token).await {
-            Ok(Some(user_id)) => upgrade
-                .max_message_size(4 * 1024)
-                .max_frame_size(4 * 1024)
-                .on_upgrade(move |socket| ws_loop(socket, state, Some(user_id), None)),
-            Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            Ok(Some(user_id)) => Ok((Some(user_id), None)),
+            Ok(None) => Err(StatusCode::UNAUTHORIZED),
+            Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
         };
     }
-    let Some(auth_permit) = crate::ws::pending_auth_permit() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    upgrade
-        .max_message_size(4 * 1024)
-        .max_frame_size(4 * 1024)
-        .on_upgrade(move |socket| ws_loop(socket, state, None, Some(auth_permit)))
+    let permit = crate::ws::pending_auth_permit().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok((None, Some(permit)))
 }
 
 async fn ws_loop(
@@ -114,8 +128,7 @@ async fn ws_loop(
             }
             incoming = stream.next() => {
                 match incoming {
-                    Some(Ok(Message::Close(_))) | None => break,
-                    Some(Err(_)) => break,
+                    Some(Ok(Message::Close(_)) | Err(_)) | None => break,
                     _ => {} // ignore pings/client chatter
                 }
             }

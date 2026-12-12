@@ -544,9 +544,10 @@ impl Claims {
 fn decode_claims(token: &str) -> Result<Claims, OidcError> {
     let malformed = || OidcError::Rejected("the identity provider sent a malformed ID token");
     let mut parts = token.split('.');
-    let payload = match (parts.next(), parts.next(), parts.next(), parts.next()) {
-        (Some(_), Some(payload), Some(_), None) => payload,
-        _ => return Err(malformed()),
+    let (Some(_), Some(payload), Some(_), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return Err(malformed());
     };
     let bytes = URL_SAFE_NO_PAD
         .decode(payload.trim_end_matches('='))
@@ -605,7 +606,7 @@ fn validate_claims(
 fn is_loopback(url: &Url) -> bool {
     matches!(
         url.host_str(),
-        Some("localhost") | Some("127.0.0.1") | Some("[::1]")
+        Some("localhost" | "127.0.0.1" | "[::1]")
     )
 }
 

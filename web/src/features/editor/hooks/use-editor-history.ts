@@ -8,7 +8,7 @@ import type { BodyFieldHandle } from "../parts/body-field";
 import { syncGrow } from "../parts/growing-textarea";
 
 /** The editor's two free-text fields, which hold their own text while the caret is in them. */
-export interface EditorFields {
+interface EditorFields {
   readonly title: RefObject<HTMLTextAreaElement | null>;
   readonly body: RefObject<BodyFieldHandle | null>;
 }

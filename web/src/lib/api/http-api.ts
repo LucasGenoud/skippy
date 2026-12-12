@@ -59,7 +59,7 @@ import { HttpTransport, type TransportOptions } from "./transport";
 const ATTACHMENT_TIMEOUT_MS = 60_000;
 const DEFAULT_SEARCH_LIMIT = 20;
 
-export type HttpApiOptions = TransportOptions;
+type HttpApiOptions = TransportOptions;
 
 export class HttpApi implements Api {
   private readonly http: HttpTransport;
@@ -372,6 +372,10 @@ export class HttpApi implements Api {
       body.workspace_id = options.workspaceId;
     }
     return parseCreatedApiToken(await this.http.post("/tokens", body));
+  }
+
+  async updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken> {
+    return parseApiToken(await this.http.patch(`/tokens/${id}`, { scope }));
   }
 
   async deleteApiToken(id: string): Promise<void> {

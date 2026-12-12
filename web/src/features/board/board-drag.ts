@@ -8,7 +8,7 @@ import { boardPositionsForInsertion, boardPositionsForReorder, type Board } from
 /** The Unassigned column's key; stage ids are uuids, so this never clashes. */
 export const UNASSIGNED_KEY = "unassigned";
 
-export const columnKeyOf = (stageId: string | null): string => stageId ?? UNASSIGNED_KEY;
+const columnKeyOf = (stageId: string | null): string => stageId ?? UNASSIGNED_KEY;
 export const stageIdOfKey = (key: string): string | null => (key === UNASSIGNED_KEY ? null : key);
 
 /** One column as the board renders it: ids only, so a card owns its note. */
@@ -85,13 +85,13 @@ export function moveWithin<T>(ids: readonly T[], from: number, to: number): T[] 
 }
 
 /** One `setNoteStage` call; no position means the end of the column. */
-export interface StageWrite {
+interface StageWrite {
   readonly noteId: string;
   readonly stageId: string | null;
   readonly position?: number;
 }
 
-export interface CardDrop {
+interface CardDrop {
   /** The card under the pointer. */
   readonly moved: Note;
   /** The card plus the rest of the selection it belongs to. */

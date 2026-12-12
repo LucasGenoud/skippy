@@ -8,10 +8,10 @@ import 'package:native_geofence/native_geofence.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/l10n.dart';
 import '../models/saved_location.dart';
 import 'location_reminder_schedule.dart';
 import 'reminder_schedule.dart';
-import '../l10n/l10n.dart';
 
 const String _metadataKey = 'skippy_location_geofence_metadata';
 const String _firedKey = 'skippy_location_geofence_fired';

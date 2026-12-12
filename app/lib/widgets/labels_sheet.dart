@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
+import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
-import '../theme.dart';
 import 'animated_presence.dart';
+import 'confirm_dialog.dart';
 import 'drag_reorder_list.dart';
 import 'form_dialog.dart';
 import 'glyph_picker.dart';
-import 'settings/accent_color.dart' show kAccentPresets;
 import 'staggered_entrance.dart';
-import '../l10n/l10n.dart';
 
 /// A small colour dot with the label's icon inside, the shared leading glyph
 /// for a label across the assign sheet, the editor list, and the drawer.
@@ -72,39 +72,38 @@ class LabelsSheet extends StatefulWidget {
          'detached mode needs an onToggle',
        );
 
-  static Future<void> show(BuildContext context, String noteId) {
-    return showAdaptiveSelectionSurface<void>(
-      context,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: LabelsSheet(noteIds: [noteId]),
+  static Future<void> _present(
+    BuildContext context,
+    LabelsSheet sheet, {
+    Rect? anchor,
+  }) => showAdaptiveSelectionSurface<void>(
+    context,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+    isScrollControlled: true,
+    anchor: anchor,
+    builder: (sheetContext) => Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
       ),
-    );
+      child: sheet,
+    ),
+  );
+
+  static Future<void> show(BuildContext context, String noteId) {
+    return _present(context, LabelsSheet(noteIds: [noteId]));
   }
 
   /// Adds labels to every selected note. Existing labels are left in place,
   /// so applying the same label twice is harmless.
+  /// [anchor] is the control that opened it ([showAdaptiveSelectionSurface]).
   static Future<void> showForNotes(
     BuildContext context,
-    Iterable<String> noteIds,
-  ) {
+    Iterable<String> noteIds, {
+    Rect? anchor,
+  }) {
     final ids = noteIds.toList(growable: false);
     if (ids.isEmpty) return Future.value();
-    return showAdaptiveSelectionSurface<void>(
-      context,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: LabelsSheet(noteIds: ids),
-      ),
-    );
+    return _present(context, LabelsSheet(noteIds: ids), anchor: anchor);
   }
 
   /// Assign labels to a note being composed: [selected] is the live set and
@@ -114,16 +113,9 @@ class LabelsSheet extends StatefulWidget {
     required Set<String> selected,
     required ValueChanged<String> onToggle,
   }) {
-    return showAdaptiveSelectionSurface<void>(
+    return _present(
       context,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      isScrollControlled: true,
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.viewInsetsOf(sheetContext).bottom,
-        ),
-        child: LabelsSheet(selection: selected, onToggle: onToggle),
-      ),
+      LabelsSheet(selection: selected, onToggle: onToggle),
     );
   }
 
@@ -376,28 +368,15 @@ Future<void> _confirmDelete(
       .notesInWorkspace(label.workspaceId)
       .where((n) => n.labelIds.contains(label.id))
       .length;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AppDialog(
-      title: Text(context.l10n.deleteThingTitleBare(label.name)),
-      content: Text(
-        count == 0
-            ? context.l10n.labelUnused
-            : context.l10n.labelDeleteBody(count),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.l10n.deleteLabel),
-        ),
-      ],
-    ),
+  final confirmed = await confirmAction(
+    context,
+    title: context.l10n.deleteThingTitleBare(label.name),
+    body: count == 0
+        ? context.l10n.labelUnused
+        : context.l10n.labelDeleteBody(count),
+    action: context.l10n.deleteLabel,
   );
-  if (confirmed == true) {
+  if (confirmed) {
     store.deleteLabel(label.id);
   }
 }
@@ -416,29 +395,16 @@ Future<bool> _confirmNarrow(
 ) async {
   final count = store.notesLosingLabel(label.id, collectionId);
   if (count == 0) return true;
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (context) => AppDialog(
-      title: Text(
-        context.l10n.labelLimitTitle(
-          label.name,
-          _collectionName(store, collectionId),
-        ),
-      ),
-      content: Text(context.l10n.labelLimitBody(count)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.l10n.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.l10n.limitLabel),
-        ),
-      ],
+  final confirmed = await confirmAction(
+    context,
+    title: context.l10n.labelLimitTitle(
+      label.name,
+      _collectionName(store, collectionId),
     ),
+    body: context.l10n.labelLimitBody(count),
+    action: context.l10n.limitLabel,
   );
-  return confirmed == true;
+  return confirmed;
 }
 
 /// The "Edit labels" management dialog reached from the drawer. Lists labels
@@ -666,30 +632,12 @@ class _LabelEditorDialogState extends State<LabelEditorDialog> {
           const SizedBox(height: 20),
           FormSectionLabel(context.l10n.color),
           const SizedBox(height: kSpaceMd),
-          Wrap(
-            spacing: kSpaceSm,
-            runSpacing: kSpaceSm,
-            children: [
-              // Default (no colour) slot.
-              ColorDot(
-                color: null,
-                selected: _color == null,
-                onTap: () => setState(() {
-                  _color = null;
-                  _hex.text = '';
-                }),
-              ),
-              for (final c in kAccentPresets)
-                ColorDot(
-                  color: c,
-                  selected:
-                      _color != null && PaletteEntry.hexToColor(_color) == c,
-                  onTap: () => setState(() {
-                    _color = PaletteEntry.colorToHex(c);
-                    _hex.text = _color!;
-                  }),
-                ),
-            ],
+          ColorDotRow(
+            color: _color,
+            onChanged: (color) => setState(() {
+              _color = color;
+              _hex.text = color ?? '';
+            }),
           ),
           const SizedBox(height: kSpaceMd),
           SizedBox(

@@ -340,7 +340,7 @@ const STATIC_SELECTORS = { light: ":root", dark: ".dark" } as const;
 const RUNTIME_SELECTORS = { light: "html:root", dark: "html.dark" } as const;
 
 /** The light and dark rules for an accent, as globals.css writes them. */
-export function themeCss(accentHex: string, selectors: { light: string; dark: string } = STATIC_SELECTORS): string {
+function themeCss(accentHex: string, selectors: { light: string; dark: string } = STATIC_SELECTORS): string {
   const light = block(selectors.light, themeVariables(accentHex, "light"));
   return `${light}\n\n${block(selectors.dark, themeVariables(accentHex, "dark"))}`;
 }

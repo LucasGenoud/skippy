@@ -11,7 +11,7 @@ import 'package:skippy/widgets/link_preview.dart';
 import 'fake_api.dart';
 
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show homeApp, flushTimers;
+import 'widget_test.dart' show flushTimers, homeApp;
 
 void main() {
   Bookmark? of(

@@ -1,8 +1,8 @@
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../util/search_query.dart';
 import 'note_collection.dart';
 import 'sparse_position.dart';
-import '../l10n/l10n.dart';
 
 /// One column of the board: a stage and the cards filed in it.
 ///

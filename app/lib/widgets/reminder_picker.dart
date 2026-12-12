@@ -1,12 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../models/saved_location.dart';
+import '../theme.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
-import '../theme.dart';
-import '../l10n/l10n.dart';
 
 /// The result of editing a reminder. A null result means the picker was
 /// dismissed; [at] being null means the existing reminder should be removed.

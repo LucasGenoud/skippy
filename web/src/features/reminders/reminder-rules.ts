@@ -33,7 +33,7 @@ export function daysBetween(from: Date, to: Date): number {
   return Math.round((b - a) / MS_PER_DAY);
 }
 
-export interface DayHeading {
+interface DayHeading {
   readonly title: string;
   readonly subtitle: string;
   /** The one group that is "now", drawn in the accent. */

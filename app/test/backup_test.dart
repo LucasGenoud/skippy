@@ -1,9 +1,9 @@
 import 'dart:convert';
-import 'package:archive/archive.dart';
-import 'package:skippy/models/collection.dart';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/saved_view.dart';
 import 'package:skippy/models/workspace.dart';

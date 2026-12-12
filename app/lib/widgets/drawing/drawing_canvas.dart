@@ -3,12 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/drawing.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
 import '../../util/snack.dart';
 import 'drawing_painter.dart';
-import '../../l10n/l10n.dart';
 
 /// Pen sizes, in drawing units.
 const List<double> _penWidths = [4, 8, 16];

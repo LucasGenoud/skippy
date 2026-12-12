@@ -12,7 +12,7 @@ import { useActiveWorkspace, useNotesController, useSession, useWorkspaces } fro
 import { useShellDialogs } from "./shell-dialogs";
 
 /** A workspace's first character, for the square that stands in for it. */
-export function workspaceInitial(name: string): string {
+function workspaceInitial(name: string): string {
   const first = Array.from(name.trim())[0];
   return first ? first.toUpperCase() : "?";
 }

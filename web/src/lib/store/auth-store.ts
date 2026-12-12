@@ -49,7 +49,7 @@ export interface SessionApi extends Api {
 }
 
 /** Where single sign-on leaves for and comes back to; replaceable in tests. */
-export interface SsoBrowser {
+interface SsoBrowser {
   returnTo(): string;
   leave(start: string): void;
 }

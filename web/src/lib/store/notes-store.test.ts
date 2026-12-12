@@ -821,3 +821,92 @@ describe("live sync and starter notes", () => {
     s.dispose();
   });
 });
+
+describe("writes interrupted by the network", () => {
+  /** Applies the next [method] call on the server, then loses the answer. */
+  function loseAnswer(method: "patchNote" | "createNote"): void {
+    const send = api[method].bind(api) as (...args: unknown[]) => Promise<Note>;
+    vi.spyOn(api, method).mockImplementationOnce(async (...args: unknown[]) => {
+      const saved = await send(...args);
+      api.notes.set(saved.id, { ...saved, updatedAt: new Date(Date.now() + 1) });
+      throw new TypeError("connection reset");
+    });
+  }
+
+  it("a file that fails to upload leaves its new note to sync later", async () => {
+    await store.load();
+    const draft = store.createDraft();
+    api.failWith = new TypeError("down");
+    const upload = expect(store.uploadFile(draft.id, new Uint8Array(3), "image/png", "a.png")).rejects.toThrow();
+    await settle();
+    await upload;
+
+    store.updateNoteContent(draft.id, { content: "precious" });
+    await settle();
+    api.failWith = null;
+    await store.retryNow();
+    await settle();
+
+    expect(store.state.syncIssues).toEqual([]);
+    expect(api.notes.get(draft.id)?.content).toBe("precious");
+    await store.load();
+    expect(store.noteById(draft.id)?.content).toBe("precious");
+  });
+
+  it("a saved edit whose answer was lost does not block the ones after it", async () => {
+    api.seedNote({ id: "n1", title: "a" });
+    await store.load();
+    loseAnswer("patchNote");
+    store.updateNoteContent("n1", { content: "one" });
+    await settle();
+    store.updateNoteContent("n1", { content: "one two" });
+    await settle();
+    await store.retryNow();
+    await settle();
+
+    expect(store.state.syncIssues).toEqual([]);
+    expect(api.notes.get("n1")?.content).toBe("one two");
+  });
+
+  it("an edit made elsewhere while the answer was lost is still a conflict", async () => {
+    api.seedNote({ id: "n1", title: "a" });
+    await store.load();
+    loseAnswer("patchNote");
+    store.updateNoteContent("n1", { content: "mine" });
+    await settle();
+    api.seedNote({ id: "n1", title: "a", content: "theirs", updatedAt: new Date(Date.now() + 5) });
+    await store.retryNow();
+    await settle();
+
+    expect(store.state.syncIssues.map(isConflictIssue)).toEqual([true]);
+    expect(api.notes.get("n1")?.content).toBe("theirs");
+  });
+
+  it("a created note whose answer was lost is not reported as refused", async () => {
+    await store.load();
+    loseAnswer("createNote");
+    const draft = store.createDraft();
+    store.updateNoteContent(draft.id, { content: "hello" });
+    await settle();
+    store.updateNoteContent(draft.id, { content: "hello again" });
+    await settle();
+    await store.retryNow();
+    await settle();
+
+    expect(store.state.syncIssues).toEqual([]);
+    expect(api.notes.get(draft.id)?.content).toBe("hello again");
+  });
+
+  it("a note deleted before it was ever sent is not reported as refused", async () => {
+    await store.load();
+    api.failWith = new TypeError("down");
+    const draft = store.createDraft();
+    store.updateNoteContent(draft.id, { content: "x" });
+    await settle();
+    store.deleteForever(draft.id);
+    api.failWith = null;
+    await store.retryNow();
+    await settle();
+    expect(store.state.syncIssues).toEqual([]);
+  });
+});

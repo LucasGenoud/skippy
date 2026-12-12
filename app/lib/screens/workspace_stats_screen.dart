@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
@@ -10,7 +11,6 @@ import '../util/motion.dart';
 import '../util/workspace_stats.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/staggered_entrance.dart';
-import '../l10n/l10n.dart';
 import 'workspace_settings_screen.dart' show SectionHeader;
 
 /// What a workspace holds, counted: how many notes and of what kind, how the

@@ -8,8 +8,8 @@
 /// the glue that drives both is [HomeWidgetBridge].
 library;
 
-import '../models/note.dart';
 import '../l10n/l10n.dart';
+import '../models/note.dart';
 
 /// Keys in the shared store (App Group on iOS, `HomeWidgetPreferences` on
 /// Android). Native widget code reads these by the same literal names, so they

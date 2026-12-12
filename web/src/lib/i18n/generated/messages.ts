@@ -40,7 +40,7 @@ export interface Messages {
   readonly settingsAiProvider: (model: string) => string;
   /** No AI provider yet */
   readonly settingsAiNoProvider: string;
-  /** Public links and assistant tokens */
+  /** Public links */
   readonly settingsSharingSummary: string;
   /** Backup, restore, Google Keep, export */
   readonly settingsDataSummary: string;
@@ -542,7 +542,7 @@ export interface Messages {
   readonly loading: string;
   /** Try again */
   readonly tryAgain: string;
-  /** Let an AI assistant such as Claude search and read your notes, and add to them if you allow it. */
+  /** Let an AI assistant such as Claude search and read your notes, and change them if you allow it. */
   readonly assistantAccessHint: string;
   /** {count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}} */
   readonly tokensLive: (count: number) => string;
@@ -572,7 +572,7 @@ export interface Messages {
   readonly allWorkspaces: string;
   /** Search, list and read notes in {where}. */
   readonly tokenReadHint: (where: string) => string;
-  /** Also create notes and add to existing ones. It cannot delete, move or share anything. */
+  /** Also create notes, add to them and edit them. It cannot archive, move or delete anything. */
   readonly tokenWriteHint: string;
   /** Create */
   readonly create: string;
@@ -592,8 +592,22 @@ export interface Messages {
   readonly thingCopied: (thing: string) => string;
   /** Read only */
   readonly tokenScopeRead: string;
-  /** Read and add */
+  /** Read and write */
   readonly tokenScopeWrite: string;
+  /** Full control */
+  readonly tokenScopeManage: string;
+  /** Also archive, move, delete and restore notes. Deleted notes go to the trash. */
+  readonly tokenManageHint: string;
+  /** Change what it may do */
+  readonly tokenChangeScope: string;
+  /** Token updated */
+  readonly tokenUpdated: string;
+  /** Couldn't update the token */
+  readonly tokenUpdateFailed: string;
+  /** Assistants */
+  readonly settingsAssistants: string;
+  /** Couldn't copy. Select the text and copy it instead. */
+  readonly copyFailed: string;
   /** Note */
   readonly shareTargetNote: string;
   /** Notes */
@@ -1146,10 +1160,6 @@ export interface Messages {
   readonly moveSelectedToColumn: string;
   /** Add label to selected notes */
   readonly labelSelected: string;
-  /** Share selected notes */
-  readonly shareSelected: string;
-  /** Copy selected notes */
-  readonly copySelected: string;
   /** Change selected note colors */
   readonly colorSelected: string;
   /** Pin selected notes */
@@ -1254,8 +1264,6 @@ export interface Messages {
   readonly close: string;
   /** New note */
   readonly newNote: string;
-  /** Other kinds of note */
-  readonly otherKinds: string;
   /** Newest first */
   readonly sortNewestFirst: string;
   /** New */
@@ -1354,28 +1362,14 @@ export interface Messages {
   readonly moveToTarget: (target: string) => string;
   /** Move to… */
   readonly moveToEllipsis: string;
-  /** Restore an earlier copy */
-  readonly versionHistoryHint: string;
   /** Duplicate */
   readonly duplicate: string;
-  /** Make a copy */
-  readonly duplicateHint: string;
   /** Add to Home Screen */
   readonly addToHomeScreen: string;
-  /** As a widget */
-  readonly asWidget: string;
-  /** Another column on this board */
-  readonly moveStageHint: string;
-  /** Within this workspace */
-  readonly moveCollectionHint: string;
-  /** To another workspace */
-  readonly moveWorkspaceHint: string;
   /** Note actions */
   readonly noteActions: string;
   /** Type */
   readonly noteType: string;
-  /** Turn into */
-  readonly turnInto: string;
   /** Rewrite with AI */
   readonly rewriteWithAi: string;
   /** Custom… */
@@ -1420,14 +1414,6 @@ export interface Messages {
   readonly goTo: (target: string) => string;
   /** Timeline */
   readonly journalTimeline: string;
-  /** Created */
-  readonly journalCreated: string;
-  /** File notes on the day they were written */
-  readonly journalCreatedHint: string;
-  /** Edited */
-  readonly journalEditedLabel: string;
-  /** File notes on the day they last changed */
-  readonly journalEditedHint: string;
   /** Hide calendar */
   readonly hideCalendar: string;
   /** Show calendar */
@@ -2218,24 +2204,14 @@ export interface Messages {
   readonly restoreTo: string;
   /** Back to its collection */
   readonly restoreHint: string;
-  /** Its collection is gone */
-  readonly restoreToHint: string;
-  /** As plain text */
-  readonly copyAsPlainText: string;
   /** Cannot be undone */
   readonly cannotBeUndone: string;
   /** Delete forever? */
   readonly deleteForeverTitle: string;
   /** This note and its files will be permanently deleted. */
   readonly deleteForeverBody: string;
-  /** Highlight matches */
-  readonly findInNoteHint: string;
-  /** Share with people */
-  readonly shareHint: string;
   /** Working… */
   readonly working: string;
-  /** Standard */
-  readonly cardWidthStandard: string;
   /** Mark not done */
   readonly markNotDone: string;
   /** New list item */

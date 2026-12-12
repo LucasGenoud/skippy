@@ -26,7 +26,7 @@ String? _linkToken(String path, String prefix) {
   rest = rest.substring(at + prefix.length);
   // A trailing slash or query is fine; anything with another path segment is
   // not one of these URLs.
-  final end = rest.indexOf(RegExp(r'[/?#]'));
+  final end = rest.indexOf(RegExp('[/?#]'));
   final token = end < 0 ? rest : rest.substring(0, end);
   if (token.isEmpty) return null;
   final hex = RegExp(r'^[0-9a-fA-F]+$');

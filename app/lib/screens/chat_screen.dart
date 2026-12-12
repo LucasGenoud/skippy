@@ -4,17 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/chat.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/linkify.dart';
 import '../util/motion.dart';
-import '../util/note_routes.dart';
-import '../widgets/note_zoom.dart';
-import 'editor_screen.dart';
 import '../widgets/note_markdown.dart';
-import '../l10n/l10n.dart';
+import '../widgets/small_spinner.dart';
+import 'editor_screen.dart';
 
 /// Ask questions about your notes. Each turn the server retrieves the most
 /// relevant notes (semantic search over the same embeddings the ✨ search
@@ -151,7 +150,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _newConversation() {
     _sub?.cancel();
     _sub = null;
-    setState(() => _turns.clear());
+    setState(_turns.clear);
     _inputFocus.requestFocus();
   }
 
@@ -178,19 +177,7 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  void _openNote(String id) {
-    openNoteEditor(
-      context,
-      noteId: id,
-      // Narrow layouts get a fullscreen push with no card to morph from.
-      openFullscreen: () => Navigator.of(context).push(
-        NoteZoomRoute(
-          settings: RouteSettings(name: noteRouteName(id)),
-          builder: (_) => EditorScreen(noteId: id),
-        ),
-      ),
-    );
-  }
+  void _openNote(String id) => openLinkedNote(context, id);
 
   Future<void> _undo(_Turn turn) async {
     final changed = turn.created;
@@ -508,10 +495,7 @@ class _Bubble extends StatelessWidget {
               TextButton.icon(
                 onPressed: turn.undoing || turn.undone ? null : onUndo,
                 icon: turn.undoing
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                    ? const SmallSpinner(size: 16)
                     : Icon(turn.undone ? Icons.check : Icons.undo, size: 18),
                 label: Text(
                   turn.undone ? context.l10n.undone : context.l10n.undo,

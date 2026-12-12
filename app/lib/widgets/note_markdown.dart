@@ -3,12 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/app_fonts.dart';
 import '../util/code_highlight.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
-import '../l10n/l10n.dart';
 
 /// How a code block behaves where it is drawn.
 enum CodeBlockMode {

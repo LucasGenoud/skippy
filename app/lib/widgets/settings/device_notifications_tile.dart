@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/local_notifications.dart';
 import '../../util/snack.dart';
-import '../../l10n/l10n.dart';
 
 /// Toggle for reminders scheduled by this device's OS, with the caveat spelled
 /// out rather than buried: unlike the server-pushed channels above, a

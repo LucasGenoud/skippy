@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import 'animated_reveal.dart';
-import '../l10n/l10n.dart';
 
 /// A soft error banner shown above a form's submit button. Used by the sign-in
 /// form and the password reset form, which are the two places someone meets a

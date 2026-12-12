@@ -31,7 +31,7 @@ export function dayHeading(day: Date, now: Date, words: DayWords): { title: stri
   return { title: relative, subtitle: relative === weekday ? date : `${weekday}, ${date}`, isToday: offset === 0 };
 }
 
-export interface SummaryWords {
+interface SummaryWords {
   readonly written: (count: number) => string;
   readonly edited: (count: number) => string;
   readonly streak: (days: number) => string;
@@ -51,7 +51,7 @@ export function journalSummary(notes: readonly Note[], by: JournalDate, month: D
   return parts.join(" · ");
 }
 
-export interface TimelineInput {
+interface TimelineInput {
   readonly notes: readonly Note[];
   readonly by: JournalDate;
   readonly month: Date;
@@ -63,7 +63,7 @@ export interface TimelineInput {
   readonly canCompose: boolean;
 }
 
-export interface TimelinePlan {
+interface TimelinePlan {
   /** The composer leads: today is showing and nothing is being searched. */
   readonly writesToday: boolean;
   /** Earlier years' notes from this date, shown in the timeline (one pane only; two panes keep them under the calendar). */

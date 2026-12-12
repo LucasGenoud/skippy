@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
 import 'note_pattern.dart';
-import '../l10n/l10n.dart';
 
 /// Horizontal strip of the user's note colors (personalized in Settings),
 /// shown in a phone sheet or compact web dialog. Selection updates live.
@@ -32,10 +32,14 @@ class ColorPickerSheet extends StatelessWidget {
     required ValueChanged<String> onSelect,
     NotePattern Function()? selectedPattern,
     ValueChanged<NotePattern>? onSelectPattern,
+
+    /// The control that opened it ([showAdaptiveSelectionSurface]).
+    Rect? anchor,
   }) {
     final settings = context.read<SettingsStore>();
     return showAdaptiveSelectionSurface<void>(
       context,
+      anchor: anchor,
       builder: (context) => ChangeNotifierProvider.value(
         value: settings,
         child: StatefulBuilder(

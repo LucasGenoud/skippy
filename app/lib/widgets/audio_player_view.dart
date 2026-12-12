@@ -146,7 +146,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
           const SizedBox(width: kSpaceSm),
           Expanded(
             child: AudioWaveform(
-              position: value.toDouble(),
+              position: value,
               duration: duration,
               playing: advancing,
               activeColor: scheme.primary,
@@ -159,7 +159,7 @@ class _AudioPlayerViewState extends State<AudioPlayerView> {
           Padding(
             padding: const EdgeInsets.only(right: 8, left: 4),
             child: Text(
-              '${_clock(value.toDouble())} / ${_clock(duration)}',
+              '${_clock(value)} / ${_clock(duration)}',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],

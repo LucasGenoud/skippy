@@ -3,16 +3,16 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/link_preview.dart';
 import '../models/note.dart';
 import '../state/link_preview_cache.dart';
+import '../theme.dart';
 import '../util/linkify.dart';
 import '../util/motion.dart';
 import 'state_cross_fade.dart';
-import '../l10n/l10n.dart';
 
 /// A compact link-preview strip: a thumbnail on the left, the page title and
 /// site on the right. Tapping it opens the URL. While metadata loads (or when

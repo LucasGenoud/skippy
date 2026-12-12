@@ -115,6 +115,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 ### Backend
 
 - `backend/src/main.rs`: process composition and environment-dependent service construction.
+- `backend/src/web_client.rs`: which web client the binary serves, and how its files are found and cached.
 - `backend/src/lib.rs`: shared state, middleware, route registration, static web fallback.
 - `backend/src/config.rs`: managed setting descriptors and environment parsing.
 - `backend/src/models.rs`: domain structures plus HTTP request/response payloads.
@@ -146,9 +147,10 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/store/mod.rs`: shared SQLite result and cleanup types.
 - `backend/src/store/sqlite.rs`: SQLite account, workspace, note, and taxonomy implementation plus shared helpers.
 - `backend/src/store/sqlite_accounts.rs` (users, sessions, password resets), `sqlite_reminders.rs`, `sqlite_labels.rs`, `sqlite_stages.rs`, `sqlite_attachments.rs`, `sqlite_avatars.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`, `sqlite_views.rs`: focused SQLite repository implementations. `sqlite.rs` keeps the pool, shared query fragments, workspaces, collections and notes.
-- `backend/src/store/sqlite_schema.rs`: current clean-break schema creation.
+- `backend/src/store/sqlite_schema.rs`: current schema creation; `sqlite_schema/migrations.rs` brings older databases up to it.
 - `backend/src/store/sqlite_rows.rs`: SQL row structs and conversion into domain models.
 - `backend/src/cleanup.rs`: durable retry worker for attachment and vector cleanup enqueued by relational deletes.
+- `backend/src/backup.rs`: nightly backups (database copy, shared attachments, retention) and the `restore` command; `store/sqlite_backup.rs` copies and verifies the database, `tests/backup.rs` covers both.
 - `backend/src/telemetry.rs`: structured request/background events, request IDs, and background failure accounting.
 - `backend/src/rate_limit.rs`: bounded in-process limiter for unauthenticated authentication attempts.
 - `backend/src/files.rs`: independent `FileStore` seam, disk and S3 implementations, signing helpers.
@@ -158,8 +160,8 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/assist/`: the pure LLM helpers, one file per feature: `settings.rs` (effective LLM settings, rewrite tasks), `labeling.rs`, `chat.rs` (routing, retrieval query, answer prompts) and `write_plan.rs` (chat write planning and its structured-output parsing). `mod.rs` re-exports them, so callers keep writing `assist::name`.
 - `backend/src/llm.rs`: OpenAI-compatible completion and streaming client.
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
-  the ntfy/Telegram/SMTP connectors.
-- `backend/src/unfurl.rs`: outbound URL validation, SSRF protections, fetching, and metadata parsing.
+  the ntfy/Telegram connectors; SMTP is in `notify/email.rs`, the due-reminder sweeps in `notify/reminders.rs`.
+- `backend/src/unfurl.rs`: outbound URL validation, SSRF protections and fetching; `unfurl/html.rs` parses the metadata, `unfurl/images.rs` handles preview pictures.
 - `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
@@ -172,12 +174,16 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/tests/api/workspace_ai.rs`: owner-provider AI for members, per-workspace switches, and what members learn about the owner's setup.
 - `backend/tests/s3.rs`: S3 file-store behavior against a local fake server.
 
+### Offline web
+
+- `web/service-worker/worker.js`, `app/web/sw.js`: the service worker of each web client, both served as `/sw.js`. `npm run build` fills in the first one's file list (`web/scripts/build-service-worker.mjs`); neither touches `/api`.
+
 ### Flutter client
 
 - `app/lib/main.dart`: dependency wiring, authentication gate, user-scoped stores, theme binding.
 - `app/lib/l10n/`: the interface's languages. `app_en.arb` is the template and `app_fr.arb` must carry every key (`test/l10n_test.dart` checks); `flutter gen-l10n` writes `app_localizations*.dart`, which are committed. Widgets read strings through `context.l10n`; stores, formatters and enum labels, which have no context, through `L10n.current`, which the app's builder keeps on the shown language. The language is the per-user `language` setting, the device's by default.
 - `app/lib/theme.dart`: the whole colour system. Surfaces follow one depth model: the canvas (`surfaceDim`) is the ground, surfaces (`surface`) rise off it for cards, chrome, dialogs, menus and toasts, and troughs (`boardColumnColor`) recess into it. Neutrals are the accent's hue at a fixed low saturation, so changing the accent retints the app. The accent has two roles: `primary` for text and icons that need contrast on a surface, `primaryContainer` for the accent as a fill, at full strength, with `onPrimaryContainer` chosen for legibility on it. Change colours here, not in individual widgets.
-- `app/lib/api/api_client.dart`: `Api` abstraction and feature-level HTTP implementation. `api_transport.dart` owns shared URL, auth, timeout, decode, and WebSocket transport. UI/state code should depend on `Api`, not directly on HTTP.
+- `app/lib/api/api_client.dart`: feature-level HTTP implementation of the `Api` abstraction in its `api_interface.dart` part. `api_transport.dart` owns shared URL, auth, timeout, decode, and WebSocket transport. UI/state code should depend on `Api`, not directly on HTTP.
 - `app/lib/models/note.dart`: notes, checklist items, labels, collaborators, versions, attachments, settings-related value types.
 - `app/lib/models/workspace.dart`: workspace and its roster.
 - `app/lib/models/chat.dart`: chat frames, citations, tool/write states.
@@ -185,7 +191,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/models/notify_channels.dart`: frontend notification connector registry.
 - `app/lib/models/search_stats.dart`: semantic index diagnostics.
 - `app/lib/state/auth_store.dart`: session restoration, login/register/logout, offline authentication fallback.
-- `app/lib/state/notes_store.dart`: optimistic note domain, sync queue, retry, WebSocket refresh, local persistence. Its `part` files add the rest of its API as extensions: `notes_store_workspaces.dart` (workspaces and collections), `notes_store_labels.dart`, `notes_store_stages.dart`, and `notes_store_attachments.dart` (files and audio notes). Fields, overrides and anything calling `super` stay in the class.
+- `app/lib/state/notes_store.dart`: optimistic note domain, sync queue, retry, WebSocket refresh, local persistence. Its `part` files add the rest of its API as extensions: `notes_store_workspaces.dart` (workspaces and collections), `notes_store_labels.dart`, `notes_store_stages.dart`, `notes_store_attachments.dart` (files and audio notes), `notes_store_organizing.dart` (color, reminders, archive, trash, order), `notes_store_sharing.dart` (sharing, history, semantic search), and `notes_store_sync.dart` (the write queue). Fields, overrides and anything calling `super` stay in the class.
 - `app/lib/state/sync_retry_policy.dart`, `workspace_reconciliation.dart`: focused retry and workspace-state rules extracted from `NotesStore`.
 - `app/lib/state/settings_store.dart`: defaults, JSON persistence, managed settings, capabilities, and setting mutations.
 - `app/lib/state/local_cache.dart`: per-user cached notes and persisted pending operations.
@@ -195,13 +201,13 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/state/editor_history.dart`: editor undo/redo grouping.
 - `app/lib/screens/login_screen.dart`: server selection, authentication, and the "Forgot password?" request dialog.
 - `app/lib/screens/reset_password_screen.dart`: the form behind an emailed reset link; runs outside the signed-in app like the public share page.
-- `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`.
-- `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.
+- `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`, searching in `home_screen_search.dart`, and the page under the top bar in `home_screen_body.dart`.
+- `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_content` (the fields), `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.
 - `app/lib/screens/history_screen.dart`: version display and restore.
 - `app/lib/screens/settings_screen.dart`: the account settings index. A phone opens one page at a time; a wide window keeps the index beside the open page.
 - `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows.
 - `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI.
-- `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder.
+- `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder; each tile's motion is in `masonry_tiles.dart`.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
 - `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
 - `app/lib/widgets/reminders/`: the Reminders view (agenda by day, month calendar, place reminders; calendar beside the agenda on wide screens, a tab on phones) and the shared reminder editing helpers the editor also uses. Its rules live in `state/reminder_agenda.dart`.
@@ -211,6 +217,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
+- `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
 - `app/lib/widgets/reminder_chip.dart`: the shared "when" pill, used by the card
   for a note's reminder and by the checklist editor for a row's.
 - `app/lib/widgets/swipe_to_archive.dart`: the touch-only swipe that archives a card from the grid.
@@ -334,11 +341,11 @@ A markdown note places one of its own image attachments in its text as `![alt](a
 
 One OpenID Connect provider (`OIDC_*`), with the server as the confidential client; the client secret never reaches an app. The app opens `/api/auth/sso/start` with its own PKCE challenge, the provider returns to `/api/auth/sso/callback`, and the server sends the browser to the app's `return_to` with a short-lived, single-use `sso_code` that only the matching verifier can trade for a session at `/api/auth/sso/exchange`. `return_to` is limited to `PUBLIC_URL`'s origin, the `skippy-auth` scheme, and loopback. The ID token comes straight from the token endpoint over TLS, so its claims are checked but not its signature (OIDC Core 3.1.3.7).
 
-Accounts are tied to `(issuer, subject)` in `user_identities`, not to email. A first sign-in links to an existing account with the same email only when the provider sets `email_verified`; otherwise it creates one. An account made this way stores `NO_PASSWORD`, which no password verifies against; `AccountPublic.has_password` tells the client to drop password confirmation from email changes (refused) and account deletion (session alone). `PASSWORD_LOGIN=false` refuses register, login and reset, and the server will not start with it off and no provider.
+Accounts are tied to `(issuer, subject)` in `user_identities`, not to email. A first sign-in links to an existing account with the same email only when the provider sets `email_verified`; otherwise it creates one. Registration never proves an email, so linking (`claim_by_identity`) also removes the password, sessions, tokens and earlier identities. An account made this way stores `NO_PASSWORD`, which no password verifies against; `AccountPublic.has_password` tells the client to drop password confirmation from email changes (refused) and account deletion (session alone). `PASSWORD_LOGIN=false` refuses register, login and reset, and the server will not start with it off and no provider.
 
 ### MCP and personal access tokens
 
-`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read` or `write`: write adds `create_note` and `append_to_note`, which go through `create_note_for_user` and `apply_note_update` so they get the same versioning, indexing, labeling, and notification as any other edit. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. A token may also be limited to one workspace (`api_tokens.workspace_id`, revoked with it); `mcp_tools::Reach` carries that limit, and every tool goes through `visible_notes` or `open_to_assistants` so none can step outside it. There is one endpoint rather than one per workspace: the token, not the URL, is the boundary. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions` and `mcp_tools::call` and covering it in `tests/api/mcp.rs`; keep destructive operations out.
+`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read`, `write` or `manage`, each adding to the one before (`TokenScope::allows`): write adds `create_note`, `append_to_note` and `update_note`; manage adds `archive_note`, `trash_note`, `restore_note`, `list_trash` and `move_note`. Every write goes through `create_note_for_user` or `apply_note_update`, so it gets the same versioning, indexing, labeling, notification and owner-only lifecycle rules as any other edit. The owner can change a token's scope later (`PATCH /api/tokens/{id}`) without a new secret. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. A token may also be limited to one workspace (`api_tokens.workspace_id`, revoked with it); `mcp_tools::Reach` carries that limit, and every tool goes through `visible_notes` or `open_to_assistants` so none can step outside it. There is one endpoint rather than one per workspace: the token, not the URL, is the boundary. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions`, `needed_scope` and `call` and covering it in `tests/api/mcp.rs`. Deleting means the trash; permanent deletion, emptying the trash and sharing stay out.
 
 ### Workspace AI
 

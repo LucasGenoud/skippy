@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import 'backup.dart' show maxBackupArchiveBytes;
 import 'mime.dart';
-import '../l10n/l10n.dart';
 
 /// Reads a Google Takeout export of Keep: a zip holding one JSON file per
 /// note, next to the files attached to it.

@@ -22,7 +22,7 @@ import { POSITION_GAP } from "./sparse-position";
 // one may run and refreshes afterwards. Ported from `state/bulk_import.dart`.
 
 /** What a restore replaces: the account's owned workspace data when it starts. */
-export interface RestoreReplacement {
+interface RestoreReplacement {
   /** Notes this user owns in their own workspaces, the default one included. */
   readonly notes: readonly Note[];
   readonly defaultWorkspace: Workspace | null;

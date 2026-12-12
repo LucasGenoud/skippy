@@ -38,12 +38,12 @@ import { UNASSIGNED_KEY, type ColumnIds, type ColumnSelection } from "./board-dr
 //   +----------------------------------+
 
 export const COLUMN_WIDTH = 300;
-export const COLLAPSED_WIDTH = 52;
+const COLLAPSED_WIDTH = 52;
 
-export const columnDroppableId = (key: string): string => `column:${key}`;
+const columnDroppableId = (key: string): string => `column:${key}`;
 
 /** Compose a note filed in [stageId] from birth, as composing into a label view does. */
-export function useAddNoteToStage(): (stageId: string | null, source: HTMLElement) => void {
+function useAddNoteToStage(): (stageId: string | null, source: HTMLElement) => void {
   const notes = useNotesController();
   const labelIds = useComposeLabelIds();
   return (stageId, source) => {
@@ -58,7 +58,7 @@ export interface ColumnDragHandle {
   readonly props: HTMLAttributes<HTMLElement>;
 }
 
-export interface BoardColumnProps {
+interface BoardColumnProps {
   readonly column: ColumnIds;
   readonly layout: "wide" | "paged";
   readonly dragEnabled: boolean;

@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:just_audio/just_audio.dart';
 
-import 'audio_player_view.dart';
 import '../l10n/l10n.dart';
+import '../theme.dart';
+import 'audio_player_view.dart';
 
 /// Whether this platform can play an audio attachment back. `just_audio` ships
 /// Android, iOS and macOS implementations but none for Windows or Linux, so
@@ -113,9 +113,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
       ),
     );
     _subs.add(
-      _player.durationStream.listen((d) {
-        _updateDuration(d);
-      }),
+      _player.durationStream.listen(_updateDuration),
     );
     _subs.add(
       _player.playerStateStream.listen((s) {

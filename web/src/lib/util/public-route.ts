@@ -1,9 +1,9 @@
 // The two URLs the app answers when someone arrives from a link: a public
 // share page and a password reset form. Ported from `util/public_route.dart`.
 
-export const PUBLIC_SHARE_PREFIX = "/s/";
+const PUBLIC_SHARE_PREFIX = "/s/";
 /** Kept in step with `RESET_PATH` in the backend's `handlers/auth.rs`. */
-export const PASSWORD_RESET_PREFIX = "/reset/";
+const PASSWORD_RESET_PREFIX = "/reset/";
 
 const HEX = /^[0-9a-fA-F]+$/;
 

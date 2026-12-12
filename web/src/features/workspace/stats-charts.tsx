@@ -13,7 +13,7 @@ import { cn } from "cn";
 // fractions and grown in on transforms, no chart library.
 
 /** Series colours, from the theme so they follow the accent. */
-export const SERIES_COLORS = ["var(--primary)", "var(--tertiary)", "var(--secondary-tone)", "var(--primary-container)", "var(--outline)"] as const;
+const SERIES_COLORS = ["var(--primary)", "var(--tertiary)", "var(--secondary-tone)", "var(--primary-container)", "var(--outline)"] as const;
 
 export const seriesColor = (index: number): string => SERIES_COLORS[index % SERIES_COLORS.length] ?? "var(--primary)";
 
@@ -45,7 +45,7 @@ export function StatCard({ icon: Icon, value, label, emphasis }: { icon: LucideI
   );
 }
 
-export interface Slice {
+interface Slice {
   readonly label: string;
   readonly count: number;
   readonly color: string;

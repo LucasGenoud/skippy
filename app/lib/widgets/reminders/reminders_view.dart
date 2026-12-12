@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../models/saved_location.dart';
 import '../../state/notes_store.dart';
@@ -13,37 +14,24 @@ import '../../util/location_geofences.dart';
 import '../../util/motion.dart';
 import '../../util/search_query.dart';
 import '../../util/snack.dart';
-import '../animated_presence.dart';
 import '../animated_reveal.dart';
+import '../calendar_panes.dart';
 import '../empty_state.dart';
+import '../home_top_bar.dart';
 import '../page_header.dart';
 import '../roll_switcher.dart';
-import '../home_top_bar.dart';
 import 'reminder_calendar.dart';
 import 'reminder_editing.dart';
 import 'reminder_tiles.dart';
-import '../../l10n/l10n.dart';
-
-/// Below this the calendar and the agenda take turns; above it they sit side
-/// by side.
-const double _twoPaneBreakpoint = 840;
-const double _calendarPaneWidth = 360;
 
 /// Lists never stretch wider than this; a row's time drifting half a screen
 /// away from its title is harder to read, not easier.
 const double _listMaxWidth = 720;
 
-/// Room under the last row for the phone's floating new-note buttons.
-const double _fabClearance = 96;
-
 List<String> get _weekdayNames => L10n.current.weekdayNames;
 
 /// How a narrow screen shows reminders. Wide screens show both at once.
 enum _Mode { agenda, calendar }
-
-/// Whether the calendar and the agenda share the width or take turns. With
-/// two panes, place reminders move under the calendar and the agenda hugs it.
-enum _Panes { one, two }
 
 /// The Reminders destination: every reminder in the open workspace, timed or
 /// at a place, as a day-by-day agenda and a month calendar.
@@ -171,7 +159,7 @@ class _RemindersViewState extends State<RemindersView> {
     final summary = _summary(scheduled, places);
     return LayoutBuilder(
       builder: (context, constraints) =>
-          constraints.maxWidth >= _twoPaneBreakpoint
+          constraints.maxWidth >= kTwoPaneBreakpoint
           ? _twoPanes(scheduled, places, summary)
           : _onePane(scheduled, places, summary),
     );
@@ -194,14 +182,14 @@ class _RemindersViewState extends State<RemindersView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: _calendarPaneWidth,
+                  width: kCalendarPaneWidth,
                   child: ListView(
                     padding: const EdgeInsets.only(
                       top: kSpaceSm,
                       bottom: kSpaceLg,
                     ),
                     children: [
-                      _CalendarCard(
+                      CalendarCard(
                         child: ReminderCalendar(
                           scheduled: scheduled,
                           now: _now,
@@ -219,7 +207,7 @@ class _RemindersViewState extends State<RemindersView> {
                   child: RollSwitcher(
                     direction: _roll,
                     child: _selectedDay == null
-                        ? _agenda(scheduled, places, _Panes.two)
+                        ? _agenda(scheduled, places, CalendarPanes.two)
                         : _dayList(
                             scheduled,
                             _selectedDay!,
@@ -253,7 +241,7 @@ class _RemindersViewState extends State<RemindersView> {
         Expanded(
           child: _Fade(
             child: switch (_mode) {
-              _Mode.agenda => _agenda(scheduled, places, _Panes.one),
+              _Mode.agenda => _agenda(scheduled, places, CalendarPanes.one),
               _Mode.calendar => _calendarTab(scheduled),
             },
           ),
@@ -284,10 +272,10 @@ class _RemindersViewState extends State<RemindersView> {
   Widget _agenda(
     List<ReminderOccurrence> scheduled,
     List<PlaceReminder> places,
-    _Panes panes,
+    CalendarPanes panes,
   ) {
     final agenda = agendaFor(scheduled, _now);
-    final List<PlaceReminder> inlinePlaces = panes == _Panes.one
+    final List<PlaceReminder> inlinePlaces = panes == CalendarPanes.one
         ? places
         : const [];
     if (agenda.earlier.isEmpty && agenda.days.isEmpty && inlinePlaces.isEmpty) {
@@ -303,7 +291,8 @@ class _RemindersViewState extends State<RemindersView> {
       );
     }
     final earlier = agenda.earlier;
-    return _ScrollingList(
+    return CalendarSectionList(
+      maxWidth: _listMaxWidth,
       key: const ValueKey('agenda'),
       panes: panes,
       children: [
@@ -366,9 +355,10 @@ class _RemindersViewState extends State<RemindersView> {
     DateTime day, {
     VoidCallback? onClose,
   }) {
-    return _ScrollingList(
+    return CalendarSectionList(
+      maxWidth: _listMaxWidth,
       key: ValueKey(('day', day)),
-      panes: _Panes.two,
+      panes: CalendarPanes.two,
       children: [
         _DaySection(
           key: ValueKey(day),
@@ -384,14 +374,15 @@ class _RemindersViewState extends State<RemindersView> {
   /// A phone's calendar tab: the month, then the picked day under it.
   Widget _calendarTab(List<ReminderOccurrence> scheduled) {
     final day = _selectedDay ?? dayOf(_now);
-    return _ScrollingList(
+    return CalendarSectionList(
+      maxWidth: _listMaxWidth,
       key: const ValueKey('calendar'),
-      panes: _Panes.one,
+      panes: CalendarPanes.one,
       children: [
         Padding(
           key: const ValueKey('month'),
           padding: const EdgeInsets.only(top: kSpaceSm),
-          child: _CalendarCard(
+          child: CalendarCard(
             child: ReminderCalendar(
               scheduled: scheduled,
               now: _now,
@@ -482,21 +473,13 @@ class _DayHeader extends StatelessWidget {
     this.trailing,
   });
 
-  /// Whole days from [from] to [to], counted on the calendar rather than in
-  /// hours, so a daylight-saving night still counts as one day.
-  static int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
-    to.year,
-    to.month,
-    to.day,
-  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
-
   @override
   Widget build(BuildContext context) {
     final date = context.select<SettingsStore, String>(
       (s) => s.formatDate(day, withYear: day.year != now.year),
     );
     final weekday = _weekdayNames[day.weekday - 1];
-    final offset = _daysBetween(now, day);
+    final offset = daysBetween(now, day);
     final relative = switch (offset) {
       -1 => context.l10n.yesterday,
       0 => context.l10n.today,
@@ -669,83 +652,6 @@ class _EarlierActions extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The surface the month sits on.
-class _CalendarCard extends StatelessWidget {
-  final Widget child;
-
-  const _CalendarCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: kBorderRadius,
-        border: Border.all(color: hairlineColor(scheme)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          kSpaceXs,
-          kSpaceXs,
-          kSpaceXs,
-          kSpaceSm,
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-/// A pull-to-refresh column of keyed sections, capped to a readable width.
-/// Sections that come and go (a day's last reminder done) fold away rather
-/// than popping.
-class _ScrollingList extends StatelessWidget {
-  final List<Widget> children;
-
-  /// Centred with side gutters in one pane; against the calendar in two,
-  /// where the view already pads the edges.
-  final _Panes panes;
-
-  const _ScrollingList({
-    super.key,
-    required this.children,
-    required this.panes,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final gutter = panes == _Panes.one ? kSpaceLg : 0.0;
-    return RefreshIndicator(
-      onRefresh: context.read<NotesStore>().refresh,
-      color: scheme.primary,
-      backgroundColor: scheme.surfaceContainerHigh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _fabClearance),
-        children: [
-          Align(
-            alignment: panes == _Panes.one
-                ? Alignment.topCenter
-                : AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _listMaxWidth),
-              child: AnimatedPresence(
-                layout: (children) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-                children: children,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

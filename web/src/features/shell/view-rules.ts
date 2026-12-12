@@ -5,7 +5,7 @@ import type { ViewSelection } from "@/lib/state/note-collection";
 // What the open view is called and what it says when it is empty
 // (`_viewTitle` and `_emptyState` in `home_screen.dart`).
 
-export interface ViewNames {
+interface ViewNames {
   readonly collection: string | null;
   readonly label: string | null;
   readonly smartView: string | null;
@@ -31,7 +31,7 @@ export function viewTitle(selection: ViewSelection, names: ViewNames, t: Message
 
 export type EmptyIcon = "search" | "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
 
-export interface EmptyCopy {
+interface EmptyCopy {
   readonly icon: EmptyIcon;
   readonly message: string;
   /** A smart view is a query: the way out is to go look at the notes, not write one. */
@@ -84,7 +84,7 @@ export function showsQuickAdd(selection: ViewSelection, layout: string | null, s
 }
 
 /** What "Share this view" publishes: the request, its name and what a reader can see. */
-export interface ViewLink {
+interface ViewLink {
   readonly request: {
     readonly target: "notes" | "board" | "label";
     readonly workspaceId?: string;
@@ -95,7 +95,7 @@ export interface ViewLink {
   readonly scope: string;
 }
 
-export interface ViewLinkContext {
+interface ViewLinkContext {
   readonly workspace: { readonly id: string; readonly name: string; readonly owned: boolean } | null;
   readonly collection: { readonly id: string; readonly name: string } | null;
   readonly label: { readonly id: string; readonly name: string } | null;

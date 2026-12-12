@@ -141,20 +141,132 @@ pub(super) fn definitions(scope: TokenScope) -> Vec<Value> {
         },
         "annotations": write,
     }));
+    tools.push(json!({
+        "name": "update_note",
+        "title": "Edit a note",
+        "description": "Change a note. Only the fields given change. items replaces the \
+            whole checklist: pass the rows from get_note, as text or as objects with \
+            their id, edited, to keep their reminders. labels replaces the note's \
+            labels, matched by name.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "title": {"type": "string"},
+                "content": {"type": "string", "description": "The whole new text of a text or markdown note"},
+                "items": {"type": "array", "items": {"oneOf": [
+                    {"type": "string"},
+                    {"type": "object", "properties": {
+                        "id": {"type": "string"},
+                        "text": {"type": "string"},
+                        "done": {"type": "boolean"},
+                        "depth": {"type": "integer", "minimum": 0, "maximum": 2},
+                    }, "required": ["text"]},
+                ]}},
+                "labels": {"type": "array", "items": {"type": "string"}},
+                "pinned": {"type": "boolean"},
+            },
+            "required": ["id"],
+        },
+        "annotations": json!({"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true}),
+    }));
+    if scope == TokenScope::Write {
+        return tools;
+    }
+
+    let manage = json!({"readOnlyHint": false, "destructiveHint": true, "idempotentHint": true});
+    let by_id = json!({
+        "type": "object",
+        "properties": {"id": {"type": "string"}},
+        "required": ["id"],
+    });
+    tools.push(json!({
+        "name": "archive_note",
+        "title": "Archive a note",
+        "description": "Archive a note, or bring it back with archived set to false.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "archived": {"type": "boolean"}},
+            "required": ["id"],
+        },
+        "annotations": manage,
+    }));
+    tools.push(json!({
+        "name": "trash_note",
+        "title": "Delete a note",
+        "description": "Move a note to the trash, where it can be restored until the \
+            trash is emptied. Only the owner of the note's workspace may do this.",
+        "inputSchema": by_id,
+        "annotations": manage,
+    }));
+    tools.push(json!({
+        "name": "restore_note",
+        "title": "Restore a note",
+        "description": "Take a note out of the trash. list_trash finds them.",
+        "inputSchema": by_id,
+        "annotations": manage,
+    }));
+    tools.push(json!({
+        "name": "list_trash",
+        "title": "List the trash",
+        "description": "Notes in the trash, most recently changed first.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "workspace_id": {"type": "string"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": MAX_LIST_RESULTS},
+            },
+        },
+        "annotations": read,
+    }));
+    tools.push(json!({
+        "name": "move_note",
+        "title": "Move a note",
+        "description": "File a note in another collection, or another workspace. \
+            Only the owner of both workspaces may move a note between them. Labels \
+            not offered where it lands are dropped.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "id": {"type": "string"},
+                "workspace_id": {"type": "string"},
+                "collection_id": {"type": "string"},
+            },
+            "required": ["id"],
+        },
+        "annotations": manage,
+    }));
     tools
 }
 
-/// Run tool `name`. None when there is no such tool; a write tool called with
-/// a read token is refused as a tool error, so the model learns why.
+/// The least a token needs to call `name`; None when there is no such tool.
+fn needed_scope(name: &str) -> Option<TokenScope> {
+    Some(match name {
+        "search_notes" | "list_notes" | "get_note" | "list_workspaces" => TokenScope::Read,
+        "create_note" | "append_to_note" | "update_note" => TokenScope::Write,
+        "archive_note" | "trash_note" | "restore_note" | "list_trash" | "move_note" => {
+            TokenScope::Manage
+        }
+        _ => return None,
+    })
+}
+
+/// Run tool `name`. None when there is no such tool; a tool beyond the
+/// token's scope is refused as a tool error, so the model learns why.
 pub(super) async fn call(
     state: &AppState,
     token: &TokenUser,
     name: &str,
     args: &Value,
 ) -> Option<Outcome> {
-    let writes = matches!(name, "create_note" | "append_to_note");
-    if writes && token.scope == TokenScope::Read {
-        return Some(Err("this token can only read notes".into()));
+    let needed = needed_scope(name)?;
+    if !token.scope.allows(needed) {
+        return Some(Err(match token.scope {
+            TokenScope::Read => "this token can only read notes".into(),
+            _ => "this token cannot archive, move or delete notes; its owner can \
+                allow it in Skippy's settings"
+                .into(),
+        }));
     }
     let reach = Reach {
         user: &token.user_id,
@@ -167,6 +279,12 @@ pub(super) async fn call(
         "list_workspaces" => list_workspaces(state, reach).await,
         "create_note" => create_note(state, reach, args).await,
         "append_to_note" => append_to_note(state, reach, args).await,
+        "update_note" => update_note(state, reach, args).await,
+        "archive_note" => archive_note(state, reach, args).await,
+        "trash_note" => set_trashed(state, reach, args, true).await,
+        "restore_note" => set_trashed(state, reach, args, false).await,
+        "list_trash" => list_trash(state, reach, args).await,
+        "move_note" => move_note(state, reach, args).await,
         _ => return None,
     };
     Some(outcome)
@@ -304,7 +422,7 @@ async fn get_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
         "text": body_text(&view),
         "content": note.content,
         "items": note.items.iter().map(|i| json!({
-            "text": i.text, "done": i.done, "depth": i.depth,
+            "id": i.id, "text": i.text, "done": i.done, "depth": i.depth,
         })).collect::<Vec<_>>(),
         "labels": names.label_names(&view.label_ids),
         "workspace_id": note.workspace_id,
@@ -480,8 +598,226 @@ async fn append_to_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Out
     Ok(json!({"id": view.note.id, "title": view.note.title}))
 }
 
+async fn update_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
+    let user_id = reach.user;
+    let id = required(args, "id")?;
+    let record = reachable_record(state, reach, id).await?;
+    if record.trashed {
+        return Err("that note is in the trash; restore it first".into());
+    }
+
+    let mut body = UpdateNote::default();
+    if let Some(title) = args.get("title").and_then(Value::as_str) {
+        body.title = Some(title.to_string());
+    }
+    if let Some(content) = args.get("content").and_then(Value::as_str) {
+        if record.kind == KIND_CHECKLIST || holds_data(&record.kind) {
+            return Err(format!(
+                "a {} note has no text to replace; use items",
+                record.kind
+            ));
+        }
+        body.content = Some(content.to_string());
+    }
+    if let Some(rows) = args.get("items").and_then(Value::as_array) {
+        if record.kind != KIND_CHECKLIST {
+            return Err(format!(
+                "a {} note has no checklist; use content",
+                record.kind
+            ));
+        }
+        body.items = Some(edited_items(&record.items, rows)?);
+    }
+    if let Some(pinned) = args.get("pinned").and_then(Value::as_bool) {
+        body.pinned = Some(pinned);
+    }
+    let mut unknown_labels = Vec::new();
+    if args.get("labels").is_some_and(Value::is_array) {
+        let (matched, unknown) = labels_named(
+            state,
+            user_id,
+            &record.workspace_id,
+            &strings(args, "labels"),
+        )
+        .await?;
+        body.label_ids = Some(matched.into_iter().map(|(_, id)| id).collect());
+        unknown_labels = unknown;
+    }
+    if is_empty_patch(&body) {
+        return Err("give at least one of title, content, items, labels or pinned".into());
+    }
+
+    let view = apply_note_update(state, user_id, id, body)
+        .await
+        .map_err(message)?;
+    Ok(json!({
+        "id": view.note.id,
+        "title": view.note.title,
+        "unknown_labels": unknown_labels,
+    }))
+}
+
+async fn archive_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
+    let id = required(args, "id")?;
+    let archived = args
+        .get("archived")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let record = reachable_record(state, reach, id).await?;
+    if record.trashed {
+        return Err("that note is in the trash; restore it first".into());
+    }
+    let body = UpdateNote {
+        archived: Some(archived),
+        ..Default::default()
+    };
+    let view = apply_note_update(state, reach.user, id, body)
+        .await
+        .map_err(message)?;
+    Ok(json!({"id": view.note.id, "archived": view.note.archived}))
+}
+
+async fn set_trashed(state: &AppState, reach: Reach<'_>, args: &Value, trashed: bool) -> Outcome {
+    let id = required(args, "id")?;
+    let record = reachable_record(state, reach, id).await?;
+    if record.trashed == trashed {
+        let already = if trashed {
+            "already in the trash"
+        } else {
+            "not in the trash"
+        };
+        return Err(format!("that note is {already}"));
+    }
+    let body = UpdateNote {
+        trashed: Some(trashed),
+        ..Default::default()
+    };
+    let view = apply_note_update(state, reach.user, id, body)
+        .await
+        .map_err(message)?;
+    Ok(json!({"id": view.note.id, "trashed": view.note.trashed}))
+}
+
+async fn list_trash(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
+    let limit = limit(args, DEFAULT_LIST_RESULTS, MAX_LIST_RESULTS);
+    let workspace = optional(args, "workspace_id");
+    let names = Names::load(state, reach.user).await?;
+    let mut views: Vec<NoteView> = reachable_notes(state, reach)
+        .await?
+        .into_iter()
+        .filter(|v| v.note.trashed)
+        .filter(|v| workspace.is_none_or(|w| v.note.workspace_id == w))
+        .collect();
+    views.sort_by(|a, b| b.note.updated_at.cmp(&a.note.updated_at));
+    let notes: Vec<Value> = views
+        .iter()
+        .take(limit)
+        .map(|v| summary(v, &names))
+        .collect();
+    Ok(json!({"notes": notes}))
+}
+
+async fn move_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
+    let id = required(args, "id")?;
+    let workspace_id = optional(args, "workspace_id");
+    let collection_id = optional(args, "collection_id");
+    if workspace_id.is_none() && collection_id.is_none() {
+        return Err("give a workspace_id, a collection_id or both".into());
+    }
+    let record = reachable_record(state, reach, id).await?;
+    if let Some(target) = workspace_id
+        && target != record.workspace_id
+    {
+        if reach.workspace.is_some() {
+            return Err(OUT_OF_REACH.into());
+        }
+        if !open_to_assistants(state, reach, target).await? {
+            return Err(CLOSED.into());
+        }
+    }
+    let body = UpdateNote {
+        workspace_id: workspace_id.map(str::to_string),
+        collection_id: collection_id.map(str::to_string),
+        ..Default::default()
+    };
+    let view = apply_note_update(state, reach.user, id, body)
+        .await
+        .map_err(message)?;
+    Ok(json!({
+        "id": view.note.id,
+        "workspace_id": view.note.workspace_id,
+        "collection_id": view.note.collection_id,
+    }))
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
+
+/// The note `id`, trashed or not, if the account can reach it and the token
+/// and the workspace let an assistant act on it.
+async fn reachable_record(
+    state: &AppState,
+    reach: Reach<'_>,
+    id: &str,
+) -> Result<NoteRecord, String> {
+    let record = state
+        .repo
+        .note_record_for_user(id, reach.user)
+        .await
+        .map_err(|e| message(e.into()))?
+        .ok_or_else(|| message(ApiError::NotFound))?;
+    if !open_to_assistants(state, reach, &record.workspace_id).await? {
+        return Err(message(ApiError::NotFound));
+    }
+    Ok(record)
+}
+
+/// The rows a model sent, as checklist items. A row keeps the id it names, or
+/// else the id of the first unclaimed old row with the same text, so editing
+/// a list does not cost its rows their reminders.
+fn edited_items(old: &[ChecklistItem], rows: &[Value]) -> Result<Vec<ChecklistItem>, String> {
+    let mut claimed: HashSet<String> = HashSet::new();
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        let (wanted_id, text, done, depth) = match row {
+            Value::String(text) => (None, text.as_str(), None, None),
+            Value::Object(fields) => (
+                fields.get("id").and_then(Value::as_str),
+                fields
+                    .get("text")
+                    .and_then(Value::as_str)
+                    .ok_or("every item object needs text")?,
+                fields.get("done").and_then(Value::as_bool),
+                fields.get("depth").and_then(Value::as_u64),
+            ),
+            _ => return Err("items are strings or objects with text".into()),
+        };
+        let previous = wanted_id
+            .and_then(|id| old.iter().find(|i| i.id == id))
+            .or_else(|| {
+                old.iter()
+                    .find(|i| i.text == text && !claimed.contains(&i.id))
+            })
+            .filter(|i| !claimed.contains(&i.id));
+        let id = previous.map_or_else(new_id, |i| i.id.clone());
+        claimed.insert(id.clone());
+        items.push(ChecklistItem {
+            id,
+            text: text.to_string(),
+            done: done.or(previous.map(|i| i.done)).unwrap_or(false),
+            depth: depth.map_or(previous.map_or(0, |i| i.depth), |d| d.min(2) as u8),
+        });
+    }
+    Ok(items)
+}
+
+fn is_empty_patch(body: &UpdateNote) -> bool {
+    body.title.is_none()
+        && body.content.is_none()
+        && body.items.is_none()
+        && body.pinned.is_none()
+        && body.label_ids.is_none()
+}
 
 /// Names for the ids a note carries, loaded once per call.
 struct Names {
@@ -539,14 +875,21 @@ impl Names {
 /// Everything the account can read, less the trash and the workspaces closed
 /// to assistants or out of the token's reach.
 async fn visible_notes(state: &AppState, reach: Reach<'_>) -> Result<Vec<NoteView>, String> {
+    Ok(reachable_notes(state, reach)
+        .await?
+        .into_iter()
+        .filter(|v| !v.note.trashed)
+        .collect())
+}
+
+/// Everything the account can read, trash included, less the workspaces
+/// closed to assistants or out of the token's reach.
+async fn reachable_notes(state: &AppState, reach: Reach<'_>) -> Result<Vec<NoteView>, String> {
     let notes: Vec<NoteView> = state
         .repo
         .notes_for_user(reach.user)
         .await
-        .map_err(|e| message(e.into()))?
-        .into_iter()
-        .filter(|v| !v.note.trashed)
-        .collect();
+        .map_err(|e| message(e.into()))?;
     let mut open = HashMap::new();
     for id in notes.iter().map(|v| &v.note.workspace_id) {
         if !open.contains_key(id) {

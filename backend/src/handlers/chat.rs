@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
 use axum::extract::{Query, State, WebSocketUpgrade};
-use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use futures::stream::{SplitSink, SplitStream};
 use futures::{SinkExt, StreamExt};
@@ -185,23 +184,13 @@ pub async fn chat_ws(
     Query(params): Query<super::events::LegacyWsParams>,
     upgrade: WebSocketUpgrade,
 ) -> Response {
-    if let Some(token) = params.token.filter(|token| !token.is_empty()) {
-        return match state.repo.user_id_for_token(&token).await {
-            Ok(Some(user_id)) => upgrade
-                .max_message_size(MAX_FRAME_BYTES)
-                .max_frame_size(MAX_FRAME_BYTES)
-                .on_upgrade(move |socket| chat_loop(socket, state, Some(user_id), None)),
-            Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        };
+    let upgrade = super::events::limit_frames(upgrade, MAX_FRAME_BYTES);
+    match super::events::admit_socket(&state, params).await {
+        Ok((user, permit)) => {
+            upgrade.on_upgrade(move |socket| chat_loop(socket, state, user, permit))
+        }
+        Err(status) => status.into_response(),
     }
-    let Some(auth_permit) = crate::ws::pending_auth_permit() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    upgrade
-        .max_message_size(MAX_FRAME_BYTES)
-        .max_frame_size(MAX_FRAME_BYTES)
-        .on_upgrade(move |socket| chat_loop(socket, state, None, Some(auth_permit)))
 }
 
 /// Largest frame a chat socket accepts; a turn's whole history rides in one.
@@ -600,7 +589,7 @@ async fn stream_answer(
                 Ok(Some(Err(e))) => return Err(format!("{e:#}").into()),
             },
             incoming = stream.next() => match incoming {
-                Some(Ok(Message::Close(_))) | None | Some(Err(_)) => return Ok(()),
+                Some(Ok(Message::Close(_)) | Err(_)) | None => return Ok(()),
                 _ => {} // ignore pings/client chatter
             },
         }

@@ -8,7 +8,7 @@
 
 export type CodeTokenKind = "plain" | "keyword" | "string" | "number" | "comment" | "type" | "call";
 
-export interface CodeToken {
+interface CodeToken {
   readonly text: string;
   readonly kind: CodeTokenKind;
 }

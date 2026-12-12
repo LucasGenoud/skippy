@@ -5,7 +5,7 @@
 
 import { L10n, type Messages } from "@/lib/i18n";
 
-export interface NotifyChoice {
+interface NotifyChoice {
   /** Stored verbatim and read by the connector. */
   readonly value: string;
   readonly label: string;
@@ -28,7 +28,7 @@ export interface NotifyField {
   readonly numeric?: boolean;
 }
 
-export interface NotifyChannelSpec {
+interface NotifyChannelSpec {
   /** Stable key, matching the backend connector's name. */
   readonly key: string;
   readonly label: string;
@@ -39,7 +39,7 @@ export interface NotifyChannelSpec {
 export const isChoiceField = (field: NotifyField): boolean => (field.options?.length ?? 0) > 0;
 
 /** Whether [values] satisfies [field], following `filledBy`. */
-export function fieldSatisfiedBy(field: NotifyField, values: Readonly<Record<string, string>>): boolean {
+function fieldSatisfiedBy(field: NotifyField, values: Readonly<Record<string, string>>): boolean {
   if (field.mandatory === false) {
     return true;
   }

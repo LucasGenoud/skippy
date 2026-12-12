@@ -1,5 +1,6 @@
 pub mod assist;
 pub mod auth;
+pub mod backup;
 pub mod cleanup;
 pub mod config;
 pub mod error;
@@ -260,7 +261,7 @@ pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<Header
         )
         .route(
             "/auth/me/avatar",
-            axum::routing::put(handlers::put_avatar).delete(handlers::delete_avatar),
+            put(handlers::put_avatar).delete(handlers::delete_avatar),
         )
         .route("/users/{id}/avatar", get(handlers::get_avatar))
         .route(
@@ -377,7 +378,7 @@ pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<Header
         )
         .route(
             "/tokens/{id}",
-            axum::routing::delete(handlers::delete_api_token),
+            axum::routing::delete(handlers::delete_api_token).patch(handlers::update_api_token),
         )
         // Authenticated by a personal access token rather than a session.
         // See `handlers::mcp`.

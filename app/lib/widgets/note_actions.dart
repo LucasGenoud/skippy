@@ -4,16 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
+import '../state/note_availability.dart';
 import '../state/notes_store.dart';
+import '../theme.dart';
 import '../util/mime.dart';
 import '../util/note_export.dart';
-import '../theme.dart';
 import '../util/snack.dart';
 import 'form_dialog.dart';
 import 'share_dialog.dart';
-import '../l10n/l10n.dart';
 
 // What the note card, the editor and the home screen all do to a note,
 // written once so they cannot drift apart: each changes the store and says
@@ -73,15 +74,29 @@ Future<void> copyNotesText(List<Note> notes) async {
 
 /// Files [noteId] in [workspaceId]. Labels belong to a workspace, so any the
 /// note carried are dropped on the way; say so when that happened.
-void moveNoteToWorkspace(NotesStore store, String noteId, String workspaceId) {
-  final note = store.noteById(noteId);
-  if (note == null || note.workspaceId == workspaceId) {
-    return;
+void moveNoteToWorkspace(NotesStore store, String noteId, String workspaceId) =>
+    moveNotesToWorkspace(store, [noteId], workspaceId);
+
+/// [moveNoteToWorkspace] for a selection, with one warning for all of it.
+/// Only a note's owner can move it; the others stay where they are.
+void moveNotesToWorkspace(
+  NotesStore store,
+  Iterable<String> noteIds,
+  String workspaceId,
+) {
+  var droppedLabels = 0;
+  for (final noteId in noteIds) {
+    final note = store.noteById(noteId);
+    if (note == null ||
+        note.workspaceId == workspaceId ||
+        !NoteAvailability(store, note).canMoveToWorkspace) {
+      continue;
+    }
+    droppedLabels += note.labelIds
+        .where((id) => store.labelById(id)?.workspaceId != workspaceId)
+        .length;
+    store.moveNoteToWorkspace(noteId, workspaceId);
   }
-  final droppedLabels = note.labelIds
-      .where((id) => store.labelById(id)?.workspaceId != workspaceId)
-      .length;
-  store.moveNoteToWorkspace(noteId, workspaceId);
   if (droppedLabels > 0) {
     showAppSnack(
       L10n.current.labelsDroppedOnMove(droppedLabels),

@@ -1,6 +1,7 @@
 import 'package:uuid/uuid.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/workspace.dart';
@@ -9,7 +10,6 @@ import '../util/keep_import.dart';
 import 'inline_images.dart';
 import 'note_links.dart';
 import 'sparse_position.dart';
-import '../l10n/l10n.dart';
 
 /// What a backup restore replaces: the account's owned workspace data as the
 /// store holds it when the restore starts.

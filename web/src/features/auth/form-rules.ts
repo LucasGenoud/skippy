@@ -5,13 +5,13 @@
 import { L10n } from "@/lib/i18n";
 
 /** The server's own floor (`handlers/auth.rs`); checked here to save a round trip. */
-export const MIN_PASSWORD_LENGTH = 6;
+const MIN_PASSWORD_LENGTH = 6;
 
 export type LoginMode = "signIn" | "create";
 
 export type LoginField = "name" | "email" | "password" | "confirm";
 
-export interface LoginInput {
+interface LoginInput {
   readonly name: string;
   readonly email: string;
   readonly password: string;

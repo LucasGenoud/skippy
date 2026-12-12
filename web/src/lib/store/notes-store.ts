@@ -137,7 +137,7 @@ export interface NotesState extends NotesData {
   readonly restoringBackup: boolean;
 }
 
-export interface NotesStoreOptions {
+interface NotesStoreOptions {
   readonly api: Api;
   readonly ui: UiController;
   readonly cache?: KeyValueStore;
@@ -466,11 +466,6 @@ export class NotesStore {
     return this.noteById(id);
   }
 
-  /** Every note this device holds, in store order. */
-  allNotes(): Note[] {
-    return this.notesList();
-  }
-
   labelById(id: string): Label | null {
     return this.data.labels.find((l) => l.id === id) ?? null;
   }
@@ -697,10 +692,6 @@ export class NotesStore {
   /** Notes a link being typed as `[[query` could point at. */
   linkTargets(query: string, excludeId?: string | null): Note[] {
     return linkCandidates(this.notesList(), query, excludeId);
-  }
-
-  lastWorkspaceView(workspaceId: string | null): Destination | null {
-    return workspaceId === null ? null : (this.ui.state.lastWorkspaceViews[workspaceId] ?? null);
   }
 
   /**
@@ -2122,7 +2113,7 @@ export class NotesStore {
 
   /** Awaited: the editor shows progress and needs the server's attachment. */
   async uploadFile(noteId: string, body: UploadBody, mime: string, filename: string): Promise<Attachment> {
-    await this.materializeForAttachment(noteId);
+    this.materializeForAttachment(noteId);
     await this.sync.drain();
     const attachment = await this.api.uploadAttachment(noteId, body, mime, filename);
     // A refetch nudged by this very upload can land first and already hold
@@ -2136,15 +2127,15 @@ export class NotesStore {
   }
 
   /** Force-create a draft even while textually empty: the file is the content. */
-  private async materializeForAttachment(noteId: string): Promise<void> {
+  private materializeForAttachment(noteId: string): void {
     if (!this.isDraftInternal(noteId)) {
       return;
     }
     this.setDraft(noteId, false);
     const note = this.noteById(noteId);
     if (note) {
-      const created = await this.api.createNote(note);
-      this.serverUpdatedAt.set(noteId, noteServerStamp(created));
+      // Queued like any other create, so the note outlives a failed upload.
+      this.enqueue(this.createOp(note));
     }
   }
 
@@ -2164,18 +2155,6 @@ export class NotesStore {
       this.deleteForever(note.id);
       return null;
     }
-    return note.id;
-  }
-
-  /** Shared text or a link becomes one text note; null when there was nothing. */
-  createTextNote(content: string, title = ""): string | null {
-    const body = content.trim();
-    const heading = title.trim();
-    if (!body && !heading) {
-      return null;
-    }
-    const note = this.createDraft();
-    this.updateNoteContent(note.id, { title: heading, content: body });
     return note.id;
   }
 

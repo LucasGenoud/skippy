@@ -4,10 +4,10 @@ import { hasReminder, isAudioAttachment, isImageAttachment, type Label, type Not
 // from `util/workspace_stats.dart`. Trash is excluded from every breakdown and
 // only surfaces as `trashed`; archived notes count everywhere.
 
-export const ACTIVITY_MONTHS = 12;
-export const TOP_LABELS = 5;
+const ACTIVITY_MONTHS = 12;
+const TOP_LABELS = 5;
 
-export interface StatSlice<T> {
+interface StatSlice<T> {
   readonly value: T;
   readonly count: number;
 }
@@ -45,7 +45,7 @@ export interface WorkspaceStats {
   readonly lastEdited: Date | null;
 }
 
-export const liveNotes = (s: WorkspaceStats): number => s.activeNotes + s.archived;
+const liveNotes = (s: WorkspaceStats): number => s.activeNotes + s.archived;
 export const statsEmpty = (s: WorkspaceStats): boolean => liveNotes(s) === 0 && s.trashed === 0;
 export const checklistProgress = (s: WorkspaceStats): number | null => (s.checklistItems === 0 ? null : s.checklistDone / s.checklistItems);
 export const busiestMonth = (s: WorkspaceStats): number => s.monthlyCreated.reduce((a, m) => Math.max(a, m.created), 0);

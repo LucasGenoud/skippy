@@ -5,17 +5,17 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
+import '../../state/checklist_tree.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
 import '../../util/platform.dart';
 import '../all_done_burst.dart';
-import '../reminder_chip.dart';
 import '../measure_size.dart';
-import '../../state/checklist_tree.dart';
+import '../reminder_chip.dart';
 import 'checklist_suggestions.dart';
 import 'pop_checkbox.dart';
-import '../../l10n/l10n.dart';
 
 part 'checklist_drag.dart';
 part 'checklist_row_input.dart';

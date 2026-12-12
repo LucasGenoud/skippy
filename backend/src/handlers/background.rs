@@ -10,6 +10,15 @@ use crate::{AppState, LinkSummaryJobs};
 use super::CHANGED_MSG;
 use super::workspace_ai::{AiFeature, WorkspaceAi, workspace_ai};
 
+/// What [`AppState::note_linking_to`] found.
+enum LinkedNote {
+    Ready(Box<NoteRecord>),
+    /// The note no longer takes a summary of this link; others may still do.
+    Skip,
+    /// The note is gone or unreadable, so no link of it can be summarized.
+    Stop,
+}
+
 impl AppState {
     /// Push a change event to everyone who can see the note.
     pub(crate) async fn notify_note(&self, note_id: &str) {
@@ -55,7 +64,7 @@ impl AppState {
             .lock()
             .unwrap()
             .contains_key(&view.note.id);
-        for attachment in view.attachments.iter_mut() {
+        for attachment in &mut view.attachments {
             self.sign_attachment(attachment);
         }
     }
@@ -288,6 +297,26 @@ impl AppState {
         });
     }
 
+    /// `note_id`, if it can still take a summary of `url`.
+    async fn note_linking_to(&self, note_id: &str, url: &String) -> LinkedNote {
+        let record = match self.repo.note_record(note_id).await {
+            Ok(Some(record)) => record,
+            Ok(None) => return LinkedNote::Stop,
+            Err(error) => {
+                self.report_background_failure("auto_summary_note", &format!("{error:?}"));
+                return LinkedNote::Stop;
+            }
+        };
+        let takes_summary = !record.trashed
+            && matches!(record.kind.as_str(), KIND_TEXT | KIND_MARKDOWN)
+            && crate::unfurl::urls_in(&format!("{}\n{}", record.title, record.content))
+                .contains(url);
+        if !takes_summary {
+            return LinkedNote::Skip;
+        }
+        LinkedNote::Ready(Box::new(record))
+    }
+
     /// Append summaries for links introduced by a note write. This is attached
     /// to the shared create/update path, so share intake, chat, and offline
     /// sync all get the same opt-in behaviour.
@@ -326,20 +355,10 @@ impl AppState {
                 if *cancelled.borrow() {
                     break;
                 }
-                let record = match state.repo.note_record(&note_id).await {
-                    Ok(Some(record)) => record,
-                    Ok(None) => break,
-                    Err(error) => {
-                        state.report_background_failure("auto_summary_note", &format!("{error:?}"));
-                        break;
-                    }
-                };
-                if record.trashed
-                    || !matches!(record.kind.as_str(), KIND_TEXT | KIND_MARKDOWN)
-                    || !crate::unfurl::urls_in(&format!("{}\n{}", record.title, record.content))
-                        .contains(&url)
-                {
-                    continue;
+                match state.note_linking_to(&note_id, &url).await {
+                    LinkedNote::Ready(_) => {}
+                    LinkedNote::Skip => continue,
+                    LinkedNote::Stop => break,
                 }
                 // A cancel drops the fetch or model call in flight rather than
                 // letting it run to a result nobody wants.
@@ -365,23 +384,13 @@ impl AppState {
                 };
                 // The fetch and model call can take seconds. Re-read before
                 // writing so a link deleted meanwhile is never resurrected.
-                let record = match state.repo.note_record(&note_id).await {
-                    Ok(Some(record)) => record,
-                    Ok(None) => break,
-                    Err(error) => {
-                        state.report_background_failure("auto_summary_note", &format!("{error:?}"));
-                        break;
-                    }
+                let record = match state.note_linking_to(&note_id, &url).await {
+                    LinkedNote::Ready(record) => record,
+                    LinkedNote::Skip => continue,
+                    LinkedNote::Stop => break,
                 };
                 if *cancelled.borrow() {
                     break;
-                }
-                if record.trashed
-                    || !matches!(record.kind.as_str(), KIND_TEXT | KIND_MARKDOWN)
-                    || !crate::unfurl::urls_in(&format!("{}\n{}", record.title, record.content))
-                        .contains(&url)
-                {
-                    continue;
                 }
                 let content = record.content.trim_end();
                 let content = if content.is_empty() {

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/auth_page.dart';
 import '../widgets/form_error_banner.dart';
 import '../widgets/login_field.dart';
-import '../widgets/screen_width.dart';
-import '../l10n/l10n.dart';
+import '../widgets/small_spinner.dart';
 
 /// The page behind an emailed reset link: choose a new password, using the
 /// token in the URL as the only credential.
@@ -113,66 +113,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    // Same breakpoint as the sign-in form: a card on wide layouts, edge to
-    // edge on phones, so arriving from the email looks like arriving anywhere.
-    final isWide = MediaQuery.sizeOf(context).width >= kWideBreakpoint;
     final changedFor = _changedFor;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWide ? 24 : 20,
-              vertical: 24,
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isWide ? 400 : double.infinity,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const AppLogo(size: 72),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Skippy',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    padding: isWide
-                        ? const EdgeInsets.all(24)
-                        : EdgeInsets.zero,
-                    decoration: isWide
-                        ? BoxDecoration(
-                            color: scheme.surface,
-                            borderRadius: kBorderRadius,
-                            border: Border.all(color: scheme.outlineVariant),
-                          )
-                        : null,
-                    child: AnimatedSize(
-                      duration: Motion.base,
-                      curve: Motion.standard,
-                      alignment: Alignment.topCenter,
-                      child: AnimatedSwitcher(
-                        duration: Motion.base,
-                        switchInCurve: Motion.standard,
-                        switchOutCurve: Motion.standard,
-                        child: changedFor == null
-                            ? _form(theme)
-                            : _done(theme, changedFor),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return AuthPage(
+      form: AnimatedSize(
+        duration: Motion.base,
+        curve: Motion.standard,
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: Motion.base,
+          switchInCurve: Motion.standard,
+          switchOutCurve: Motion.standard,
+          child: changedFor == null ? _form(theme) : _done(theme, changedFor),
         ),
       ),
     );
@@ -254,11 +205,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             padding: const EdgeInsets.symmetric(vertical: 16),
           ),
           icon: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SmallSpinner()
               : const Icon(Icons.lock_reset_outlined),
           label: Text(context.l10n.resetSetNew),
         ),

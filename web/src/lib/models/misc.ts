@@ -131,7 +131,7 @@ export interface SearchStats {
   readonly indexedNotes: number;
 }
 
-export const DISABLED_SEARCH_STATS: SearchStats = {
+const DISABLED_SEARCH_STATS: SearchStats = {
   enabled: false,
   model: "",
   dimensions: 0,
@@ -179,14 +179,14 @@ function shareNoun(target: ShareTarget): string {
 }
 
 /** `noun` is in the shown language. */
-export const SHARE_TARGETS: readonly { readonly id: ShareTarget; readonly noun: string }[] = SHARE_TARGET_IDS.map((id) => ({
+const SHARE_TARGETS: readonly { readonly id: ShareTarget; readonly noun: string }[] = SHARE_TARGET_IDS.map((id) => ({
   id,
   get noun() {
     return shareNoun(id);
   },
 }));
 
-export function shareTargetFromWire(value: unknown): ShareTarget | null {
+function shareTargetFromWire(value: unknown): ShareTarget | null {
   return SHARE_TARGETS.find((t) => t.id === value)?.id ?? null;
 }
 
@@ -224,7 +224,7 @@ export function parseShareLink(json: unknown): ShareLink {
   };
 }
 
-export const shareLinkPath = (link: ShareLink): string => `/s/${link.token}`;
+const shareLinkPath = (link: ShareLink): string => `/s/${link.token}`;
 
 /** The full URL to hand out, built from the backend's origin. */
 export function publicShareUrl(baseUrl: string, link: ShareLink): string {
@@ -257,7 +257,8 @@ export function parsePublicShare(json: unknown): PublicShare {
 
 // -- personal access tokens -------------------------------------------------
 
-export type TokenScope = "read" | "write";
+/** Each scope adds to the one before it. */
+export type TokenScope = "read" | "write" | "manage";
 
 /** `label` is in the shown language. */
 export const TOKEN_SCOPES: readonly { readonly id: TokenScope; readonly label: string }[] = [
@@ -271,6 +272,12 @@ export const TOKEN_SCOPES: readonly { readonly id: TokenScope; readonly label: s
     id: "write",
     get label() {
       return L10n.current.tokenScopeWrite;
+    },
+  },
+  {
+    id: "manage",
+    get label() {
+      return L10n.current.tokenScopeManage;
     },
   },
 ];
@@ -290,7 +297,8 @@ export function parseApiToken(json: unknown): ApiToken {
   return {
     id: str(map.id),
     name: str(map.name),
-    scope: map.scope === "write" ? "write" : "read",
+    // An unknown scope reads as the narrowest.
+    scope: TOKEN_SCOPES.find((s) => s.id === map.scope)?.id ?? "read",
     createdAt: parseDate(map.created_at) ?? new Date(),
     lastUsedAt: parseDate(map.last_used_at),
     workspaceId: optStr(map.workspace_id),

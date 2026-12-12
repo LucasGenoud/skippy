@@ -32,10 +32,10 @@ const SWIPE_VELOCITY = 400;
 const PAGE_TURN: Transition = { duration: DURATION.slow / 1000, ease: [...EASE.emphasized] };
 
 /** Whether the calendar draws its own month title, Today button and arrows. */
-export type CalendarHeader = "shown" | "hidden";
+type CalendarHeader = "shown" | "hidden";
 
 /** How a day before today draws its marks: faded (reminders) or plain (a journal). */
-export type PastMarks = "faded" | "plain";
+type PastMarks = "faded" | "plain";
 
 /** Local midnight, as the key `counts` returns. */
 export function dayKey(day: Date): number {

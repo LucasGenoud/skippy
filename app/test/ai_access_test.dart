@@ -90,4 +90,19 @@ void main() {
     expect(api.apiTokens.values.single.workspaceId, 'w-work');
     expect(find.textContaining('Only Work'), findsOneWidget);
   });
+
+  testWidgets('a token can be given more or less to do later', (tester) async {
+    await api.createApiToken('Agent', TokenScope.read);
+    await pumpSection(tester);
+
+    await tester.tap(find.text('Agent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(TokenScope.manage.label));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('save-api-token-scope')));
+    await tester.pumpAndSettle();
+
+    expect(api.apiTokens.values.single.scope, TokenScope.manage);
+    expect(find.textContaining(TokenScope.manage.label), findsOneWidget);
+  });
 }

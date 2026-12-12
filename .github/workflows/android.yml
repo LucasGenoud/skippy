@@ -1,12 +1,19 @@
 name: build-android
 
-# Started by hand from the Actions sidebar ("Run workflow"). Builds the signed
-# release APK for sideloading and the app bundle Google Play takes.
+# Builds the signed release APK for sideloading and the app bundle Google Play
+# takes. A push to main also publishes the APK on the GitHub release for its
+# version; a run started by hand only keeps the workflow artifact.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
+# Release writes run one at a time, so two pushes cannot race on one tag.
+concurrency:
+  group: build-android-${{ github.ref }}
+
 permissions:
-  contents: read
+  contents: write
 
 env:
   # Matches the SDK the app is developed and tested against.
@@ -78,3 +85,22 @@ jobs:
           name: skippy-android-${{ steps.outputs.outputs.version }}
           path: dist/
           if-no-files-found: error
+
+      # One release per version, tagged v<version>: a push that keeps the
+      # version replaces that release's APK rather than making another.
+      - name: Publish the APK on the release
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.outputs.outputs.version }}
+        run: |
+          TAG="v${VERSION%%+*}"
+          APK="dist/skippy-$VERSION.apk"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" \
+              --target "$GITHUB_SHA" \
+              --title "Skippy ${VERSION%%+*}" \
+              --notes "Android APK for sideloading. Download it on the phone and open it to install."
+          fi

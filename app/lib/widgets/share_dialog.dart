@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../api/api_client.dart';
+import '../l10n/l10n.dart';
 import '../state/notes_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
 import 'form_dialog.dart';
-import 'public_link_dialog.dart';
 import 'form_error_banner.dart';
+import 'public_link_dialog.dart';
 import 'row_aligned_field.dart';
+import 'small_spinner.dart';
 import 'user_avatar.dart';
-import '../l10n/l10n.dart';
 
 /// Collaborator management for a note. Owners add/remove people by email;
 /// collaborators can see the roster and leave.
@@ -186,11 +187,7 @@ class _ShareDialogState extends State<ShareDialog> {
                             padding: EdgeInsets.all(
                               (_kSendButtonSize - _kSpinnerSize) / 2,
                             ),
-                            child: SizedBox(
-                              width: _kSpinnerSize,
-                              height: _kSpinnerSize,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
+                            child: SmallSpinner(size: _kSpinnerSize),
                           )
                         : IconButton(
                             key: const ValueKey('send'),
@@ -252,11 +249,17 @@ class BulkShareDialog extends StatefulWidget {
   final List<String> noteIds;
   const BulkShareDialog({super.key, required this.noteIds});
 
-  static Future<void> show(BuildContext context, Iterable<String> noteIds) {
+  /// [anchor] is the control that opened it ([showFormDialog]).
+  static Future<void> show(
+    BuildContext context,
+    Iterable<String> noteIds, {
+    Rect? anchor,
+  }) {
     final ids = noteIds.toList(growable: false);
     if (ids.isEmpty) return Future.value();
     return showFormDialog<void>(
       context,
+      anchor: anchor,
       builder: (_) => BulkShareDialog(noteIds: ids),
     );
   }
@@ -360,11 +363,7 @@ class _BulkShareDialogState extends State<BulkShareDialog> {
         FilledButton.icon(
           onPressed: ownedIds.isEmpty || _busy ? null : () => _share(ownedIds),
           icon: _busy
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SmallSpinner(size: 16)
               : const Icon(Icons.person_add_alt_outlined),
           label: Text(context.l10n.share),
         ),

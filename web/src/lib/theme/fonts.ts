@@ -6,7 +6,7 @@
 // family they never picked. loadFont() fetches all four weights first and only
 // then switches --font-app, so text reflows once, into the finished face.
 
-export type AppFontId = "system" | "inter" | "nunito" | "lora" | "jetBrainsMono";
+type AppFontId = "system" | "inter" | "nunito" | "lora" | "jetBrainsMono";
 
 export interface AppFont {
   id: AppFontId;

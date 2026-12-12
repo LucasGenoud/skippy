@@ -13,7 +13,7 @@ import { findUrls } from "@/lib/util/linkify";
 export type BodyStyle =
   "url" | "linkSyntax" | "linkTitle" | "marker" | "bold" | "italic" | "strike" | "code" | "heading" | "mdLinkLabel" | "mdLinkUrl" | "match" | "current";
 
-export interface BodySegment {
+interface BodySegment {
   readonly text: string;
   readonly styles: readonly BodyStyle[];
 }
@@ -24,7 +24,7 @@ interface StyleRange {
   readonly style: BodyStyle;
 }
 
-export interface TextRange {
+interface TextRange {
   readonly start: number;
   readonly end: number;
 }

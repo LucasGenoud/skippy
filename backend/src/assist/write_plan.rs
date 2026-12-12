@@ -219,9 +219,9 @@ pub fn parse_write_action(
                 return None;
             }
             let color = text("color");
-            let pinned = value.get("pinned").and_then(|v| v.as_bool());
-            let archived = value.get("archived").and_then(|v| v.as_bool());
-            let trashed = value.get("trashed").and_then(|v| v.as_bool());
+            let pinned = value.get("pinned").and_then(serde_json::Value::as_bool);
+            let archived = value.get("archived").and_then(serde_json::Value::as_bool);
+            let trashed = value.get("trashed").and_then(serde_json::Value::as_bool);
             let reminder_at = match value.get("reminder_at") {
                 Some(serde_json::Value::Null) => Some(None),
                 Some(serde_json::Value::String(v)) => Some(Some(v.clone())),

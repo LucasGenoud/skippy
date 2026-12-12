@@ -8,14 +8,14 @@ import { byPosition, positionBetween, positionsAfterMove } from "./sparse-positi
 // note's column is its stageId and nothing else; labels play no part.
 
 /** One column: a stage (null for unassigned) and its cards in board order. */
-export interface BoardColumn {
+interface BoardColumn {
   readonly stage: Stage | null;
   readonly notes: readonly Note[];
   /** Cards the column holds; more than notes.length only when capped. */
   readonly totalCount: number;
 }
 
-export const isUnassignedColumn = (c: BoardColumn): boolean => c.stage === null;
+const isUnassignedColumn = (c: BoardColumn): boolean => c.stage === null;
 export const hiddenCount = (c: BoardColumn): number => c.totalCount - c.notes.length;
 /** A column's heading: its stage's name, or "Unassigned". */
 export const columnTitle = (c: { readonly stage: Stage | null }): string => c.stage?.name ?? L10n.current.unassigned;
@@ -29,7 +29,7 @@ export const boardHasNoStages = (b: Board): boolean => b.columns.every(isUnassig
 /** How many unassigned cards show before collapsing the rest behind a count. */
 export const UNASSIGNED_PREVIEW_LIMIT = 20;
 
-export interface BuildBoardInput {
+interface BuildBoardInput {
   readonly notes: Iterable<Note>;
   readonly stages: Iterable<Stage>;
   readonly scope?: WorkspaceScope;

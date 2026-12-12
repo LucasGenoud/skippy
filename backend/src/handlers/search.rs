@@ -176,7 +176,7 @@ pub async fn reindex_search(
                 }
                 Ok(None) => {}
                 Err(error) => {
-                    worker.report_background_failure("semantic_reindex_load", &format!("{error:?}"))
+                    worker.report_background_failure("semantic_reindex_load", &format!("{error:?}"));
                 }
             }
             // Count the note as processed even if it errored, so a single bad

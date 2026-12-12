@@ -11,7 +11,7 @@ const withDepth = (item: ChecklistItem, depth: number): ChecklistItem => (item.d
 const withDone = (item: ChecklistItem, done: boolean): ChecklistItem => (item.done === done ? item : { ...item, done });
 
 /** The deepest row [index] may sit: one below its predecessor, 0 for the first. */
-export function maxDepthAt(items: Items, index: number): number {
+function maxDepthAt(items: Items, index: number): number {
   if (index <= 0) {
     return 0;
   }
@@ -64,7 +64,7 @@ export function setDoneCascading(items: Items, itemId: string, done: boolean): r
 }
 
 /** The row drawn directly above [index], skipping filed-away rows. */
-export function viewPredecessor(items: Items, index: number): number | null {
+function viewPredecessor(items: Items, index: number): number | null {
   const finished = isFinished(items, index);
   for (let i = index - 1; i >= 0; i--) {
     if (isFinished(items, i) === finished) {
@@ -75,7 +75,7 @@ export function viewPredecessor(items: Items, index: number): number | null {
 }
 
 /** The deepest [index] may sit, judged by what is drawn above it. */
-export function maxDepthInView(items: Items, index: number): number {
+function maxDepthInView(items: Items, index: number): number {
   const above = viewPredecessor(items, index);
   if (above === null) {
     return 0;

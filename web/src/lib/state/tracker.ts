@@ -15,7 +15,7 @@ const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
 const pad = (value: number, width: number): string => String(value).padStart(width, "0");
 
 /** The `yyyy-mm-dd` key a local calendar day is logged under. */
-export function trackerDay(day: Date): string {
+function trackerDay(day: Date): string {
   return `${pad(day.getFullYear(), 4)}-${pad(day.getMonth() + 1, 2)}-${pad(day.getDate(), 2)}`;
 }
 

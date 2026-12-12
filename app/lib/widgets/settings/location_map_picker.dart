@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../theme.dart';
 import '../../l10n/l10n.dart';
+import '../../theme.dart';
 
 /// OpenStreetMap's standard tiles: no key, no account, and no Google service,
 /// which is the rule the rest of the app follows. Their usage policy asks for

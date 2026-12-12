@@ -54,7 +54,7 @@ import { completeReminderItem, removePlaceReminder, removeReminder, rescheduleRe
 // note. With a pointer, a stored reminder can be carried onto a calendar day.
 
 /** How a row writes its time: under a day header "09:00", elsewhere "Yesterday 09:00". */
-export type ReminderTimeStyle = "clock" | "dayAndClock";
+type ReminderTimeStyle = "clock" | "dayAndClock";
 
 export const REMINDER_DRAG_TYPE = "reminder";
 
@@ -141,33 +141,30 @@ function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
   );
 }
 
-export function ReminderTile({
-  reminder,
-  now,
-  timeStyle = "clock",
-  draggable,
+/** One row: its leading square, a title that opens the note, details, then what trails it. */
+function TileShell({
+  noteId,
+  title,
+  past = false,
+  leading,
+  meta,
+  trailing,
+  menu,
+  drag,
+  children,
 }: {
-  reminder: ReminderOccurrence;
-  now: Date;
-  timeStyle?: ReminderTimeStyle;
-  draggable: boolean;
+  noteId: string;
+  title: string;
+  past?: boolean;
+  leading: ReactNode;
+  meta?: ReactNode;
+  trailing?: ReactNode;
+  menu: ReactNode;
+  drag?: ReturnType<typeof useDraggable>;
+  children: ReactNode;
 }) {
-  const t = useT();
-  const notes = useNotesController();
   const reduced = useReducedMotion();
-  const [editing, setEditing] = useState(false);
-  const use24h = useSettings((s) => s.use24hTime);
-  const dateFormat = useSettings((s) => s.dateFormat);
-  const key = occurrenceKey(reminder);
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: key,
-    data: { type: REMINDER_DRAG_TYPE, occurrence: reminder },
-    disabled: !draggable || reminder.projected,
-  });
-  const past = reminder.at.getTime() < now.getTime();
-  const time = timeStyle === "clock" ? formatClock(reminder.at, use24h) : reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }, now);
-  const title = occurrenceTitle(reminder);
-  const open = (element: HTMLElement): void => openNote(reminder.note.id, element);
+  const open = (element: HTMLElement): void => openNote(noteId, element);
 
   return (
     <motion.div
@@ -178,23 +175,21 @@ export function ReminderTile({
       className="overflow-hidden"
     >
       <div
-        ref={setNodeRef}
-        {...attributes}
-        {...listeners}
+        ref={drag?.setNodeRef}
+        {...drag?.attributes}
+        {...drag?.listeners}
         // The title button is the keyboard path; the whole row is the pointer's.
-        tabIndex={-1}
+        tabIndex={drag ? -1 : undefined}
         role={undefined}
         // The editor grows out of this row and shrinks back into it.
-        data-note-card={reminder.note.id}
+        data-note-card={noteId}
         onClick={(event) => open(event.currentTarget)}
         className={cn(
           "group/tile relative flex min-h-14 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 transition-[background-color,opacity] duration-150 ease-standard hover:bg-hover active:bg-pressed",
-          isDragging && "opacity-40",
+          drag?.isDragging && "opacity-40",
         )}
       >
-        <span className="relative z-[1] grid size-10 shrink-0 place-items-center" onClick={(event) => reminder.item && event.stopPropagation()}>
-          {reminder.item ? <CompleteBox key={key} reminder={reminder} /> : <NoteBadge noteId={reminder.note.id} />}
-        </span>
+        {leading}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <button
             type="button"
@@ -212,37 +207,21 @@ export function ReminderTile({
           >
             {title}
           </button>
-          {reminder.item || reminder.repeat || reminder.note.archived ? (
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5">
-              {reminder.item ? <Meta icon={ListTodo}>{noteDisplayTitle(reminder.note)}</Meta> : null}
-              {reminder.repeat ? <Meta icon={Repeat}>{REPEAT_LABELS[reminder.repeat]}</Meta> : null}
-              {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
-            </span>
-          ) : null}
+          {meta ? <span className="flex flex-wrap gap-x-3 gap-y-0.5">{meta}</span> : null}
         </span>
-        <span
-          className={cn(
-            "shrink-0 text-sm font-medium tabular-nums",
-            past ? "text-on-surface-variant" : "text-on-surface",
-            past && reminder.repeat === null && "line-through",
-          )}
-        >
-          {time}
-        </span>
+        {trailing}
         <span className="relative z-[1]" onClick={(event) => event.stopPropagation()}>
-          <TileMenu reminder={reminder} onEdit={() => setEditing(true)} onRemove={() => removeReminder(notes, reminder)} />
+          {menu}
         </span>
       </div>
-      <EditReminderDialog reminder={reminder} open={editing} onOpenChange={setEditing} />
+      {children}
     </motion.div>
   );
 }
 
-function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence; onEdit(): void; onRemove(): void }) {
+/** A row's options menu, shown on hover where there is a pointer. */
+function OptionsMenu({ onEdit, children }: { onEdit(): void; children: ReactNode }) {
   const t = useT();
-  const notes = useNotesController();
-  // Snoozing a repeating reminder would move the whole series.
-  const snoozes = reminder.projected || reminder.repeat !== null ? [] : REMINDER_SNOOZES;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -258,23 +237,98 @@ function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence
           <CalendarClock />
           <MenuLabel label={t.editReminder} />
         </DropdownMenuItem>
-        {snoozes.map((snooze) => (
-          <DropdownMenuItem key={snooze.id} onSelect={() => rescheduleReminder(notes, reminder, snoozeAfter(snooze.id, new Date()))}>
-            <Clock />
-            <MenuLabel label={snooze.label} />
-          </DropdownMenuItem>
-        ))}
-        {reminder.projected ? null : (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-              <BellOff />
-              <MenuLabel label={t.removeReminder} tone="destructive" />
-            </DropdownMenuItem>
-          </>
-        )}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+export function ReminderTile({
+  reminder,
+  now,
+  timeStyle = "clock",
+  draggable,
+}: {
+  reminder: ReminderOccurrence;
+  now: Date;
+  timeStyle?: ReminderTimeStyle;
+  draggable: boolean;
+}) {
+  const t = useT();
+  const notes = useNotesController();
+  const [editing, setEditing] = useState(false);
+  const use24h = useSettings((s) => s.use24hTime);
+  const dateFormat = useSettings((s) => s.dateFormat);
+  const key = occurrenceKey(reminder);
+  const drag = useDraggable({
+    id: key,
+    data: { type: REMINDER_DRAG_TYPE, occurrence: reminder },
+    disabled: !draggable || reminder.projected,
+  });
+  const past = reminder.at.getTime() < now.getTime();
+  const time = timeStyle === "clock" ? formatClock(reminder.at, use24h) : reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }, now);
+
+  return (
+    <TileShell
+      noteId={reminder.note.id}
+      title={occurrenceTitle(reminder)}
+      past={past}
+      drag={drag}
+      leading={
+        <span className="relative z-[1] grid size-10 shrink-0 place-items-center" onClick={(event) => reminder.item && event.stopPropagation()}>
+          {reminder.item ? <CompleteBox key={key} reminder={reminder} /> : <NoteBadge noteId={reminder.note.id} />}
+        </span>
+      }
+      meta={
+        reminder.item || reminder.repeat || reminder.note.archived ? (
+          <>
+            {reminder.item ? <Meta icon={ListTodo}>{noteDisplayTitle(reminder.note)}</Meta> : null}
+            {reminder.repeat ? <Meta icon={Repeat}>{REPEAT_LABELS[reminder.repeat]}</Meta> : null}
+            {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
+          </>
+        ) : null
+      }
+      trailing={
+        <span
+          className={cn(
+            "shrink-0 text-sm font-medium tabular-nums",
+            past ? "text-on-surface-variant" : "text-on-surface",
+            past && reminder.repeat === null && "line-through",
+          )}
+        >
+          {time}
+        </span>
+      }
+      menu={<TileMenu reminder={reminder} onEdit={() => setEditing(true)} onRemove={() => removeReminder(notes, reminder)} />}
+    >
+      <EditReminderDialog reminder={reminder} open={editing} onOpenChange={setEditing} />
+    </TileShell>
+  );
+}
+
+function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence; onEdit(): void; onRemove(): void }) {
+  const t = useT();
+  const notes = useNotesController();
+  // Snoozing a repeating reminder would move the whole series.
+  const snoozes = reminder.projected || reminder.repeat !== null ? [] : REMINDER_SNOOZES;
+  return (
+    <OptionsMenu onEdit={onEdit}>
+      {snoozes.map((snooze) => (
+        <DropdownMenuItem key={snooze.id} onSelect={() => rescheduleReminder(notes, reminder, snoozeAfter(snooze.id, new Date()))}>
+          <Clock />
+          <MenuLabel label={snooze.label} />
+        </DropdownMenuItem>
+      ))}
+      {reminder.projected ? null : (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+            <BellOff />
+            <MenuLabel label={t.removeReminder} tone="destructive" />
+          </DropdownMenuItem>
+        </>
+      )}
+    </OptionsMenu>
   );
 }
 
@@ -292,7 +346,7 @@ function useStoredValue(reminder: ReminderOccurrence): ReminderValue | null {
   return stored.repeat ? { at: stored.at, repeat: stored.repeat } : { at: stored.at };
 }
 
-export function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
+function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: ReminderOccurrence; open: boolean; onOpenChange(open: boolean): void }) {
   const notes = useNotesController();
   const value = useStoredValue(reminder);
   const item = reminder.item;
@@ -367,73 +421,37 @@ function ReminderDialog({
 export function PlaceReminderTile({ reminder }: { reminder: PlaceReminder }) {
   const t = useT();
   const settings = useSettingsController();
-  const reduced = useReducedMotion();
   const [editing, setEditing] = useState(false);
   const title = noteDisplayTitle(reminder.note);
-  const open = (element: HTMLElement): void => openNote(reminder.note.id, element);
 
   return (
-    <motion.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={transitionFor(TRANSITION.base, reduced)}
-      className="overflow-hidden"
-    >
-      <div
-        data-note-card={reminder.note.id}
-        onClick={(event) => open(event.currentTarget)}
-        className="group/tile relative flex min-h-14 cursor-pointer items-center gap-2 py-2 pr-1 pl-2 transition-colors duration-150 ease-standard hover:bg-hover active:bg-pressed"
-      >
+    <TileShell
+      noteId={reminder.note.id}
+      title={title}
+      leading={
         <span className="grid size-10 shrink-0 place-items-center">
           <NoteBadge noteId={reminder.note.id} icon={MapPin} />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              const row = event.currentTarget.closest<HTMLElement>("[data-note-card]");
-              if (row) {
-                open(row);
-              }
-            }}
-            className="line-clamp-2 rounded-xs text-left text-sm text-on-surface outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            {title}
-          </button>
-          <span className="flex flex-wrap gap-x-3 gap-y-0.5">
-            <Meta icon={MapPin}>{placeName(reminder)}</Meta>
-            <Meta icon={reminder.reminder.repeats ? Repeat : Navigation}>{locationReminderLabel(reminder.reminder)}</Meta>
-            {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
-          </span>
-        </span>
-        <span className="relative z-[1]" onClick={(event) => event.stopPropagation()}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t.reminderOptions}
-                size="sm"
-                icon={<EllipsisVertical />}
-                className="text-on-surface-variant opacity-0 transition-opacity duration-150 ease-standard group-hover/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-52">
-              <DropdownMenuItem onSelect={() => setEditing(true)}>
-                <CalendarClock />
-                <MenuLabel label={t.editReminder} />
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => removePlaceReminder(settings, reminder.reminder)}>
-                <MapPinOff />
-                <MenuLabel label={t.removeReminder} tone="destructive" />
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </span>
-      </div>
+      }
+      meta={
+        <>
+          <Meta icon={MapPin}>{placeName(reminder)}</Meta>
+          <Meta icon={reminder.reminder.repeats ? Repeat : Navigation}>{locationReminderLabel(reminder.reminder)}</Meta>
+          {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
+        </>
+      }
+      menu={
+        <OptionsMenu onEdit={() => setEditing(true)}>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={() => removePlaceReminder(settings, reminder.reminder)}>
+            <MapPinOff />
+            <MenuLabel label={t.removeReminder} tone="destructive" />
+          </DropdownMenuItem>
+        </OptionsMenu>
+      }
+    >
       <NoteReminderDialog noteId={reminder.note.id} title={title} open={editing} onOpenChange={setEditing} />
-    </motion.div>
+    </TileShell>
   );
 }
 

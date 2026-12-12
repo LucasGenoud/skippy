@@ -128,18 +128,6 @@ fn trim_base_url(url: &str) -> String {
     url.trim().trim_end_matches('/').to_string()
 }
 
-/// Turn a non-2xx response into an error carrying a truncated body (and never
-/// the API key).
-async fn status_error(response: reqwest::Response) -> anyhow::Error {
-    let status = response.status();
-    let body = crate::outbound::read_body_prefix(response, 16 * 1024).await;
-    let body = String::from_utf8_lossy(&body)
-        .chars()
-        .take(300)
-        .collect::<String>();
-    anyhow::anyhow!("llm returned {status}: {body}")
-}
-
 const MAX_COMPLETION_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SSE_BUFFER_BYTES: usize = 1024 * 1024;
 
@@ -157,14 +145,14 @@ impl Llm for OpenAiCompatLlm {
             .send()
             .await?;
         if !response.status().is_success() {
-            return Err(status_error(response).await);
+            return Err(crate::outbound::status_error("llm", response).await);
         }
         let body =
             crate::outbound::read_body_capped(response, MAX_COMPLETION_RESPONSE_BYTES).await?;
         let value: serde_json::Value = serde_json::from_slice(&body)?;
         value["choices"][0]["message"]["content"]
             .as_str()
-            .map(|s| s.to_string())
+            .map(ToString::to_string)
             .ok_or_else(|| anyhow::anyhow!("llm response had no message content"))
     }
 
@@ -175,7 +163,7 @@ impl Llm for OpenAiCompatLlm {
     ) -> anyhow::Result<TokenStream> {
         let response = self.request(cfg, &messages, true).await?.send().await?;
         if !response.status().is_success() {
-            return Err(status_error(response).await);
+            return Err(crate::outbound::status_error("llm", response).await);
         }
         // State: (byte stream, line buffer, deltas not yet yielded, saw [DONE]).
         let state = (
@@ -199,8 +187,7 @@ impl Llm for OpenAiCompatLlm {
                             buf.push_str(&String::from_utf8_lossy(&chunk?));
                             if buf.len() > MAX_SSE_BUFFER_BYTES {
                                 return Err(anyhow::anyhow!(
-                                    "llm stream frame exceeded {} bytes",
-                                    MAX_SSE_BUFFER_BYTES
+                                    "llm stream frame exceeded {MAX_SSE_BUFFER_BYTES} bytes"
                                 ));
                             }
                             let (deltas, finished) = drain_sse_deltas(&mut buf);

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'screen_width.dart';
-import '../l10n/l10n.dart';
 
 /// Phone-sized viewport, matching the breakpoint the home screen uses.
 bool isNarrowScreen(BuildContext context) =>
@@ -24,6 +24,11 @@ Future<T?> showAdaptiveSelectionSurface<T>(
   bool isScrollControlled = false,
   bool showDragHandle = true,
   double maxWidth = 480,
+
+  /// The control that opened it, in global coordinates ([anchorRectOf]). A
+  /// wide window then shows the surface as a popover over that control, like
+  /// a menu, instead of in the middle of the window.
+  Rect? anchor,
 }) {
   final dismissalDuration = Motion.overlayDismissalDuration(context);
   final Future<T?> result;
@@ -38,6 +43,23 @@ Future<T?> showAdaptiveSelectionSurface<T>(
         // The drag handle already holds the space a dialog has to pad for.
         sheet: showDragHandle,
         child: builder(context),
+      ),
+    );
+  } else if (anchor != null) {
+    final navigator = Navigator.of(context);
+    result = navigator.push<T>(
+      _AnchoredSurfaceRoute<T>(
+        anchor: anchor,
+        maxWidth: maxWidth.clamp(0, kDialogWidthCompact),
+        sheet: _AnchoredSheet.picker,
+        backgroundColor: backgroundColor,
+        barrierLabel: MaterialLocalizations.of(
+          context,
+        ).modalBarrierDismissLabel,
+        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+        reverseDuration: Motion.menuDismissalDuration(context),
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        builder: builder,
       ),
     );
   } else {
@@ -62,28 +84,221 @@ Future<T?> showAdaptiveSelectionSurface<T>(
   });
 }
 
+/// Where [context]'s widget sits on screen, to anchor a surface it opens.
+Rect? anchorRectOf(BuildContext context) {
+  final box = context.findRenderObject();
+  if (box is! RenderBox || !box.hasSize || !box.attached) {
+    return null;
+  }
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
+/// What an anchored surface holds, which decides how its content lays out.
+enum _AnchoredSheet { picker, form }
+
+/// A picker floating over the control that opened it: above it when there is
+/// room, below it otherwise, growing out of it like a menu.
+class _AnchoredSurfaceRoute<T> extends PopupRoute<T> {
+  final Rect anchor;
+  final double maxWidth;
+  final _AnchoredSheet sheet;
+  final Color? backgroundColor;
+  final Duration duration;
+  final Duration reverseDuration;
+  final CapturedThemes themes;
+  final WidgetBuilder builder;
+
+  @override
+  final String barrierLabel;
+
+  _AnchoredSurfaceRoute({
+    required this.anchor,
+    required this.maxWidth,
+    required this.sheet,
+    required this.backgroundColor,
+    required this.barrierLabel,
+    required this.duration,
+    required this.reverseDuration,
+    required this.themes,
+    required this.builder,
+  });
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration => duration;
+
+  @override
+  Duration get reverseTransitionDuration => reverseDuration;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final menu = Theme.of(context).popupMenuTheme;
+    final scheme = Theme.of(context).colorScheme;
+    final above = _AnchoredLayout.fitsAbove(anchor, MediaQuery.of(context));
+    final surface = Material(
+      color: backgroundColor ?? menu.color ?? scheme.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: menu.elevation ?? 0,
+      shadowColor: menu.shadowColor,
+      shape: menu.shape,
+      clipBehavior: Clip.antiAlias,
+      child: switch (sheet) {
+        _AnchoredSheet.picker => _ModalPresentation(
+          sheet: false,
+          child: Builder(builder: builder),
+        ),
+        _AnchoredSheet.form => _FormDialogMode(
+          presentation: _FormPresentation.popover,
+          child: Builder(builder: builder),
+        ),
+      },
+    );
+    return themes.wrap(
+      CustomSingleChildLayout(
+        delegate: _AnchoredLayout(
+          anchor: anchor,
+          maxWidth: maxWidth,
+          media: MediaQuery.of(context),
+        ),
+        child: FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Motion.standard,
+            reverseCurve: Motion.standard,
+          ),
+          child: ScaleTransition(
+            // Grows out of the control it hangs from.
+            alignment: above ? Alignment.bottomCenter : Alignment.topCenter,
+            scale: Tween<double>(begin: _startScale, end: 1).animate(
+              CurvedAnimation(
+                parent: animation,
+                curve: Motion.emphasized,
+                reverseCurve: Motion.standard,
+              ),
+            ),
+            child: surface,
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const double _startScale = 0.92;
+}
+
+class _AnchoredLayout extends SingleChildLayoutDelegate {
+  final Rect anchor;
+  final double maxWidth;
+  final MediaQueryData media;
+
+  _AnchoredLayout({
+    required this.anchor,
+    required this.maxWidth,
+    required this.media,
+  });
+
+  /// Between the control and the surface, and the surface and the window.
+  static const double _gap = kSpaceSm;
+
+  /// Below this much room above the control, the surface hangs under it.
+  static const double _minRoomAbove = 240;
+
+  static double _roomAbove(Rect anchor, MediaQueryData media) =>
+      anchor.top - _gap - media.padding.top - _gap;
+
+  static double _roomBelow(Rect anchor, MediaQueryData media) =>
+      media.size.height - media.padding.bottom - _gap - anchor.bottom - _gap;
+
+  static bool fitsAbove(Rect anchor, MediaQueryData media) =>
+      _roomAbove(anchor, media) >= _minRoomAbove ||
+      _roomAbove(anchor, media) >= _roomBelow(anchor, media);
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final room = fitsAbove(anchor, media)
+        ? _roomAbove(anchor, media)
+        : _roomBelow(anchor, media);
+    final width = (constraints.maxWidth - 2 * _gap).clamp(0.0, maxWidth);
+    return BoxConstraints(
+      minWidth: width,
+      maxWidth: width,
+      maxHeight: room.clamp(0.0, constraints.maxHeight),
+    );
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final left = (anchor.center.dx - childSize.width / 2).clamp(
+      _gap,
+      (size.width - childSize.width - _gap).clamp(_gap, double.infinity),
+    );
+    final top = fitsAbove(anchor, media)
+        ? anchor.top - _gap - childSize.height
+        : anchor.bottom + _gap;
+    return Offset(left, top);
+  }
+
+  @override
+  bool shouldRelayout(_AnchoredLayout old) =>
+      old.anchor != anchor || old.maxWidth != maxWidth || old.media != media;
+}
+
 /// Presents a [FormDialog] the way the viewport wants it: a centred dialog on
 /// wide screens, a pushed full-screen page on phones, where a floating box
 /// with several text fields fights the keyboard and wastes the screen.
+///
+/// Given [anchor] (see [showAdaptiveSelectionSurface]), a wide window shows
+/// the form as a popover over the control that opened it instead.
 Future<T?> showFormDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
+  Rect? anchor,
 }) async {
   final dismissalDuration = Motion.overlayDismissalDuration(context);
   final T? result;
-  if (isNarrowScreen(context)) {
+  if (!isNarrowScreen(context) && anchor != null) {
+    final navigator = Navigator.of(context);
+    result = await navigator.push<T>(
+      _AnchoredSurfaceRoute<T>(
+        anchor: anchor,
+        maxWidth: kDialogWidth,
+        sheet: _AnchoredSheet.form,
+        backgroundColor: null,
+        barrierLabel: MaterialLocalizations.of(
+          context,
+        ).modalBarrierDismissLabel,
+        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+        reverseDuration: Motion.menuDismissalDuration(context),
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
+        builder: builder,
+      ),
+    );
+  } else if (isNarrowScreen(context)) {
     result = await Navigator.of(context).push<T>(
       MaterialPageRoute(
-        builder: (context) =>
-            _FormDialogMode(fullScreen: true, child: builder(context)),
+        builder: (context) => _FormDialogMode(
+          presentation: _FormPresentation.page,
+          child: builder(context),
+        ),
         fullscreenDialog: true,
       ),
     );
   } else {
     result = await showDialog<T>(
       context: context,
-      builder: (context) =>
-          _FormDialogMode(fullScreen: false, child: builder(context)),
+      builder: (context) => _FormDialogMode(
+        presentation: _FormPresentation.dialog,
+        child: builder(context),
+      ),
     );
   }
   await Future<void>.delayed(dismissalDuration);
@@ -93,17 +308,20 @@ Future<T?> showFormDialog<T>(
 /// How the enclosing route was opened. [FormDialog] obeys this rather than
 /// re-measuring, so rotating a phone to landscape, which crosses the width
 /// threshold, can't leave a page route rendering a floating dialog.
+enum _FormPresentation { page, dialog, popover }
+
 class _FormDialogMode extends InheritedWidget {
-  final bool fullScreen;
+  final _FormPresentation presentation;
 
-  const _FormDialogMode({required this.fullScreen, required super.child});
+  const _FormDialogMode({required this.presentation, required super.child});
 
-  static bool? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_FormDialogMode>()?.fullScreen;
+  static _FormPresentation? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_FormDialogMode>()
+      ?.presentation;
 
   @override
   bool updateShouldNotify(_FormDialogMode oldWidget) =>
-      oldWidget.fullScreen != fullScreen;
+      oldWidget.presentation != presentation;
 }
 
 /// A settings form rendered as an [AlertDialog] on wide screens and as a
@@ -139,7 +357,15 @@ class FormDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The fallback covers a FormDialog shown outside [showFormDialog].
-    if (!(_FormDialogMode.of(context) ?? isNarrowScreen(context))) {
+    final presentation =
+        _FormDialogMode.of(context) ??
+        (isNarrowScreen(context)
+            ? _FormPresentation.page
+            : _FormPresentation.dialog);
+    if (presentation == _FormPresentation.popover) {
+      return _popover(context);
+    }
+    if (presentation == _FormPresentation.dialog) {
       return AppDialog(
         title: title,
         content: SizedBox(width: width, child: content),
@@ -203,6 +429,38 @@ class FormDialog extends StatelessWidget {
       ),
     );
   }
+
+  /// The dialog's title, body and actions on an anchored surface, which
+  /// already is the paper and the shadow an [AlertDialog] would add.
+  Widget _popover(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: kModalTitlePadding,
+        child: DefaultTextStyle.merge(
+          style: Theme.of(context).textTheme.titleLarge,
+          child: title,
+        ),
+      ),
+      Flexible(
+        child: scrollable
+            ? SingleChildScrollView(
+                padding: kModalContentPadding,
+                child: content,
+              )
+            : Padding(padding: kModalContentPadding, child: content),
+      ),
+      Padding(
+        padding: kModalActionsPadding,
+        child: OverflowBar(
+          alignment: MainAxisAlignment.end,
+          spacing: kSpaceSm,
+          children: actions,
+        ),
+      ),
+    ],
+  );
 }
 
 /// A subdued heading shared by grouped controls inside form dialogs.

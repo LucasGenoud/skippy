@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/workspace.dart';
 import '../screens/settings_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import 'settings/managed_note.dart';
-import '../l10n/l10n.dart';
 
 /// A workspace's AI switches. Everything runs on the owner's provider, so the
 /// owner decides, and everyone else sees what they chose:

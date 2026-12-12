@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:js_interop';
 
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:web/web.dart' as web;
 
 import '../models/dropped_file.dart';
+import '../theme.dart';
 import 'web_files.dart';
 
 /// Browser file dialog via a bare `<input type=file>`. Empty list on cancel.

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../state/note_links.dart';
 import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 const _pickerMaxHeight = 220.0;
 

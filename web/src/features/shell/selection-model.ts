@@ -19,7 +19,7 @@ function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
  * Each command acts on the whole selection; the ones that file notes away end
  * selection mode, since the selection was a means to that move.
  */
-export interface SelectionModel {
+interface SelectionModel {
   readonly ids: readonly string[];
   readonly selected: readonly Note[];
   readonly offer: SelectionOffer;

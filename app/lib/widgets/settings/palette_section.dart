@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../theme.dart';
 import 'package:provider/provider.dart';
 
-import '../../state/settings_store.dart';
-import '../form_dialog.dart';
 import '../../l10n/l10n.dart';
+import '../../state/settings_store.dart';
+import '../../theme.dart';
+import '../form_dialog.dart';
 
 /// One row in the note-color palette list: light/dark swatches, the name, and
 /// edit/remove actions.

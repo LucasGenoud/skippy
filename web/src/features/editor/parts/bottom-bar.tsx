@@ -25,7 +25,7 @@ import { NoteLabelPicker } from "../label-picker";
 // after the editor opens (`DeferredBuild(frames: 2)`), over a placeholder of
 // its own height, so the morph's first frames stay light.
 
-export interface BottomBarProps {
+interface BottomBarProps {
   noteId: string;
   trashed: boolean;
   wide: boolean;

@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../api/api_client.dart';
-import '../state_cross_fade.dart';
-import '../../theme.dart';
 import '../../l10n/l10n.dart';
+import '../../theme.dart';
+import '../small_spinner.dart';
+import '../state_cross_fade.dart';
 
 /// Run a settings probe (LLM test, notification test), folding transport
 /// errors into the same `(ok, error)` shape the server reports.
@@ -50,13 +51,7 @@ class ProbeRow extends StatelessWidget {
       children: [
         OutlinedButton.icon(
           onPressed: testing ? null : onTest,
-          icon: testing
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(icon, size: 18),
+          icon: testing ? const SmallSpinner(size: 16) : Icon(icon, size: 18),
           label: Text(label),
         ),
         const SizedBox(width: kSpaceMd),

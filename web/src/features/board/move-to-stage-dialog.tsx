@@ -46,14 +46,34 @@ function useChoices(noteIds: readonly string[]): { choices: Choice[]; current: s
   );
 }
 
+/** The title for moving [noteIds] to a column. */
+export function moveToStageTitle(noteIds: readonly string[]): string {
+  return noteIds.length === 1 ? L10n.current.moveToColumn : L10n.current.moveNotesToColumn(noteIds.length);
+}
+
 export function MoveToStageDialog({ noteIds, open, onOpenChange }: { noteIds: readonly string[]; open: boolean; onOpenChange(open: boolean): void }) {
+  const t = useT();
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[360px]">
+        <DialogHeader>
+          <DialogTitle>{moveToStageTitle(noteIds)}</DialogTitle>
+          <DialogDescription className="sr-only">{t.moveToColumn}</DialogDescription>
+        </DialogHeader>
+        <MoveToStageChoices noteIds={noteIds} onDone={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The columns [MoveToStageDialog] lists; [onDone] runs once one is picked. */
+export function MoveToStageChoices({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
   const t = useT();
   const notes = useNotesController();
   const { choices, current } = useChoices(noteIds);
-  const title = noteIds.length === 1 ? t.moveToColumn : t.moveNotesToColumn(noteIds.length);
 
   const move = (stageId: string | null): void => {
-    onOpenChange(false);
+    onDone();
     for (const id of noteIds) {
       const note = notes.noteById(id);
       if (note && note.stageId !== stageId) {
@@ -63,36 +83,28 @@ export function MoveToStageDialog({ noteIds, open, onOpenChange }: { noteIds: re
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[360px]">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="sr-only">{t.moveToColumn}</DialogDescription>
-        </DialogHeader>
-        <ul role="listbox" aria-label={t.layoutBoard} className="-mx-2 grid gap-0.5">
-          {choices.map((choice) => {
-            const selected = current === choice.stageId;
-            return (
-              <li key={choice.stageId ?? "unassigned"}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => move(choice.stageId)}
-                  className={
-                    "flex h-10 w-full items-center gap-3 rounded-md px-2 text-left text-sm transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50 " +
-                    (selected ? "bg-secondary-container text-on-secondary-container hover:bg-secondary-container" : "text-on-surface")
-                  }
-                >
-                  <StageDot color={choice.color} />
-                  <span className="min-w-0 flex-1 truncate">{choice.name}</span>
-                  {selected ? <Check className="size-4 animate-in zoom-in-50 duration-150 ease-back" /> : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </DialogContent>
-    </Dialog>
+    <ul role="listbox" aria-label={t.layoutBoard} className="-mx-2 grid gap-0.5">
+      {choices.map((choice) => {
+        const selected = current === choice.stageId;
+        return (
+          <li key={choice.stageId ?? "unassigned"}>
+            <button
+              type="button"
+              role="option"
+              aria-selected={selected}
+              onClick={() => move(choice.stageId)}
+              className={
+                "flex h-10 w-full items-center gap-3 rounded-md px-2 text-left text-sm transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50 " +
+                (selected ? "bg-secondary-container text-on-secondary-container hover:bg-secondary-container" : "text-on-surface")
+              }
+            >
+              <StageDot color={choice.color} />
+              <span className="min-w-0 flex-1 truncate">{choice.name}</span>
+              {selected ? <Check className="size-4 animate-in zoom-in-50 duration-150 ease-back" /> : null}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

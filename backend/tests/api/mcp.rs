@@ -490,3 +490,191 @@ async fn a_token_can_be_limited_to_one_workspace() {
     let (_, tokens) = send(&app, "GET", "/api/tokens", Some(&ada), None).await;
     assert!(tokens.as_array().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn each_scope_is_offered_its_own_tools_and_refused_the_rest() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let write = api_token(&app, &ada, "write").await;
+    let manage = api_token(&app, &ada, "manage").await;
+    let note = create_note(&app, &ada, json!({"title":"Keep"})).await;
+    let id = note["id"].as_str().unwrap();
+
+    let (_, list) = rpc(&app, &write, "tools/list", json!({})).await;
+    let write_tools = tool_names(&list);
+    assert!(write_tools.contains(&"update_note".to_string()));
+    assert!(!write_tools.contains(&"trash_note".to_string()));
+    let (_, list) = rpc(&app, &manage, "tools/list", json!({})).await;
+    let manage_tools = tool_names(&list);
+    for tool in [
+        "update_note",
+        "archive_note",
+        "trash_note",
+        "restore_note",
+        "move_note",
+    ] {
+        assert!(manage_tools.contains(&tool.to_string()), "{tool}");
+    }
+
+    let refused = call(&app, &write, "trash_note", json!({"id":id})).await;
+    assert_eq!(refused["isError"], true);
+    let (_, note) = send(&app, "GET", &format!("/api/notes/{id}"), Some(&ada), None).await;
+    assert_eq!(note["trashed"], false);
+}
+
+#[tokio::test]
+async fn write_tokens_edit_notes_and_keep_checklist_rows() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let secret = api_token(&app, &ada, "write").await;
+    let note = create_note(
+        &app,
+        &ada,
+        json!({"title":"Shopping","kind":"checklist","items":[
+            {"id":"milk","text":"Milk","done":false},
+            {"id":"eggs","text":"Eggs","done":false},
+        ]}),
+    )
+    .await;
+    let id = note["id"].as_str().unwrap();
+
+    let edited = call(
+        &app,
+        &secret,
+        "update_note",
+        json!({"id":id,"title":"Groceries","pinned":true,"items":[
+            "Eggs",
+            {"id":"milk","text":"Oat milk","done":true},
+            "Bread",
+        ]}),
+    )
+    .await;
+    assert_eq!(edited["isError"], false, "{edited}");
+
+    let (_, note) = send(&app, "GET", &format!("/api/notes/{id}"), Some(&ada), None).await;
+    assert_eq!(note["title"], "Groceries");
+    assert_eq!(note["pinned"], true);
+    let items = note["items"].as_array().unwrap();
+    assert_eq!(items[0]["id"], "eggs");
+    assert_eq!(items[1]["id"], "milk");
+    assert_eq!(items[1]["text"], "Oat milk");
+    assert_eq!(items[1]["done"], true);
+    assert_eq!(items[2]["text"], "Bread");
+
+    let text = create_note(&app, &ada, json!({"content":"draft"})).await;
+    let text_id = text["id"].as_str().unwrap();
+    call(
+        &app,
+        &secret,
+        "update_note",
+        json!({"id":text_id,"content":"final"}),
+    )
+    .await;
+    let (_, text) = send(
+        &app,
+        "GET",
+        &format!("/api/notes/{text_id}"),
+        Some(&ada),
+        None,
+    )
+    .await;
+    assert_eq!(text["content"], "final");
+
+    let wrong = call(
+        &app,
+        &secret,
+        "update_note",
+        json!({"id":text_id,"items":["x"]}),
+    )
+    .await;
+    assert_eq!(wrong["isError"], true);
+}
+
+#[tokio::test]
+async fn manage_tokens_archive_trash_restore_and_move() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let secret = api_token(&app, &ada, "manage").await;
+    let note = create_note(&app, &ada, json!({"title":"Old"})).await;
+    let id = note["id"].as_str().unwrap();
+    let path = format!("/api/notes/{id}");
+
+    let archived = call(&app, &secret, "archive_note", json!({"id":id})).await;
+    assert_eq!(archived["isError"], false, "{archived}");
+    let (_, note) = send(&app, "GET", &path, Some(&ada), None).await;
+    assert_eq!(note["archived"], true);
+
+    call(&app, &secret, "trash_note", json!({"id":id})).await;
+    let (_, note) = send(&app, "GET", &path, Some(&ada), None).await;
+    assert_eq!(note["trashed"], true);
+    let trash = call(&app, &secret, "list_trash", json!({})).await;
+    assert_eq!(trash["structuredContent"]["notes"][0]["id"], id);
+
+    let restored = call(&app, &secret, "restore_note", json!({"id":id})).await;
+    assert_eq!(restored["isError"], false, "{restored}");
+    let (_, note) = send(&app, "GET", &path, Some(&ada), None).await;
+    assert_eq!(note["trashed"], false);
+
+    let (_, work) = send(
+        &app,
+        "POST",
+        "/api/workspaces",
+        Some(&ada),
+        Some(json!({"name":"Work"})),
+    )
+    .await;
+    let work_id = work["id"].as_str().unwrap();
+    let moved = call(
+        &app,
+        &secret,
+        "move_note",
+        json!({"id":id,"workspace_id":work_id}),
+    )
+    .await;
+    assert_eq!(moved["isError"], false, "{moved}");
+    let (_, note) = send(&app, "GET", &path, Some(&ada), None).await;
+    assert_eq!(note["workspace_id"], work_id);
+}
+
+#[tokio::test]
+async fn a_token_scope_can_be_changed_by_its_owner_only() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let (bob, _) = register(&app, "bob").await;
+    let secret = api_token(&app, &ada, "read").await;
+    let (_, list) = send(&app, "GET", "/api/tokens", Some(&ada), None).await;
+    let path = format!("/api/tokens/{}", list[0]["id"].as_str().unwrap());
+
+    let (status, _) = send(
+        &app,
+        "PATCH",
+        &path,
+        Some(&bob),
+        Some(json!({"scope":"manage"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = send(
+        &app,
+        "PATCH",
+        &path,
+        Some(&ada),
+        Some(json!({"scope":"admin"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, token) = send(
+        &app,
+        "PATCH",
+        &path,
+        Some(&ada),
+        Some(json!({"scope":"manage"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{token}");
+    assert_eq!(token["scope"], "manage");
+
+    // The same secret now reaches the wider tools.
+    let (_, list) = rpc(&app, &secret, "tools/list", json!({})).await;
+    assert!(tool_names(&list).contains(&"trash_note".to_string()));
+}

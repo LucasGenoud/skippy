@@ -155,7 +155,7 @@ it("shares owned notes and retries only the remaining notes after a failure", as
   });
   openSelectionMenu();
   fireEvent.click(screen.getByRole("menuitem", { name: "Share" }));
-  expect(screen.getByRole("dialog", { name: "Share 2 notes" })).toBeTruthy();
+  expect(await screen.findByRole("dialog", { name: "Share 2 notes" })).toBeTruthy();
   expect(screen.getByText(/1 shared note is excluded/)).toBeTruthy();
   fireEvent.change(screen.getByRole("textbox", { name: "Add person by email" }), {
     target: { value: "reader@example.test" },
@@ -336,6 +336,29 @@ it("trashes the selection from the selection pill and leaves selection mode", as
   expect(await screen.findByRole("toolbar", { name: "1 selected" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Move selected notes to Trash" }));
   expect(session.notes.noteById("a")?.trashed).toBe(true);
+  expect(session.ui.state.selectedIds).toEqual([]);
+});
+
+it("opens the pill's pickers over their buttons, not as centred dialogs", async () => {
+  await api.createWorkspace("w-elsewhere", "Elsewhere");
+  await session.notes.refresh();
+  renderShell();
+  act(() => session.ui.setSelected("a", true));
+  await screen.findByRole("toolbar", { name: "1 selected" });
+
+  fireEvent.click(screen.getByRole("button", { name: "Change selected note colors" }));
+  const colors = await screen.findByRole("dialog", { name: "Background" });
+  expect(colors.getAttribute("data-slot")).toBe("popover-content");
+  expect(colors.getAttribute("data-side")).toBe("top");
+  fireEvent.keyDown(colors, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Background" })).toBeNull());
+
+  openSelectionMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Move to workspace" }));
+  const workspaces = await screen.findByRole("dialog", { name: "Move to workspace" });
+  expect(workspaces.getAttribute("data-slot")).toBe("popover-content");
+  fireEvent.click(within(workspaces).getByRole("option", { name: /Elsewhere/ }));
+  expect(session.notes.noteById("a")?.workspaceId).toBe("w-elsewhere");
   expect(session.ui.state.selectedIds).toEqual([]);
 });
 

@@ -1,7 +1,7 @@
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../models/saved_location.dart';
 import '../util/widget_payload.dart';
-import '../l10n/l10n.dart';
 
 /// Pure rules behind the Reminders view: which reminders exist, when they
 /// fall, and how they group into days. The widgets only lay these out.

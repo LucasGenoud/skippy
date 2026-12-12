@@ -9,7 +9,7 @@ use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
 use crate::models::*;
 
-use super::{CHANGED_MSG, is_note_workspace_owner, require_participant};
+use super::{CHANGED_MSG, invited_user, is_note_workspace_owner, require_participant};
 
 pub async fn add_collaborator(
     State(state): State<AppState>,
@@ -21,16 +21,7 @@ pub async fn add_collaborator(
     if !is_note_workspace_owner(&state, &record, &user_id).await? {
         return Err(ApiError::Forbidden("only the owner can share a note"));
     }
-    let target = state
-        .repo
-        .user_by_email(body.email.trim())
-        .await?
-        .ok_or_else(|| ApiError::BadRequest(format!("no account for '{}'", body.email.trim())))?;
-    if target.id == user_id {
-        return Err(ApiError::Conflict(
-            "that's you, the owner already has access".to_string(),
-        ));
-    }
+    let target = invited_user(&state, &body.email, &user_id).await?;
     state.repo.add_collaborator(&id, &target.id).await?;
     state.notify_note(&id).await;
     let mut view = state

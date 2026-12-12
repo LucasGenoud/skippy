@@ -13,9 +13,9 @@ import { toast } from "sonner";
 import { L10n } from "@/lib/i18n";
 
 /** Drives the tint of the leading icon chip. */
-export type SnackKind = "normal" | "success" | "warning" | "danger";
+type SnackKind = "normal" | "success" | "warning" | "danger";
 
-export interface SnackOptions {
+interface SnackOptions {
   /** A trailing button, e.g. "Retry". Keeps the snack up a little longer. */
   action?: { label: string; onClick: () => void };
   /** Shorthand for an "Undo" action. */

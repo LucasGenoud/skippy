@@ -16,7 +16,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 /** Four lines of 20px plus the field's padding. */
 const MAX_HEIGHT_PX = 4 * 20 + 28;
 
-export type ComposerKey = "send" | "stop" | "none";
+type ComposerKey = "send" | "stop" | "none";
 
 /** What a key press in the composer does. Pure, for the tests. */
 export function composerKey(event: { key: string; shiftKey: boolean; isComposing: boolean }, busy: boolean): ComposerKey {

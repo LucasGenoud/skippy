@@ -108,14 +108,6 @@ function PaletteEditDialog({ entry, open, onOpenChange }: { entry: PaletteEntry 
       onOpenChange={onOpenChange}
       title={entry === null ? t.settingsAddColor : t.paletteEditColor}
       onSubmit={save}
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t.cancel}
-          </Button>
-          <Button onClick={save}>{t.save}</Button>
-        </>
-      }
     >
       <div className="flex flex-col gap-5">
         <Field label={t.paletteName} htmlFor="palette-name">

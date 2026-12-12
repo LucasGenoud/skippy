@@ -11,7 +11,7 @@ export class SessionManager {
   private readonly unsubscribe: () => void;
 
   constructor(
-    private readonly auth: AuthStore,
+    auth: AuthStore,
     private readonly api: SessionApi,
     private readonly cache: KeyValueStore,
     private readonly notify?: (message: string) => void,

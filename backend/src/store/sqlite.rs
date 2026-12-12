@@ -33,6 +33,20 @@ pub(super) fn visible_notes(alias: &str) -> String {
     )
 }
 
+/// Queues the blobs of a note's attachments for removal, before deleting the
+/// note cascades their rows away.
+async fn enqueue_note_blobs_tx(tx: &mut Transaction<'_, Sqlite>, note_id: &str) -> RepoResult<()> {
+    let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
+        .bind(note_id)
+        .fetch_all(&mut **tx)
+        .await?;
+    for row in attachments {
+        let attachment_id: String = row.get("id");
+        enqueue_cleanup_tx(tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
+    }
+    Ok(())
+}
+
 pub(super) async fn enqueue_cleanup_tx(
     tx: &mut Transaction<'_, Sqlite>,
     kind: CleanupKind,
@@ -291,14 +305,6 @@ impl SqliteRepository {
         Ok(row.as_ref().map(workspace_from_row))
     }
 
-    pub async fn default_workspace(&self, user_id: &str) -> RepoResult<Option<Workspace>> {
-        let row = sqlx::query("SELECT * FROM workspaces WHERE owner_id = ? AND is_default = 1")
-            .bind(user_id)
-            .fetch_optional(&self.pool)
-            .await?;
-        Ok(row.as_ref().map(workspace_from_row))
-    }
-
     pub async fn insert_workspace(&self, workspace: &Workspace) -> RepoResult<()> {
         let result = sqlx::query(
             "INSERT OR IGNORE INTO workspaces
@@ -374,14 +380,7 @@ impl SqliteRepository {
             })
             .collect();
         for note in &purged_notes {
-            let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-                .bind(&note.note_id)
-                .fetch_all(&mut *tx)
-                .await?;
-            for row in attachments {
-                let attachment_id: String = row.get("id");
-                enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-            }
+            enqueue_note_blobs_tx(&mut tx, &note.note_id).await?;
         }
 
         // Capture everyone whose visible state changes before note shares and
@@ -697,14 +696,7 @@ impl SqliteRepository {
         if exists == 0 {
             return Ok(false);
         }
-        let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-            .bind(note_id)
-            .fetch_all(&mut *tx)
-            .await?;
-        for row in attachments {
-            let attachment_id: String = row.get("id");
-            enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-        }
+        enqueue_note_blobs_tx(&mut tx, note_id).await?;
         enqueue_cleanup_tx(&mut tx, CleanupKind::NoteVector, note_id).await?;
         sqlx::query("DELETE FROM notes WHERE id = ?")
             .bind(note_id)
@@ -765,14 +757,7 @@ impl SqliteRepository {
             })
             .collect();
         for note in &purged {
-            let attachments = sqlx::query("SELECT id FROM attachments WHERE note_id = ?")
-                .bind(&note.note_id)
-                .fetch_all(&mut *tx)
-                .await?;
-            for row in attachments {
-                let attachment_id: String = row.get("id");
-                enqueue_cleanup_tx(&mut tx, CleanupKind::AttachmentBlob, &attachment_id).await?;
-            }
+            enqueue_note_blobs_tx(&mut tx, &note.note_id).await?;
             enqueue_cleanup_tx(&mut tx, CleanupKind::NoteVector, &note.note_id).await?;
             sqlx::query("DELETE FROM notes WHERE id = ?")
                 .bind(&note.note_id)
@@ -845,11 +830,17 @@ impl SqliteRepository {
         status: &str,
         content: Option<&str>,
     ) -> RepoResult<()> {
-        // COALESCE keeps the existing content when we only move the status
-        // (pending/failed pass content = NULL).
+        // A transcript goes below whatever the note already says, so it never
+        // replaces typed words or an earlier clip's. NULL (pending/failed
+        // only move the status) and one already there change nothing.
         sqlx::query(
-            "UPDATE notes SET transcript_status = ?,
-             content = COALESCE(?, content), updated_at = ? WHERE id = ?",
+            "UPDATE notes SET transcript_status = ?1,
+             content = CASE
+                 WHEN ?2 IS NULL OR instr(content, ?2) > 0 THEN content
+                 WHEN trim(content, char(9, 10, 13, 32)) = '' THEN ?2
+                 ELSE content || char(10, 10) || ?2
+             END,
+             updated_at = ?3 WHERE id = ?4",
         )
         .bind(status)
         .bind(content)

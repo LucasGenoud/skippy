@@ -91,7 +91,7 @@ class AudioRecorder {
         }
         // Average magnitude (0..255) -> a lively but bounded 0..1 level.
         final level = (sum / data.length / 160).clamp(0.0, 1.0);
-        if (!_amplitude.isClosed) _amplitude.add(level.toDouble());
+        if (!_amplitude.isClosed) _amplitude.add(level);
       });
     } catch (_) {
       // The level meter is best-effort; the sheet animates regardless.

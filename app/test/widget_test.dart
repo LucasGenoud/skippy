@@ -1,53 +1,53 @@
-import 'package:skippy/models/collection.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/note.dart';
-import 'package:skippy/models/workspace.dart';
 import 'package:skippy/models/saved_location.dart';
+import 'package:skippy/models/workspace.dart';
 import 'package:skippy/screens/editor_screen.dart';
-import 'package:skippy/widgets/note_zoom.dart';
-import 'package:skippy/state/auth_store.dart';
 import 'package:skippy/screens/history_screen.dart';
 import 'package:skippy/screens/home_screen.dart';
+import 'package:skippy/state/auth_store.dart';
+import 'package:skippy/state/link_preview_cache.dart';
 import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
-import 'package:skippy/state/link_preview_cache.dart';
 import 'package:skippy/theme.dart';
 import 'package:skippy/util/launch_action.dart';
 import 'package:skippy/util/motion.dart';
 import 'package:skippy/util/snack.dart';
 import 'package:skippy/widgets/all_done_burst.dart';
-import 'package:skippy/widgets/checklist/animated_checklist.dart';
-import 'package:skippy/widgets/labels_sheet.dart';
-import 'package:skippy/widgets/editor/highlighted_text_field.dart';
 import 'package:skippy/widgets/app_drawer.dart';
 import 'package:skippy/widgets/app_icon_button.dart';
+import 'package:skippy/widgets/checklist/animated_checklist.dart';
+import 'package:skippy/widgets/checklist/check_mark.dart';
+import 'package:skippy/widgets/editor/highlighted_text_field.dart';
+import 'package:skippy/widgets/home_fabs.dart';
 import 'package:skippy/widgets/home_top_bar.dart';
-import 'package:skippy/widgets/selection_pill.dart';
-import 'package:skippy/widgets/linked_text.dart';
+import 'package:skippy/widgets/labels_sheet.dart';
 import 'package:skippy/widgets/link_preview.dart';
+import 'package:skippy/widgets/linked_text.dart';
 import 'package:skippy/widgets/markdown_toolbar.dart';
-import 'package:skippy/widgets/note_markdown.dart';
 import 'package:skippy/widgets/masonry.dart';
 import 'package:skippy/widgets/note_actions.dart';
-import 'package:skippy/widgets/checklist/check_mark.dart';
 import 'package:skippy/widgets/note_card.dart';
-import 'package:skippy/widgets/home_fabs.dart';
+import 'package:skippy/widgets/note_markdown.dart';
+import 'package:skippy/widgets/note_zoom.dart';
 import 'package:skippy/widgets/quick_add_bar.dart';
 import 'package:skippy/widgets/screen_width.dart';
+import 'package:skippy/widgets/selection_pill.dart';
 import 'package:skippy/widgets/skeleton.dart';
 
 import 'fake_api.dart';
-import 'notes_store_test.dart' show serverNote;
 import 'finders.dart';
+import 'notes_store_test.dart' show serverNote;
 
 Widget harness(NotesStore store, Widget child, {SettingsStore? settings}) {
   return MultiProvider(
@@ -650,7 +650,7 @@ void main() {
         final atRest = tester.getRect(find.byType(NoteTile));
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -700,7 +700,7 @@ void main() {
         expect(findAction('Select note'), findsNothing);
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -746,7 +746,7 @@ void main() {
 
         // Revealing the selection control must not shove the pin sideways.
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -781,7 +781,7 @@ void main() {
         expect(cardBottom - titleBottom, greaterThanOrEqualTo(48));
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -843,7 +843,7 @@ void main() {
             .value;
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -885,7 +885,7 @@ void main() {
         );
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -963,7 +963,7 @@ void main() {
         );
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -1025,7 +1025,7 @@ void main() {
         expect(footer.opacity, 1);
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.byType(NoteTile)),
         );
@@ -4161,7 +4161,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.text('First note')),
         );
@@ -4215,7 +4215,7 @@ void main() {
         await tester.pumpAndSettle();
 
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-        addTearDown(() => mouse.removePointer());
+        addTearDown(mouse.removePointer);
         await mouse.addPointer(
           location: tester.getCenter(find.text('First note')),
         );
@@ -4410,6 +4410,92 @@ void main() {
 
       expect(copied, 'First note\n\nOne\n\nSecond note\n\nTwo');
       expect(find.text('2 notes copied'), findsOneWidget);
+      await flushTimers(tester);
+    });
+
+    testWidgets('a phone moves the selected notes to another workspace', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'First note', content: 'One');
+      api.notes['n2'] = serverNote('n2', title: 'Second note', content: 'Two');
+      await store.load();
+      store.createWorkspace('Other workspace');
+      final other = store.activeWorkspaceId;
+      store.setActiveWorkspace('w-default');
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('First note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Second note'));
+      await tester.pumpAndSettle();
+      await tester.tap(findAction('More selected-note actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Move to workspace'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Other workspace'));
+      await tester.pumpAndSettle();
+
+      expect(store.noteById('n1')!.workspaceId, other);
+      expect(store.noteById('n2')!.workspaceId, other);
+      expect(findAction('More selected-note actions'), findsNothing);
+      await flushTimers(tester);
+    });
+
+    testWidgets('a wide window opens selection pickers over their button', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'First note');
+      api.notes['n2'] = serverNote('n2', title: 'Second note');
+      await store.load();
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('First note'));
+      await tester.pumpAndSettle();
+      final button = tester.getRect(findAction('Change selected note colors'));
+      await tester.tap(findAction('Change selected note colors'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Dialog), findsNothing);
+      final picker = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Background'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(picker.bottom, lessThanOrEqualTo(button.top));
+      expect(picker.left, lessThanOrEqualTo(button.center.dx));
+      expect(picker.right, greaterThanOrEqualTo(button.center.dx));
+      await tester.tapAt(const Offset(8, 80));
+      await tester.pumpAndSettle();
+
+      // The "more" menu's forms hang over its button too.
+      final more = tester.getRect(findAction('More selected-note actions'));
+      await tester.tap(findAction('More selected-note actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      final share = tester.getRect(
+        find
+            .ancestor(
+              of: find.text('Share 1 note'),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(share.bottom, lessThanOrEqualTo(more.top));
+      await tester.tapAt(const Offset(8, 80));
+      await tester.pumpAndSettle();
       await flushTimers(tester);
     });
 

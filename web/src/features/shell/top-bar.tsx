@@ -18,7 +18,7 @@ import { ShareViewButton, SortMenu, ThemeToggle, UserMenu } from "./top-bar-cont
 import { viewTitle } from "./view-rules";
 
 /** The bar's own height (`HomeTopBar.barHeight`). */
-export const TOP_BAR_PX = 60;
+const TOP_BAR_PX = 60;
 
 /**
  * The band across the top (`HomeTopBar`): the view's name and a compact

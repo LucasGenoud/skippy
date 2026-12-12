@@ -4,7 +4,7 @@
 import { highlightSegments } from "./highlight";
 
 /** A URL inside a run of text. [url] is launchable (`www.` gets https). */
-export interface UrlMatch {
+interface UrlMatch {
   readonly start: number;
   /** Exclusive. */
   readonly end: number;
@@ -65,7 +65,7 @@ export function findUrls(text: string): UrlMatch[] {
 }
 
 /** One run of text: plain, a search match, or a link. */
-export type LinkedSegment =
+type LinkedSegment =
   { readonly kind: "text"; readonly text: string; readonly match: boolean } | { readonly kind: "link"; readonly text: string; readonly url: string };
 
 /** [text] split into links and plain runs, plain runs tinted by [query]. */

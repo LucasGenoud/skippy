@@ -97,7 +97,7 @@ export interface NoteActionsProps {
   onGridSpan: ((span: number) => void) | null;
 }
 
-export interface RestoreDestination {
+interface RestoreDestination {
   readonly id: string;
   readonly name: string;
   readonly icon: string | null;

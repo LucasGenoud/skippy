@@ -1,13 +1,13 @@
-import 'package:skippy/models/collection.dart';
-import 'package:skippy/models/saved_view.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:skippy/api/api_client.dart';
 import 'package:skippy/models/api_token.dart';
 import 'package:skippy/models/chat.dart';
+import 'package:skippy/models/collection.dart';
 import 'package:skippy/models/link_preview.dart';
 import 'package:skippy/models/note.dart';
+import 'package:skippy/models/saved_view.dart';
 import 'package:skippy/models/search_stats.dart';
 import 'package:skippy/models/share_link.dart';
 import 'package:skippy/models/workspace.dart';
@@ -827,6 +827,21 @@ class FakeApi implements Api {
     apiTokens[id] = token;
     return CreatedApiToken(token: token, secret: 'skp_secret_$id');
   });
+
+  @override
+  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) =>
+      _run('updateApiTokenScope', () {
+        final old =
+            apiTokens[id] ?? (throw ApiException(404, '{"error":"not found"}'));
+        return apiTokens[id] = ApiToken(
+          id: old.id,
+          name: old.name,
+          scope: scope,
+          createdAt: old.createdAt,
+          lastUsedAt: old.lastUsedAt,
+          workspaceId: old.workspaceId,
+        );
+      });
 
   @override
   Future<void> deleteApiToken(String id) =>

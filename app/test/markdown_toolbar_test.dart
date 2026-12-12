@@ -9,7 +9,7 @@ import 'package:skippy/widgets/markdown_toolbar.dart';
 import 'fake_api.dart';
 import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show harness, flushTimers;
+import 'widget_test.dart' show flushTimers, harness;
 
 /// One frame at 60 Hz.
 const _frame = Duration(milliseconds: 16);

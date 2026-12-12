@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../api/api_client.dart';
+import '../../l10n/l10n.dart';
 import '../../state/auth_store.dart';
 import '../../theme.dart';
 import '../../util/avatar_image.dart';
@@ -9,8 +10,8 @@ import '../../util/snack.dart';
 import '../form_dialog.dart';
 import '../form_error_banner.dart';
 import '../pick_image.dart';
+import '../small_spinner.dart';
 import '../user_avatar.dart';
-import '../../l10n/l10n.dart';
 
 enum _AccountField { name, email, password }
 
@@ -261,11 +262,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           ),
           onPressed: _busy ? null : _delete,
           child: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const SmallSpinner()
               : Text(context.l10n.accountDelete),
         ),
       ],
@@ -322,13 +319,11 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
     switch (widget.field) {
       case _AccountField.name:
         if (value.length < 2) validation = context.l10n.accountEnterFullName;
-        break;
       case _AccountField.email:
         if (!value.contains('@')) validation = context.l10n.enterValidEmail;
         if (_currentPassword.text.isEmpty) {
           validation ??= context.l10n.accountEnterCurrentPassword;
         }
-        break;
       case _AccountField.password:
         if (_currentPassword.text.isEmpty) {
           validation = context.l10n.accountEnterCurrentPassword;
@@ -337,7 +332,6 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         } else if (value != _confirmPassword.text) {
           validation = context.l10n.passwordsDontMatch;
         }
-        break;
     }
     if (validation != null) {
       setState(() => _error = validation);
@@ -479,13 +473,7 @@ class _EditAccountDialogState extends State<_EditAccountDialog> {
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: _busy
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(context.l10n.save),
+          child: _busy ? const SmallSpinner() : Text(context.l10n.save),
         ),
       ],
     );

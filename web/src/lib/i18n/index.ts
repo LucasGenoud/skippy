@@ -17,8 +17,8 @@ export type AppLanguage = "system" | "english" | "french";
 export const APP_LANGUAGES: readonly AppLanguage[] = ["system", "english", "french"];
 
 /** A language the interface is written in. */
-export type Locale = "en" | "fr";
-export const FALLBACK_LOCALE: Locale = "en";
+type Locale = "en" | "fr";
+const FALLBACK_LOCALE: Locale = "en";
 
 const LANGUAGE_LOCALES: Record<Exclude<AppLanguage, "system">, Locale> = { english: "en", french: "fr" };
 
@@ -39,7 +39,7 @@ export function resolveLocale(tag: string | null | undefined): Locale {
 }
 
 /** The browser's preferred supported language. */
-export function browserLocale(): Locale {
+function browserLocale(): Locale {
   if (typeof navigator === "undefined") {
     return FALLBACK_LOCALE;
   }
@@ -53,7 +53,7 @@ export function browserLocale(): Locale {
 }
 
 /** The locale [language] shows, the browser's for `system`. */
-export function localeFor(language: AppLanguage): Locale {
+function localeFor(language: AppLanguage): Locale {
   return language === "system" ? browserLocale() : LANGUAGE_LOCALES[language];
 }
 
@@ -178,7 +178,7 @@ export function useCurrentLocale(): Locale {
 }
 
 /** Calendar names, stored in each catalogue as one comma-separated string. */
-export interface CalendarNames {
+interface CalendarNames {
   /** January first. */
   readonly months: readonly string[];
   readonly monthsShort: readonly string[];

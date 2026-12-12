@@ -287,7 +287,7 @@ impl FakeLlm {
         let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
         (
             Arc::new(Self {
-                replies: std::sync::Mutex::new(replies.iter().map(|r| r.to_string()).collect()),
+                replies: std::sync::Mutex::new(replies.iter().map(std::string::ToString::to_string).collect()),
                 calls: calls.clone(),
                 configs: Arc::default(),
             }),

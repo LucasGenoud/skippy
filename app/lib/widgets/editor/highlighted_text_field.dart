@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/markdown_editing.dart';
 import '../../state/note_links.dart';
 import '../../util/linkify.dart';
 import '../note_link_spans.dart';
 import '../paste_files.dart';
-import '../../l10n/l10n.dart';
 
 /// The editor's body controller. On top of plain editing it does three things
 /// in [buildTextSpan]: styles URLs as blue underlined links, draws note links

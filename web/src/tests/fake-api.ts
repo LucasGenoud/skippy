@@ -684,6 +684,18 @@ export class FakeApi implements Api {
     });
   }
 
+  updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken> {
+    return this.run("updateApiTokenScope", () => {
+      const old = this.apiTokens.get(id);
+      if (!old) {
+        throw new ApiError(404, '{"error":"not found"}');
+      }
+      const token = { ...old, scope };
+      this.apiTokens.set(id, token);
+      return token;
+    });
+  }
+
   deleteApiToken(id: string): Promise<void> {
     return this.run("deleteApiToken", () => {
       this.apiTokens.delete(id);

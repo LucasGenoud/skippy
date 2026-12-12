@@ -15,10 +15,10 @@ export interface ChatScope {
   readonly readOnly: boolean;
 }
 
-export type TurnStatus = "streaming" | "done" | "error" | "stopped";
+type TurnStatus = "streaming" | "done" | "error" | "stopped";
 
 /** A note the turn created or changed, with the patch that would take it back. */
-export interface TurnWrite {
+interface TurnWrite {
   /** "create" | "append" | "update" */
   readonly action: string;
   readonly note: ChatSource;
@@ -40,7 +40,7 @@ export interface ConversationState {
   readonly turns: readonly Turn[];
 }
 
-export interface ConversationDeps {
+interface ConversationDeps {
   readonly api: Pick<Api, "chat" | "patchNote">;
   /** Pull the notes again after the chat wrote one, so the grid and chips catch up. */
   reload(): Promise<void>;

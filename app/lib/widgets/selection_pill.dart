@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
-import 'home_top_bar.dart' show SelectionActions;
+import 'form_dialog.dart' show anchorRectOf;
+import 'home_top_bar.dart' show AnchoredAction, SelectionActions;
 import 'menu_label.dart';
 import 'pin_icon.dart';
 import 'rolling_count.dart';
@@ -16,7 +17,9 @@ import 'rolling_count.dart';
 ///   Cancel                Column   Labels  Color   Pin   Archive  More    Trash
 ///
 /// Each button carries a short caption under its icon; its tooltip and
-/// accessible name keep the full action.
+/// accessible name keep the full action. A picker a button opens hangs over
+/// that button, as the "more" menu does, rather than in the middle of the
+/// window.
 ///
 /// The accent chip is the count and the select-all toggle at once, the pill's
 /// one coloured element. Phones keep the selection in the top bar.
@@ -74,7 +77,7 @@ class SelectionPill extends StatelessWidget {
         Icons.content_copy_outlined,
         context.l10n.copyToClipboard,
         context.l10n.copy,
-        a.onCopy,
+        (_) => a.onCopy(),
       ),
       if (!a.canRestore)
         _MoreAction(
@@ -82,6 +85,20 @@ class SelectionPill extends StatelessWidget {
           context.l10n.share,
           context.l10n.share,
           a.onShare,
+        ),
+      if (a.canMoveToCollection)
+        _MoreAction(
+          Icons.folder_outlined,
+          context.l10n.moveToCollection,
+          context.l10n.collection,
+          a.onMoveToCollection,
+        ),
+      if (a.canMoveToWorkspace)
+        _MoreAction(
+          Icons.drive_file_move_outlined,
+          context.l10n.moveToWorkspace,
+          context.l10n.workspace,
+          a.onMoveToWorkspace,
         ),
     ];
 
@@ -116,20 +133,20 @@ class SelectionPill extends StatelessWidget {
                     icon: const Icon(Icons.view_kanban_outlined),
                     caption: context.l10n.column,
                     tooltip: context.l10n.moveSelectedToColumn,
-                    onPressed: a.onMoveToStage,
+                    onAnchored: a.onMoveToStage,
                   ),
                 if (!a.canRestore) ...[
                   _PillButton(
                     icon: const Icon(Icons.label_outline),
                     caption: context.l10n.labels,
                     tooltip: context.l10n.labelSelected,
-                    onPressed: a.onAddLabel,
+                    onAnchored: a.onAddLabel,
                   ),
                   _PillButton(
                     icon: const Icon(Icons.palette_outlined),
                     caption: context.l10n.color,
                     tooltip: context.l10n.colorSelected,
-                    onPressed: a.onSetColor,
+                    onAnchored: a.onSetColor,
                   ),
                   _PillButton(
                     icon: _swap(
@@ -173,7 +190,7 @@ class SelectionPill extends StatelessWidget {
                     icon: Icon(more.single.icon),
                     caption: more.single.caption,
                     tooltip: more.single.label,
-                    onPressed: more.single.run,
+                    onAnchored: more.single.run,
                   )
                 else
                   _MoreMenu(actions: more),
@@ -223,6 +240,10 @@ class _PillButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
 
+  /// In place of [onPressed], for an action that opens a picker over the
+  /// button: it is told where the button is.
+  final AnchoredAction? onAnchored;
+
   /// The icon and caption colour; the pill's ink when null.
   final Color? color;
 
@@ -230,7 +251,8 @@ class _PillButton extends StatelessWidget {
     required this.icon,
     required this.caption,
     required this.tooltip,
-    required this.onPressed,
+    this.onPressed,
+    this.onAnchored,
     this.color,
   });
 
@@ -248,7 +270,10 @@ class _PillButton extends StatelessWidget {
           caption: caption,
           color: color ?? ink.withValues(alpha: SelectionPill._iconAlpha),
           ink: ink,
-          onTap: onPressed,
+          onTap: switch (onAnchored) {
+            final anchored? => () => anchored(anchorRectOf(context)),
+            null => onPressed,
+          },
         ),
       ),
     );
@@ -459,7 +484,9 @@ class _MoreAction {
 
   /// The word under its icon when it stands alone in the pill.
   final String caption;
-  final VoidCallback run;
+
+  /// Given where the "more" button is, for a picker to open over it.
+  final AnchoredAction run;
 
   const _MoreAction(this.icon, this.label, this.caption, this.run);
 }
@@ -487,7 +514,10 @@ class _MoreMenu extends StatelessWidget {
       ),
       onSelected: (action) async {
         await Motion.waitForMenuDismissal(context);
-        action.run();
+        if (!context.mounted) {
+          return;
+        }
+        action.run(anchorRectOf(context));
       },
       itemBuilder: (context) => [
         for (final action in actions)

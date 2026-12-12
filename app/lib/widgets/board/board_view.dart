@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../state/board_layout.dart';
 import '../../state/notes_store.dart';
@@ -12,10 +13,9 @@ import '../../util/motion.dart';
 import '../../util/search_query.dart';
 import '../empty_state.dart';
 import '../rolling_count.dart';
+import '../screen_width.dart';
 import 'board_column_view.dart';
 import 'stage_editor.dart';
-import '../screen_width.dart';
-import '../../l10n/l10n.dart';
 
 /// The board: one column per stage, plus Unassigned.
 ///
@@ -94,6 +94,28 @@ class _BoardViewState extends State<BoardView> {
   /// The free text of [BoardView.query], for match highlighting; the
   /// operators in it filter the board rather than tint words in a card.
   String get _highlight => parseSearchQuery(widget.query).text;
+
+  Widget _column(
+    BoardColumn column, {
+    required bool dragEnabled,
+    bool showHeader = true,
+    bool collapsed = false,
+    VoidCallback? onToggleCollapsed,
+  }) => BoardColumnView(
+    column: column,
+    query: _highlight,
+    dragEnabled: dragEnabled,
+    droppedIds: _droppedIds,
+    onDropCards: _recordDrop,
+    onShowAll: column.isUnassigned ? _showAll : null,
+    selectionMode: widget.selectionMode,
+    selectedIds: widget.selectedIds,
+    onSelectionChanged: widget.onSelectionChanged,
+    onToggleColumnSelection: widget.onToggleColumnSelection,
+    showHeader: showHeader,
+    collapsed: collapsed,
+    onToggleCollapsed: onToggleCollapsed,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -253,17 +275,9 @@ class _BoardViewState extends State<BoardView> {
                 duration: Motion.reduced(context) ? Duration.zero : Motion.base,
                 curve: Motion.standard,
                 margin: const EdgeInsets.only(right: 12),
-                child: BoardColumnView(
-                  column: column,
-                  query: _highlight,
+                child: _column(
+                  column,
                   dragEnabled: dragEnabled,
-                  droppedIds: _droppedIds,
-                  onDropCards: _recordDrop,
-                  onShowAll: column.isUnassigned ? _showAll : null,
-                  selectionMode: widget.selectionMode,
-                  selectedIds: widget.selectedIds,
-                  onSelectionChanged: widget.onSelectionChanged,
-                  onToggleColumnSelection: widget.onToggleColumnSelection,
                   collapsed: collapsed,
                   onToggleCollapsed: () => _toggleCollapsed(column.stage?.id),
                 ),
@@ -333,18 +347,10 @@ class _BoardViewState extends State<BoardView> {
               // column of the board rather than as the whole of it.
               return Container(
                 margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: BoardColumnView(
-                  column: column,
-                  query: _highlight,
-                  dragEnabled: dragEnabled,
-                  droppedIds: _droppedIds,
-                  onDropCards: _recordDrop,
-                  onShowAll: column.isUnassigned ? _showAll : null,
-                  selectionMode: widget.selectionMode,
-                  selectedIds: widget.selectedIds,
-                  onSelectionChanged: widget.onSelectionChanged,
-                  onToggleColumnSelection: widget.onToggleColumnSelection,
-                  // The strip above already names the column and counts it.
+                child: _column(
+                  column,
+                  dragEnabled:
+                      dragEnabled, // The strip above already names the column and counts it.
                   showHeader: false,
                 ),
               );
@@ -373,7 +379,7 @@ class _AddColumnTile extends StatelessWidget {
       child: InkWell(
         onTap: () => EditStagesDialog.show(context),
         borderRadius: kBorderRadius,
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(
             // A half-strength trough: a column that isn't there yet. At full
             // strength it would read as an empty column, and with no fill at

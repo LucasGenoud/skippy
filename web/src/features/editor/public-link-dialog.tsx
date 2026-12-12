@@ -26,6 +26,7 @@ import type { ShareLinkRequest } from "@/lib/api/client";
 import { publicShareUrl, type ShareLink } from "@/lib/models/misc";
 import { useT } from "@/lib/i18n";
 import { useApi, useNote, useSettings, formatDate } from "@/lib/store";
+import { copyText } from "@/lib/browser/files";
 
 // Publish, copy or revoke the public, read-only link of one note or one view
 // (`public_link_dialog.dart`). Opening it publishes nothing: the link exists
@@ -84,15 +85,6 @@ function NoteLinkBody({ noteId, onClose }: { noteId: string; onClose(): void }) 
   const scope = t.publicScopeNote;
   const target = useMemo<PublicLinkTarget>(() => ({ request: { target: "note", noteId }, title, scope }), [noteId, title, scope]);
   return <LinkBody target={target} onClose={onClose} />;
-}
-
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function LinkBody({ target, onClose }: { target: PublicLinkTarget; onClose(): void }) {

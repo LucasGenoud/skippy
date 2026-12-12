@@ -13,7 +13,7 @@ import { UiController } from "./ui-store";
 // down together (sign-out, user or server change). Mirrors `_onAuthChanged`
 // in `main.dart`.
 
-export interface SessionOptions {
+interface SessionOptions {
   readonly api: Api;
   readonly userId: string;
   readonly cache: KeyValueStore;

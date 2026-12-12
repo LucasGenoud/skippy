@@ -16,7 +16,7 @@ import type { PendingUpload } from "../parts/attachments";
 // A local preview outlives its upload until the tile has faded out.
 const PREVIEW_REVOKE_DELAY_MS = DURATION.slow * 2;
 
-export interface EditorUploads {
+interface EditorUploads {
   /** Files on their way up, shown as tiles. */
   readonly pending: readonly PendingUpload[];
   /** Whether anything (a tile or a picture going into the text) is uploading. */

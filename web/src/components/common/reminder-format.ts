@@ -26,7 +26,7 @@ export const REPEAT_LABELS: Readonly<Record<ReminderRepeat, string>> = {
   },
 };
 
-export interface ReminderPreset {
+interface ReminderPreset {
   id: string;
   label: string;
   at: Date;

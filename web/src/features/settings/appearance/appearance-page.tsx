@@ -26,7 +26,7 @@ const CLOCK_OPTIONS = [
 ] as const;
 
 /** The kinds a person may leave out of the new-note buttons; text is always offered. */
-export const OFFERABLE_KINDS: readonly { kind: NoteKind; icon: LucideIcon; label: (t: Messages) => string }[] = [
+const OFFERABLE_KINDS: readonly { kind: NoteKind; icon: LucideIcon; label: (t: Messages) => string }[] = [
   { kind: "checklist", icon: ListChecks, label: (t) => t.kindChecklist },
   { kind: "markdown", icon: MarkdownMark, label: (t) => t.kindMarkdown },
   { kind: "audio", icon: Mic, label: (t) => t.kindAudio },
@@ -35,7 +35,7 @@ export const OFFERABLE_KINDS: readonly { kind: NoteKind; icon: LucideIcon; label
 ];
 
 /** The kinds a new note may start as, among those on offer: text always first. */
-export function startKinds(offered: (kind: NoteKind) => boolean): NoteKind[] {
+function startKinds(offered: (kind: NoteKind) => boolean): NoteKind[] {
   return (["text", "checklist", "markdown"] as const).filter((k) => k === "text" || offered(k));
 }
 

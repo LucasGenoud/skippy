@@ -7,7 +7,7 @@ import { AbortedError } from "@/lib/api/errors";
 import { useT } from "@/lib/i18n";
 import { useApi, useSettingsController } from "@/lib/store";
 
-export interface LinkSummaries {
+interface LinkSummaries {
   /** URLs being summarized now. */
   readonly running: ReadonlySet<string>;
   start(url: string): void;

@@ -7,9 +7,9 @@ import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/widgets/note_card.dart';
 
 import 'fake_api.dart';
-import 'notes_store_test.dart' show serverNote;
-import 'widget_test.dart' show homeApp, flushTimers;
 import 'finders.dart';
+import 'notes_store_test.dart' show serverNote;
+import 'widget_test.dart' show flushTimers, homeApp;
 
 /// What the first frame of opening a note has to build.
 ///

@@ -1,5 +1,7 @@
-import '../models/collection.dart';
+import 'dart:convert';
+
 import '../api/api_client.dart';
+import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/saved_view.dart';
 import '../models/workspace.dart';
@@ -27,6 +29,8 @@ class PendingOperationExecutor {
   /// silently overwrite one made elsewhere since.
   final Map<String, String> _serverUpdatedAt;
 
+  static const _httpNotFound = 404;
+  static const _httpConflict = 409;
   static const _contentFields = {'kind', 'title', 'content', 'items'};
 
   /// Execute one queued write. Creates re-read the freshest note so edits made
@@ -43,7 +47,7 @@ class PendingOperationExecutor {
       case PendingOpKind.patch:
         return _patch(op);
       case PendingOpKind.delete:
-        return api.deleteNote(op.id!);
+        return _delete(op.id!);
       case PendingOpKind.reorder:
         return api.reorderNotes((op.data['ids'] as List).cast<String>());
       case PendingOpKind.labelCreate:
@@ -137,10 +141,35 @@ class PendingOperationExecutor {
     if (note == null) {
       return;
     }
-    final created = await api.createNote(
+    final created = await _createOnce(
       Note.fromJson({...note.toJson(), ...op.data}),
     );
     _serverUpdatedAt[op.id!] = created.updatedAt.toUtc().toIso8601String();
+  }
+
+  /// A refused id that is already among this user's notes is an earlier try
+  /// whose answer was lost.
+  Future<Note> _createOnce(Note note) async {
+    try {
+      return await api.createNote(note);
+    } on ApiException catch (e) {
+      final saved = await _savedAfterConflict(e, note.id);
+      if (saved == null) {
+        rethrow;
+      }
+      return saved;
+    }
+  }
+
+  /// Already gone (or never sent) is what a delete asked for.
+  Future<void> _delete(String id) async {
+    try {
+      await api.deleteNote(id);
+    } on ApiException catch (e) {
+      if (e.statusCode != _httpNotFound) {
+        rethrow;
+      }
+    }
   }
 
   Future<void> _patch(PendingOp op) async {
@@ -149,7 +178,43 @@ class PendingOperationExecutor {
     if (expected != null && fields.keys.any(_contentFields.contains)) {
       fields['if_unmodified_since'] = expected;
     }
-    final updated = await api.patchNote(op.id!, fields);
+    final updated = await _patchOnce(op.id!, fields);
     _serverUpdatedAt[op.id!] = updated.updatedAt.toUtc().toIso8601String();
+  }
+
+  /// A conflict with a note that already says what [fields] do is an earlier
+  /// try whose answer was lost: send it again against that version.
+  Future<Note> _patchOnce(String id, Map<String, dynamic> fields) async {
+    try {
+      return await api.patchNote(id, fields);
+    } on ApiException catch (e) {
+      final saved = await _savedAfterConflict(e, id);
+      if (saved == null || !_hasContent(saved, fields)) {
+        rethrow;
+      }
+      return api.patchNote(id, {
+        ...fields,
+        'if_unmodified_since': saved.updatedAt.toUtc().toIso8601String(),
+      });
+    }
+  }
+
+  /// The server's copy of note [id] when [error] is a conflict, else null.
+  Future<Note?> _savedAfterConflict(ApiException error, String id) async {
+    if (error.statusCode != _httpConflict) {
+      return null;
+    }
+    final notes = await api.fetchNotes();
+    return notes.where((note) => note.id == id).firstOrNull;
+  }
+
+  /// Whether [note] already holds every content field of [fields].
+  static bool _hasContent(Note note, Map<String, dynamic> fields) {
+    final saved = note.toJson();
+    return _contentFields.every(
+      (key) =>
+          !fields.containsKey(key) ||
+          jsonEncode(fields[key]) == jsonEncode(saved[key]),
+    );
   }
 }

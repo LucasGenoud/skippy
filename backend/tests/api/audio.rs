@@ -226,7 +226,7 @@ async fn fake_transcription(
 async fn openai_transcriber_posts_clip_and_reads_text() {
     // Cohere Transcribe on vLLM, or any server speaking the OpenAI shape.
     let seen = SeenState::default();
-    let router = axum::Router::new()
+    let router = Router::new()
         .route(
             "/v1/audio/transcriptions",
             axum::routing::post(fake_transcription),
@@ -289,7 +289,7 @@ async fn slow_transcription(
 /// Serves `router` with the transcription route and returns a transcriber
 /// that sleeps after [`IDLE`], plus the calls the server saw.
 async fn sleepy_transcriber(
-    router: axum::Router<SleepLog>,
+    router: Router<SleepLog>,
 ) -> (sticky_notes_server::transcribe::OpenAiTranscriber, SleepLog) {
     let log = SleepLog::default();
     let router = router
@@ -313,8 +313,8 @@ async fn sleepy_transcriber(
     (service, log)
 }
 
-fn sleep_mode_routes() -> axum::Router<SleepLog> {
-    axum::Router::new()
+fn sleep_mode_routes() -> Router<SleepLog> {
+    Router::new()
         .route("/sleep", axum::routing::post(log_call))
         .route("/wake_up", axum::routing::post(log_call))
 }
@@ -355,7 +355,7 @@ async fn cancelled_clip_still_lets_vllm_sleep() {
 #[tokio::test]
 async fn vllm_without_sleep_mode_is_asked_once() {
     // Without --enable-sleep-mode, /sleep is 404: stop asking.
-    let routes = axum::Router::new().route("/sleep", axum::routing::post(log_not_found));
+    let routes = Router::new().route("/sleep", axum::routing::post(log_not_found));
     let (service, log) = sleepy_transcriber(routes).await;
     tokio::time::sleep(SETTLE).await;
     assert_eq!(*log.lock().unwrap(), ["/sleep?level=1"]);
@@ -364,4 +364,33 @@ async fn vllm_without_sleep_mode_is_asked_once() {
     assert_eq!(text.unwrap(), "bonjour");
     tokio::time::sleep(SETTLE).await;
     assert_eq!(*log.lock().unwrap(), ["/sleep?level=1", "transcribe"]);
+}
+
+#[tokio::test]
+async fn a_transcript_never_replaces_text_already_there() {
+    let app = build_app(state_with_transcription().await);
+    let (token, _) = register(&app, "ada").await;
+    let note = create_note(
+        &app,
+        &token,
+        json!({"kind": "audio", "content": "typed by hand"}),
+    )
+    .await;
+    let id = note["id"].as_str().unwrap().to_string();
+
+    upload(&app, &token, &id, "audio/webm", b"first").await;
+    settle_index().await;
+    let after_first = "typed by hand\n\ntranscript of 5 bytes";
+    assert_eq!(
+        list_notes(&app, &token).await[0]["content"],
+        json!(after_first)
+    );
+
+    // A second clip adds its words below the first one's.
+    upload(&app, &token, &id, "audio/webm", b"second clip").await;
+    settle_index().await;
+    assert_eq!(
+        list_notes(&app, &token).await[0]["content"],
+        json!(format!("{after_first}\n\ntranscript of 11 bytes"))
+    );
 }

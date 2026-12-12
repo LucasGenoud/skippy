@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
-import '../../screens/editor_screen.dart';
 import '../../state/notes_store.dart';
 import '../../state/reminder_agenda.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
-import '../../util/note_routes.dart';
 import '../../util/platform.dart';
 import '../../util/widget_payload.dart';
 import '../animated_presence.dart';
-import '../note_zoom.dart';
+import '../opens_note.dart';
 import 'reminder_editing.dart';
-import '../../l10n/l10n.dart';
 
 /// Rows are at least this tall, a comfortable touch target.
 const double _rowMinHeight = 56;
@@ -156,7 +154,7 @@ class ReminderTile extends StatelessWidget {
           : s.reminderLabel(reminder.at),
     );
     final item = reminder.item;
-    final tile = _OpensNote(
+    final tile = OpensNote(
       note: reminder.note,
       builder: (open) => _TileBody(
         onTap: open,
@@ -252,7 +250,7 @@ class PlaceReminderTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reminder = this.reminder;
-    return _OpensNote(
+    return OpensNote(
       note: reminder.note,
       builder: (open) => _TileBody(
         onTap: open,
@@ -283,43 +281,6 @@ class PlaceReminderTile extends StatelessWidget {
             danger: true,
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// Opens [note] from the row it wraps: morphing out of the row into a
-/// fullscreen page on phones, or into the centred editor on wide screens.
-class _OpensNote extends StatelessWidget {
-  final Note note;
-  final Widget Function(VoidCallback open) builder;
-
-  const _OpensNote({required this.note, required this.builder});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final fill = context.select<SettingsStore, Color?>(
-      (s) => s.resolveColor(note.color, brightness),
-    );
-    return NoteZoom(
-      routeSettings: RouteSettings(name: noteRouteName(note.id)),
-      closedColor: scheme.surface,
-      openColor: fill ?? scheme.surface,
-      closedShape: const RoundedRectangleBorder(),
-      openBuilder: (context) => EditorScreen(noteId: note.id),
-      closedBuilder: (context, open) => builder(
-        () => openNoteEditor(
-          context,
-          noteId: note.id,
-          openFullscreen: open,
-          source: MorphSource(
-            context,
-            radius: 0,
-            face: (_) => Material(color: scheme.surface, child: builder(() {})),
-          ),
-        ),
       ),
     );
   }

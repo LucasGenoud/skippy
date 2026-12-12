@@ -9,7 +9,7 @@ import { isNoteOwnedBy, type ChecklistItem, type Note } from "@/lib/models/note"
 export const MAX_CHECKLIST_PREVIEW_ITEMS = 16;
 const MAX_SHARED_OWNER_CHARACTERS = 16;
 
-export interface ChecklistPreview {
+interface ChecklistPreview {
   /** Rows with text; blank rows never show on a card. */
   readonly visible: readonly ChecklistItem[];
   readonly unchecked: readonly ChecklistItem[];
@@ -63,12 +63,12 @@ export function titleHasMarkdown(title: string): boolean {
 // -- swipe to archive -----------------------------------------------------------
 
 /** How far across its width a card travels to commit, capped in pixels. */
-export const SWIPE_COMMIT_FRACTION = 0.35;
-export const SWIPE_MAX_COMMIT_DISTANCE = 120;
+const SWIPE_COMMIT_FRACTION = 0.35;
+const SWIPE_MAX_COMMIT_DISTANCE = 120;
 /** A flick past this (px/s) commits from wherever it is. */
-export const SWIPE_MIN_FLING_VELOCITY = 700;
+const SWIPE_MIN_FLING_VELOCITY = 700;
 /** Where in its travel the card starts fading. */
-export const SWIPE_FADE_FROM = 0.55;
+const SWIPE_FADE_FROM = 0.55;
 
 export function swipeCommitDistance(width: number): number {
   return Math.min(width * SWIPE_COMMIT_FRACTION, SWIPE_MAX_COMMIT_DISTANCE);

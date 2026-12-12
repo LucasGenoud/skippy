@@ -1,26 +1,27 @@
 import 'dart:async';
 
-import '../widgets/collection_settings.dart';
 import 'package:animations/animations.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n.dart';
 import '../models/dropped_file.dart';
 import '../models/note.dart';
 import '../state/checklist_tree.dart';
 import '../state/drawing.dart';
-import '../state/tracker.dart';
 import '../state/editor_history.dart';
 import '../state/inline_images.dart';
-import '../state/note_links.dart';
+import '../state/markdown_editing.dart';
 import '../state/note_availability.dart';
+import '../state/note_links.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
+import '../state/tracker.dart';
+import '../theme.dart';
 import '../util/home_widgets.dart';
 import '../util/keyboard.dart';
 import '../util/label_style.dart';
@@ -30,52 +31,54 @@ import '../util/note_routes.dart';
 import '../util/platform.dart';
 import '../util/snack.dart';
 import '../util/widget_payload.dart';
-import 'history_screen.dart';
-import '../widgets/checklist/animated_checklist.dart';
 import '../widgets/animated_presence.dart';
 import '../widgets/animated_reveal.dart';
+import '../widgets/app_icon_button.dart';
 import '../widgets/audio_player.dart';
+import '../widgets/checklist/animated_checklist.dart';
+import '../widgets/chip_row.dart';
+import '../widgets/collection_settings.dart';
 import '../widgets/color_picker.dart';
+import '../widgets/deferred_build.dart';
 import '../widgets/drawing/drawing_canvas.dart';
-import '../widgets/tracker/tracker_editor.dart';
 import '../widgets/editor/add_to_home_screen_help.dart';
 import '../widgets/editor/attachment_tiles.dart';
 import '../widgets/editor/compose_bar_reveal.dart';
 import '../widgets/editor/editor_bottom_bar.dart';
 import '../widgets/editor/editor_morph.dart';
 import '../widgets/editor/editor_resize.dart';
-
-export '../widgets/editor/editor_morph.dart' show MorphSource;
 import '../widgets/editor/highlighted_text_field.dart';
 import '../widgets/editor/note_actions_button.dart';
-import '../widgets/note_actions.dart';
 import '../widgets/editor/note_links_panel.dart';
 import '../widgets/file_drop.dart';
+import '../widgets/inline_note_image.dart';
 import '../widgets/labels_sheet.dart';
 import '../widgets/link_preview.dart';
-import '../widgets/move_note_sheet.dart';
-import '../state/markdown_editing.dart';
 import '../widgets/link_summary_indicator.dart';
-import '../widgets/app_icon_button.dart';
-import '../widgets/deferred_build.dart';
 import '../widgets/markdown_toolbar.dart';
+import '../widgets/move_note_sheet.dart';
+import '../widgets/note_actions.dart';
+import '../widgets/note_markdown.dart';
+import '../widgets/note_pattern.dart';
 import '../widgets/note_zoom.dart';
 import '../widgets/paste_files.dart';
 import '../widgets/pick_image.dart';
 import '../widgets/pin_icon.dart';
 import '../widgets/reminders/reminder_editing.dart';
 import '../widgets/screen_width.dart';
-import '../widgets/transcribing_indicator.dart';
 import '../widgets/state_cross_fade.dart';
-import '../widgets/inline_note_image.dart';
-import '../widgets/note_markdown.dart';
-import '../widgets/note_pattern.dart';
-import '../l10n/l10n.dart';
+import '../widgets/tracker/tracker_editor.dart';
+import '../widgets/transcribing_indicator.dart';
+import 'history_screen.dart';
+
+export '../widgets/editor/editor_morph.dart' show MorphSource;
 
 part 'editor_screen_actions.dart';
 part 'editor_screen_checklist.dart';
+part 'editor_screen_content.dart';
 part 'editor_screen_edge_swipe.dart';
 part 'editor_screen_links.dart';
+part 'editor_screen_modal.dart';
 part 'editor_screen_uploads.dart';
 
 /// Full-screen note editor. Everything autosaves as you type (the store
@@ -130,19 +133,6 @@ class EditorScreen extends StatefulWidget {
   State<EditorScreen> createState() => _EditorScreenState();
 }
 
-/// Whether this layout opens notes as a centered modal
-/// instead of fullscreen. Same breakpoint as the quick-add bar.
-///
-/// Reads the width alone: [MediaQuery.sizeOf] is one aspect covering both axes,
-/// so asking it would rebuild the whole editor on every frame of the Android
-/// keyboard's slide (the activity is `adjustResize`, so the view really does
-/// shrink). See [ScreenWidth].
-bool wantsModalEditor(BuildContext context) =>
-    ScreenWidth.isAtLeast(context, kWideBreakpoint);
-
-/// Width the wide-layout modal grows to.
-const double _modalMaxWidth = 600;
-
 /// Widest the note's own fields get, centred in a wider editor.
 const double _editorContentWidth = 680;
 
@@ -156,224 +146,6 @@ const double _edgeDismissFlingVelocity = 700;
 /// How far the note has to be pulled down past its top to put the keyboard
 /// away. Far enough that a scroll back to the top never does it by accident.
 const double _pullToHideKeyboard = 48;
-
-/// Open the editor for the current layout: a centered modal over a dimmed
-/// barrier on wide screens, or the given fullscreen container-transform
-/// ([openFullscreen], from an enclosing OpenContainer) on narrow ones.
-/// Dismissing the modal, barrier tap, Escape, or the close button,
-/// finalizes the note exactly like popping the fullscreen editor.
-///
-/// With [source] the modal grows out of it and shrinks back into it on close,
-/// so a card on a desktop grid opens into the editor the way it does on a
-/// phone (see [EditorMorph]); without one it fades in from the middle of the
-/// screen.
-Future<void> openNoteEditor(
-  BuildContext context, {
-  required VoidCallback openFullscreen,
-  String? noteId,
-  NoteKind kind = NoteKind.text,
-  Set<String> labelIds = const {},
-  String? stageId,
-  bool openedFromBoard = false,
-  MorphSource? source,
-}) {
-  // Drop focus from whatever field held it (search bar, quick-add, chat
-  // composer). Without this the enclosing FocusScope remembers that field
-  // and hands focus straight back when the editor pops, resummoning the
-  // soft keyboard right as the note closes.
-  FocusManager.instance.primaryFocus?.unfocus();
-  if (!wantsModalEditor(context)) {
-    openFullscreen();
-    return Future<void>.value();
-  }
-  final expansion = ValueNotifier(_lastExpanded);
-  // The editor stands in for its source until it has shrunk back into it.
-  if (source != null && !Motion.reduced(context)) {
-    source.onHidden?.call(true);
-  }
-  final route = showGeneralDialog<void>(
-    context: context,
-    // Named so a widget or notification tap can tell this note is already
-    // open and raise it instead of stacking a second editor over it.
-    routeSettings: noteId == null
-        ? null
-        : RouteSettings(name: noteRouteName(noteId)),
-    barrierDismissible: true,
-    barrierLabel: L10n.current.closeNote,
-    barrierColor: Colors.black.withValues(alpha: 0.45),
-    transitionDuration: Motion.slow,
-    // The morph wraps the dialog itself in the page, where its laid-out size
-    // is known, so the route adds no transition of its own for it.
-    transitionBuilder: (context, animation, secondaryAnimation, child) =>
-        source == null || Motion.reduced(context)
-        ? FadeScaleTransition(animation: animation, child: child)
-        : child,
-    pageBuilder: (context, animation, secondaryAnimation) {
-      final morphs = source != null && !Motion.reduced(context);
-      return _EditorExpansion(
-        notifier: expansion,
-        child: _AboveKeyboard(
-          expansion: expansion,
-          morph: (radius, child) => morphs
-              ? Builder(
-                  builder: (context) => EditorMorph(
-                    animation: animation,
-                    source: source,
-                    color: _morphColor(context, noteId),
-                    endRadius: radius,
-                    contentWidth: _editorContentWidth,
-                    child: child,
-                  ),
-                )
-              : child,
-          child: EditorScreen(
-            noteId: noteId,
-            kind: kind,
-            modal: true,
-            labelIds: labelIds,
-            stageId: stageId,
-            openedFromBoard: openedFromBoard,
-          ),
-        ),
-      );
-    },
-  );
-  return route.whenComplete(() {
-    _lastExpanded = expansion.value;
-    expansion.dispose();
-  });
-}
-
-/// The editor's background for [noteId], which the open/close morph's
-/// surface shares so the two meet without a seam.
-Color _morphColor(BuildContext context, String? noteId) {
-  final theme = Theme.of(context);
-  final color = context.select<NotesStore, String?>(
-    (store) => noteId == null ? null : store.noteById(noteId)?.color,
-  );
-  final fill = context.select<SettingsStore, Color?>(
-    (settings) =>
-        color == null ? null : settings.resolveColor(color, theme.brightness),
-  );
-  return fill ?? theme.colorScheme.surface;
-}
-
-/// Whether the last modal editor was left filling the window, so the next
-/// note opens the way the user last chose. Kept for the session only.
-bool _lastExpanded = false;
-
-/// Whether the modal editor fills the window instead of floating at
-/// [_modalMaxWidth]. Toggled from the editor's top bar.
-class _EditorExpansion extends InheritedNotifier<ValueNotifier<bool>> {
-  const _EditorExpansion({required super.notifier, required super.child});
-
-  static ValueNotifier<bool>? of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_EditorExpansion>()?.notifier;
-}
-
-/// Centres the modal editor in the space the keyboard leaves, so the line
-/// being written never ends up underneath it, and moves it between floating
-/// and filling the window.
-///
-/// Reads the keyboard inset here rather than in the route's page builder: the
-/// inset changes on every frame of the keyboard's slide, and only this box
-/// needs to follow it, not the editor inside.
-class _AboveKeyboard extends StatefulWidget {
-  /// Share of the free height the dialog may take.
-  static const double _heightShare = 0.85;
-
-  final ValueNotifier<bool> expansion;
-
-  /// Wraps the clipped editor in the open/close morph, given the corner
-  /// radius the editor has right now.
-  final Widget Function(double radius, Widget child) morph;
-
-  final Widget child;
-
-  const _AboveKeyboard({
-    required this.expansion,
-    required this.morph,
-    required this.child,
-  });
-
-  @override
-  State<_AboveKeyboard> createState() => _AboveKeyboardState();
-}
-
-class _AboveKeyboardState extends State<_AboveKeyboard>
-    with SingleTickerProviderStateMixin {
-  /// 0 just after a toggle, 1 at rest.
-  late final AnimationController _resize = AnimationController(
-    vsync: this,
-    duration: Motion.slow,
-    value: 1,
-  );
-
-  @override
-  void initState() {
-    super.initState();
-    widget.expansion.addListener(_toggled);
-  }
-
-  @override
-  void dispose() {
-    widget.expansion.removeListener(_toggled);
-    _resize.dispose();
-    super.dispose();
-  }
-
-  void _toggled() {
-    if (Motion.reduced(context)) {
-      _resize.value = 1;
-    } else {
-      _resize.forward(from: 0);
-    }
-    setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final expanded = widget.expansion.value;
-    return Padding(
-      padding: EdgeInsets.only(bottom: keyboard),
-      child: LayoutBuilder(
-        builder: (context, constraints) => Center(
-          child: AnimatedBuilder(
-            animation: _resize,
-            child: widget.child,
-            builder: (context, child) {
-              final t = Motion.emphasized.transform(_resize.value);
-              // Floating corners round off as the editor reaches the edges.
-              final radius = kDialogRadius * (expanded ? 1 - t : t);
-              return EditorResizeBox(
-                expanded: expanded,
-                progress: t,
-                child: ConstrainedBox(
-                  constraints: expanded
-                      ? BoxConstraints.loose(constraints.biggest)
-                      : BoxConstraints(
-                          maxWidth: _modalMaxWidth,
-                          maxHeight:
-                              constraints.maxHeight *
-                              _AboveKeyboard._heightShare,
-                        ),
-                  child: widget.morph(
-                    radius,
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(radius),
-                      child: child,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _EditorScreenState extends State<EditorScreen> {
   static const _uuid = Uuid();
@@ -1197,146 +969,6 @@ class _EditorScreenState extends State<EditorScreen> {
     );
   }
 
-  Widget _titleField({required bool trashed}) {
-    return TextField(
-      controller: _titleController,
-      focusNode: _titleFocus,
-      readOnly: trashed || _rewriting,
-      enabled: !trashed,
-      maxLines: null,
-      // Flutter defaults to `none`, which tells the keyboard to stop
-      // capitalizing. A title is a line someone writes, so ask for what the
-      // platform would do anyway.
-      textCapitalization: TextCapitalization.sentences,
-      textInputAction: TextInputAction.next,
-      // Enter moves on to the body. A checklist has no single body field, so
-      // `next` traversal carries the caret to its new-item row instead.
-      onSubmitted: (_) {
-        if (_kind != NoteKind.checklist) {
-          _contentFocus.requestFocus();
-        }
-      },
-      contentInsertionConfiguration: PasteFileArea.insertionOf(context),
-      style: Theme.of(
-        context,
-      ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-      decoration: InputDecoration(
-        hintText: context.l10n.title,
-        border: InputBorder.none,
-      ),
-    );
-  }
-
-  Widget? _linkPreviews(Note? note) {
-    if (note == null || findUrls(noteLinkText(note)).isEmpty) {
-      return null;
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: LinkPreviewList(
-        text: noteLinkText(note),
-        onSummarize: NoteAvailability(_store, note).canSummarizeLinks
-            ? _summarizeUrl
-            : null,
-        summarizingUrls: _summaryAborts.keys.toSet(),
-        onStopSummarize: _stopSummarizing,
-      ),
-    );
-  }
-
-  /// What sits under the note while composing: the link picker, the markdown
-  /// toolbar, upload progress, and the bottom bar.
-  List<Widget> _composeBars(
-    Note? note,
-    SettingsStore settings, {
-    required bool trashed,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    return [
-      AnimatedReveal(
-        child: _linkQuery == null || trashed
-            ? null
-            : NoteLinkPicker(
-                notes: _store.linkTargets(_linkQuery!, excludeId: _noteId),
-                query: _linkQuery!,
-                onPick: _insertNoteLink,
-              ),
-      ),
-      // Formatting accessory bar while writing markdown. The tap region stops
-      // a click on it from counting as a click away from the body.
-      ComposeBarReveal(
-        child:
-            _kind == NoteKind.markdown &&
-                _formatBarShown &&
-                !_previewMarkdown &&
-                !_finding &&
-                !trashed
-            ? TextFieldTapRegion(
-                child: Focus(
-                  focusNode: _formatBarFocus,
-                  child: Padding(
-                    // Lined up with the bottom bar's buttons, clear of its
-                    // hairline below.
-                    padding: const EdgeInsets.fromLTRB(
-                      kSpaceMd,
-                      kSpaceXs,
-                      kSpaceMd,
-                      kSpaceSm,
-                    ),
-                    child: MarkdownToolbar(
-                      controller: _contentController,
-                      focusNode: _contentFocus,
-                    ),
-                  ),
-                ),
-              )
-            : null,
-      ),
-      AnimatedReveal(
-        child: _uploading ? const LinearProgressIndicator(minHeight: 2) : null,
-      ),
-      DecoratedBox(
-        key: widget.modal ? null : const Key('editor-bottom-separator'),
-        decoration: BoxDecoration(
-          border: widget.modal
-              ? null
-              : Border(top: BorderSide(color: hairlineColor(scheme))),
-        ),
-        // A frame after the app bar's buttons, for the same reason.
-        child: DeferredBuild(
-          frames: 2,
-          placeholder: EditorBottomBar.placeholder(context),
-          child: EditorBottomBar(
-            trashed: trashed,
-            editedStamp: note == null
-                ? ''
-                : context.l10n.editedStamp(
-                    settings.editedLabel(note.updatedAt),
-                  ),
-            onPalette: trashed
-                ? null
-                : () => ColorPickerSheet.show(
-                    context,
-                    selected: () => _note?.color ?? 'default',
-                    onSelect: _setColor,
-                    selectedPattern: () => _note?.pattern ?? NotePattern.none,
-                    onSelectPattern: _setPattern,
-                  ),
-            // Labelling is available from the first moment, like colour and
-            // pin: filing a note is often the first thing you do, and the draft
-            // materializes on demand.
-            onLabels: trashed ? null : _editLabels,
-            onReminder: trashed ? null : _editReminder,
-            onImage: trashed || _uploading ? null : _pickImage,
-            onAttach: trashed || _uploading ? null : _pickFile,
-            onUndo: trashed || !_history.canUndo ? null : _undo,
-            onRedo: trashed || !_history.canRedo ? null : _redo,
-          ),
-        ),
-      ),
-    ];
-  }
-
   /// Fullscreen: a regular Scaffold. Modal: no Scaffold, it would expand to
   /// the dialog's max height, so a min-height column lets the dialog hug the
   /// note's content.
@@ -1395,352 +1027,6 @@ class _EditorScreenState extends State<EditorScreen> {
     final NoteZoomRoute route => route,
     _ => null,
   };
-
-  /// The note's main content area: checklist rows, rendered markdown
-  /// preview, or the (highlightable) plain text field.
-  Widget _contentEditor({required bool trashed, required String query}) {
-    if (_kind == NoteKind.audio) {
-      return _audioEditor(trashed: trashed, query: query);
-    }
-    if (_kind == NoteKind.drawing) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: kSpaceMd),
-        child: DrawingCanvas(
-          drawing: Drawing.parse(_contentController.text),
-          onChanged: trashed
-              ? null
-              : (drawing) => _setDataContent(drawing.encode()),
-        ),
-      );
-    }
-    if (_kind == NoteKind.tracker) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: kSpaceMd),
-        child: TrackerEditor(
-          tracker: Tracker.parse(_contentController.text),
-          today: DateTime.now(),
-          onChanged: trashed
-              ? null
-              : (tracker) => _setDataContent(tracker.encode()),
-        ),
-      );
-    }
-    if (_kind == NoteKind.checklist) {
-      return AnimatedChecklist(
-        items: _items,
-        readOnly: trashed || _rewriting,
-        autofocusNew: widget.addChecklistItem && !trashed,
-        highlightQuery: query,
-        // Suggestions come from THIS note's checked history only, never
-        // from other notes.
-        suggestionsFor: (q, exclude) =>
-            _store.suggestionsFor(_noteId, q, exclude: exclude),
-        onToggle: _toggleItem,
-        onItemTextChanged: _updateItemText,
-        onRemove: _removeItem,
-        onClearChecked: _clearCheckedItems,
-        onAdd: _addItem,
-        onInsertAfter: _insertItemAfter,
-        onReorderItems: _setItems,
-        reminders: _note?.itemReminders ?? const {},
-        onSetReminder: trashed ? null : _editItemReminder,
-        onIndentItem: trashed ? null : _indentItem,
-        focusComposer: _composerFocusRequests,
-      );
-    }
-    if (_kind == NoteKind.markdown) {
-      // Source and preview cross-fade in place rather than cutting over.
-      return StateCrossFade(
-        state: _previewMarkdown,
-        child: _previewMarkdown
-            ? _markdownPreview(trashed: trashed)
-            : _textEditor(trashed: trashed, query: query),
-      );
-    }
-    return _textEditor(trashed: trashed, query: query);
-  }
-
-  Widget _markdownPreview({required bool trashed}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      // MarkdownBody's selectable mode owns the selection paint and gesture
-      // handling. Wrapping it in a SelectionArea creates a second, offset
-      // selection highlight on web.
-      child: MarkdownBody(
-        data: _contentController.text.isEmpty
-            ? '*${context.l10n.nothingToPreview}*'
-            : markdownNoteLinks(
-                _contentController.text,
-                titleFor: _store.linkTitleFor,
-              ),
-        selectable: true,
-        styleSheet: noteMarkdownStyle(Theme.of(context)),
-        builders: noteMarkdownBuilders(CodeBlockMode.interactive),
-        imageBuilder: inlineImageBuilder(
-          attachments: _note?.attachments ?? const [],
-          urlFor: _store.fileUrl,
-        ),
-        checkboxBuilder: _previewTaskBox(trashed: trashed),
-        // A tap on preview text returns to its markdown source. Drag and
-        // long-press gestures remain owned by the selectable text.
-        onTapText: trashed ? null : _editMarkdownFromPreview,
-        onTapLink: (text, href, title) {
-          if (href == null) {
-            return;
-          }
-          if (noteIdFromHref(href) case final String id) {
-            _openLinkedNote(id);
-            return;
-          }
-          launchSafeLink(href);
-        },
-      ),
-    );
-  }
-
-  /// Draws the preview's task boxes, tappable to tick without leaving the
-  /// preview. The renderer hands over only checked or not, in document order,
-  /// so each box takes the next position as it is drawn; the modulo keeps that
-  /// right should the renderer draw the same document twice.
-  MarkdownCheckboxBuilder _previewTaskBox({required bool trashed}) {
-    final count = taskCount(_contentController.text);
-    var next = 0;
-    return (checked) {
-      final index = count == 0 ? 0 : next++ % count;
-      return PreviewTaskBox(
-        checked: checked,
-        onTap: trashed || _rewriting ? null : () => _toggleTask(index),
-      );
-    };
-  }
-
-  /// Ticks a task from the preview. The source changes like any typed edit,
-  /// so it is saved, versioned and undoable the same way.
-  void _toggleTask(int index) {
-    final text = toggleTask(_contentController.text, index);
-    if (text == _contentController.text) {
-      return;
-    }
-    _contentController.value = _contentController.value.copyWith(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-      composing: TextRange.empty,
-    );
-  }
-
-  Widget _textEditor({required bool trashed, required String query}) {
-    return HighlightedTextField(
-      controller: _contentController,
-      focusNode: _contentFocus,
-      readOnly: trashed || _rewriting,
-      query: query,
-      monospace: _kind == NoteKind.markdown,
-      // Focus is requested after the open transition settles (see initState)
-      // so iOS doesn't raise the keyboard mid-animation.
-      autofocus: false,
-    );
-  }
-
-  /// Switches a markdown note between its rendered and source forms.
-  /// Grows the modal to fill the window, or back to its floating size.
-  Widget _expandButton(ValueNotifier<bool> expansion) => StateCrossFade(
-    state: expansion.value,
-    alignment: AlignmentDirectional.center,
-    child: AppIconButton(
-      icon: Icon(
-        expansion.value ? Icons.close_fullscreen : Icons.open_in_full,
-        size: 20,
-      ),
-      tooltip: expansion.value
-          ? context.l10n.exitFullScreen
-          : context.l10n.fullScreen,
-      onPressed: () => expansion.value = !expansion.value,
-    ),
-  );
-
-  Widget _markdownModeButton() => StateCrossFade(
-    state: _previewMarkdown,
-    alignment: AlignmentDirectional.center,
-    child: AppIconButton(
-      icon: Icon(
-        _previewMarkdown ? Icons.edit_outlined : Icons.visibility_outlined,
-      ),
-      tooltip: _previewMarkdown
-          ? context.l10n.editMarkdown
-          : context.l10n.preview,
-      onPressed: () => _setMarkdownPreview(!_previewMarkdown),
-    ),
-  );
-
-  /// The bar follows focus into its own buttons, so keyboard users can reach it.
-  void _syncFormatBar() {
-    final shown = _contentFocus.hasFocus || _formatBarFocus.hasFocus;
-    if (shown == _formatBarShown || !mounted) {
-      return;
-    }
-
-    setState(() => _formatBarShown = shown);
-  }
-
-  void _setMarkdownPreview(bool preview) {
-    if (_previewMarkdown == preview) return;
-    if (preview) _contentFocus.unfocus();
-    setState(() => _previewMarkdown = preview);
-    if (!preview) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _contentFocus.requestFocus();
-      });
-    }
-  }
-
-  void _editMarkdownFromPreview() {
-    _setMarkdownPreview(false);
-  }
-
-  /// Whether the menu offers to run Whisper again: an editable audio note
-  /// with a clip, on a server that transcribes, not already transcribing.
-  bool _canTranscribe(Note? note, NoteAvailability can) {
-    if (note == null || note.trashed || !can.canEdit) {
-      return false;
-    }
-    return note.audioClip != null &&
-        !note.transcribing &&
-        _settings.audioTranscriptionCapable;
-  }
-
-  /// Audio note: the clip player on top, then the transcript, a live
-  /// "Transcribing…" animation while Whisper runs, a retry affordance if it
-  /// failed, otherwise the transcript as an editable text field.
-  Widget _audioEditor({required bool trashed, required String query}) {
-    final note = _note;
-    final clip = note?.audioClip;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (clip != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: AudioPlayerBar(url: _store.fileUrl(clip)),
-          ),
-        // Transcribing, failed, and the transcript itself come and go as the
-        // server works; each grows in or out rather than jumping.
-        AnimatedPresence(
-          layout: (children) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-          children: [
-            if (note?.transcribing ?? false)
-              const Padding(
-                key: ValueKey('transcribing'),
-                padding: EdgeInsets.only(top: 8, bottom: 8),
-                child: TranscribingIndicator(),
-              ),
-            if (!(note?.transcribing ?? false) &&
-                (note?.transcriptFailed ?? false))
-              Padding(
-                key: const ValueKey('transcript-failed'),
-                padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: TranscriptFailed(
-                  onRetry: _canTranscribe(note, NoteAvailability(_store, note))
-                      ? () => _store.retranscribe(_noteId!)
-                      : null,
-                ),
-              ),
-            if (!(note?.transcribing ?? false))
-              HighlightedTextField(
-                key: const ValueKey('transcript'),
-                controller: _contentController,
-                focusNode: _contentFocus,
-                readOnly: trashed,
-                query: query,
-                autofocus: false,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// Reminder and label chips shown under the note content.
-  Widget _metaChips(Note note, SettingsStore settings, List<Label> labels) {
-    final trashed = note.trashed;
-    final chips = <Widget>[
-      if (note.reminderAt != null)
-        InputChip(
-          key: const ValueKey('reminder'),
-          avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-          label: Text(_reminderLabel(note, settings)),
-          visualDensity: VisualDensity.compact,
-          onPressed: trashed ? null : _editReminder,
-          onDeleted: trashed
-              ? null
-              : () {
-                  _store.setReminder(note.id, null);
-                },
-        ),
-      if (settings.locationReminderForNote(note.id)
-          case final locationReminder?)
-        if (settings.savedLocationById(locationReminder.locationId)
-            case final location?)
-          InputChip(
-            key: const ValueKey('location-reminder'),
-            avatar: const Icon(Icons.location_on_outlined, size: 16),
-            label: Text('${locationReminder.label} · ${location.name}'),
-            visualDensity: VisualDensity.compact,
-            onPressed: trashed ? null : _editReminder,
-            onDeleted: trashed
-                ? null
-                : () {
-                    settings.removeLocationReminder(note.id);
-                  },
-          ),
-      for (final label in labels) _labelChip(context, label, trashed, note.id),
-    ];
-    // Spacing lives on each chip rather than on the Wrap, so a chip collapsing
-    // out takes its gap with it.
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: AnimatedPresence(
-        axis: Axis.horizontal,
-        layout: (children) => Wrap(runSpacing: 8, children: children),
-        children: [
-          for (final chip in chips)
-            Padding(
-              key: chip.key,
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: chip,
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _reminderLabel(Note note, SettingsStore settings) =>
-      '${settings.reminderLabel(note.reminderAt!)}'
-      '${note.reminderRepeat == null ? '' : ' · ${note.reminderRepeat!.label}'}';
-
-  /// One label chip in the editor: a neutral chip led by the label's icon
-  /// (custom or default) in its colour.
-  Widget _labelChip(
-    BuildContext context,
-    Label label,
-    bool trashed,
-    String noteId,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    final tint = labelColor(label, scheme.onSurfaceVariant);
-    return InputChip(
-      key: ValueKey('label-${label.id}'),
-      avatar: Icon(labelIcon(label), size: 16, color: tint),
-      label: Text(label.name),
-      visualDensity: VisualDensity.compact,
-      onDeleted: trashed
-          ? null
-          : () => _store.toggleLabelOnNote(noteId, label.id),
-      onPressed: trashed ? null : () => LabelsSheet.show(context, noteId),
-    );
-  }
 
   /// Images render inline, in upload order; every other file becomes a
   /// download tile below them. Files still mid-upload render as placeholder

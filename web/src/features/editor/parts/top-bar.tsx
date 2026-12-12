@@ -19,7 +19,7 @@ import { useAfterFrames } from "../lib/deferred";
 // changes. The actions are built a frame after the editor opens, so the frame
 // that starts the morph does not pay for them.
 
-export interface TopBarProps {
+interface TopBarProps {
   wide: boolean;
   onClose(): void;
   trashed: boolean;

@@ -95,6 +95,8 @@ tick **Fill with demo items** when you create it.
   from Google Keep, and pick the Keep zip from
   [Google Takeout](https://takeout.google.com).
 - Real-time collaboration and offline edits.
+- Opens without a connection, in the browser too. A browser only allows that
+  over HTTPS (or on `localhost`), after one visit online.
 - Start a note from outside the app: on iOS, ask Siri ("New note in Skippy")
   or add the New Note, New Checklist or Voice Note control to Control Center,
   the Lock Screen or the Action Button; on Android, add the New note

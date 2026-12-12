@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
-import '../settings/accent_color.dart';
+import '../../theme.dart';
 import '../drag_reorder_list.dart';
 import '../form_dialog.dart';
 import '../staggered_entrance.dart';
-import '../../theme.dart';
-import '../../l10n/l10n.dart';
 
 /// Manage the board's columns: add, rename, recolour, remove.
 ///
@@ -139,7 +138,7 @@ class _StageEditorDialogState extends State<StageEditorDialog> {
     super.initState();
     final existing = widget.stageId == null
         ? null
-        : context.read<NotesStore>().stageById(widget.stageId!);
+        : context.read<NotesStore>().stageById(widget.stageId);
     _name = TextEditingController(text: existing?.name ?? '');
     _color = existing?.color;
   }

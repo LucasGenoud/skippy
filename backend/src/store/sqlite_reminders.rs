@@ -1,7 +1,6 @@
 //! Note reminders and checklist item reminders, swept by the scheduler.
 
 use sqlx::Row;
-use std::collections::HashMap;
 
 use super::RepoResult;
 use super::sqlite::SqliteRepository;
@@ -74,31 +73,6 @@ impl SqliteRepository {
         .fetch_all(&self.pool)
         .await?;
         Ok(rows.iter().map(item_reminder_from_row).collect())
-    }
-
-    pub async fn item_reminders_for_notes(
-        &self,
-        note_ids: &[String],
-    ) -> RepoResult<HashMap<String, Vec<ItemReminder>>> {
-        if note_ids.is_empty() {
-            return Ok(HashMap::new());
-        }
-        let ids = serde_json::to_string(note_ids)?;
-        let rows = sqlx::query(
-            "SELECT note_id, item_id, reminder_at, reminder_repeat FROM note_item_reminders
-             WHERE note_id IN (SELECT value FROM json_each(?)) ORDER BY item_id",
-        )
-        .bind(&ids)
-        .fetch_all(&self.pool)
-        .await?;
-        let mut by_note: HashMap<String, Vec<ItemReminder>> = HashMap::new();
-        for row in &rows {
-            by_note
-                .entry(row.get("note_id"))
-                .or_default()
-                .push(item_reminder_from_row(row));
-        }
-        Ok(by_note)
     }
 
     pub async fn set_item_reminder(

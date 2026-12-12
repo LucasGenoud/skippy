@@ -7,7 +7,7 @@
  * app draws one (40 px) on a 4x screen, and small enough to keep in the
  * database.
  */
-export const AVATAR_SIDE = 160;
+const AVATAR_SIDE = 160;
 
 /**
  * [image] cropped to its centre square and scaled to [AVATAR_SIDE], as PNG.

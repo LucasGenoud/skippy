@@ -8,7 +8,7 @@ const VIEWPORT_MARGIN = 1;
 /** Built cards stay built this far around it, so a scroll back is free. */
 const KEEP_MARGIN = 1.5;
 
-export interface ViewportBounds {
+interface ViewportBounds {
   readonly viewport: Band;
   readonly near: Band;
   readonly keep: Band;

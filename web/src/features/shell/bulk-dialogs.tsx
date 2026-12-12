@@ -42,6 +42,78 @@ function useNotes(ids: readonly string[]): Note[] {
 /** Add one collaborator to the owned notes in the selection. */
 export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
   const t = useT();
+  const share = useBulkShare(noteIds, () => onOpenChange(false));
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={share.title}
+      description={t.everyoneAddedCanEdit}
+      busy={share.busy}
+      onSubmit={share.submit}
+      footer={<BulkShareActions share={share} onCancel={() => onOpenChange(false)} />}
+    >
+      {share.fields}
+    </FormDialog>
+  );
+}
+
+/** [BulkShareSurface] as a plain form, for a popover over the pill's button. */
+export function BulkShareForm({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
+  const t = useT();
+  const share = useBulkShare(noteIds, onDone);
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        share.submit();
+      }}
+    >
+      <p className="mb-3 text-sm text-on-surface-variant">{t.everyoneAddedCanEdit}</p>
+      {share.fields}
+      <div className="flex justify-end gap-2 pt-3">
+        <BulkShareActions share={share} onCancel={onDone} />
+      </div>
+    </form>
+  );
+}
+
+/** "Share 2 notes": how many of [noteIds] the user owns, and so can share. */
+export function useShareTitle(noteIds: readonly string[]): string {
+  const t = useT();
+  const { userId } = useSession();
+  const owned = useNotes(noteIds).filter((note) => isNoteOwnedBy(note, userId));
+  return t.shareNotesTitle(owned.length);
+}
+
+interface BulkShare {
+  readonly title: string;
+  readonly busy: boolean;
+  readonly ready: boolean;
+  readonly fields: React.ReactNode;
+  submit(): void;
+}
+
+function BulkShareActions({ share, onCancel }: { share: BulkShare; onCancel(): void }) {
+  const t = useT();
+  return (
+    <>
+      {/* Plain buttons: inside a form, a submit button would share twice. */}
+      <Button type="button" variant="ghost" disabled={share.busy} onClick={onCancel}>
+        {t.cancel}
+      </Button>
+      <Button type="button" disabled={share.busy || !share.ready} onClick={share.submit}>
+        <UserPlus />
+        {t.share}
+      </Button>
+    </>
+  );
+}
+
+/** The state and fields behind sharing a selection; [onDone] runs once everyone eligible is added. */
+function useBulkShare(noteIds: readonly string[], onDone: () => void): BulkShare {
+  const t = useT();
   const store = useNotesController();
   const { userId } = useSession();
   const selected = useNotes(noteIds);
@@ -71,7 +143,7 @@ export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps &
         }
       }
       showAppSnack(t.notesShared(completed.size), { icon: UserPlus });
-      onOpenChange(false);
+      onDone();
     } catch (cause) {
       setProgress({ email: address, shared: completed });
       setError(cause instanceof ApiError ? cause.serverMessage : t.serverUnreachableNow);
@@ -80,50 +152,47 @@ export function BulkShareSurface({ open, onOpenChange, noteIds }: SurfaceProps &
     }
   };
 
-  return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t.shareNotesTitle(owned.length)}
-      description={t.everyoneAddedCanEdit}
-      busy={busy}
-      onSubmit={() => void share()}
-      footer={
-        <>
-          <Button variant="ghost" disabled={busy} onClick={() => onOpenChange(false)}>
-            {t.cancel}
-          </Button>
-          <Button disabled={busy || owned.length === 0 || !address} onClick={() => void share()}>
-            <UserPlus />
-            {t.share}
-          </Button>
-        </>
-      }
-    >
-      {skipped > 0 && <p className="mb-3 text-sm text-on-surface-variant">{t.sharedNotesExcluded(skipped)}</p>}
-      <Field label={t.addPersonByEmail} htmlFor={inputId}>
-        <Input
-          ref={input}
-          id={inputId}
-          type="email"
-          required
-          value={email}
-          disabled={busy || owned.length === 0}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setError(null);
-          }}
-        />
-      </Field>
-      {error && shared && shared.size > 0 && <p className="pt-2 text-sm text-on-surface-variant">{t.notesShared(shared.size)}</p>}
-      <AnimatedFormError message={error} />
-    </FormDialog>
-  );
+  return {
+    title: t.shareNotesTitle(owned.length),
+    busy,
+    ready: owned.length > 0 && address !== "",
+    submit: () => void share(),
+    fields: (
+      <>
+        {skipped > 0 && <p className="mb-3 text-sm text-on-surface-variant">{t.sharedNotesExcluded(skipped)}</p>}
+        <Field label={t.addPersonByEmail} htmlFor={inputId}>
+          <Input
+            ref={input}
+            id={inputId}
+            type="email"
+            required
+            value={email}
+            disabled={busy || owned.length === 0}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setError(null);
+            }}
+          />
+        </Field>
+        {error && shared && shared.size > 0 && <p className="pt-2 text-sm text-on-surface-variant">{t.notesShared(shared.size)}</p>}
+        <AnimatedFormError message={error} />
+      </>
+    ),
+  };
 }
 
 /** Colour and pattern for every selected note; the check sits where they all agree. */
 export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
   const t = useT();
+  return (
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.noteBackground}>
+      <BulkColorChoices noteIds={noteIds} />
+    </AdaptiveSurface>
+  );
+}
+
+/** What [BulkColorSurface] shows, for a popover over the pill's button too. */
+export function BulkColorChoices({ noteIds }: { noteIds: readonly string[] }) {
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const palette = useSettings((s) => s.palette);
@@ -138,18 +207,16 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
   );
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.noteBackground}>
-      <div className="py-1">
-        <BackgroundPicker
-          color={color}
-          onColorChange={(key) => selected.forEach((n) => notes.setColor(n.id, key))}
-          pattern={pattern}
-          onPatternChange={(p) => selected.forEach((n) => notes.setPattern(n.id, p))}
-          brightness={brightness}
-          palette={palette}
-        />
-      </div>
-    </AdaptiveSurface>
+    <div className="py-1">
+      <BackgroundPicker
+        color={color}
+        onColorChange={(key) => selected.forEach((n) => notes.setColor(n.id, key))}
+        pattern={pattern}
+        onPatternChange={(p) => selected.forEach((n) => notes.setPattern(n.id, p))}
+        brightness={brightness}
+        palette={palette}
+      />
+    </div>
   );
 }
 
@@ -226,6 +293,15 @@ function PickRow({
 /** File the selection in another collection of its workspace; labels stay, the column clears. */
 export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
   const t = useT();
+  return (
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToCollection}>
+      <MoveToCollectionChoices noteIds={noteIds} onDone={() => onOpenChange(false)} />
+    </AdaptiveSurface>
+  );
+}
+
+/** What [MoveToCollectionSurface] lists; [onDone] runs once a collection is picked. */
+export function MoveToCollectionChoices({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspace = useWorkspace(notes.activeWorkspaceId);
@@ -241,14 +317,10 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
         notes.moveToCollection(note.id, collectionId);
       }
     }
-    onOpenChange(false);
+    onDone();
   };
 
-  return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToCollection}>
-      <CollectionChoices collections={collections} selectedId={current} onPick={pick} />
-    </AdaptiveSurface>
-  );
+  return <CollectionChoices collections={collections} selectedId={current} onPick={pick} />;
 }
 
 /** Restore notes whose collection is gone into one the user picks (`CollectionPicker.restore`). */
@@ -275,6 +347,16 @@ export function RestorePickerSurface({ open, onOpenChange, noteIds, workspaceId 
  */
 export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceProps & { noteIds: readonly string[] }) {
   const t = useT();
+  return (
+    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToWorkspace}>
+      <MoveToWorkspaceChoices noteIds={noteIds} onDone={() => onOpenChange(false)} />
+    </AdaptiveSurface>
+  );
+}
+
+/** What [MoveToWorkspaceSurface] lists; [onDone] runs once a workspace is picked. */
+export function MoveToWorkspaceChoices({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
+  const t = useT();
   const notes = useNotesController();
   const selected = useNotes(noteIds);
   const workspaces = useWorkspaces();
@@ -296,30 +378,28 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
       dropped += labelsDroppedByMove(note, workspaceId, (id) => notes.labelById(id));
       notes.moveNoteToWorkspace(note.id, workspaceId);
     }
-    onOpenChange(false);
+    onDone();
     if (dropped > 0) {
       showAppSnack(t.labelsDroppedOnMove(dropped), { icon: TriangleAlert, kind: "warning" });
     }
   };
 
   return (
-    <AdaptiveSurface open={open} onOpenChange={onOpenChange} title={t.moveToWorkspace}>
-      <div role="listbox" className="flex flex-col gap-0.5 pb-1">
-        {workspaces.map((w) => (
-          <PickRow
-            key={w.id}
-            selected={w.id === current}
-            onPick={() => pick(w.id)}
-            leading={
-              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary-container text-sm font-semibold text-on-secondary-container">
-                {Array.from(w.name.trim())[0]?.toUpperCase() ?? "?"}
-              </span>
-            }
-            title={w.name}
-            subtitle={isWorkspaceShared(w) ? t.peopleCount(w.members.length + 1) : undefined}
-          />
-        ))}
-      </div>
-    </AdaptiveSurface>
+    <div role="listbox" className="flex flex-col gap-0.5 pb-1">
+      {workspaces.map((w) => (
+        <PickRow
+          key={w.id}
+          selected={w.id === current}
+          onPick={() => pick(w.id)}
+          leading={
+            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-secondary-container text-sm font-semibold text-on-secondary-container">
+              {Array.from(w.name.trim())[0]?.toUpperCase() ?? "?"}
+            </span>
+          }
+          title={w.name}
+          subtitle={isWorkspaceShared(w) ? t.peopleCount(w.members.length + 1) : undefined}
+        />
+      ))}
+    </div>
   );
 }

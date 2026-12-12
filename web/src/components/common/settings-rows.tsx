@@ -38,9 +38,9 @@ export function ManagedNote() {
   );
 }
 
-export type RowTone = "default" | "destructive";
+type RowTone = "default" | "destructive";
 
-export interface SettingsRowProps {
+interface SettingsRowProps {
   icon?: LucideIcon;
   /** Drawn in the icon's place (a tinted glyph, an avatar). */
   leading?: ReactNode;

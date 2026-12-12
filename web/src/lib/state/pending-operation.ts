@@ -3,7 +3,7 @@ import { asObject, optStr, str, type JsonObject } from "@/lib/util/json";
 // The backend write a persisted queue entry represents. Ported from
 // `state/pending_operation.dart`; the kind names are the persisted format.
 
-export const PENDING_OP_KINDS = [
+const PENDING_OP_KINDS = [
   "collectionPut",
   "collectionDelete",
   "create",
@@ -30,9 +30,9 @@ export const PENDING_OP_KINDS = [
   "transcribe",
   "unknown",
 ] as const;
-export type PendingOpKind = (typeof PENDING_OP_KINDS)[number];
+type PendingOpKind = (typeof PENDING_OP_KINDS)[number];
 
-export function pendingOpKindFromWire(value: unknown): PendingOpKind {
+function pendingOpKindFromWire(value: unknown): PendingOpKind {
   return (PENDING_OP_KINDS as readonly unknown[]).includes(value) ? (value as PendingOpKind) : "unknown";
 }
 

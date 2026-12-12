@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/l10n.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
-import '../../l10n/l10n.dart';
 import 'tracker_editor.dart' show AnimatedCount;
 
 /// Days of history a habit card shows, ending today.

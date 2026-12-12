@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Lock, Zap } from "@/lib/theme/material-icons";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ProbeResult } from "@/lib/api/client";
 import { useT } from "@/lib/i18n";
@@ -51,14 +50,6 @@ export function LlmConfigDialog({ open, onOpenChange }: { open: boolean; onOpenC
       onOpenChange={onOpenChange}
       title={t.llmProvider}
       onSubmit={save}
-      footer={
-        <>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {t.cancel}
-          </Button>
-          <Button onClick={save}>{t.save}</Button>
-        </>
-      }
     >
       <div className="flex flex-col gap-4">
         <Field label={t.llmServerUrl} htmlFor="llm-url" trailing={urlLocked ? lock : null} helper={urlLocked ? t.setByServer : t.llmServerUrlHint}>

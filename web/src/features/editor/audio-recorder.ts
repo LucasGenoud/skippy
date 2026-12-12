@@ -13,12 +13,12 @@ export function audioRecordingSupported(): boolean {
   return typeof window !== "undefined" && typeof window.MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
-export function pickRecordingMime(isSupported: (mime: string) => boolean): string {
+function pickRecordingMime(isSupported: (mime: string) => boolean): string {
   return MIME_CANDIDATES.find((candidate) => isSupported(candidate)) ?? "";
 }
 
 /** The average of [data] as a 0..1 level. */
-export function levelOf(data: ArrayLike<number>): number {
+function levelOf(data: ArrayLike<number>): number {
   if (data.length === 0) {
     return 0;
   }

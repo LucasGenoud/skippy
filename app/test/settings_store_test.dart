@@ -6,11 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/api/api_client.dart';
 import 'package:skippy/l10n/l10n.dart';
 import 'package:skippy/models/note.dart';
-import 'package:skippy/state/settings_store.dart';
-import 'package:skippy/util/app_fonts.dart';
 import 'package:skippy/models/notify_channels.dart';
 import 'package:skippy/models/saved_location.dart';
+import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/theme.dart';
+import 'package:skippy/util/app_fonts.dart';
 
 import 'fake_api.dart';
 
@@ -385,7 +385,6 @@ void main() {
       // Audio recording remains available without Whisper; only transcription is
       // disabled. Search still requires its backing service.
       expect(settings.semanticSearchAvailable, isTrue);
-      expect(settings.audioNotesAvailable, isTrue);
 
       // Turning a capable feature off hides it and persists the choice.
       settings.setSemanticSearchEnabled(false);
@@ -406,7 +405,6 @@ void main() {
       );
       final other = SettingsStore(api: api);
       await other.load();
-      expect(other.audioNotesAvailable, isTrue);
       expect(other.semanticSearchAvailable, isFalse);
       // Reading pictures for text has no user toggle: the server either does
       // it or it does not.

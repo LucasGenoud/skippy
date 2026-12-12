@@ -20,7 +20,7 @@ const PLAYBACK_RATES = [1, 1.5, 2] as const;
 /** The clip's decoded shape, "unavailable" when the browser cannot decode it. */
 type Shape = ClipShape | "unavailable" | null;
 
-export interface AudioPlayerProps {
+interface AudioPlayerProps {
   noteId: string;
   attachmentId: string;
   /**

@@ -50,7 +50,7 @@ pub use settings::{get_settings, put_settings};
 pub use share_links::{create_share_link, delete_share_link, list_share_links, public_share};
 pub use sharing::{add_collaborator, checklist_history, remove_collaborator};
 pub use stages::{create_stage, delete_stage, list_stages, update_stage};
-pub use tokens::{create_api_token, delete_api_token, list_api_tokens};
+pub use tokens::{create_api_token, delete_api_token, list_api_tokens, update_api_token};
 pub use unfurl::{cancel_link_summaries, summarize_url, unfurl};
 pub use versions::{list_note_versions, restore_note_version};
 pub use workspaces::{
@@ -90,6 +90,26 @@ fn new_token() -> String {
     let mut bytes = [0u8; TOKEN_BYTES];
     getrandom::fill(&mut bytes).expect("the OS random source is available");
     hex::encode(bytes)
+}
+
+/// The account behind an address the owner is inviting, refusing their own.
+async fn invited_user(
+    state: &AppState,
+    email: &str,
+    owner_id: &str,
+) -> ApiResult<crate::models::User> {
+    let email = email.trim();
+    let target = state
+        .repo
+        .user_by_email(email)
+        .await?
+        .ok_or_else(|| ApiError::BadRequest(format!("no account for '{email}'")))?;
+    if target.id == owner_id {
+        return Err(ApiError::Conflict(
+            "that's you, the owner already has access".to_string(),
+        ));
+    }
+    Ok(target)
 }
 
 /// Load a note, requiring workspace membership or a direct share. Strangers

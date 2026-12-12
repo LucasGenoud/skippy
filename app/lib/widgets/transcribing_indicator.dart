@@ -3,9 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../util/motion.dart';
-import '../theme.dart';
 import '../l10n/l10n.dart';
+import '../theme.dart';
+import '../util/motion.dart';
 
 /// Animated "Transcribing…" placeholder for an audio note whose Whisper
 /// transcript is still being produced: a bouncing equalizer next to shimmering

@@ -10,7 +10,7 @@ import { Collections, Labels, LibraryRows, SectionRule, SmartViews } from "./sid
 export const SIDEBAR_OPEN_PX = 268;
 export const SIDEBAR_RAIL_PX = 72;
 
-export type SidebarPlacement = "docked" | "drawer";
+type SidebarPlacement = "docked" | "drawer";
 
 /**
  * The sidebar's contents: the workspace switcher, the open workspace's

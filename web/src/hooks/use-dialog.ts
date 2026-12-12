@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
-export interface DialogHandle<T> {
+interface DialogHandle<T> {
   readonly open: boolean;
   /** Changes on every show, so a `key` gives each opening fresh form state. */
   readonly key: number;

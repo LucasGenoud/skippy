@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 export const WIDE_MIN_WIDTH = 600;
 
 /** Wide enough for an index and its page side by side (settings, collections). */
-export const SPLIT_MIN_WIDTH = 840;
+const SPLIT_MIN_WIDTH = 840;
 
 export const WIDE_QUERY = minWidthQuery(WIDE_MIN_WIDTH);
 export const SPLIT_QUERY = minWidthQuery(SPLIT_MIN_WIDTH);
@@ -19,7 +19,7 @@ export const SPLIT_QUERY = minWidthQuery(SPLIT_MIN_WIDTH);
 export const FINE_POINTER_QUERY = "(hover: hover) and (pointer: fine)";
 
 /** A finger: swipe to archive, long press to select (`isTouchPrimaryPlatform`). */
-export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
+const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 type Subscribe = (onChange: () => void) => () => void;
 
@@ -52,7 +52,7 @@ function subscriberFor(query: string): Subscribe {
   return found;
 }
 
-export function minWidthQuery(px: number): string {
+function minWidthQuery(px: number): string {
   return `(min-width: ${px}px)`;
 }
 

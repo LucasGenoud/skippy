@@ -3,16 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
+import '../../models/note.dart';
 import '../../screens/workspace_settings_screen.dart';
 import '../../state/auth_store.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
+import '../../theme.dart';
 import '../../util/app_fonts.dart';
 import '../../util/app_version.dart';
+import '../../util/platform.dart';
+import '../../util/skippy_icons.dart';
 import '../page_header.dart';
 import '../shortcut_help.dart';
-import 'account_section.dart';
 import 'accent_color.dart';
+import 'account_section.dart';
 import 'ai_access_section.dart';
 import 'device_notifications_tile.dart';
 import 'embedding_section.dart';
@@ -23,11 +28,6 @@ import 'notify_section.dart';
 import 'palette_section.dart';
 import 'public_links_section.dart';
 import 'saved_locations_section.dart';
-import '../../theme.dart';
-import '../../models/note.dart';
-import '../../util/platform.dart';
-import '../../util/skippy_icons.dart';
-import '../../l10n/l10n.dart';
 
 /// The account's settings, grouped by what someone comes looking for rather
 /// than by what backs them. Workspace settings (members, collections, which
@@ -348,14 +348,14 @@ class SettingsPageBody extends StatelessWidget {
       const LlmBehaviorTile(),
       const LlmRewriteTasksTile(),
       const _WorkspaceAiLink(),
+      const Divider(height: 32),
+      SectionHeader(l10n.settingsAssistants),
+      const AiAccessSection(),
+      _Hint(l10n.settingsAssistantAccessHint),
     ];
   }
 
-  List<Widget> _sharing(BuildContext context) => [
-    const PublicLinksSection(),
-    const AiAccessSection(),
-    _Hint(context.l10n.settingsAssistantAccessHint),
-  ];
+  List<Widget> _sharing(BuildContext context) => [const PublicLinksSection()];
 
   List<Widget> _about(BuildContext context) {
     final settings = context.watch<SettingsStore>();

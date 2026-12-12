@@ -15,7 +15,7 @@ const HTTP_UNAUTHORIZED = 401;
 /** A profile-picture fetch reads this as "no picture". */
 const HTTP_NOT_FOUND = 404;
 
-export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /**
  * How a request authenticates: `session` sends the token and lets a 401 end
@@ -26,7 +26,7 @@ type Auth = "session" | "revoking" | "anonymous";
 /** Which timeout bounds a request. */
 type Deadline = "standard" | "ai" | "probe" | "none";
 
-export interface RequestOptions {
+interface RequestOptions {
   readonly body?: unknown;
   /** Raw bytes sent as-is with [contentType]. */
   readonly raw?: Blob;

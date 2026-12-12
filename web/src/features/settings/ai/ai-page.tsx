@@ -6,6 +6,7 @@ import { navigate } from "@/lib/router";
 import { llmConfigured, useActiveWorkspace, useSettings, useSettingsController } from "@/lib/store";
 import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "@/components/common/settings-rows";
 import { useDialog } from "@/hooks/use-dialog";
+import { AiAccessSection } from "./ai-access-section";
 import { EmbeddingStats } from "./embedding-stats";
 import { LlmBehaviorDialog } from "./llm-behavior-dialog";
 import { LLM_KEYS, LlmConfigDialog } from "./llm-config-dialog";
@@ -81,6 +82,10 @@ export function AiPage() {
         />
         <SettingsRow icon={WandSparkles} title={t.llmRewriteTasks} subtitle={t.llmTaskCount(taskCount)} onClick={() => tasks.show(true)} />
         <WorkspaceAiLink />
+      </SettingsSection>
+      <SettingsSection title={t.settingsAssistants}>
+        <AiAccessSection />
+        <Hint>{t.settingsAssistantAccessHint}</Hint>
       </SettingsSection>
       <LlmConfigDialog key={`config-${config.key}`} open={config.open} onOpenChange={config.onOpenChange} />
       <LlmBehaviorDialog key={`behavior-${behavior.key}`} open={behavior.open} onOpenChange={behavior.onOpenChange} />

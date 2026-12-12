@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
 import 'package:provider/provider.dart';
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../state/drawing.dart';
 import '../state/notes_store.dart';
-import '../state/tracker.dart';
 import '../state/settings_store.dart';
+import '../state/tracker.dart';
+import '../theme.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
 import '../widgets/checklist/check_mark.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/drawing/drawing_painter.dart';
-import '../widgets/form_dialog.dart';
+import '../widgets/small_spinner.dart';
 import '../widgets/state_cross_fade.dart';
-import '../l10n/l10n.dart';
 
 /// The edit-history timeline for a single note: the current state on top,
 /// then every past version newest-first, each restorable. Restoring rolls the
@@ -54,26 +55,15 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
 
   Future<void> _restore(NoteVersion version) async {
     final settings = context.read<SettingsStore>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(context.l10n.historyRestoreTitle),
-        content: Text(
-          context.l10n.historyRestoreBody(_stamp(settings, version.createdAt)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(context.l10n.restore),
-          ),
-        ],
+    final confirmed = await confirmAction(
+      context,
+      title: context.l10n.historyRestoreTitle,
+      body: context.l10n.historyRestoreBody(
+        _stamp(settings, version.createdAt),
       ),
+      action: context.l10n.restore,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     await Motion.waitForOverlayDismissal(context);
     if (!mounted) return;
 
@@ -299,11 +289,7 @@ class _VersionCard extends StatelessWidget {
                         ? const Padding(
                             key: ValueKey('restoring'),
                             padding: EdgeInsets.all(8),
-                            child: SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
+                            child: SmallSpinner(),
                           )
                         : TextButton.icon(
                             key: const ValueKey('restore'),

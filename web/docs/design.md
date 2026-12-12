@@ -627,7 +627,7 @@ files should switch over (not edited by DESIGN):
 - Desktop editor (f750a92, `editor_screen.dart`, `note_zoom.dart`): a card
   opens as a container transform over `bg-scrim-editor`; label and smart-view
   switches keep one grid so cards glide; the last card leaving fades before
-  the empty state shows. See motion-audit-b.md for the web state.
+  the empty state shows.
 
 Not ported: Flutter's filled glyph forms (lucide has none), the M3 stadium
 switch (kept squared by design).

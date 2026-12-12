@@ -5,31 +5,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
+import '../../l10n/l10n.dart';
 import '../../models/note.dart';
-import '../../screens/editor_screen.dart';
 import '../../state/journal.dart';
 import '../../state/notes_store.dart';
 import '../../state/reminder_agenda.dart' show dayOf;
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
-import '../../util/note_routes.dart';
 import '../animated_presence.dart';
 import '../animated_reveal.dart';
+import '../calendar_panes.dart';
 import '../empty_state.dart';
 import '../month_calendar.dart';
 import '../note_card.dart';
-import '../note_zoom.dart';
+import '../opens_note.dart';
 import '../page_header.dart';
-import '../roll_switcher.dart';
-import '../../l10n/l10n.dart';
 import '../reminders/reminder_tiles.dart'
     show ReminderGroup, ReminderGroupHeader;
+import '../roll_switcher.dart';
 
-/// Below this the calendar folds into a bar over the timeline; above it the
-/// two sit side by side.
-const double _twoPaneBreakpoint = 840;
-const double _calendarPaneWidth = 360;
+part 'journal_days.dart';
 
 /// Entries read best as one column; wider and a card's text runs too long.
 const double _timelineMaxWidth = 640;
@@ -40,13 +36,7 @@ const double _timeGutter = 52;
 /// Drops the time level with the first line of text in the card beside it.
 const double _timeTopInset = 14;
 
-/// Room under the last entry for the phone's floating new-note buttons.
-const double _fabClearance = 96;
-
 List<String> get _weekdayNames => L10n.current.weekdayNames;
-
-/// Whether the calendar and the timeline share the width or stack.
-enum _Panes { one, two }
 
 /// The calendar layout: a collection's notes filed on the days they were
 /// written, with a month browser and an all-dates timeline.
@@ -286,7 +276,7 @@ class _JournalViewState extends State<JournalView> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= _twoPaneBreakpoint;
+        final wide = constraints.maxWidth >= kTwoPaneBreakpoint;
         return wide ? _twoPanes() : _onePane(constraints.maxHeight);
       },
     );
@@ -320,7 +310,7 @@ class _JournalViewState extends State<JournalView> {
     ),
   );
 
-  Widget _allDates({required _Panes panes}) {
+  Widget _allDates({required CalendarPanes panes}) {
     final days = journalDays(widget.notes, _by);
     final composer = _searching ? null : widget.composer;
     final empty = days.isEmpty;
@@ -328,12 +318,12 @@ class _JournalViewState extends State<JournalView> {
     final scheme = Theme.of(context).colorScheme;
     final index = days.indexWhere((day) => day.day == _timelineAnchor);
     final start = index < 0 ? 0 : index + leading;
-    final gutter = panes == _Panes.one ? kSpaceLg : 0.0;
+    final gutter = panes == CalendarPanes.one ? kSpaceLg : 0.0;
 
     Widget row(BuildContext context, int index) {
       final day = index < leading ? null : days[index - leading];
       return Align(
-        alignment: panes == _Panes.one
+        alignment: panes == CalendarPanes.one
             ? Alignment.topCenter
             : AlignmentDirectional.topStart,
         child: ConstrainedBox(
@@ -401,7 +391,7 @@ class _JournalViewState extends State<JournalView> {
                 itemCount: days.length + leading - start,
                 itemBuilder: (context, index) => row(context, start + index),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: _fabClearance)),
+              const SliverToBoxAdapter(child: SizedBox(height: kFabClearance)),
             ],
           ),
         ),
@@ -409,7 +399,7 @@ class _JournalViewState extends State<JournalView> {
     );
   }
 
-  Widget _calendar(CalendarHeader header) => _CalendarCard(
+  Widget _calendar(CalendarHeader header) => CalendarCard(
     child: MonthCalendar(
       header: header,
       now: _now,
@@ -440,7 +430,7 @@ class _JournalViewState extends State<JournalView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
-                  width: _calendarPaneWidth,
+                  width: kCalendarPaneWidth,
                   child: ListView(
                     padding: const EdgeInsets.only(
                       top: kSpaceSm,
@@ -461,13 +451,14 @@ class _JournalViewState extends State<JournalView> {
                 const SizedBox(width: 24),
                 Expanded(
                   child: _showTimeline
-                      ? _allDates(panes: _Panes.two)
+                      ? _allDates(panes: CalendarPanes.two)
                       : RollSwitcher(
                           direction: _roll,
-                          child: _ScrollingList(
+                          child: CalendarSectionList(
+                            maxWidth: _timelineMaxWidth,
                             key: ValueKey((_month, _selectedDay, _by)),
-                            panes: _Panes.two,
-                            children: _timeline(_Panes.two),
+                            panes: CalendarPanes.two,
+                            children: _timeline(CalendarPanes.two),
                           ),
                         ),
                 ),
@@ -530,11 +521,12 @@ class _JournalViewState extends State<JournalView> {
               ],
             ),
           ),
-          Expanded(child: _allDates(panes: _Panes.one)),
+          Expanded(child: _allDates(panes: CalendarPanes.one)),
         ] else
           Expanded(
-            child: _ScrollingList(
-              panes: _Panes.one,
+            child: CalendarSectionList(
+              maxWidth: _timelineMaxWidth,
+              panes: CalendarPanes.one,
               children: [
                 _monthBar(),
                 _phoneCalendar(),
@@ -555,7 +547,7 @@ class _JournalViewState extends State<JournalView> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: children,
                       ),
-                      children: _timeline(_Panes.one),
+                      children: _timeline(CalendarPanes.one),
                     ),
                   ),
                 ),
@@ -567,7 +559,7 @@ class _JournalViewState extends State<JournalView> {
   }
 
   /// The month's days, or the picked day, as keyed sections.
-  List<Widget> _timeline(_Panes panes) {
+  List<Widget> _timeline(CalendarPanes panes) {
     final selected = _selectedDay;
     final today = dayOf(_now);
     final composer = widget.composer;
@@ -576,7 +568,7 @@ class _JournalViewState extends State<JournalView> {
         !_searching &&
         _month == _monthOf(today) &&
         (selected == null || selected == today);
-    final lookBack = panes == _Panes.one && !_searching
+    final lookBack = panes == CalendarPanes.one && !_searching
         ? onThisDay(widget.notes, _by, selected ?? today)
         : const <Note>[];
     final showLookBack =
@@ -679,500 +671,4 @@ class _JournalViewState extends State<JournalView> {
     onSelectionChanged: (selected) =>
         widget.onSelectionChanged(note.id, selected),
   );
-}
-
-/// A phone's month line: step between months, or open the month to pick a
-/// day.
-class _MonthBar extends StatelessWidget {
-  final DateTime month;
-  final bool open;
-
-  /// Hides "Today" while today's month is already the one showing.
-  final bool showingToday;
-  final VoidCallback onToday;
-  final ValueChanged<int> onStep;
-  final VoidCallback onToggle;
-
-  const _MonthBar({
-    super.key,
-    required this.month,
-    required this.open,
-    required this.showingToday,
-    required this.onToday,
-    required this.onStep,
-    required this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: kSpaceSm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              expanded: open,
-              label: open
-                  ? context.l10n.hideCalendar
-                  : context.l10n.showCalendar,
-              child: InkWell(
-                onTap: onToggle,
-                borderRadius: kBorderRadius,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: kSpaceSm,
-                    vertical: kSpaceSm,
-                  ),
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: RollingText(
-                          value: month,
-                          label:
-                              '${kMonthNames[month.month - 1]} ${month.year}',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: kSpaceXs),
-                      AnimatedRotation(
-                        turns: open ? 0.5 : 0,
-                        duration: Motion.base,
-                        curve: Motion.emphasized,
-                        child: Icon(
-                          Icons.expand_more,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          AnimatedOpacity(
-            opacity: showingToday ? 0 : 1,
-            duration: Motion.fast,
-            curve: Motion.standard,
-            child: IconButton(
-              tooltip: context.l10n.today,
-              onPressed: showingToday ? null : onToday,
-              icon: const Icon(Icons.today_outlined),
-            ),
-          ),
-          IconButton(
-            tooltip: context.l10n.previousMonth,
-            icon: const Icon(Icons.chevron_left),
-            onPressed: () => onStep(-1),
-          ),
-          IconButton(
-            tooltip: context.l10n.nextMonth,
-            icon: const Icon(Icons.chevron_right),
-            onPressed: () => onStep(1),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A day's title line: "Today  Sunday, 29 Nov", "Friday  27 Nov".
-class _DayHeader extends StatelessWidget {
-  final DateTime day;
-  final DateTime now;
-  final int count;
-  final Widget? trailing;
-
-  const _DayHeader({
-    required this.day,
-    required this.now,
-    required this.count,
-    this.trailing,
-  });
-
-  /// Whole days from [from] to [to], counted on the calendar rather than in
-  /// hours, so a daylight-saving night still counts as one day.
-  static int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
-    to.year,
-    to.month,
-    to.day,
-  ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = context.select<SettingsStore, String>(
-      (s) => s.formatDate(day, withYear: day.year != now.year),
-    );
-    final weekday = _weekdayNames[day.weekday - 1];
-    final offset = _daysBetween(now, day);
-    final relative = switch (offset) {
-      0 => context.l10n.today,
-      -1 => context.l10n.yesterday,
-      < -1 && > -DateTime.daysPerWeek => weekday,
-      _ => null,
-    };
-    return ReminderGroupHeader(
-      title: relative ?? date,
-      subtitle: relative == null
-          ? weekday
-          : relative == weekday
-          ? date
-          : '$weekday, $date',
-      count: trailing == null ? count : null,
-      highlighted: offset == 0,
-      trailing: trailing,
-      // Each entry opens with the gap itself; see [_Entry].
-      bottomGap: 0,
-    );
-  }
-}
-
-/// One day's entries, each a card with its time beside it.
-class _DaySection extends StatelessWidget {
-  final DateTime day;
-  final DateTime now;
-  final JournalDate by;
-  final List<Note> notes;
-  final Widget Function(Note note) card;
-
-  /// Shows a way back to the month, for a picked day.
-  final VoidCallback? onClose;
-  final String? closeLabel;
-
-  const _DaySection({
-    super.key,
-    required this.day,
-    required this.now,
-    required this.by,
-    required this.notes,
-    required this.card,
-    this.onClose,
-    this.closeLabel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final onClose = this.onClose;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _DayHeader(
-          day: day,
-          now: now,
-          count: notes.length,
-          trailing: onClose == null
-              ? null
-              : TextButton.icon(
-                  onPressed: onClose,
-                  icon: const Icon(Icons.close, size: 18),
-                  label: Text(closeLabel ?? context.l10n.close),
-                ),
-        ),
-        if (notes.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(kSpaceLg),
-            child: Text(
-              context.l10n.journalNothingThisDay,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        // Notes written or deleted while the day is open grow in and fold
-        // away rather than popping.
-        AnimatedPresence(
-          layout: (children) => Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-          children: [
-            for (final note in notes)
-              _Entry(
-                key: ValueKey(note.id),
-                at: journalTime(note, by),
-                child: card(note),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// A card with the time it was written (or edited) in the gutter beside it.
-class _Entry extends StatelessWidget {
-  final DateTime at;
-  final Widget child;
-
-  const _Entry({super.key, required this.at, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final time = context.select<SettingsStore, String>(
-      (s) => s.formatClock(at),
-    );
-    // The gap goes above the card, not below: the card's selection badge
-    // hangs past its top corner, and the entry clips while it grows in.
-    return Padding(
-      padding: const EdgeInsets.only(top: kSpaceSm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: _timeGutter,
-            child: Padding(
-              padding: const EdgeInsets.only(
-                top: _timeTopInset,
-                left: kSpaceSm,
-              ),
-              child: Text(
-                time,
-                maxLines: 1,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-          ),
-          Expanded(child: child),
-        ],
-      ),
-    );
-  }
-}
-
-/// Notes from the same date in earlier years.
-class _OnThisDay extends StatelessWidget {
-  final List<Note> notes;
-  final JournalDate by;
-  final DateTime day;
-  final DateTime now;
-
-  const _OnThisDay({
-    super.key,
-    required this.notes,
-    required this.by,
-    required this.day,
-    required this.now,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final date = context.select<SettingsStore, String>(
-      (s) => s.formatDate(day, withYear: false),
-    );
-    return AnimatedReveal(
-      child: notes.isEmpty
-          ? null
-          : Column(
-              key: ValueKey((day, by)),
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ReminderGroupHeader(
-                  title: context.l10n.onThisDay,
-                  subtitle: context.l10n.onThisDayHint(date),
-                  count: notes.length,
-                ),
-                ReminderGroup(
-                  children: [
-                    for (final note in notes)
-                      _LookBackRow(
-                        key: ValueKey(note.id),
-                        note: note,
-                        at: journalTime(note, by),
-                        now: now,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-/// A year-ago note: its year, its title, and how long ago that was. Opens the
-/// note, growing out of the row like a card does.
-class _LookBackRow extends StatelessWidget {
-  final Note note;
-  final DateTime at;
-  final DateTime now;
-
-  const _LookBackRow({
-    super.key,
-    required this.note,
-    required this.at,
-    required this.now,
-  });
-
-  String get _title {
-    final title = note.title.trim();
-    if (title.isNotEmpty) {
-      return title;
-    }
-    final firstLine = note.prose.trim().split('\n').first.trim();
-    return firstLine.isEmpty ? L10n.current.untitledNote : firstLine;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final brightness = Theme.of(context).brightness;
-    final fill = context.select<SettingsStore, Color?>(
-      (s) => s.resolveColor(note.color, brightness),
-    );
-    return NoteZoom(
-      routeSettings: RouteSettings(name: noteRouteName(note.id)),
-      closedColor: scheme.surface,
-      openColor: fill ?? scheme.surface,
-      closedShape: const RoundedRectangleBorder(),
-      openBuilder: (context) => EditorScreen(noteId: note.id),
-      closedBuilder: (context, open) => _row(
-        context,
-        () => openNoteEditor(
-          context,
-          noteId: note.id,
-          openFullscreen: open,
-          source: MorphSource(
-            context,
-            radius: 0,
-            face: (_) =>
-                Material(color: scheme.surface, child: _row(context, () {})),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _row(BuildContext context, VoidCallback onTap) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final years = now.year - at.year;
-    return Material(
-      color: scheme.surface,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: kSpaceMd,
-            vertical: kSpaceMd,
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 44,
-                child: Text(
-                  '${at.year}',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-              const SizedBox(width: kSpaceSm),
-              Expanded(
-                child: Text(
-                  _title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              const SizedBox(width: kSpaceSm),
-              Text(
-                context.l10n.yearsAgo(years),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The surface the month sits on.
-class _CalendarCard extends StatelessWidget {
-  final Widget child;
-
-  const _CalendarCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: kBorderRadius,
-        border: Border.all(color: hairlineColor(scheme)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          kSpaceXs,
-          kSpaceXs,
-          kSpaceXs,
-          kSpaceSm,
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-/// A pull-to-refresh column of keyed sections, capped to a readable width.
-class _ScrollingList extends StatelessWidget {
-  final List<Widget> children;
-
-  /// Centred with side gutters in one pane; against the calendar in two,
-  /// where the view already pads the edges.
-  final _Panes panes;
-
-  const _ScrollingList({
-    super.key,
-    required this.children,
-    required this.panes,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final gutter = panes == _Panes.one ? kSpaceLg : 0.0;
-    return RefreshIndicator(
-      onRefresh: context.read<NotesStore>().refresh,
-      color: scheme.primary,
-      backgroundColor: scheme.surfaceContainerHigh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(gutter, 0, gutter, _fabClearance),
-        children: [
-          Align(
-            alignment: panes == _Panes.one
-                ? Alignment.topCenter
-                : AlignmentDirectional.topStart,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _timelineMaxWidth),
-              child: AnimatedPresence(
-                layout: (children) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: children,
-                ),
-                children: children,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
