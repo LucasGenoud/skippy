@@ -43,8 +43,33 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 
 ## Docker deployment
 
-Skippy is published as `ghcr.io/lucasgenoud/skippy:latest`. The setup below
-is the repository's `docker-compose.simple.yml`. It runs:
+Skippy is published as `ghcr.io/lucasgenoud/skippy:latest`.
+
+### Skippy alone
+
+The smallest setup is one container with the API, the web app, and the
+database. Save this as `docker-compose.yml` in a new folder:
+
+```yaml
+services:
+  server:
+    image: ghcr.io/lucasgenoud/skippy:latest
+    ports:
+      - "8787:8787"
+    volumes:
+      - app_data:/data
+      - ./backups:/backups
+    restart: unless-stopped
+
+volumes:
+  app_data:
+```
+
+Then run `docker compose up -d` and open <http://localhost:8787>.
+
+### With transcription and image text
+
+The setup below is the repository's `docker-compose.simple.yml`. It runs:
 
 | Service | Port | What it does |
 | --- | --- | --- |
@@ -159,7 +184,7 @@ LLM_API_KEY=sk-...
 LLM_MODEL=gpt-4o-mini
 ```
 
-Common commands:
+### Common commands
 
 | Task | Command |
 | --- | --- |
@@ -172,7 +197,7 @@ Skippy backs everything up each night to the `backups` folder next to the
 Compose file. Copy that folder somewhere else too; see
 [Backups](mkdocs-material/docs/setup.md#backups) to restore one.
 
-For Skippy alone, or with Garage for S3-compatible attachment storage, see
+For Garage and S3-compatible attachment storage, see
 [Set up Skippy](mkdocs-material/docs/setup.md). The repository has all three as
 `docker-compose.yml`, `docker-compose.simple.yml`, and `docker-compose.all.yml`.
 
