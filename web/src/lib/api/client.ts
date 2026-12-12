@@ -162,6 +162,8 @@ export interface Api {
   fetchApiTokens(): Promise<ApiToken[]>;
   /** A token reaching every workspace, or only [options.workspaceId]. */
   createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken>;
+  /** Change what a token may do. Its secret and reach stay. */
+  updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken>;
   deleteApiToken(id: string): Promise<void>;
 
   /** Unauthenticated: the token is the credential. */

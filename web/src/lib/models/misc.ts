@@ -257,7 +257,8 @@ export function parsePublicShare(json: unknown): PublicShare {
 
 // -- personal access tokens -------------------------------------------------
 
-export type TokenScope = "read" | "write";
+/** Each scope adds to the one before it. */
+export type TokenScope = "read" | "write" | "manage";
 
 /** `label` is in the shown language. */
 export const TOKEN_SCOPES: readonly { readonly id: TokenScope; readonly label: string }[] = [
@@ -271,6 +272,12 @@ export const TOKEN_SCOPES: readonly { readonly id: TokenScope; readonly label: s
     id: "write",
     get label() {
       return L10n.current.tokenScopeWrite;
+    },
+  },
+  {
+    id: "manage",
+    get label() {
+      return L10n.current.tokenScopeManage;
     },
   },
 ];
@@ -290,7 +297,8 @@ export function parseApiToken(json: unknown): ApiToken {
   return {
     id: str(map.id),
     name: str(map.name),
-    scope: map.scope === "write" ? "write" : "read",
+    // An unknown scope reads as the narrowest.
+    scope: TOKEN_SCOPES.find((s) => s.id === map.scope)?.id ?? "read",
     createdAt: parseDate(map.created_at) ?? new Date(),
     lastUsedAt: parseDate(map.last_used_at),
     workspaceId: optStr(map.workspace_id),

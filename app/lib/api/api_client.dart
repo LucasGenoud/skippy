@@ -519,6 +519,12 @@ class ApiClient extends _ApiTransport implements Api {
   }
 
   @override
+  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) async {
+    final data = await _patch('/tokens/$id', {'scope': scope.wire});
+    return ApiToken.fromJson(data as Map<String, dynamic>);
+  }
+
+  @override
   Future<void> deleteApiToken(String id) async {
     await _delete('/tokens/$id');
   }

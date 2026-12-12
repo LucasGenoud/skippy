@@ -702,8 +702,10 @@ pub struct CreateShareLink {
 pub enum TokenScope {
     /// Search, list and read notes.
     Read,
-    /// Also create notes and add to them.
+    /// Also create notes, add to them and edit them.
     Write,
+    /// Also archive, move, trash and restore notes.
+    Manage,
 }
 
 impl TokenScope {
@@ -711,6 +713,7 @@ impl TokenScope {
         match self {
             TokenScope::Read => "read",
             TokenScope::Write => "write",
+            TokenScope::Manage => "manage",
         }
     }
 
@@ -718,7 +721,22 @@ impl TokenScope {
         match value {
             "read" => Some(TokenScope::Read),
             "write" => Some(TokenScope::Write),
+            "manage" => Some(TokenScope::Manage),
             _ => None,
+        }
+    }
+
+    /// Whether this scope includes everything `needed` does: each scope adds
+    /// to the one before it.
+    pub fn allows(self, needed: TokenScope) -> bool {
+        self.rank() >= needed.rank()
+    }
+
+    fn rank(self) -> u8 {
+        match self {
+            TokenScope::Read => 0,
+            TokenScope::Write => 1,
+            TokenScope::Manage => 2,
         }
     }
 }
@@ -746,11 +764,18 @@ pub struct CreatedApiToken {
 #[derive(Debug, Deserialize)]
 pub struct CreateApiToken {
     pub name: String,
-    /// `read` or `write`; anything else is refused rather than defaulted.
+    /// `read`, `write` or `manage`; anything else is refused rather than
+    /// defaulted.
     pub scope: String,
     /// Limit the token to one of the account's workspaces.
     #[serde(default)]
     pub workspace_id: Option<String>,
+}
+
+/// Changes what an existing token may do. Its secret and reach stay.
+#[derive(Debug, Deserialize)]
+pub struct UpdateApiToken {
+    pub scope: String,
 }
 
 /// A note as served to an anonymous reader.

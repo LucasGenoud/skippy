@@ -78,7 +78,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsAiNoProvider => 'Aucun fournisseur d\'IA';
 
   @override
-  String get settingsSharingSummary => 'Liens publics et jetons d\'assistant';
+  String get settingsSharingSummary => 'Liens publics';
 
   @override
   String get settingsDataSummary =>
@@ -1020,7 +1020,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get assistantAccessHint =>
-      'Laissez un assistant IA comme Claude chercher et lire vos notes, et y ajouter du contenu si vous l\'autorisez.';
+      'Laissez un assistant IA comme Claude chercher et lire vos notes, et les modifier si vous l\'autorisez.';
 
   @override
   String tokensLive(int count) {
@@ -1080,7 +1080,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tokenWriteHint =>
-      'Aussi créer des notes et compléter les existantes. Il ne peut rien supprimer, déplacer ni partager.';
+      'Aussi créer des notes, les compléter et les modifier. Il ne peut rien archiver, déplacer ni supprimer.';
 
   @override
   String get create => 'Créer';
@@ -1116,7 +1116,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tokenScopeRead => 'Lecture seule';
 
   @override
-  String get tokenScopeWrite => 'Lecture et ajout';
+  String get tokenScopeWrite => 'Lecture et écriture';
+
+  @override
+  String get tokenScopeManage => 'Contrôle total';
+
+  @override
+  String get tokenManageHint =>
+      'Aussi archiver, déplacer, supprimer et restaurer des notes. Les notes supprimées vont dans la corbeille.';
+
+  @override
+  String get tokenChangeScope => 'Modifier ce qu\'il peut faire';
+
+  @override
+  String get tokenUpdated => 'Jeton mis à jour';
+
+  @override
+  String get tokenUpdateFailed => 'Impossible de mettre à jour le jeton';
+
+  @override
+  String get settingsAssistants => 'Assistants';
+
+  @override
+  String get copyFailed =>
+      'Copie impossible. Sélectionnez le texte et copiez-le.';
 
   @override
   String get shareTargetNote => 'Note';

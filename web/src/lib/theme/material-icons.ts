@@ -183,6 +183,7 @@ export const Send = materialIcon("send_outlined");
 export const Server = materialIcon("dns_outlined");
 export const Settings = materialIcon("settings_outlined");
 export const Share = materialIcon("ios_share");
+export const Shield = materialIcon("shield_outlined");
 export const SlidersHorizontal = materialIcon("tune");
 export const Smartphone = materialIcon("phone_iphone");
 export const Sparkles = materialIcon("auto_awesome_outlined");

@@ -374,6 +374,10 @@ export class HttpApi implements Api {
     return parseCreatedApiToken(await this.http.post("/tokens", body));
   }
 
+  async updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken> {
+    return parseApiToken(await this.http.patch(`/tokens/${id}`, { scope }));
+  }
+
   async deleteApiToken(id: string): Promise<void> {
     await this.http.del(`/tokens/${id}`);
   }

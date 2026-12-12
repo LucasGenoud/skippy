@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
-use crate::models::{ApiTokenView, CreateApiToken, CreatedApiToken, TokenScope};
+use crate::models::{ApiTokenView, CreateApiToken, CreatedApiToken, TokenScope, UpdateApiToken};
 
 use super::{new_id, new_token};
 
@@ -36,8 +36,7 @@ pub async fn create_api_token(
             "token name must be 1 to {MAX_NAME_CHARS} characters"
         )));
     }
-    let scope = TokenScope::from_wire(&body.scope)
-        .ok_or_else(|| ApiError::BadRequest("scope must be read or write".to_string()))?;
+    let scope = parse_scope(&body.scope)?;
     let workspace_id = body
         .workspace_id
         .as_deref()
@@ -62,6 +61,21 @@ pub async fn create_api_token(
     Ok((StatusCode::CREATED, Json(CreatedApiToken { token, secret })))
 }
 
+pub async fn update_api_token(
+    State(state): State<AppState>,
+    AuthUser(user_id): AuthUser,
+    Path(id): Path<String>,
+    Json(body): Json<UpdateApiToken>,
+) -> ApiResult<Json<ApiTokenView>> {
+    let scope = parse_scope(&body.scope)?;
+    state
+        .repo
+        .set_api_token_scope(&id, &user_id, scope)
+        .await?
+        .map(Json)
+        .ok_or(ApiError::NotFound)
+}
+
 pub async fn delete_api_token(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
@@ -71,4 +85,9 @@ pub async fn delete_api_token(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn parse_scope(wire: &str) -> Result<TokenScope, ApiError> {
+    TokenScope::from_wire(wire)
+        .ok_or_else(|| ApiError::BadRequest("scope must be read, write or manage".to_string()))
 }

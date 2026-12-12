@@ -40,7 +40,7 @@ export interface Messages {
   readonly settingsAiProvider: (model: string) => string;
   /** No AI provider yet */
   readonly settingsAiNoProvider: string;
-  /** Public links and assistant tokens */
+  /** Public links */
   readonly settingsSharingSummary: string;
   /** Backup, restore, Google Keep, export */
   readonly settingsDataSummary: string;
@@ -542,7 +542,7 @@ export interface Messages {
   readonly loading: string;
   /** Try again */
   readonly tryAgain: string;
-  /** Let an AI assistant such as Claude search and read your notes, and add to them if you allow it. */
+  /** Let an AI assistant such as Claude search and read your notes, and change them if you allow it. */
   readonly assistantAccessHint: string;
   /** {count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}} */
   readonly tokensLive: (count: number) => string;
@@ -572,7 +572,7 @@ export interface Messages {
   readonly allWorkspaces: string;
   /** Search, list and read notes in {where}. */
   readonly tokenReadHint: (where: string) => string;
-  /** Also create notes and add to existing ones. It cannot delete, move or share anything. */
+  /** Also create notes, add to them and edit them. It cannot archive, move or delete anything. */
   readonly tokenWriteHint: string;
   /** Create */
   readonly create: string;
@@ -592,8 +592,22 @@ export interface Messages {
   readonly thingCopied: (thing: string) => string;
   /** Read only */
   readonly tokenScopeRead: string;
-  /** Read and add */
+  /** Read and write */
   readonly tokenScopeWrite: string;
+  /** Full control */
+  readonly tokenScopeManage: string;
+  /** Also archive, move, delete and restore notes. Deleted notes go to the trash. */
+  readonly tokenManageHint: string;
+  /** Change what it may do */
+  readonly tokenChangeScope: string;
+  /** Token updated */
+  readonly tokenUpdated: string;
+  /** Couldn't update the token */
+  readonly tokenUpdateFailed: string;
+  /** Assistants */
+  readonly settingsAssistants: string;
+  /** Couldn't copy. Select the text and copy it instead. */
+  readonly copyFailed: string;
   /** Note */
   readonly shareTargetNote: string;
   /** Notes */

@@ -114,6 +114,15 @@ const COLLECTION_LAYOUTS: &str = "'masonry','list','board','calendar'";
 /// the same way by [`migrate_collection_sorts`].
 const COLLECTION_SORTS: &str = "'custom','edited','newest','oldest','reminder'";
 
+/// The scopes the `scope` check on `api_tokens` allows, kept in step with
+/// `SCHEMA` by [`migrate_token_scopes`].
+const TOKEN_SCOPES: &str = "'read', 'write', 'manage'";
+
+/// Widens the `scope` check of a database created before a scope existed.
+pub(super) async fn migrate_token_scopes(pool: &SqlitePool) -> anyhow::Result<()> {
+    widen_checks(pool, &["api_tokens"], "scope IN (", TOKEN_SCOPES).await
+}
+
 /// Widens the `kind` check of a database created before a kind existed.
 pub(super) async fn migrate_note_kinds(pool: &SqlitePool) -> anyhow::Result<()> {
     widen_checks(pool, &["notes", "note_versions"], "kind IN (", NOTE_KINDS).await

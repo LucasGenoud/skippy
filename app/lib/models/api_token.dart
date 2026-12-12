@@ -2,20 +2,26 @@ import '../l10n/l10n.dart';
 
 /// What a personal access token lets an AI client do. The wire values are
 /// shared with the backend (`models.rs`, `TokenScope`).
+/// Each scope adds to the one before it.
 enum TokenScope {
   read('read'),
-  write('write');
+  write('write'),
+  manage('manage');
 
   final String wire;
   String get label => switch (this) {
     TokenScope.read => L10n.current.tokenScopeRead,
     TokenScope.write => L10n.current.tokenScopeWrite,
+    TokenScope.manage => L10n.current.tokenScopeManage,
   };
 
   const TokenScope(this.wire);
 
-  static TokenScope fromWire(String? value) =>
-      value == write.wire ? write : read;
+  /// An unknown scope reads as the narrowest.
+  static TokenScope fromWire(String? value) => TokenScope.values.firstWhere(
+    (scope) => scope.wire == value,
+    orElse: () => read,
+  );
 }
 
 /// A token as its owner sees it listed. The secret is never part of it.

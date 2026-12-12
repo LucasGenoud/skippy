@@ -39,7 +39,7 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - New notes from Siri, Shortcuts, Control Center and the Action Button on iOS,
   and from a quick-settings tile or the app icon's shortcuts on Android
 - Import from Google Keep through a Google Takeout export
-- An MCP server, so AI assistants such as Claude can search, read, and add to notes
+- An MCP server, so AI assistants such as Claude can search, read, and manage notes
 
 ## Docker deployment
 

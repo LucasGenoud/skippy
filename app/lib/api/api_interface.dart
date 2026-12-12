@@ -215,6 +215,9 @@ abstract class Api {
     String? workspaceId,
   });
 
+  /// Change what a token may do. Its secret and reach stay.
+  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope);
+
   /// Revoke a token. A client using it is refused from its next request.
   Future<void> deleteApiToken(String id);
 

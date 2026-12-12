@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (trim(name) <> ''),
     digest TEXT NOT NULL UNIQUE,
-    scope TEXT NOT NULL CHECK (scope IN ('read', 'write')),
+    scope TEXT NOT NULL CHECK (scope IN ('read', 'write', 'manage')),
     created_at TEXT NOT NULL,
     last_used_at TEXT,
     -- The one workspace the token reaches; NULL reaches all of them. The
@@ -321,6 +321,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_note_pattern(pool).await?;
     migrations::migrate_workspace_ai(pool).await?;
     migrations::migrate_token_workspace(pool).await?;
+    migrations::migrate_token_scopes(pool).await?;
     migrations::migrate_note_kinds(pool).await?;
     migrations::migrate_collection_layouts(pool).await?;
     migrations::migrate_collection_sorts(pool).await?;

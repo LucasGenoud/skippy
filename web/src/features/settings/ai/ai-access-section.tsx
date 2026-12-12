@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Copy, Eye, KeyRound, LoaderCircle, NotebookPen, Plus, RefreshCw } from "@/lib/theme/material-icons";
+import { Bot, Copy, Eye, KeyRound, LoaderCircle, NotebookPen, Plus, RefreshCw, Shield, SlidersHorizontal, type LucideIcon } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
 import { CrossFade } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
@@ -28,12 +28,27 @@ import { SettingsRow } from "@/components/common/settings-rows";
 import { Segmented } from "@/components/common/segmented";
 import { useDialog } from "@/hooks/use-dialog";
 import { useRemote } from "../kit/use-remote";
-import { DenseRow, RevocableList } from "./revocable-list";
+import { DenseRow, RevocableList } from "../sharing/revocable-list";
 
 const MAX_TOKEN_NAME_LENGTH = 80;
 
 /** The select value for "every workspace" (a Radix item cannot be empty). */
 const EVERY_WORKSPACE = "*";
+
+const SCOPE_ICONS: Record<TokenScope, LucideIcon> = { read: Eye, write: NotebookPen, manage: Shield };
+
+/** What [scope] lets a token do, in [where] for a read-only one. */
+function scopeHint(scope: TokenScope, where: string): string {
+  const t = L10n.current;
+  switch (scope) {
+    case "read":
+      return t.tokenReadHint(where);
+    case "write":
+      return t.tokenWriteHint;
+    case "manage":
+      return t.tokenManageHint;
+  }
+}
 
 /**
  * "Read only · last used 3 Jul 2026", with "Only Home · " between them for a
@@ -63,6 +78,9 @@ export function AiAccessSection() {
   const [revokeOpen, setRevokeOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const scoper = useDialog();
+  const [scoping, setScoping] = useState<ApiToken | null>(null);
+  const workspaceName = (id: string) => workspaces.find((w) => w.id === id)?.name ?? null;
 
   async function create(name: string, scope: TokenScope, workspaceId: string | null) {
     let result: CreatedApiToken;
@@ -78,6 +96,19 @@ export function AiAccessSection() {
     update((tokens) => [...tokens, result.token]);
     setCreated(result);
     setCreatedOpen(true);
+  }
+
+  async function changeScope(token: ApiToken, scope: TokenScope) {
+    setRevokingId(token.id);
+    try {
+      const updated = await api.updateApiTokenScope(token.id, scope);
+      update((tokens) => tokens.map((other) => (other.id === updated.id ? updated : other)));
+      showAppSnack(t.tokenUpdated, { icon: KeyRound });
+    } catch {
+      showAppSnack(t.tokenUpdateFailed, { kind: "danger" });
+    } finally {
+      setRevokingId(null);
+    }
   }
 
   async function revoke(token: ApiToken) {
@@ -124,29 +155,39 @@ export function AiAccessSection() {
         )}
       </CrossFade>
       <RevocableList items={tokens} keyOf={(token) => token.id}>
-        {(token) => (
-          <DenseRow
-            icon={token.scope === "write" ? <NotebookPen aria-hidden /> : <Eye aria-hidden />}
-            title={token.name}
-            meta={tokenMeta(
-              token,
-              (d) => formatDate(d, dateFormat),
-              (id) => workspaces.find((w) => w.id === id)?.name ?? null,
-            )}
-            state={revokingId === token.id ? "pending" : "idle"}
-            actions={
-              <IconButton
-                size="sm"
-                label={t.tokenRevoke}
-                icon={<KeyRound />}
-                onClick={() => {
-                  setRevoking(token);
-                  setRevokeOpen(true);
-                }}
-              />
-            }
-          />
-        )}
+        {(token) => {
+          const ScopeIcon = SCOPE_ICONS[token.scope];
+          return (
+            <DenseRow
+              icon={<ScopeIcon aria-hidden />}
+              title={token.name}
+              meta={tokenMeta(token, (d) => formatDate(d, dateFormat), workspaceName)}
+              state={revokingId === token.id ? "pending" : "idle"}
+              actions={
+                <>
+                  <IconButton
+                    size="sm"
+                    label={t.tokenChangeScope}
+                    icon={<SlidersHorizontal />}
+                    onClick={() => {
+                      setScoping(token);
+                      scoper.show(true);
+                    }}
+                  />
+                  <IconButton
+                    size="sm"
+                    label={t.tokenRevoke}
+                    icon={<KeyRound />}
+                    onClick={() => {
+                      setRevoking(token);
+                      setRevokeOpen(true);
+                    }}
+                  />
+                </>
+              }
+            />
+          );
+        }}
       </RevocableList>
       <NewTokenDialog
         key={creator.key}
@@ -155,6 +196,16 @@ export function AiAccessSection() {
         onOpenChange={creator.onOpenChange}
         onCreate={(name, scope, workspaceId) => void create(name, scope, workspaceId)}
       />
+      {scoping ? (
+        <ScopeDialog
+          key={scoper.key}
+          token={scoping}
+          where={scoping.workspaceId ? (workspaceName(scoping.workspaceId) ?? t.tokenOneWorkspace) : t.tokenEveryWorkspace}
+          open={scoper.open}
+          onOpenChange={scoper.onOpenChange}
+          onSave={(scope) => void changeScope(scoping, scope)}
+        />
+      ) : null}
       {created ? <TokenCreatedDialog created={created} baseUrl={api.baseUrl} open={createdOpen} onOpenChange={setCreatedOpen} /> : null}
       <AlertDialog open={revokeOpen} onOpenChange={setRevokeOpen}>
         <AlertDialogContent>
@@ -228,16 +279,7 @@ function NewTokenDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <div className="flex flex-col gap-2">
-          <FormSectionLabel>{t.tokenWhatItMayDo}</FormSectionLabel>
-          <Segmented
-            label={t.tokenWhatItMayDo}
-            value={scope}
-            onChange={setScope}
-            options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))}
-            className="w-full"
-          />
-        </div>
+        <ScopePicker scope={scope} onChange={setScope} />
         {/* One workspace leaves nothing to choose. */}
         {workspaces.length > 1 ? (
           <Field label={t.tokenWhere} htmlFor="token-workspace">
@@ -256,7 +298,74 @@ function NewTokenDialog({
             </Select>
           </Field>
         ) : null}
-        <p className="-mt-2 text-xs text-on-surface-variant">{scope === "read" ? t.tokenReadHint(where) : t.tokenWriteHint}</p>
+        <p className="-mt-2 text-xs text-on-surface-variant">{scopeHint(scope, where)}</p>
+      </div>
+    </FormDialog>
+  );
+}
+
+function ScopePicker({ scope, onChange }: { scope: TokenScope; onChange: (scope: TokenScope) => void }) {
+  const t = useT();
+  return (
+    <div className="flex flex-col gap-2">
+      <FormSectionLabel>{t.tokenWhatItMayDo}</FormSectionLabel>
+      <Segmented
+        label={t.tokenWhatItMayDo}
+        value={scope}
+        onChange={onChange}
+        options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))}
+        className="w-full"
+      />
+    </div>
+  );
+}
+
+/** Changes what an existing token may do. Its secret and reach stay. */
+function ScopeDialog({
+  token,
+  where,
+  open,
+  onOpenChange,
+  onSave,
+}: {
+  token: ApiToken;
+  where: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (scope: TokenScope) => void;
+}) {
+  const t = useT();
+  const [scope, setScope] = useState<TokenScope>(token.scope);
+  const changed = scope !== token.scope;
+
+  function submit() {
+    if (!changed) {
+      return;
+    }
+    onOpenChange(false);
+    onSave(scope);
+  }
+
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={token.name}
+      onSubmit={submit}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t.cancel}
+          </Button>
+          <Button onClick={submit} disabled={!changed}>
+            {t.save}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <ScopePicker scope={scope} onChange={setScope} />
+        <p className="-mt-2 text-xs text-on-surface-variant">{scopeHint(scope, where)}</p>
       </div>
     </FormDialog>
   );
@@ -314,7 +423,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
           icon={<Copy />}
           className="-my-1 -mr-2"
           onClick={() => {
-            void copyText(value).then((ok) => ok && showAppSnack(t.thingCopied(label), { icon: Copy }));
+            void copyText(value).then((ok) => (ok ? showAppSnack(t.thingCopied(label), { icon: Copy }) : showAppSnack(t.copyFailed, { kind: "danger" })));
           }}
         />
       </div>

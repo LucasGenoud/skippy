@@ -225,6 +225,31 @@
     }
 
     #[tokio::test]
+    async fn older_token_scope_check_widens_to_manage() {
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        super::initialize(&pool).await.unwrap();
+        // Put back the check a database from before the manage scope has.
+        super::migrations::widen_checks(&pool, &["api_tokens"], "scope IN (", "'read', 'write'")
+            .await
+            .unwrap();
+        sqlx::raw_sql("INSERT INTO users VALUES ('u','User','u@test','hash','now');")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let manage = "INSERT INTO api_tokens(id,user_id,name,digest,scope,created_at)
+            VALUES('t','u','Claude','d','manage','now')";
+        assert!(sqlx::raw_sql(manage).execute(&pool).await.is_err());
+
+        super::initialize(&pool).await.unwrap();
+
+        sqlx::raw_sql(manage).execute(&pool).await.unwrap();
+    }
+
+    #[tokio::test]
     async fn retired_tasks_layout_falls_back_to_masonry() {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)

@@ -348,14 +348,14 @@ class SettingsPageBody extends StatelessWidget {
       const LlmBehaviorTile(),
       const LlmRewriteTasksTile(),
       const _WorkspaceAiLink(),
+      const Divider(height: 32),
+      SectionHeader(l10n.settingsAssistants),
+      const AiAccessSection(),
+      _Hint(l10n.settingsAssistantAccessHint),
     ];
   }
 
-  List<Widget> _sharing(BuildContext context) => [
-    const PublicLinksSection(),
-    const AiAccessSection(),
-    _Hint(context.l10n.settingsAssistantAccessHint),
-  ];
+  List<Widget> _sharing(BuildContext context) => [const PublicLinksSection()];
 
   List<Widget> _about(BuildContext context) {
     final settings = context.watch<SettingsStore>();

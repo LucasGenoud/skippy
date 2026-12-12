@@ -15,7 +15,7 @@ fn token_from_row(row: &SqliteRow) -> ApiTokenView {
         id: row.get("id"),
         name: row.get("name"),
         // The schema only admits known scopes; an unknown one reads as the
-        // narrower of the two.
+        // narrowest.
         scope: TokenScope::from_wire(row.get("scope")).unwrap_or(TokenScope::Read),
         created_at: row.get("created_at"),
         last_used_at: row.get("last_used_at"),
@@ -73,6 +73,33 @@ impl SqliteRepository {
         .fetch_all(&self.pool)
         .await?;
         Ok(rows.iter().map(token_from_row).collect())
+    }
+
+    /// Change what one of `user_id`'s tokens may do. None when they have
+    /// none by that id.
+    pub async fn set_api_token_scope(
+        &self,
+        id: &str,
+        user_id: &str,
+        scope: TokenScope,
+    ) -> RepoResult<Option<ApiTokenView>> {
+        let updated = sqlx::query("UPDATE api_tokens SET scope = ? WHERE id = ? AND user_id = ?")
+            .bind(scope.wire())
+            .bind(id)
+            .bind(user_id)
+            .execute(&self.pool)
+            .await?;
+        if updated.rows_affected() == 0 {
+            return Ok(None);
+        }
+        let row = sqlx::query(
+            "SELECT id, name, scope, created_at, last_used_at, workspace_id FROM api_tokens
+             WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(Some(token_from_row(&row)))
     }
 
     /// Revoke one of `user_id`'s tokens. False when they have none by that id.

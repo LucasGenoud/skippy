@@ -110,3 +110,19 @@ it("leaves a kind out of the new-note buttons", async () => {
   expect(session.settings.state.hiddenNoteKinds).toContain("drawing");
   expect(screen.getByRole("checkbox", { name: "Drawing" }).getAttribute("aria-checked")).toBe("false");
 });
+
+it("lists assistant tokens under AI and changes what one may do", async () => {
+  wide = true;
+  await api.createApiToken("Agent", "read");
+  window.history.replaceState(null, "", "/settings/ai");
+  mount();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "AI & search" })));
+  expect(await screen.findByText("Agent")).toBeTruthy();
+
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change what it may do" })));
+  await act(async () => fireEvent.click(await screen.findByRole("radio", { name: "Full control" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
+
+  expect([...api.apiTokens.values()][0]?.scope).toBe("manage");
+  expect(await screen.findByText(/^Full control ·/)).toBeTruthy();
+});

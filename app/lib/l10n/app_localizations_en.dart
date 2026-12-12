@@ -78,7 +78,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAiNoProvider => 'No AI provider yet';
 
   @override
-  String get settingsSharingSummary => 'Public links and assistant tokens';
+  String get settingsSharingSummary => 'Public links';
 
   @override
   String get settingsDataSummary => 'Backup, restore, Google Keep, export';
@@ -1005,7 +1005,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantAccessHint =>
-      'Let an AI assistant such as Claude search and read your notes, and add to them if you allow it.';
+      'Let an AI assistant such as Claude search and read your notes, and change them if you allow it.';
 
   @override
   String tokensLive(int count) {
@@ -1065,7 +1065,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tokenWriteHint =>
-      'Also create notes and add to existing ones. It cannot delete, move or share anything.';
+      'Also create notes, add to them and edit them. It cannot archive, move or delete anything.';
 
   @override
   String get create => 'Create';
@@ -1101,7 +1101,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tokenScopeRead => 'Read only';
 
   @override
-  String get tokenScopeWrite => 'Read and add';
+  String get tokenScopeWrite => 'Read and write';
+
+  @override
+  String get tokenScopeManage => 'Full control';
+
+  @override
+  String get tokenManageHint =>
+      'Also archive, move, delete and restore notes. Deleted notes go to the trash.';
+
+  @override
+  String get tokenChangeScope => 'Change what it may do';
+
+  @override
+  String get tokenUpdated => 'Token updated';
+
+  @override
+  String get tokenUpdateFailed => 'Couldn\'t update the token';
+
+  @override
+  String get settingsAssistants => 'Assistants';
+
+  @override
+  String get copyFailed =>
+      'Couldn\'t copy. Select the text and copy it instead.';
 
   @override
   String get shareTargetNote => 'Note';

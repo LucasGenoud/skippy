@@ -43,7 +43,7 @@
     }
   },
   "settingsAiNoProvider": "No AI provider yet",
-  "settingsSharingSummary": "Public links and assistant tokens",
+  "settingsSharingSummary": "Public links",
   "settingsDataSummary": "Backup, restore, Google Keep, export",
   "settingsVersion": "Version {version}",
   "@settingsVersion": {
@@ -558,7 +558,7 @@
   "assistantAccess": "Assistant access (MCP)",
   "loading": "Loading…",
   "tryAgain": "Try again",
-  "assistantAccessHint": "Let an AI assistant such as Claude search and read your notes, and add to them if you allow it.",
+  "assistantAccessHint": "Let an AI assistant such as Claude search and read your notes, and change them if you allow it.",
   "tokensLive": "{count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}}",
   "@tokensLive": {
     "placeholders": {
@@ -601,7 +601,7 @@
       }
     }
   },
-  "tokenWriteHint": "Also create notes and add to existing ones. It cannot delete, move or share anything.",
+  "tokenWriteHint": "Also create notes, add to them and edit them. It cannot archive, move or delete anything.",
   "create": "Create",
   "tokenCreated": "Token created",
   "tokenCopyNow": "Copy the token now. It is not shown again; if it is lost, revoke it and create another.",
@@ -625,7 +625,14 @@
     }
   },
   "tokenScopeRead": "Read only",
-  "tokenScopeWrite": "Read and add",
+  "tokenScopeWrite": "Read and write",
+  "tokenScopeManage": "Full control",
+  "tokenManageHint": "Also archive, move, delete and restore notes. Deleted notes go to the trash.",
+  "tokenChangeScope": "Change what it may do",
+  "tokenUpdated": "Token updated",
+  "tokenUpdateFailed": "Couldn't update the token",
+  "settingsAssistants": "Assistants",
+  "copyFailed": "Couldn't copy. Select the text and copy it instead.",
   "shareTargetNote": "Note",
   "shareTargetNotes": "Notes",
   "shareTargetBoard": "Board",

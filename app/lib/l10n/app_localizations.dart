@@ -215,7 +215,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSharingSummary.
   ///
   /// In en, this message translates to:
-  /// **'Public links and assistant tokens'**
+  /// **'Public links'**
   String get settingsSharingSummary;
 
   /// No description provided for @settingsDataSummary.
@@ -1721,7 +1721,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantAccessHint.
   ///
   /// In en, this message translates to:
-  /// **'Let an AI assistant such as Claude search and read your notes, and add to them if you allow it.'**
+  /// **'Let an AI assistant such as Claude search and read your notes, and change them if you allow it.'**
   String get assistantAccessHint;
 
   /// No description provided for @tokensLive.
@@ -1811,7 +1811,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenWriteHint.
   ///
   /// In en, this message translates to:
-  /// **'Also create notes and add to existing ones. It cannot delete, move or share anything.'**
+  /// **'Also create notes, add to them and edit them. It cannot archive, move or delete anything.'**
   String get tokenWriteHint;
 
   /// No description provided for @create.
@@ -1871,8 +1871,50 @@ abstract class AppLocalizations {
   /// No description provided for @tokenScopeWrite.
   ///
   /// In en, this message translates to:
-  /// **'Read and add'**
+  /// **'Read and write'**
   String get tokenScopeWrite;
+
+  /// No description provided for @tokenScopeManage.
+  ///
+  /// In en, this message translates to:
+  /// **'Full control'**
+  String get tokenScopeManage;
+
+  /// No description provided for @tokenManageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Also archive, move, delete and restore notes. Deleted notes go to the trash.'**
+  String get tokenManageHint;
+
+  /// No description provided for @tokenChangeScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Change what it may do'**
+  String get tokenChangeScope;
+
+  /// No description provided for @tokenUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Token updated'**
+  String get tokenUpdated;
+
+  /// No description provided for @tokenUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the token'**
+  String get tokenUpdateFailed;
+
+  /// No description provided for @settingsAssistants.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistants'**
+  String get settingsAssistants;
+
+  /// No description provided for @copyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t copy. Select the text and copy it instead.'**
+  String get copyFailed;
 
   /// No description provided for @shareTargetNote.
   ///

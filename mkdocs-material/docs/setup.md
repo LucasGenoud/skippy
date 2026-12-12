@@ -647,13 +647,27 @@ or off for every workspace with `LLM_LABELING`, `LLM_CHAT`, or
 ## Connect an AI assistant
 
 Skippy includes a Model Context Protocol (MCP) server, so an assistant such
-as Claude can search and read your notes and, if you allow it, create notes
-and add to them. It cannot delete, move, or share anything.
+as Claude can search and read your notes and, if you allow it, change them.
+Each token has one of three levels:
 
-1. In Skippy, open Settings, then Sharing & access, and choose **New token**
+| Level | What the assistant may do |
+| --- | --- |
+| **Read only** | Search, list, and read notes |
+| **Read and write** | Also create notes, add to them, and edit them |
+| **Full control** | Also archive, move, delete, and restore notes |
+
+Deleting moves a note to the trash, as in the app. No level shares notes or
+empties the trash. Trashing, restoring, and moving a note to another
+workspace stay with the workspace's owner, as they do in the app.
+
+1. In Skippy, open Settings, then AI & search, and choose **New token**
    under Assistant access (MCP).
-2. Name the token and choose **Read only** or **Read and add**.
+2. Name the token and choose what it may do.
 3. Copy the token. It is shown once.
+
+To change a token's level later, use **Change what it may do** beside it in
+the same section (on a phone, tap the token). The assistant keeps the same
+token.
 
 For Claude Code, the dialog shows a ready command:
 

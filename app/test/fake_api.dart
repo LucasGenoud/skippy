@@ -829,6 +829,21 @@ class FakeApi implements Api {
   });
 
   @override
+  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) =>
+      _run('updateApiTokenScope', () {
+        final old =
+            apiTokens[id] ?? (throw ApiException(404, '{"error":"not found"}'));
+        return apiTokens[id] = ApiToken(
+          id: old.id,
+          name: old.name,
+          scope: scope,
+          createdAt: old.createdAt,
+          lastUsedAt: old.lastUsedAt,
+          workspaceId: old.workspaceId,
+        );
+      });
+
+  @override
   Future<void> deleteApiToken(String id) =>
       _run('deleteApiToken', () => apiTokens.remove(id));
 

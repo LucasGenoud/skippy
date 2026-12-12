@@ -62,12 +62,47 @@ export async function pickFile(accept: string): Promise<File | null> {
   return file ?? null;
 }
 
-/** Copy [text] to the clipboard; false when the browser refuses. */
+/**
+ * Copy [text] to the clipboard; false when the browser refuses. The async
+ * clipboard exists only on HTTPS or localhost, and Chrome also refuses it
+ * when the document is not focused, so a self-hosted server on plain HTTP
+ * falls back to the older selection copy.
+ */
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch {
-    return false;
+    return copyBySelection(text);
   }
+}
+
+/**
+ * Copies through a hidden text area. It goes beside the focused element, so
+ * an open modal dialog, which keeps focus inside itself, lets it be selected.
+ */
+function copyBySelection(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.left = "0";
+  area.style.opacity = "0";
+  const focused = document.activeElement;
+  const host = focused instanceof HTMLElement && focused !== document.body ? (focused.parentElement ?? document.body) : document.body;
+  host.appendChild(area);
+  area.focus();
+  area.select();
+  let copied = false;
+  try {
+    copied = document.execCommand("copy");
+  } catch {
+    copied = false;
+  }
+  area.remove();
+  if (focused instanceof HTMLElement) {
+    focused.focus();
+  }
+  return copied;
 }
