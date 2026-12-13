@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { AuthStore } from "@/lib/store/auth-store";
 import { MemoryPrefs } from "@/tests/helpers";
@@ -7,6 +7,7 @@ import { AuthProvider } from "@/lib/store/hooks";
 import { FakeApi } from "@/tests/fake-api";
 import { LoginScreen } from "./login-screen";
 import { ResetPasswordScreen } from "./reset-password-screen";
+import { ServerStep } from "./server-step";
 
 let api: FakeApi;
 let auth: AuthStore;
@@ -184,5 +185,71 @@ describe("ResetPasswordScreen", () => {
       fireEvent.submit(field("New password").form!);
     });
     expect(screen.getByText("This link has expired")).toBeTruthy();
+  });
+});
+
+describe("server choice", () => {
+  it("names the server above the form and offers a way out when it is down", async () => {
+    api.failWith = new Error("offline");
+    await renderLogin();
+    expect(await screen.findByText("Can't reach fake.test")).toBeTruthy();
+
+    api.failWith = null;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    });
+    expect(await screen.findByText("Signing in to")).toBeTruthy();
+    expect(screen.queryByText("Can't reach fake.test")).toBeNull();
+  });
+
+  it("swaps the form for the server list and back", async () => {
+    await renderLogin();
+    fireEvent.click(screen.getByRole("button", { name: "Change" }));
+    expect(await screen.findByText("Where are your notes?")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByLabelText("Email")).toBeTruthy();
+  });
+
+  function renderStep(probe: (url: string) => Promise<void>) {
+    const props = { onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn(), onBack: vi.fn() };
+    render(<ServerStep activeUrl="https://a.test" savedUrls={["https://a.test", "https://b.test"]} defaultUrl="https://a.test" probe={probe} {...props} />);
+    return props;
+  }
+
+  const submitAddress = async (value: string): Promise<void> => {
+    fireEvent.change(field("Add a server"), { target: { value } });
+    await act(async () => {
+      fireEvent.submit(field("Add a server").form!);
+    });
+  };
+
+  it("finds the server behind a pasted link and adds it", async () => {
+    const probe = vi.fn((url: string) => (url === "https://family.test" ? Promise.resolve() : Promise.reject(new Error("no"))));
+    const { onAdd } = renderStep(probe);
+    await submitAddress("family.test/s/8f2a?x=1");
+    expect(onAdd).toHaveBeenCalledWith("https://family.test");
+  });
+
+  it("saves an address nothing answers at only on a second press", async () => {
+    const { onAdd } = renderStep(() => Promise.reject(new Error("no")));
+    await submitAddress("nowhere.test");
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.getByText("No Skippy server answers there.")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add anyway" }));
+    });
+    expect(onAdd).toHaveBeenCalledWith("https://nowhere.test");
+  });
+
+  it("switches to a saved server, and removes only the inactive one", () => {
+    const { onSelect, onRemove } = renderStep(() => Promise.resolve());
+    expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(onRemove).toHaveBeenCalledWith("https://b.test");
+
+    fireEvent.click(screen.getByRole("button", { name: /b\.test/ }));
+    expect(onSelect).toHaveBeenCalledWith("https://b.test");
   });
 });

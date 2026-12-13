@@ -136,6 +136,19 @@ class AuthStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The first of [candidates] that answers as a Skippy server, or null.
+  Future<String?> findServer(List<String> candidates) async {
+    for (final url in candidates) {
+      try {
+        await api.checkConnectionAt(url);
+        return url;
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
+  }
+
   /// Remove a saved URL (cannot remove the currently active one).
   Future<void> removeUrl(String url) async {
     if (url == api.baseUrl || savedUrls.length <= 1) return;

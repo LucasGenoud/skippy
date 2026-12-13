@@ -658,9 +658,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get llmRewriteTasks => 'Tâches de réécriture IA';
 
   @override
-  String llmTaskCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-  @override
   String get llmTranscriptTask => 'Mettre en forme les transcriptions';
 
   @override
@@ -670,6 +667,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get llmTranscriptTaskOff => 'Désactivé';
 
+  @override
+  String llmTaskCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count tâches',
@@ -1457,12 +1457,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get serverEdit => 'Modifier le serveur';
-
-  @override
-  String get serverAdd => 'Ajouter un serveur';
-
-  @override
   String get add => 'Ajouter';
 
   @override
@@ -1470,9 +1464,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remove => 'Retirer';
-
-  @override
-  String get serverAddEllipsis => 'Ajouter un serveur…';
 
   @override
   String get resetChoosePassword => 'Choisissez un mot de passe';
@@ -4251,9 +4242,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get keepImportFailed => 'Impossible d\'importer depuis Google Keep';
 
   @override
-  String get serverUnreachable => 'Impossible de joindre ce serveur';
-
-  @override
   String get savedServers => 'Serveurs enregistrés';
 
   @override
@@ -4262,36 +4250,53 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get serverNoAnswer => 'Il n\'a pas répondu.';
-
-  @override
-  String get serverUrlHint =>
-      'L\'adresse d\'un serveur Skippy, telle que vous l\'ouvririez dans un navigateur.';
-
-  @override
-  String get serverUrlUnreachable => 'Impossible de joindre ce serveur.';
-
-  @override
   String get serverChecking => 'Vérification';
-
-  @override
-  String get serverSaveAnyway => 'Enregistrer quand même';
 
   @override
   String get serverAddAnyway => 'Ajouter quand même';
 
   @override
-  String get serverUrlScheme =>
-      'Commencez par http:// ou https://, par exemple https://notes.example.com';
-
-  @override
-  String get serverUrlEmpty => 'Saisissez l\'adresse du serveur';
-
-  @override
   String get serverUrlInvalid => 'Cela ne ressemble pas à une adresse web';
 
   @override
-  String get serverUrlNoQuery => 'Retirez tout ce qui suit ? ou #';
+  String get serverSigningInTo => 'Connexion à';
+
+  @override
+  String get serverChange => 'Changer';
+
+  @override
+  String serverCantReach(String host) {
+    return 'Impossible de joindre $host';
+  }
+
+  @override
+  String get serverCantReachHint =>
+      'Il est peut-être arrêté, ou vous êtes hors ligne.';
+
+  @override
+  String get serverChangeServer => 'Changer de serveur';
+
+  @override
+  String get serverStepTitle => 'Où sont vos notes ?';
+
+  @override
+  String get serverAddLabel => 'Ajouter un serveur';
+
+  @override
+  String get serverAddressHint =>
+      'Collez son adresse, ou n\'importe quel lien qui en vient.';
+
+  @override
+  String serverFound(String host) {
+    return 'Skippy trouvé sur $host';
+  }
+
+  @override
+  String get serverNoSkippy =>
+      'Aucun serveur Skippy ne répond à cette adresse.';
+
+  @override
+  String get serverUseThisServer => 'Utiliser ce serveur';
 
   @override
   String get resetExpired => 'Ce lien a expiré';
