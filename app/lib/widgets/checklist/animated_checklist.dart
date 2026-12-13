@@ -68,6 +68,11 @@ class AnimatedChecklist extends StatefulWidget {
   /// only decides when it was asked for.
   final void Function(String itemId, int delta)? onIndentItem;
 
+  /// Whether the checked section starts unfolded, and where a fold or unfold
+  /// by the reader is reported, so the next list can open the same way.
+  final bool showChecked;
+  final ValueChanged<bool>? onShowCheckedChanged;
+
   /// Each notification puts the caret in the new-item row, for a tap on the
   /// empty space below the list.
   final Listenable? focusComposer;
@@ -85,6 +90,8 @@ class AnimatedChecklist extends StatefulWidget {
     this.onInsertAfter,
     this.onSetReminder,
     this.onIndentItem,
+    this.showChecked = false,
+    this.onShowCheckedChanged,
     this.focusComposer,
     this.reminders = const {},
     this.readOnly = false,
@@ -195,8 +202,9 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
 
   /// Checked items fold away behind their header until asked for: a list that
   /// has been in use for a while is mostly history, and neither the reader nor
-  /// the layout should have to carry it on every open.
-  bool _showChecked = false;
+  /// the layout should have to carry it on every open. The reader's last
+  /// choice ([AnimatedChecklist.showChecked]) decides how it opens.
+  late bool _showChecked = widget.showChecked;
 
   /// Whether the "all done" burst is currently playing, and which one: the
   /// counter keys the burst widget, so finishing a list again while the last
@@ -1404,6 +1412,7 @@ class _AnimatedChecklistState extends State<AnimatedChecklist> {
         _enteringIds.addAll(_checked.map((item) => item.id));
       }
     });
+    widget.onShowCheckedChanged?.call(_showChecked);
   }
 
   Widget _checkedHeader(int count) {

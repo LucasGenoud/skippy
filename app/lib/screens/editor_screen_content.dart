@@ -191,6 +191,8 @@ extension _EditorContent on _EditorScreenState {
         reminders: _note?.itemReminders ?? const {},
         onSetReminder: trashed ? null : _editItemReminder,
         onIndentItem: trashed ? null : _indentItem,
+        showChecked: _settings.showCheckedItems,
+        onShowCheckedChanged: _settings.setShowCheckedItems,
         focusComposer: _composerFocusRequests,
       );
     }

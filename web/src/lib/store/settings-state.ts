@@ -89,6 +89,8 @@ export interface SettingsState {
   readonly semanticSearchEnabled: boolean;
   /** The live "rank by meaning" toggle in search. */
   readonly semanticRanking: boolean;
+  /** Whether a checklist opens with its checked items shown: the last choice made in any. */
+  readonly showCheckedItems: boolean;
 
   // LLM provider (used by the server for workspaces this user owns).
   readonly llmBaseUrl: string;
@@ -142,6 +144,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   serverVersion: null,
   semanticSearchEnabled: true,
   semanticRanking: false,
+  showCheckedItems: false,
   llmBaseUrl: "",
   llmApiKey: "",
   llmModel: "",

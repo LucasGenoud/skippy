@@ -95,6 +95,7 @@ export function readSettingsDoc(s: SettingsState, json: JsonObject): SettingsSta
     // Feature toggles default on when absent.
     semanticSearchEnabled: json.semantic_search !== false,
     semanticRanking: json.semantic_ranking === true,
+    showCheckedItems: json.show_checked_items === true,
     llmBaseUrl,
     llmApiKey,
     llmModel,
@@ -135,6 +136,7 @@ export function writeSettingsDoc(s: SettingsState, ownManagedValues: Readonly<Re
     board_exit_columns: Object.fromEntries(Object.entries(s.boardExitColumns).map(([k, v]) => [k, [...v]])),
     semantic_search: s.semanticSearchEnabled,
     semantic_ranking: s.semanticRanking,
+    show_checked_items: s.showCheckedItems,
     transcribe_audio: s.transcribeAudio,
     llm_base_url: s.llmBaseUrl,
     llm_api_key: s.llmApiKey,

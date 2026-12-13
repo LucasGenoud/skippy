@@ -316,6 +316,10 @@ class SettingsStore extends ChangeNotifier {
   // search) to match the plain-search-first behavior.
   bool semanticRanking = false;
 
+  /// Whether a checklist opens with its checked items shown: the last choice
+  /// made in any checklist, so folding the section away keeps it folded.
+  bool showCheckedItems = false;
+
   bool get semanticSearchAvailable =>
       semanticSearchCapable && semanticSearchEnabled;
 
@@ -555,6 +559,7 @@ class SettingsStore extends ChangeNotifier {
     // server also advertises the capability).
     semanticSearchEnabled = json['semantic_search'] != false;
     semanticRanking = json['semantic_ranking'] == true;
+    showCheckedItems = json['show_checked_items'] == true;
     transcribeAudio = json['transcribe_audio'] != false;
     llmBaseUrl = ((json['llm_base_url'] as String?) ?? '').trim();
     llmApiKey = ((json['llm_api_key'] as String?) ?? '').trim();
@@ -658,6 +663,7 @@ class SettingsStore extends ChangeNotifier {
     },
     'semantic_search': semanticSearchEnabled,
     'semantic_ranking': semanticRanking,
+    'show_checked_items': showCheckedItems,
     'transcribe_audio': transcribeAudio,
     'llm_base_url': llmBaseUrl,
     'llm_api_key': llmApiKey,
@@ -789,6 +795,8 @@ class SettingsStore extends ChangeNotifier {
   void setSemanticSearchEnabled(bool value) =>
       _mutate(() => semanticSearchEnabled = value);
   void setSemanticRanking(bool value) => _mutate(() => semanticRanking = value);
+  void setShowCheckedItems(bool value) =>
+      _mutate(() => showCheckedItems = value);
   void setTranscribeAudio(bool value) => _mutate(() => transcribeAudio = value);
 
   void setLlmConfig({

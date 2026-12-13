@@ -53,6 +53,10 @@ interface ChecklistEditorProps {
   onReplace(items: readonly ChecklistItem[]): void;
   onIndent(itemId: string, delta: number): void;
   onSetReminder(itemId: string, value: ReminderValue | null): void;
+  /** Whether the checked section opens unfolded: the reader's last choice. */
+  showChecked: boolean;
+  /** Reports a fold or unfold by the reader, so the next list opens the same way. */
+  onShowCheckedChange(shown: boolean): void;
   /**
    * "windowed" draws only the rows one screen can show, so opening a long
    * list costs what is visible; "full" draws them all (the editor switches
@@ -76,7 +80,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   const { items, readOnly } = props;
   const reduced = useReducedMotion();
   const [composingId, setComposingId] = useState<string | null>(null);
-  const [showChecked, setShowChecked] = useState(false);
+  const [showChecked, setShowChecked] = useState(props.showChecked);
   const { settling, settle } = useTickSettling(reduced ?? false);
   const { celebration, celebrate, finish: endCelebration } = useCelebration();
   const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -534,7 +538,10 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
               <CheckedHeader
                 count={checked.length}
                 expanded={showChecked}
-                onToggle={() => setShowChecked((v) => !v)}
+                onToggle={() => {
+                  setShowChecked(!showChecked);
+                  props.onShowCheckedChange(!showChecked);
+                }}
                 onClear={readOnly ? null : props.onClearChecked}
               />
             </motion.div>
