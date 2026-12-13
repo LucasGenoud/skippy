@@ -117,10 +117,6 @@ pub struct AppState {
     /// not derived from a request's `Host` header, which a stranger controls.
     /// `None` leaves password reset switched off.
     pub public_url: Option<Arc<str>>,
-    /// In-memory cache of link-preview unfurls, keyed by URL. Time-limited so
-    /// stale metadata eventually refreshes; not persisted (re-fetched after a
-    /// restart). See [`handlers::unfurl`].
-    pub unfurl_cache: Arc<Mutex<HashMap<String, (unfurl::LinkPreview, std::time::Instant)>>>,
     /// Prevent overlapping cleanup drains while keeping the durable queue in
     /// SQLite as the source of truth across process restarts.
     pub cleanup_running: Arc<AtomicBool>,
@@ -160,7 +156,6 @@ impl AppState {
             file_secret: Arc::new(secret),
             managed: Arc::new(config::ManagedSettings::default()),
             public_url: None,
-            unfurl_cache: Arc::default(),
             cleanup_running: Arc::default(),
             oidc: None,
             password_login: true,

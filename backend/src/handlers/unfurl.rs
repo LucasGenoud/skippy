@@ -1,9 +1,9 @@
 //! Link-preview endpoint: fetch a URL server-side and return its Open Graph /
-//! HTML metadata for the client's preview card. Results are cached in memory
-//! (keyed by URL, time-limited) so repeated views of the same link, every
-//! grid card and the editor share the client cache too, don't refetch.
+//! HTML metadata for the client's preview card. Results are stored in SQLite
+//! (keyed by URL, refreshed when stale) so repeated views of the same link,
+//! across users and restarts, don't refetch.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Json;
 use axum::extract::{Path, Query, State};
@@ -19,11 +19,11 @@ use crate::unfurl::{self, LinkPreview};
 
 use super::workspace_ai::{AiFeature, workspace_ai};
 
-/// How long a cached preview stays fresh.
-const CACHE_TTL: Duration = Duration::from_secs(6 * 60 * 60);
-/// Soft cap on cache size; cleared wholesale when exceeded. Preview images can
-/// be inlined for CORS-safe display, so this deliberately bounds memory too.
-const CACHE_CAP: usize = 128;
+/// How long a stored preview is served before the page is fetched again.
+const FRESH_FOR: Duration = Duration::from_secs(6 * 60 * 60);
+/// A preview nobody has asked for in this long is dropped. Previews can carry
+/// inlined images, so this bounds the table to links still in use.
+const FORGET_AFTER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 #[derive(Deserialize)]
 pub struct UnfurlQuery {
@@ -55,15 +55,41 @@ pub async fn unfurl(
         return Err(ApiError::BadRequest("url is required".to_string()));
     }
 
-    if let Some(cached) = cache_get(&state, &key) {
-        return Ok(Json(cached));
+    let now = chrono::Utc::now().timestamp();
+    let stored = stored_preview(&state, &key).await?;
+    if let Some((preview, fetched_at)) = &stored
+        && now - fetched_at < FRESH_FOR.as_secs() as i64
+    {
+        return Ok(Json(preview.clone()));
     }
 
-    let preview = unfurl::preview_for(&key, unfurl::allow_private())
+    let fetched = unfurl::preview_for(&key, unfurl::allow_private())
         .await
         .map_err(|e| ApiError::BadRequest(format!("{e:#}")))?;
-    cache_put(&state, key, preview.clone());
+
+    // A site that stopped answering keeps the last preview it gave.
+    let preview = match stored {
+        Some((old, _)) if !fetched.has_metadata() && old.has_metadata() => old,
+        _ => fetched,
+    };
+    let json = serde_json::to_string(&preview).map_err(anyhow::Error::from)?;
+    let forget_before = now - FORGET_AFTER.as_secs() as i64;
+    state
+        .repo
+        .put_link_preview(&key, &json, now, forget_before)
+        .await?;
     Ok(Json(preview))
+}
+
+/// The stored preview for `url` and when it was fetched. One that no longer
+/// decodes counts as missing and is fetched again.
+async fn stored_preview(state: &AppState, url: &str) -> ApiResult<Option<(LinkPreview, i64)>> {
+    let Some(stored) = state.repo.link_preview(url).await? else {
+        return Ok(None);
+    };
+    Ok(serde_json::from_str(&stored.preview)
+        .ok()
+        .map(|preview| (preview, stored.fetched_at)))
 }
 
 /// Fetch a page and ask the workspace's writing model for one very short
@@ -160,24 +186,4 @@ pub(crate) async fn summarize_with_settings(
         return Err(ApiError::Upstream("the AI returned an empty summary"));
     }
     Ok(summary)
-}
-
-fn cache_get(state: &AppState, key: &str) -> Option<LinkPreview> {
-    let mut cache = state.unfurl_cache.lock().unwrap();
-    match cache.get(key) {
-        Some((preview, at)) if at.elapsed() < CACHE_TTL => Some(preview.clone()),
-        Some(_) => {
-            cache.remove(key);
-            None
-        }
-        None => None,
-    }
-}
-
-fn cache_put(state: &AppState, key: String, preview: LinkPreview) {
-    let mut cache = state.unfurl_cache.lock().unwrap();
-    if cache.len() >= CACHE_CAP {
-        cache.clear();
-    }
-    cache.insert(key, (preview, Instant::now()));
 }
