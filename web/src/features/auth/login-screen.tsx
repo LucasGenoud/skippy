@@ -350,11 +350,12 @@ export function LoginScreen() {
                           <div className="pt-3">
                             <label
                               htmlFor="login-demo"
-                              className="flex cursor-pointer items-start gap-3 rounded-md px-1 py-2 transition-colors duration-150 ease-standard hover:bg-hover"
+                              className="flex cursor-pointer items-start gap-[7px] rounded-md py-2 pr-3 pl-[11px] transition-colors duration-150 ease-standard hover:bg-hover"
                             >
+                              {/* Box centred on the fields' icon column, text on their text column. */}
                               <Checkbox
                                 id="login-demo"
-                                className="mt-0.5"
+                                className="mt-px"
                                 checked={starter === "demo"}
                                 disabled={busy}
                                 onCheckedChange={(on) => setStarter(on === true ? "demo" : "welcome")}
