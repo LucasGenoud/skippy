@@ -157,6 +157,12 @@ class _LoginScreenState extends State<LoginScreen> {
     context.read<AuthStore>().clearError();
   }
 
+  void _setDemo(bool? on) {
+    setState(() {
+      _starter = on == true ? StarterContent.demo : StarterContent.welcome;
+    });
+  }
+
   Future<void> _submit() async {
     final auth = context.read<AuthStore>();
     final name = _name.text.trim();
@@ -405,22 +411,34 @@ class _LoginScreenState extends State<LoginScreen> {
                       // The card is painted, so the tile's ink needs its own Material.
                       child: Material(
                         type: MaterialType.transparency,
-                        child: CheckboxListTile(
-                          // Keeps the checkbox's hover ring
-                          // off the tile's edge.
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: kSpaceXs,
+                        // A ListTile around its own Checkbox: CheckboxListTile
+                        // can't lift the box onto the title's first line.
+                        child: MergeSemantics(
+                          child: ListTile(
+                            // Keeps the checkbox's hover ring
+                            // off the tile's edge.
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: kSpaceXs,
+                            ),
+                            shape: kRoundedShape,
+                            // Box on the fields' icon column and level with
+                            // the title, text on the fields' text column.
+                            titleAlignment: ListTileTitleAlignment.top,
+                            horizontalTitleGap: kSpaceSm,
+                            leading: Checkbox(
+                              value: _starter == StarterContent.demo,
+                              onChanged: _setDemo,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: const VisualDensity(
+                                vertical: VisualDensity.minimumDensity,
+                              ),
+                            ),
+                            onTap: () =>
+                                _setDemo(_starter != StarterContent.demo),
+                            title: Text(context.l10n.loginDemoItems),
+                            subtitle: Text(context.l10n.loginDemoItemsHint),
                           ),
-                          shape: kRoundedShape,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: _starter == StarterContent.demo,
-                          onChanged: (on) => setState(
-                            () => _starter = on == true
-                                ? StarterContent.demo
-                                : StarterContent.welcome,
-                          ),
-                          title: Text(context.l10n.loginDemoItems),
-                          subtitle: Text(context.l10n.loginDemoItemsHint),
                         ),
                       ),
                     )
