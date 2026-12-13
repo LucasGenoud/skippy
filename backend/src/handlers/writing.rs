@@ -110,7 +110,7 @@ pub async fn rewrite_note(
             "cannot edit a trashed note".to_string(),
         ));
     }
-    if record.kind == KIND_AUDIO || holds_data(&record.kind) {
+    if holds_data(&record.kind) {
         return Err(ApiError::BadRequest(format!(
             "AI editing is unavailable for {} notes",
             record.kind
@@ -158,6 +158,48 @@ pub async fn rewrite_note(
         )),
         Err(error) => Err(error),
     }
+}
+
+/// A new clip's transcript, laid out by the transcript task of the workspace
+/// holding `note_id`. The words come back as heard when no task is chosen,
+/// the workspace's AI is off, or the model fails: a transcript is never lost
+/// to its formatting.
+pub(super) async fn format_transcript(state: &AppState, note_id: &str, text: String) -> String {
+    match formatted_transcript(state, note_id, &text).await {
+        Ok(Some(formatted)) => formatted,
+        Ok(None) => text,
+        Err(error) => {
+            state.report_background_failure("transcript_format", &format!("{error:?}"));
+            text
+        }
+    }
+}
+
+async fn formatted_transcript(
+    state: &AppState,
+    note_id: &str,
+    text: &str,
+) -> ApiResult<Option<String>> {
+    if text.trim().is_empty() || text.chars().count() > MAX_REWRITE_CHARS {
+        return Ok(None);
+    }
+    let Some(mut record) = state.repo.note_record(note_id).await? else {
+        return Ok(None);
+    };
+    let Some(ai) = workspace_ai(state, &record.workspace_id).await? else {
+        return Ok(None);
+    };
+    let (Some(cfg), Some(prompt)) = (ai.config(AiFeature::Writing), ai.transcript_prompt()) else {
+        return Ok(None);
+    };
+
+    // Only the clip's own words: typed text and earlier clips stay as they are.
+    record.content = text.to_string();
+    let messages = rewrite_messages(&record, prompt, Instruction::Task, &ai.settings().prompt);
+    let edit = tokio::time::timeout(REWRITE_BUDGET, request_edit(state, cfg, &record, messages))
+        .await
+        .map_err(|_| ApiError::Upstream("the AI took too long to answer"))??;
+    Ok(edit.content.filter(|content| !content.trim().is_empty()))
 }
 
 /// Asks for the edit, showing the model its own reply and what was wrong with
@@ -335,6 +377,9 @@ fn rewrite_messages(
         }
         KIND_CHECKLIST => {
             "This is a checklist: return the title and every item as plain text only, without Markdown syntax or formatting."
+        }
+        KIND_AUDIO => {
+            "The content is the transcript of a voice recording, shown as plain text: lay it out with paragraphs and simple \"- \" lists where they help, but use no other Markdown syntax."
         }
         _ => {
             "This is a plain-text note: return the title and content as plain text only, without Markdown syntax or formatting."

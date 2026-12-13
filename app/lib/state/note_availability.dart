@@ -58,11 +58,11 @@ class NoteAvailability {
       _live && _hasContent && _store.stagesForNote(_note).isNotEmpty;
 
   /// AI editing follows the note's workspace switch. A free-text instruction
-  /// is always on offer, so it needs none of the owner's saved tasks.
+  /// is always on offer, so it needs none of the owner's saved tasks. An
+  /// audio note's text is its transcript, so it can be rewritten too.
   bool get canRewrite =>
       _live &&
       _hasContent &&
-      !(_note?.isAudio ?? false) &&
       !(_note?.kind.holdsData ?? false) &&
       _ai.allows(AiFeature.writing);
 

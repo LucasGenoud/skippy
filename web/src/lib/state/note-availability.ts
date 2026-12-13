@@ -59,7 +59,8 @@ export function noteAvailability(source: AvailabilitySource, note: Note | null):
     canMoveToCollection: live && source.workspaceById(note?.workspaceId) !== null,
     canMoveToWorkspace: live && hasContent && isOwner && source.workspaces.length > 1,
     canMoveToStage: live && hasContent && source.stagesForNote(note).length > 0,
-    canRewrite: live && hasContent && !isAudio && !isData && aiAllows(ai, "writing"),
+    // An audio note's text is its transcript, which can be rewritten too.
+    canRewrite: live && hasContent && !isData && aiAllows(ai, "writing"),
     rewriteTasks: ai.rewriteTasks,
     canSummarizeLinks: live && !isChecklist && !isAudio && !isData && aiAllows(ai, "writing"),
   };

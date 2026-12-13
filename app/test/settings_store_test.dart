@@ -466,6 +466,7 @@ void main() {
         prompt: 'Use a warm, friendly tone.',
       ),
     ]);
+    settings.setLlmTranscriptTask('friendly');
     settings.setLlmBehavior(
       prompt: 'Reply in French',
       create: false,
@@ -495,6 +496,7 @@ void main() {
         'prompt': 'Use a warm, friendly tone.',
       },
     ]);
+    expect(api.settings['llm_transcript_task'], 'friendly');
     expect(api.settings['llm_chat_create'], isFalse);
     expect(api.settings['llm_chat_edit'], isTrue);
     expect(api.settings['llm_chat_organize'], isFalse);
@@ -508,6 +510,7 @@ void main() {
     expect(other.autoSummarizeLinks, isTrue);
     expect(other.linkSummaryLength, UrlSummaryLength.long);
     expect(other.llmRewriteTasks.single.name, 'Make friendly');
+    expect(other.llmTranscriptTask, 'friendly');
     expect(other.llmChatCreateEnabled, isFalse);
     expect(other.llmChatOrganizeEnabled, isFalse);
     other.dispose();

@@ -660,6 +660,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String llmTaskCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
+  @override
+  String get llmTranscriptTask => 'Mettre en forme les transcriptions';
+
+  @override
+  String get llmTranscriptTaskHint =>
+      'Applique une tâche de réécriture à chaque nouvel enregistrement dans les espaces de travail qui vous appartiennent';
+
+  @override
+  String get llmTranscriptTaskOff => 'Désactivé';
+
       count,
       locale: localeName,
       other: '$count tâches',

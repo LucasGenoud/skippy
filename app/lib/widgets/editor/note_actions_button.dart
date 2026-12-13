@@ -125,8 +125,7 @@ class NoteActionsButton extends StatelessWidget {
               target,
         ];
 
-  bool get _offersRewrite =>
-      onRewrite != null && kind != NoteKind.audio && !kind.holdsData;
+  bool get _offersRewrite => onRewrite != null && !kind.holdsData;
 
   bool get _offersMove => onMove != null && moveTargets.isNotEmpty;
 

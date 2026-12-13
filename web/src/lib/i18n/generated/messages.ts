@@ -382,6 +382,12 @@ export interface Messages {
   readonly llmRewriteTasks: string;
   /** {count, plural, =1{1 task} other{{count} tasks}} */
   readonly llmTaskCount: (count: number) => string;
+  /** Format transcripts */
+  readonly llmTranscriptTask: string;
+  /** Runs a rewrite task on each new recording in the workspaces you own */
+  readonly llmTranscriptTaskHint: string;
+  /** Off */
+  readonly llmTranscriptTaskOff: string;
   /** These actions appear in each note menu. Language, note format, and response-safety instructions are added automatically. */
   readonly llmRewriteTasksHint: string;
   /** Remove {name} */

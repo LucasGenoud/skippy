@@ -367,6 +367,7 @@ class SettingsPageBody extends StatelessWidget {
         leading: const Icon(Icons.phone_android_outlined),
         title: Text(l10n.settingsClientVersion),
         subtitle: const Text(clientVersion),
+      if (settings.audioTranscriptionCapable) const LlmTranscriptTaskTile(),
       ),
       ListTile(
         leading: const Icon(Icons.dns_outlined),

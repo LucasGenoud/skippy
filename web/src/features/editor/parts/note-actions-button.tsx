@@ -156,7 +156,7 @@ type View = "actions" | "labels";
 function offerFor(props: NoteActionsProps, wide: boolean) {
   // Audio comes from a recording, so it is never a target; drawings and trackers have no text form.
   const convertible = props.onConvert !== null && !holdsData(props.kind);
-  const offersRewrite = props.onRewrite !== null && props.kind !== "audio" && !holdsData(props.kind);
+  const offersRewrite = props.onRewrite !== null && !holdsData(props.kind);
   // A phone's grid is two columns wide, so a choice of card width there would mostly do nothing.
   const offersGridSpan = props.onGridSpan !== null && wide;
   return { convertible, offersRewrite, offersGridSpan };

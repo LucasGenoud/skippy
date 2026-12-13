@@ -17,7 +17,9 @@ use std::collections::HashMap;
 use serde_json::Value;
 
 use crate::AppState;
-use crate::assist::{LlmSettings, RewriteTask, parse_llm_settings_value, rewrite_tasks};
+use crate::assist::{
+    LlmSettings, RewriteTask, parse_llm_settings_value, rewrite_tasks, transcript_task,
+};
 use crate::config::ManagedSettings;
 use crate::error::ApiResult;
 use crate::llm::LlmConfig;
@@ -34,6 +36,7 @@ pub(super) struct WorkspaceAi {
     switches: AiSwitches,
     settings: LlmSettings,
     tasks: Vec<RewriteTask>,
+    transcript_task: Option<String>,
 }
 
 impl WorkspaceAi {
@@ -69,6 +72,11 @@ impl WorkspaceAi {
             .find(|task| task.id == id)
             .map(|task| task.prompt.as_str())
     }
+
+    /// The owner's instruction for laying out new audio transcripts.
+    pub(super) fn transcript_prompt(&self) -> Option<&str> {
+        self.task_prompt(self.transcript_task.as_deref()?)
+    }
 }
 
 /// The AI of `workspace_id`, or None when there is no such workspace.
@@ -84,6 +92,7 @@ pub(super) async fn workspace_ai(
         switches: effective(&state.managed, workspace.ai),
         settings: parse_llm_settings_value(&owner),
         tasks: rewrite_tasks(&owner),
+        transcript_task: transcript_task(&owner),
     }))
 }
 

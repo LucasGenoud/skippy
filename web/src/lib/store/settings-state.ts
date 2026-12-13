@@ -98,6 +98,9 @@ export interface SettingsState {
   readonly autoSummarizeLinks: boolean;
   readonly linkSummaryLength: UrlSummaryLength;
   readonly llmRewriteTasks: readonly NoteRewriteTask[];
+  /** The rewrite task the server runs on each new transcript in the
+   *  workspaces this person owns; empty leaves transcripts as heard. */
+  readonly llmTranscriptTask: string;
   readonly llmChatCreateEnabled: boolean;
   readonly llmChatEditEnabled: boolean;
   readonly llmChatOrganizeEnabled: boolean;
@@ -146,6 +149,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   autoSummarizeLinks: false,
   linkSummaryLength: "short",
   llmRewriteTasks: DEFAULT_REWRITE_TASKS,
+  llmTranscriptTask: "",
   llmChatCreateEnabled: true,
   llmChatEditEnabled: true,
   llmChatOrganizeEnabled: true,

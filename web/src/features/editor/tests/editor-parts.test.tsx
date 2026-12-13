@@ -169,6 +169,14 @@ describe("NoteActionsButton", () => {
     expect(screen.queryByText("Duplicate")).toBeNull();
   });
 
+  it("rewrites an audio note's transcript with AI", () => {
+    const onRewrite = vi.fn();
+    const task = { id: "fix", name: "Fix spelling", prompt: "" };
+    show(actions({ kind: "audio", onRewrite, rewriteTasks: [task] }));
+    fireEvent.click(screen.getByText("Fix spelling"));
+    expect(onRewrite).toHaveBeenCalledWith(task);
+  });
+
   it("asks for a free-text rewrite through Custom…", () => {
     const onCustomRewrite = vi.fn();
     show(actions({ onRewrite: vi.fn(), onCustomRewrite, rewriteTasks: [{ id: "fix", name: "Fix spelling", prompt: "" }] }));

@@ -304,6 +304,9 @@
   "@llmTaskCount": {
     "placeholders": {
       "count": {
+  "llmTranscriptTask": "Format transcripts",
+  "llmTranscriptTaskHint": "Runs a rewrite task on each new recording in the workspaces you own",
+  "llmTranscriptTaskOff": "Off",
         "type": "int"
       }
     }

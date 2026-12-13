@@ -394,3 +394,78 @@ async fn a_transcript_never_replaces_text_already_there() {
         json!(format!("{after_first}\n\ntranscript of 11 bytes"))
     );
 }
+
+/// An audio app whose owner set `task` to lay out new transcripts.
+async fn formatting_app(
+    llm: Arc<dyn sticky_notes_server::llm::Llm>,
+    task: &str,
+) -> (Router, String) {
+    let app = build_app(state_with_transcription().await.with_llm(llm));
+    let (token, _) = register(&app, "ada").await;
+    let (status, _) = send(
+        &app,
+        "PUT",
+        "/api/settings",
+        Some(&token),
+        Some(json!({
+            "llm_base_url": "http://fake/v1",
+            "llm_model": "test-model",
+            "llm_transcript_task": task,
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    (app, token)
+}
+
+async fn record_clip(app: &Router, token: &str, content: &str) -> Value {
+    let note = create_note(app, token, json!({"kind": "audio", "content": content})).await;
+    let id = note["id"].as_str().unwrap().to_string();
+    upload(app, token, &id, "audio/webm", b"clip").await;
+    settle_index().await;
+    list_notes(app, token).await[0].clone()
+}
+
+#[tokio::test]
+async fn a_transcript_task_formats_each_new_transcript() {
+    let (llm, calls) = FakeLlm::new(r#"{"title": "Ignored", "content": "Laid out."}"#);
+    let (app, token) = formatting_app(llm, "grammar").await;
+
+    let note = record_clip(&app, &token, "typed by hand").await;
+
+    assert_eq!(note["transcript_status"], json!("done"));
+    // Only the clip's words go to the model, and typed text stays as written.
+    assert_eq!(note["content"], json!("typed by hand\n\nLaid out."));
+    assert_eq!(note["title"], json!(""));
+    let note_sent = &calls.lock().unwrap()[0][1].content;
+    assert!(note_sent.contains("transcript of 4 bytes"), "{note_sent}");
+    assert!(!note_sent.contains("typed by hand"), "{note_sent}");
+}
+
+#[tokio::test]
+async fn a_failing_transcript_task_keeps_the_words_as_heard() {
+    let (app, token) = formatting_app(Arc::new(FailLlm), "grammar").await;
+
+    let note = record_clip(&app, &token, "").await;
+
+    assert_eq!(note["transcript_status"], json!("done"));
+    assert_eq!(note["content"], json!("transcript of 4 bytes"));
+}
+
+#[tokio::test]
+async fn an_unknown_transcript_task_asks_no_model() {
+    let (llm, calls) = FakeLlm::new(r#"{"title": "", "content": "Laid out."}"#);
+    let (app, token) = formatting_app(llm, "deleted-task").await;
+
+    let note = record_clip(&app, &token, "").await;
+
+    assert_eq!(note["content"], json!("transcript of 4 bytes"));
+    // Labeling may still ask; formatting never did.
+    assert!(
+        calls
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|call| !call[0].content.contains("You edit one personal note"))
+    );
+}

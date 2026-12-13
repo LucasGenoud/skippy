@@ -210,8 +210,21 @@ void main() {
 
     expect(find.text('Text'), findsOneWidget);
     expect(find.text('Checklist'), findsOneWidget);
-    // Rewriting a transcript is not offered either.
-    expect(find.text('Rewrite with AI'), findsNothing);
+  });
+
+  testWidgets('an audio transcript can be rewritten with AI', (tester) async {
+    NoteRewriteTask? rewritten;
+    await tester.pumpWidget(
+      menu(kind: NoteKind.audio, onRewrite: (task) => rewritten = task),
+    );
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rewrite with AI'), findsOneWidget);
+    await tester.ensureVisible(find.text(kDefaultNoteRewriteTasks.first.label));
+    await tester.tap(find.text(kDefaultNoteRewriteTasks.first.label));
+    await tester.pumpAndSettle();
+    expect(rewritten, kDefaultNoteRewriteTasks.first);
   });
 
   testWidgets('card width choices report the selected span', (tester) async {

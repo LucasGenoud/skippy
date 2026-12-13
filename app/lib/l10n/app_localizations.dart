@@ -1238,6 +1238,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
   String llmTaskCount(int count);
 
+  /// No description provided for @llmTranscriptTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Format transcripts'**
+  String get llmTranscriptTask;
+
+  /// No description provided for @llmTranscriptTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a rewrite task on each new recording in the workspaces you own'**
+  String get llmTranscriptTaskHint;
+
+  /// No description provided for @llmTranscriptTaskOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get llmTranscriptTaskOff;
+
   /// No description provided for @llmRewriteTasksHint.
   ///
   /// In en, this message translates to:
