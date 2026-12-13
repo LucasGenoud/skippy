@@ -169,6 +169,7 @@ export function EditorBody({
   const rewriting = useIsRewriting(noteId);
   const isDraft = useIsDraft(noteId);
   const use24h = useSettings((s) => s.use24hTime);
+  const showCheckedItems = useSettings((s) => s.showCheckedItems);
   const palette = useSettings((s) => s.palette);
   const places = useSettings((s) => s.savedLocations);
   const { reminder: place, location: placeLocation } = usePlaceReminder(noteId);
@@ -468,6 +469,8 @@ export function EditorBody({
         onReplace={checklist.replace}
         onIndent={checklist.indent}
         onSetReminder={(itemId, value) => notes.setItemReminder(noteId, itemId, value?.at ?? null, value?.repeat ?? null)}
+        showChecked={showCheckedItems}
+        onShowCheckedChange={(shown) => settingsStore.setShowCheckedItems(shown)}
       />
     );
   } else if (kind === "drawing") {

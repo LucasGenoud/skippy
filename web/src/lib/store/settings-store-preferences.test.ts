@@ -75,6 +75,18 @@ describe("new settings", () => {
     expect(offersKind(settings.state, "tracker")).toBe(true);
   });
 
+  it("remember whether checklists open with their checked items shown", async () => {
+    await settings.load();
+    expect(settings.state.showCheckedItems).toBe(false);
+    settings.setShowCheckedItems(true);
+    await settleSave();
+    expect(api.settings).toMatchObject({ show_checked_items: true });
+    const reloaded = new SettingsStore(api);
+    await reloaded.load();
+    expect(reloaded.state.showCheckedItems).toBe(true);
+    reloaded.dispose();
+  });
+
   it("reads a stored document defensively", async () => {
     api.settings = { language: "klingon", default_note_kind: "markdown", hidden_note_kinds: ["text", "markdown", "nonsense"] };
     await settings.load();

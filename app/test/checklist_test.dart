@@ -279,6 +279,49 @@ void main() {
     });
   });
 
+  group('the checked section', () {
+    const milk = ChecklistItem(id: 'i1', text: 'Milk');
+    const bread = ChecklistItem(id: 'i2', text: 'Bread', done: true);
+
+    testWidgets('remembers being unfolded', (tester) async {
+      await openChecklist(tester, items: const [milk, bread]);
+      expect(find.widgetWithText(TextField, 'Bread'), findsNothing);
+
+      await tester.tap(find.text('1 checked item'));
+      await tester.pumpAndSettle();
+      final settings = tester
+          .element(find.byType(EditorScreen))
+          .read<SettingsStore>();
+      expect(find.widgetWithText(TextField, 'Bread'), findsOneWidget);
+      expect(settings.showCheckedItems, isTrue);
+
+      await tester.tap(find.text('1 checked item'));
+      await tester.pumpAndSettle();
+      expect(settings.showCheckedItems, isFalse);
+      await flushTimers(tester);
+    });
+
+    testWidgets('opens unfolded when last left so', (tester) async {
+      await tester.pumpWidget(
+        harness(
+          store,
+          AnimatedChecklist(
+            items: const [milk, bread],
+            showChecked: true,
+            suggestionsFor: (_, _) => const [],
+            onToggle: (_) {},
+            onItemTextChanged: (_, _) {},
+            onRemove: (_) {},
+            onAdd: (_) => 'new',
+            onReorderItems: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Bread'), findsOneWidget);
+    });
+  });
+
   group('subtasks', () {
     const trip = [
       ChecklistItem(id: 'i1', text: 'Trip'),

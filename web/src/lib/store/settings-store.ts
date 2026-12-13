@@ -246,6 +246,10 @@ export class SettingsStore {
     this.mutate(() => ({ semanticRanking: value }));
   }
 
+  setShowCheckedItems(value: boolean): void {
+    this.mutate(() => ({ showCheckedItems: value }));
+  }
+
   setLlmConfig(config: { baseUrl: string; apiKey: string; model: string }): void {
     this.mutate(() => ({ llmBaseUrl: config.baseUrl.trim(), llmApiKey: config.apiKey.trim(), llmModel: config.model.trim() }));
   }
