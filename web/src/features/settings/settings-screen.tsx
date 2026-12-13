@@ -211,7 +211,8 @@ function IndexButton({
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-on-surface">{title}</span>
-        <span className="truncate text-xs text-on-surface-variant">{summary}</span>
+        {/* Two lines, as on Flutter: a French summary runs longer than a phone row. */}
+        <span className="line-clamp-2 text-xs break-words text-on-surface-variant">{summary}</span>
       </span>
       <ChevronRight aria-hidden className="size-4 shrink-0 text-on-surface-variant" />
     </button>

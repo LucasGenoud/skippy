@@ -64,6 +64,8 @@ export interface Messages {
   readonly kindMarkdown: string;
   /** Checklist */
   readonly kindChecklist: string;
+  /** Checklist (Checklist as one choice of the note type picker, kept short to fit beside two others on a phone.) */
+  readonly noteTypeChecklist: string;
   /** Audio */
   readonly kindAudio: string;
   /** Drawing */
@@ -1876,7 +1878,7 @@ export interface Messages {
   readonly fileWord: string;
   /** image */
   readonly imageWord: string;
-  /** {done} of {total} tasks done */
+  /** {total, plural, =1{{done} of 1 task done} other{{done} of {total} tasks done}} */
   readonly tasksDone: (done: number, total: number) => string;
   /** Image copied */
   readonly imageCopied: string;

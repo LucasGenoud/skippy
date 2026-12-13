@@ -284,6 +284,12 @@ abstract class AppLocalizations {
   /// **'Checklist'**
   String get kindChecklist;
 
+  /// Checklist as one choice of the note type picker, kept short to fit beside two others on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get noteTypeChecklist;
+
   /// No description provided for @kindAudio.
   ///
   /// In en, this message translates to:
@@ -5723,7 +5729,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksDone.
   ///
   /// In en, this message translates to:
-  /// **'{done} of {total} tasks done'**
+  /// **'{total, plural, =1{{done} of 1 task done} other{{done} of {total} tasks done}}'**
   String tasksDone(int done, int total);
 
   /// No description provided for @imageCopied.

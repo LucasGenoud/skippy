@@ -55,12 +55,12 @@ export function PaletteSection() {
           </li>
         ))}
       </ul>
-      <div className="flex items-center gap-2 px-1 pt-1">
+      {/* Wraps, so a longer language (French) puts the reset on its own line on a phone. */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
         <Button variant="ghost" size="sm" onClick={() => editor.show("new")}>
           <Plus aria-hidden />
           {t.settingsAddColor}
         </Button>
-        <span className="flex-1" />
         <Button variant="ghost" size="sm" onClick={() => settings.resetPalette()}>
           {t.settingsResetToDefaults}
         </Button>

@@ -14,6 +14,7 @@ import '../../util/app_fonts.dart';
 import '../../util/app_version.dart';
 import '../../util/platform.dart';
 import '../../util/skippy_icons.dart';
+import '../form_dialog.dart' show isNarrowScreen;
 import '../page_header.dart';
 import '../shortcut_help.dart';
 import 'accent_color.dart';
@@ -154,29 +155,7 @@ class SettingsPageBody extends StatelessWidget {
     final l10n = context.l10n;
     return [
       SectionHeader(l10n.settingsTheme),
-      ListTile(
-        leading: const Icon(Icons.brightness_6_outlined),
-        title: Text(l10n.settingsTheme),
-        trailing: SegmentedButton<ThemeMode>(
-          segments: [
-            ButtonSegment(
-              value: ThemeMode.system,
-              label: Text(l10n.settingsThemeAuto),
-            ),
-            ButtonSegment(
-              value: ThemeMode.light,
-              label: Text(l10n.settingsThemeLight),
-            ),
-            ButtonSegment(
-              value: ThemeMode.dark,
-              label: Text(l10n.settingsThemeDark),
-            ),
-          ],
-          selected: {settings.themeMode},
-          onSelectionChanged: (s) => settings.setThemeMode(s.first),
-          showSelectedIcon: false,
-        ),
-      ),
+      ..._themeChoice(context, settings),
       const AccentColorTile(),
       const _FontField(),
       const Divider(height: 32),
@@ -229,14 +208,16 @@ class SettingsPageBody extends StatelessWidget {
         PaletteRow(key: ValueKey(entry.key), entry: entry),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
+        // A Wrap, so a language with longer words (French) moves the reset
+        // to its own line on a phone instead of overflowing.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: [
             TextButton.icon(
               icon: const Icon(Icons.add),
               label: Text(l10n.settingsAddColor),
               onPressed: () => PaletteEditDialog.show(context, null),
             ),
-            const Spacer(),
             TextButton(
               onPressed: settings.resetPalette,
               child: Text(l10n.settingsResetToDefaults),
@@ -285,6 +266,45 @@ class SettingsPageBody extends StatelessWidget {
           showSelectedIcon: false,
         ),
       ),
+    ];
+  }
+
+  /// The theme row. Beside its title where there is room; under it on a
+  /// phone, where three segments would squeeze the title to a letter a line
+  /// in a longer language (French "Thème | Auto Clair Sombre").
+  List<Widget> _themeChoice(BuildContext context, SettingsStore settings) {
+    final l10n = context.l10n;
+    final choice = SegmentedButton<ThemeMode>(
+      segments: [
+        ButtonSegment(
+          value: ThemeMode.system,
+          label: Text(l10n.settingsThemeAuto),
+        ),
+        ButtonSegment(
+          value: ThemeMode.light,
+          label: Text(l10n.settingsThemeLight),
+        ),
+        ButtonSegment(
+          value: ThemeMode.dark,
+          label: Text(l10n.settingsThemeDark),
+        ),
+      ],
+      selected: {settings.themeMode},
+      onSelectionChanged: (s) => settings.setThemeMode(s.first),
+      showSelectedIcon: false,
+    );
+    final narrow = isNarrowScreen(context);
+    return [
+      ListTile(
+        leading: const Icon(Icons.brightness_6_outlined),
+        title: Text(l10n.settingsTheme),
+        trailing: narrow ? null : choice,
+      ),
+      if (narrow)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: choice,
+        ),
     ];
   }
 
@@ -347,6 +367,7 @@ class SettingsPageBody extends StatelessWidget {
       const LlmConfigTile(),
       const LlmBehaviorTile(),
       const LlmRewriteTasksTile(),
+      if (settings.audioTranscriptionCapable) const LlmTranscriptTaskTile(),
       const _WorkspaceAiLink(),
       const Divider(height: 32),
       SectionHeader(l10n.settingsAssistants),
@@ -367,7 +388,6 @@ class SettingsPageBody extends StatelessWidget {
         leading: const Icon(Icons.phone_android_outlined),
         title: Text(l10n.settingsClientVersion),
         subtitle: const Text(clientVersion),
-      if (settings.audioTranscriptionCapable) const LlmTranscriptTaskTile(),
       ),
       ListTile(
         leading: const Icon(Icons.dns_outlined),

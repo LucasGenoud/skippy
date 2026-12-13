@@ -116,6 +116,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get kindChecklist => 'Checklist';
 
   @override
+  String get noteTypeChecklist => 'Checklist';
+
+  @override
   String get kindAudio => 'Audio';
 
   @override
@@ -3550,7 +3553,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String tasksDone(int done, int total) {
-    return '$done of $total tasks done';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done of $total tasks done',
+      one: '$done of 1 task done',
+    );
+    return '$_temp0';
   }
 
   @override

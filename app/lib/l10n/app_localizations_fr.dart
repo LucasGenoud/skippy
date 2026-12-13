@@ -118,6 +118,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get kindChecklist => 'Liste de tâches';
 
   @override
+  String get noteTypeChecklist => 'Liste';
+
+  @override
   String get kindAudio => 'Audio';
 
   @override
@@ -364,7 +367,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gridWide => 'Large';
 
   @override
-  String get gridFull => 'Pleine largeur';
+  String get gridFull => 'Pleine';
 
   @override
   String whenToday(String time) {
@@ -3605,7 +3608,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String tasksDone(int done, int total) {
-    return '$done tâches faites sur $total';
+    String _temp0 = intl.Intl.pluralLogic(
+      done,
+      locale: localeName,
+      other: '$done tâches faites sur $total',
+      one: '1 tâche faite sur $total',
+      zero: '0 tâche faite sur $total',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3690,7 +3700,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get clearChecked => 'Effacer les éléments cochés';
+  String get clearChecked => 'Effacer les cochés';
 
   @override
   String get widgetStep1 =>

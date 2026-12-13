@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "@/lib/theme/material-icons";
 import { motion, useReducedMotion } from "motion/react";
 
+import { useT } from "@/lib/i18n";
 import { DURATION, EASE } from "@/lib/theme/motion";
 
 import { PlaysOnMount } from "./plays-on-mount";
@@ -65,6 +66,7 @@ function flight(piece: Confetto, field: number) {
  * motion.
  */
 export function AllDoneBurst({ onDone }: { onDone?: () => void }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const [confetti] = useState(spawn);
@@ -119,7 +121,7 @@ export function AllDoneBurst({ onDone }: { onDone?: () => void }) {
           transition={{ duration: seconds, times: [0, 0.1, 0.72, 1], ease: [[...EASE.back], "linear", [...EASE.standard]] }}
         >
           <Check className="size-[18px]" strokeWidth={2.5} />
-          All done
+          {t.allDone}
         </motion.span>
       </div>
     </PlaysOnMount>

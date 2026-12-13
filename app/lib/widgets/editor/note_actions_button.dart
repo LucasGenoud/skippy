@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -110,7 +112,7 @@ class NoteActionsButton extends StatelessWidget {
   /// chips name only the destination.
   static Map<NoteKind, String> get _kindLabels => {
     NoteKind.text: L10n.current.settingsKindText,
-    NoteKind.checklist: L10n.current.kindChecklist,
+    NoteKind.checklist: L10n.current.noteTypeChecklist,
     NoteKind.markdown: L10n.current.kindMarkdown,
   };
 
@@ -383,14 +385,7 @@ class _NoteActionsSheet extends StatelessWidget {
               if (quick.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Row(
-                    children: [
-                      for (final (i, action) in quick.indexed) ...[
-                        if (i > 0) const SizedBox(width: kSpaceInline),
-                        Expanded(child: _QuickAction(action: action)),
-                      ],
-                    ],
-                  ),
+                  child: _QuickActionRow(actions: quick),
                 ),
               for (final row in organize) _OrganizeRow(action: row),
               if (organize.isNotEmpty && rows.isNotEmpty)
@@ -475,12 +470,73 @@ class _NoteActionsSheet extends StatelessWidget {
   }
 }
 
-/// One of the sheet's most-used actions: an icon over a one-word label, in a
-/// row of equal tiles. The tooltip and screen reader get the full name.
-class _QuickAction extends StatelessWidget {
-  final _NoteAction action;
+/// The sheet's most-used actions as a row of equal tiles. Five share a
+/// phone's width, so when the longest label (French "Désarchiver") does not
+/// fit, every label shrinks by the same amount and the row stays even.
+class _QuickActionRow extends StatelessWidget {
+  final List<_NoteAction> actions;
 
-  const _QuickAction({required this.action});
+  const _QuickActionRow({required this.actions});
+
+  /// How much the labels must shrink so the widest fits [labelWidth].
+  double _labelScale(
+    BuildContext context,
+    TextStyle? style,
+    double labelWidth,
+  ) {
+    var widest = 0.0;
+    for (final action in actions) {
+      final painter = TextPainter(
+        text: TextSpan(text: action.label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    return widest <= labelWidth ? 1 : labelWidth / widest;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelMedium;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gaps = kSpaceInline * (actions.length - 1);
+        final labelWidth =
+            (constraints.maxWidth - gaps) / actions.length -
+            _QuickAction.horizontalPadding * 2;
+        final scale = _labelScale(context, style, labelWidth);
+        // Letter spacing is fixed, not relative, so it shrinks alongside.
+        final scaled = style?.copyWith(
+          fontSize: (style.fontSize ?? 12) * scale,
+          letterSpacing: (style.letterSpacing ?? 0) * scale,
+        );
+        return Row(
+          children: [
+            for (final (i, action) in actions.indexed) ...[
+              if (i > 0) const SizedBox(width: kSpaceInline),
+              Expanded(
+                child: _QuickAction(action: action, style: scaled),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// One quick action: an icon over a one-word label. The tooltip and screen
+/// reader get the full name.
+class _QuickAction extends StatelessWidget {
+  static const horizontalPadding = kSpaceXs;
+
+  final _NoteAction action;
+  final TextStyle? style;
+
+  const _QuickAction({required this.action, required this.style});
 
   @override
   Widget build(BuildContext context) {
@@ -497,7 +553,7 @@ class _QuickAction extends StatelessWidget {
           onTap: () => Navigator.pop(context, action.value),
           child: Padding(
             padding: const EdgeInsets.symmetric(
-              horizontal: kSpaceXs,
+              horizontal: horizontalPadding,
               vertical: kSpaceMd,
             ),
             child: Column(
@@ -505,13 +561,12 @@ class _QuickAction extends StatelessWidget {
               children: [
                 Icon(action.icon, color: color, size: 22),
                 const SizedBox(height: kSpaceInline),
+                // Sized by the row to fit; the ellipsis is only a backstop.
                 Text(
                   action.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelMedium?.copyWith(color: color),
+                  style: style?.copyWith(color: color),
                 ),
               ],
             ),

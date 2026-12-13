@@ -31,7 +31,10 @@ export function Segmented<T extends string>({
           onChange(next as T);
         }
       }}
-      className={cn("shrink-0", className)}
+      // Equal columns as wide as the widest label. Flex items sharing one
+      // basis split the summed width instead, so the longest label lost its
+      // padding ("Markdown" beside "Texte | Liste").
+      className={cn("grid shrink-0 auto-cols-[minmax(0,1fr)] grid-flow-col", className)}
     >
       {options.map((option) => (
         <ToggleGroupItem key={option.value} value={option.value} className="flex-1 gap-1.5 px-3">
