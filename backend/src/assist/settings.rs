@@ -124,6 +124,16 @@ pub fn rewrite_tasks(settings: &serde_json::Value) -> Vec<RewriteTask> {
         .collect()
 }
 
+/// The id of the rewrite task that lays out each new audio transcript, when
+/// one is chosen.
+pub fn transcript_task(settings: &serde_json::Value) -> Option<String> {
+    settings["llm_transcript_task"]
+        .as_str()
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_owned)
+}
+
 /// Mirrors the app's `kDefaultNoteRewriteTasks`.
 fn default_rewrite_tasks() -> Vec<RewriteTask> {
     let task = |id: &str, name: &str, prompt: &str| RewriteTask {

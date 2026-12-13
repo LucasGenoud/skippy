@@ -258,6 +258,10 @@ export class SettingsStore {
     this.mutate(() => ({ llmRewriteTasks: [...tasks] }));
   }
 
+  setLlmTranscriptTask(taskId: string): void {
+    this.mutate(() => ({ llmTranscriptTask: taskId }));
+  }
+
   setLlmBehavior(options: { prompt: string; create: boolean; edit: boolean; organize: boolean }): void {
     this.mutate(() => ({
       llmPrompt: options.prompt.trim(),

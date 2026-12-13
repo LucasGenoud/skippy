@@ -284,6 +284,12 @@ abstract class AppLocalizations {
   /// **'Checklist'**
   String get kindChecklist;
 
+  /// Checklist as one choice of the note type picker, kept short to fit beside two others on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Checklist'**
+  String get noteTypeChecklist;
+
   /// No description provided for @kindAudio.
   ///
   /// In en, this message translates to:
@@ -1231,6 +1237,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI rewrite tasks'**
   String get llmRewriteTasks;
+
+  /// No description provided for @llmTranscriptTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Format transcripts'**
+  String get llmTranscriptTask;
+
+  /// No description provided for @llmTranscriptTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a rewrite task on each new recording in the workspaces you own'**
+  String get llmTranscriptTaskHint;
+
+  /// No description provided for @llmTranscriptTaskOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get llmTranscriptTaskOff;
 
   /// No description provided for @llmTaskCount.
   ///
@@ -2426,18 +2450,6 @@ abstract class AppLocalizations {
   /// **'If {email} has an account here, a link to choose a new password is on its way. It works once and expires in an hour.'**
   String resetSent(String email);
 
-  /// No description provided for @serverEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Server'**
-  String get serverEdit;
-
-  /// No description provided for @serverAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Server'**
-  String get serverAdd;
-
   /// No description provided for @add.
   ///
   /// In en, this message translates to:
@@ -2455,12 +2467,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove'**
   String get remove;
-
-  /// No description provided for @serverAddEllipsis.
-  ///
-  /// In en, this message translates to:
-  /// **'Add server…'**
-  String get serverAddEllipsis;
 
   /// No description provided for @resetChoosePassword.
   ///
@@ -5723,7 +5729,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksDone.
   ///
   /// In en, this message translates to:
-  /// **'{done} of {total} tasks done'**
+  /// **'{total, plural, =1{{done} of 1 task done} other{{done} of {total} tasks done}}'**
   String tasksDone(int done, int total);
 
   /// No description provided for @imageCopied.
@@ -6776,12 +6782,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t import from Google Keep'**
   String get keepImportFailed;
 
-  /// No description provided for @serverUnreachable.
-  ///
-  /// In en, this message translates to:
-  /// **'Can\'t reach this server'**
-  String get serverUnreachable;
-
   /// No description provided for @savedServers.
   ///
   /// In en, this message translates to:
@@ -6794,35 +6794,11 @@ abstract class AppLocalizations {
   /// **'Use {url}'**
   String serverUseThis(String url);
 
-  /// No description provided for @serverNoAnswer.
-  ///
-  /// In en, this message translates to:
-  /// **'It did not answer.'**
-  String get serverNoAnswer;
-
-  /// No description provided for @serverUrlHint.
-  ///
-  /// In en, this message translates to:
-  /// **'The address of a Skippy server, as you would open it in a browser.'**
-  String get serverUrlHint;
-
-  /// No description provided for @serverUrlUnreachable.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t reach that server.'**
-  String get serverUrlUnreachable;
-
   /// No description provided for @serverChecking.
   ///
   /// In en, this message translates to:
   /// **'Checking'**
   String get serverChecking;
-
-  /// No description provided for @serverSaveAnyway.
-  ///
-  /// In en, this message translates to:
-  /// **'Save anyway'**
-  String get serverSaveAnyway;
 
   /// No description provided for @serverAddAnyway.
   ///
@@ -6830,29 +6806,77 @@ abstract class AppLocalizations {
   /// **'Add anyway'**
   String get serverAddAnyway;
 
-  /// No description provided for @serverUrlScheme.
-  ///
-  /// In en, this message translates to:
-  /// **'Start with http:// or https://, like https://notes.example.com'**
-  String get serverUrlScheme;
-
-  /// No description provided for @serverUrlEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the server\'s address'**
-  String get serverUrlEmpty;
-
   /// No description provided for @serverUrlInvalid.
   ///
   /// In en, this message translates to:
   /// **'That doesn\'t look like a web address'**
   String get serverUrlInvalid;
 
-  /// No description provided for @serverUrlNoQuery.
+  /// No description provided for @serverSigningInTo.
   ///
   /// In en, this message translates to:
-  /// **'Leave out anything after ? or #'**
-  String get serverUrlNoQuery;
+  /// **'Signing in to'**
+  String get serverSigningInTo;
+
+  /// No description provided for @serverChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get serverChange;
+
+  /// No description provided for @serverCantReach.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach {host}'**
+  String serverCantReach(String host);
+
+  /// No description provided for @serverCantReachHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It may be down, or you may be offline.'**
+  String get serverCantReachHint;
+
+  /// No description provided for @serverChangeServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Change server'**
+  String get serverChangeServer;
+
+  /// No description provided for @serverStepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where are your notes?'**
+  String get serverStepTitle;
+
+  /// No description provided for @serverAddLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a server'**
+  String get serverAddLabel;
+
+  /// No description provided for @serverAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste its address, or any link from it.'**
+  String get serverAddressHint;
+
+  /// No description provided for @serverFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found Skippy at {host}'**
+  String serverFound(String host);
+
+  /// No description provided for @serverNoSkippy.
+  ///
+  /// In en, this message translates to:
+  /// **'No Skippy server answers there.'**
+  String get serverNoSkippy;
+
+  /// No description provided for @serverUseThisServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this server'**
+  String get serverUseThisServer;
 
   /// No description provided for @resetExpired.
   ///

@@ -694,6 +694,11 @@ ThemeData buildTheme(
     // SegmentedButton defaults to a stadium (pill) shape, square it off.
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
+        // Narrower than Material's 12, so four French labels ("Moyenne")
+        // still fit a phone's width on one line.
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: kSpaceSm),
+        ),
         shape: WidgetStatePropertyAll(
           kRoundedShape.copyWith(side: BorderSide(color: scheme.outline)),
         ),

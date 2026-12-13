@@ -118,6 +118,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get kindChecklist => 'Liste de tâches';
 
   @override
+  String get noteTypeChecklist => 'Liste';
+
+  @override
   String get kindAudio => 'Audio';
 
   @override
@@ -364,7 +367,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gridWide => 'Large';
 
   @override
-  String get gridFull => 'Pleine largeur';
+  String get gridFull => 'Pleine';
 
   @override
   String whenToday(String time) {
@@ -656,6 +659,16 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get llmRewriteTasks => 'Tâches de réécriture IA';
+
+  @override
+  String get llmTranscriptTask => 'Mettre en forme les transcriptions';
+
+  @override
+  String get llmTranscriptTaskHint =>
+      'Applique une tâche de réécriture à chaque nouvel enregistrement dans les espaces de travail qui vous appartiennent';
+
+  @override
+  String get llmTranscriptTaskOff => 'Désactivé';
 
   @override
   String llmTaskCount(int count) {
@@ -1447,12 +1460,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get serverEdit => 'Modifier le serveur';
-
-  @override
-  String get serverAdd => 'Ajouter un serveur';
-
-  @override
   String get add => 'Ajouter';
 
   @override
@@ -1460,9 +1467,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get remove => 'Retirer';
-
-  @override
-  String get serverAddEllipsis => 'Ajouter un serveur…';
 
   @override
   String get resetChoosePassword => 'Choisissez un mot de passe';
@@ -3604,7 +3608,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String tasksDone(int done, int total) {
-    return '$done tâches faites sur $total';
+    String _temp0 = intl.Intl.pluralLogic(
+      done,
+      locale: localeName,
+      other: '$done tâches faites sur $total',
+      one: '1 tâche faite sur $total',
+      zero: '0 tâche faite sur $total',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3689,7 +3700,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get clearChecked => 'Effacer les éléments cochés';
+  String get clearChecked => 'Effacer les cochés';
 
   @override
   String get widgetStep1 =>
@@ -4241,9 +4252,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get keepImportFailed => 'Impossible d\'importer depuis Google Keep';
 
   @override
-  String get serverUnreachable => 'Impossible de joindre ce serveur';
-
-  @override
   String get savedServers => 'Serveurs enregistrés';
 
   @override
@@ -4252,36 +4260,53 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get serverNoAnswer => 'Il n\'a pas répondu.';
-
-  @override
-  String get serverUrlHint =>
-      'L\'adresse d\'un serveur Skippy, telle que vous l\'ouvririez dans un navigateur.';
-
-  @override
-  String get serverUrlUnreachable => 'Impossible de joindre ce serveur.';
-
-  @override
   String get serverChecking => 'Vérification';
-
-  @override
-  String get serverSaveAnyway => 'Enregistrer quand même';
 
   @override
   String get serverAddAnyway => 'Ajouter quand même';
 
   @override
-  String get serverUrlScheme =>
-      'Commencez par http:// ou https://, par exemple https://notes.example.com';
-
-  @override
-  String get serverUrlEmpty => 'Saisissez l\'adresse du serveur';
-
-  @override
   String get serverUrlInvalid => 'Cela ne ressemble pas à une adresse web';
 
   @override
-  String get serverUrlNoQuery => 'Retirez tout ce qui suit ? ou #';
+  String get serverSigningInTo => 'Connexion à';
+
+  @override
+  String get serverChange => 'Changer';
+
+  @override
+  String serverCantReach(String host) {
+    return 'Impossible de joindre $host';
+  }
+
+  @override
+  String get serverCantReachHint =>
+      'Il est peut-être arrêté, ou vous êtes hors ligne.';
+
+  @override
+  String get serverChangeServer => 'Changer de serveur';
+
+  @override
+  String get serverStepTitle => 'Où sont vos notes ?';
+
+  @override
+  String get serverAddLabel => 'Ajouter un serveur';
+
+  @override
+  String get serverAddressHint =>
+      'Collez son adresse, ou n\'importe quel lien qui en vient.';
+
+  @override
+  String serverFound(String host) {
+    return 'Skippy trouvé sur $host';
+  }
+
+  @override
+  String get serverNoSkippy =>
+      'Aucun serveur Skippy ne répond à cette adresse.';
+
+  @override
+  String get serverUseThisServer => 'Utiliser ce serveur';
 
   @override
   String get resetExpired => 'Ce lien a expiré';

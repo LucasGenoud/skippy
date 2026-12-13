@@ -258,3 +258,24 @@ async fn a_blank_or_oversized_instruction_is_refused() {
     assert_eq!(huge, StatusCode::BAD_REQUEST);
     assert!(calls.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn an_audio_transcript_can_be_rewritten() {
+    let (llm, calls) = FakeLlm::new(r#"{"title": "", "content": "Buy milk."}"#);
+    let (app, token) = rewrite_app(llm).await;
+    let note = create_note(
+        &app,
+        &token,
+        json!({"kind": "audio", "content": "um so buy milk"}),
+    )
+    .await;
+    let id = note["id"].as_str().unwrap();
+
+    let (status, body) = rewrite(&app, &token, id).await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["content"], "Buy milk.");
+    assert_eq!(body["kind"], "audio");
+    let system = &calls.lock().unwrap()[0][0].content;
+    assert!(system.contains("voice recording"), "{system}");
+}

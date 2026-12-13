@@ -19,7 +19,7 @@ use std::time::Duration;
 use anyhow::{Context, anyhow, bail};
 use futures::StreamExt;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, HeaderName, LOCATION, USER_AGENT};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 mod html;
 mod images;
@@ -33,7 +33,7 @@ use images::{MAX_PREVIEW_IMAGE_BYTES, inline_favicon, inline_raster_image};
 /// Every field except `url` is optional, a bare link still yields a card with
 /// the host as its title. Raster preview images are inlined when small enough,
 /// which lets Flutter web render them without a cross-origin image request.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LinkPreview {
     pub url: String,
     pub title: Option<String>,
@@ -55,6 +55,12 @@ impl LinkPreview {
             site_name: Some(parsed.host.clone()),
             favicon: Some(parsed.resolve("/favicon.ico")),
         }
+    }
+
+    /// Whether the page gave anything beyond its address: a fetch that
+    /// failed yields a preview without.
+    pub fn has_metadata(&self) -> bool {
+        self.title.is_some() || self.description.is_some() || self.image.is_some()
     }
 }
 

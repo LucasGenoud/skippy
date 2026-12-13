@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,7 @@ import '../state/starter_notes.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
+import '../util/server_address.dart';
 import '../widgets/auth_page.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/form_error_banner.dart';
@@ -16,6 +19,7 @@ import '../widgets/login_field.dart';
 import '../widgets/small_spinner.dart';
 
 part 'login_screen_dialogs.dart';
+part 'login_screen_server.dart';
 
 /// The check beside the active server, and the blank that keeps the other
 /// servers' names lined up with it.
@@ -69,6 +73,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// nothing on this screen but the provider's button.
   bool _passwordLogin = true;
 
+  _Reachability _reachability = _Reachability.checking;
+  _Pane _pane = _Pane.signIn;
+
   @override
   void initState() {
     super.initState();
@@ -87,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _resetOffered = false;
     _ssoName = null;
     _passwordLogin = true;
+    _reachability = _Reachability.checking;
     _loadCapabilities(auth.api, url);
   }
 
@@ -98,11 +106,30 @@ class _LoginScreenState extends State<LoginScreen> {
         _resetOffered = capabilities.passwordReset;
         _ssoName = capabilities.ssoName;
         _passwordLogin = capabilities.passwordLogin;
+        _reachability = _Reachability.reachable;
       });
     } catch (_) {
       // Unreachable, or a server too old to answer: no reset link offered.
-      // Signing in will report the connection failure on its own.
+      if (!mounted || _capabilitiesFor != url) return;
+      setState(() => _reachability = _Reachability.unreachable);
     }
+  }
+
+  void _retryServer() {
+    final auth = context.read<AuthStore>();
+    setState(() => _reachability = _Reachability.checking);
+    _loadCapabilities(auth.api, auth.activeUrl);
+  }
+
+  void _showPane(_Pane pane) {
+    context.read<AuthStore>().clearError();
+    setState(() => _pane = pane);
+  }
+
+  /// Switches to [url] from the server list and returns to the form.
+  Future<void> _useServer(Future<void> Function(String) apply, String url) {
+    setState(() => _pane = _Pane.signIn);
+    return apply(url);
   }
 
   @override
@@ -189,20 +216,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Future<void> _showAddUrlDialog() async {
-    final result = await _ServerUrlDialog.show(context);
-    if (result != null && result.isNotEmpty && mounted) {
-      await context.read<AuthStore>().addUrl(result);
-    }
-  }
-
-  Future<void> _showEditUrlDialog(String url) async {
-    final result = await _ServerUrlDialog.show(context, initial: url);
-    if (result != null && result.isNotEmpty && result != url && mounted) {
-      await context.read<AuthStore>().editUrl(url, result);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthStore>();
@@ -214,253 +227,279 @@ class _LoginScreenState extends State<LoginScreen> {
     // the banner carries the message) so the inputs themselves signal the error.
     final emailRejected = auth.errorStatus == 401 || auth.errorStatus == 409;
     final passwordRejected = auth.errorStatus == 401;
-    return AuthPage(
-      form: AutofillGroup(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_passwordLogin) ...[
-              // Mode switch, makes Sign in vs Create explicit.
-              SegmentedButton<bool>(
-                // No leading icons: on narrow phone widths the icon
-                // stole enough room that "Create account" wrapped to
-                // two lines. The labels alone read clearly.
-                segments: [
-                  ButtonSegment(value: false, label: Text(context.l10n.signIn)),
-                  ButtonSegment(
-                    value: true,
-                    label: Text(
-                      context.l10n.createAccount,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                    ),
+    final signIn = AutofillGroup(
+      key: const ValueKey(_Pane.signIn),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ServerStatusRow(
+            url: auth.activeUrl,
+            reachability: _reachability,
+            busy: auth.busy,
+            onChange: () => _showPane(_Pane.servers),
+            onRetry: _retryServer,
+          ),
+          const SizedBox(height: 20),
+          if (_passwordLogin) ...[
+            // Mode switch, makes Sign in vs Create explicit.
+            SegmentedButton<bool>(
+              // No leading icons: on narrow phone widths the icon
+              // stole enough room that "Create account" wrapped to
+              // two lines. The labels alone read clearly.
+              segments: [
+                ButtonSegment(value: false, label: Text(context.l10n.signIn)),
+                ButtonSegment(
+                  value: true,
+                  label: Text(
+                    context.l10n.createAccount,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
                   ),
-                ],
-                selected: {creating},
-                onSelectionChanged: auth.busy ? null : (s) => _setMode(s.first),
-                showSelectedIcon: false,
-                style: ButtonStyle(visualDensity: VisualDensity.compact),
-              ),
-              const SizedBox(height: 20),
-              AnimatedSize(
-                duration: Motion.base,
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: creating
-                    ? Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: LoginField(
-                          controller: _name,
-                          focusNode: _nameFocus,
-                          label: context.l10n.accountFullName,
-                          icon: Icons.badge_outlined,
-                          autofillHint: AutofillHints.name,
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.words,
-                          errorText: _nameError,
-                          onChanged: (_) {
-                            if (_nameError != null) {
-                              setState(() => _nameError = null);
-                            }
-                            if (auth.errorStatus != null) {
-                              auth.clearError();
-                            }
-                          },
-                          onSubmitted: (_) => _emailFocus.requestFocus(),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              LoginField(
-                controller: _email,
-                focusNode: _emailFocus,
-                label: context.l10n.accountEmail,
-                icon: Icons.email_outlined,
-                // Desktop password managers pair a
-                // `username` field with `current-password`.
-                // Our username happens to be an email address,
-                // but marking sign-in as email alone makes many
-                // browser managers treat it as a contact field
-                // instead of a saved-login identifier.
-                autofillHint: creating
-                    ? AutofillHints.email
-                    : AutofillHints.username,
-                autofocus: !creating,
-                keyboardType: TextInputType.emailAddress,
-                errorText: _emailError,
-                rejected: emailRejected,
-                onChanged: (_) {
-                  if (_emailError != null) {
-                    setState(() => _emailError = null);
-                  }
-                  if (auth.errorStatus != null) auth.clearError();
-                },
-                onSubmitted: (_) => _passwordFocus.requestFocus(),
-              ),
-              const SizedBox(height: kSpaceLg),
-              LoginField(
-                controller: _password,
-                focusNode: _passwordFocus,
-                label: context.l10n.accountPassword,
-                icon: Icons.lock_outline,
-                autofillHint: creating
-                    ? AutofillHints.newPassword
-                    : AutofillHints.password,
-                obscureText: _obscure,
-                textInputAction: creating
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-                errorText: _passwordError,
-                rejected: passwordRejected,
-                suffixIcon: IconButton(
-                  tooltip: _obscure ? context.l10n.show : context.l10n.hide,
-                  icon: Icon(
-                    _obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                  onPressed: () => setState(() => _obscure = !_obscure),
                 ),
-                onChanged: (_) {
-                  if (_passwordError != null) {
-                    setState(() => _passwordError = null);
-                  }
-                  if (auth.errorStatus != null) auth.clearError();
-                },
-                onSubmitted: (_) =>
-                    creating ? _confirmFocus.requestFocus() : _submit(),
+              ],
+              selected: {creating},
+              onSelectionChanged: auth.busy ? null : (s) => _setMode(s.first),
+              showSelectedIcon: false,
+              style: ButtonStyle(visualDensity: VisualDensity.compact),
+            ),
+            const SizedBox(height: 20),
+            AnimatedSize(
+              duration: Motion.base,
+              curve: Motion.emphasized,
+              alignment: Alignment.topCenter,
+              child: creating
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: LoginField(
+                        controller: _name,
+                        focusNode: _nameFocus,
+                        label: context.l10n.accountFullName,
+                        icon: Icons.badge_outlined,
+                        autofillHint: AutofillHints.name,
+                        autofocus: true,
+                        textCapitalization: TextCapitalization.words,
+                        errorText: _nameError,
+                        onChanged: (_) {
+                          if (_nameError != null) {
+                            setState(() => _nameError = null);
+                          }
+                          if (auth.errorStatus != null) {
+                            auth.clearError();
+                          }
+                        },
+                        onSubmitted: (_) => _emailFocus.requestFocus(),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            LoginField(
+              controller: _email,
+              focusNode: _emailFocus,
+              label: context.l10n.accountEmail,
+              icon: Icons.email_outlined,
+              // Desktop password managers pair a
+              // `username` field with `current-password`.
+              // Our username happens to be an email address,
+              // but marking sign-in as email alone makes many
+              // browser managers treat it as a contact field
+              // instead of a saved-login identifier.
+              autofillHint: creating
+                  ? AutofillHints.email
+                  : AutofillHints.username,
+              autofocus: !creating,
+              keyboardType: TextInputType.emailAddress,
+              errorText: _emailError,
+              rejected: emailRejected,
+              onChanged: (_) {
+                if (_emailError != null) {
+                  setState(() => _emailError = null);
+                }
+                if (auth.errorStatus != null) auth.clearError();
+              },
+              onSubmitted: (_) => _passwordFocus.requestFocus(),
+            ),
+            const SizedBox(height: kSpaceLg),
+            LoginField(
+              controller: _password,
+              focusNode: _passwordFocus,
+              label: context.l10n.accountPassword,
+              icon: Icons.lock_outline,
+              autofillHint: creating
+                  ? AutofillHints.newPassword
+                  : AutofillHints.password,
+              obscureText: _obscure,
+              textInputAction: creating
+                  ? TextInputAction.next
+                  : TextInputAction.done,
+              errorText: _passwordError,
+              rejected: passwordRejected,
+              suffixIcon: IconButton(
+                tooltip: _obscure ? context.l10n.show : context.l10n.hide,
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
               ),
-              // Forgot password, only while signing in and only
-              // where the server can actually send the mail.
-              AnimatedSize(
-                duration: Motion.fast,
-                curve: Motion.standard,
-                alignment: Alignment.topCenter,
-                child: !creating && _resetOffered
-                    ? Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: auth.busy
-                              ? null
-                              : _showForgotPasswordDialog,
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
+              onChanged: (_) {
+                if (_passwordError != null) {
+                  setState(() => _passwordError = null);
+                }
+                if (auth.errorStatus != null) auth.clearError();
+              },
+              onSubmitted: (_) =>
+                  creating ? _confirmFocus.requestFocus() : _submit(),
+            ),
+            // Forgot password, only while signing in and only
+            // where the server can actually send the mail.
+            AnimatedSize(
+              duration: Motion.fast,
+              curve: Motion.standard,
+              alignment: Alignment.topCenter,
+              child: !creating && _resetOffered
+                  ? Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: auth.busy ? null : _showForgotPasswordDialog,
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(context.l10n.forgotPassword),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Confirm password, only when creating an account.
+            AnimatedSize(
+              duration: Motion.base,
+              curve: Motion.emphasized,
+              alignment: Alignment.topCenter,
+              child: creating
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 16),
+                      child: LoginField(
+                        controller: _confirm,
+                        focusNode: _confirmFocus,
+                        label: context.l10n.confirmPassword,
+                        icon: Icons.lock_outline,
+                        autofillHint: AutofillHints.newPassword,
+                        obscureText: _obscure,
+                        textInputAction: TextInputAction.done,
+                        errorText: _confirmError,
+                        onSubmitted: (_) => _submit(),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            // Demo workspace, only when creating an account.
+            AnimatedSize(
+              duration: Motion.base,
+              curve: Motion.emphasized,
+              alignment: Alignment.topCenter,
+              child: creating
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: kSpaceMd),
+                      // The card is painted, so the tile's ink needs its own Material.
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: CheckboxListTile(
+                          // Keeps the checkbox's hover ring
+                          // off the tile's edge.
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: kSpaceXs,
                           ),
-                          child: Text(context.l10n.forgotPassword),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              // Confirm password, only when creating an account.
-              AnimatedSize(
-                duration: Motion.base,
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: creating
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: LoginField(
-                          controller: _confirm,
-                          focusNode: _confirmFocus,
-                          label: context.l10n.confirmPassword,
-                          icon: Icons.lock_outline,
-                          autofillHint: AutofillHints.newPassword,
-                          obscureText: _obscure,
-                          textInputAction: TextInputAction.done,
-                          errorText: _confirmError,
-                          onSubmitted: (_) => _submit(),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              // Demo workspace, only when creating an account.
-              AnimatedSize(
-                duration: Motion.base,
-                curve: Motion.emphasized,
-                alignment: Alignment.topCenter,
-                child: creating
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: kSpaceMd),
-                        // The card is painted, so the tile's ink needs its own Material.
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: CheckboxListTile(
-                            // Keeps the checkbox's hover ring
-                            // off the tile's edge.
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: kSpaceXs,
-                            ),
-                            shape: kRoundedShape,
-                            controlAffinity: ListTileControlAffinity.leading,
-                            value: _starter == StarterContent.demo,
-                            onChanged: (on) => setState(
-                              () => _starter = on == true
-                                  ? StarterContent.demo
-                                  : StarterContent.welcome,
-                            ),
-                            title: Text(context.l10n.loginDemoItems),
-                            subtitle: Text(context.l10n.loginDemoItemsHint),
+                          shape: kRoundedShape,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _starter == StarterContent.demo,
+                          onChanged: (on) => setState(
+                            () => _starter = on == true
+                                ? StarterContent.demo
+                                : StarterContent.welcome,
                           ),
+                          title: Text(context.l10n.loginDemoItems),
+                          subtitle: Text(context.l10n.loginDemoItemsHint),
                         ),
-                      )
-                    : const SizedBox.shrink(),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            AnimatedFormError(message: auth.error),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: auth.busy ? null : _submit,
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              icon: auth.busy
+                  ? const SmallSpinner()
+                  : Icon(
+                      creating
+                          ? Icons.person_add_alt_1_outlined
+                          : Icons.login_outlined,
+                    ),
+              label: Text(
+                creating ? context.l10n.createAccount : context.l10n.signIn,
+              ),
+            ),
+          ],
+          if (_ssoName case final String name) ...[
+            if (_passwordLogin)
+              const _OrDivider()
+            else ...[
+              Text(
+                context.l10n.ssoHint(name),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               AnimatedFormError(message: auth.error),
               const SizedBox(height: 24),
-              FilledButton.icon(
-                onPressed: auth.busy ? null : _submit,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                icon: auth.busy
-                    ? const SmallSpinner()
-                    : Icon(
-                        creating
-                            ? Icons.person_add_alt_1_outlined
-                            : Icons.login_outlined,
-                      ),
-                label: Text(
-                  creating ? context.l10n.createAccount : context.l10n.signIn,
-                ),
-              ),
             ],
-            if (_ssoName case final String name) ...[
-              if (_passwordLogin)
-                const _OrDivider()
-              else ...[
-                Text(
-                  context.l10n.ssoHint(name),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                AnimatedFormError(message: auth.error),
-                const SizedBox(height: 24),
-              ],
-              OutlinedButton.icon(
-                onPressed: auth.busy ? null : auth.signInWithSso,
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-                icon: !_passwordLogin && auth.busy
-                    ? const SmallSpinner()
-                    : const Icon(Icons.key_outlined),
-                label: Text(context.l10n.ssoContinue(name)),
+            OutlinedButton.icon(
+              onPressed: auth.busy ? null : auth.signInWithSso,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 16),
               ),
-            ],
+              icon: !_passwordLogin && auth.busy
+                  ? const SmallSpinner()
+                  : const Icon(Icons.key_outlined),
+              label: Text(context.l10n.ssoContinue(name)),
+            ),
           ],
-        ),
+        ],
       ),
-      footer: _BackendUrlSelector(
-        activeUrl: auth.activeUrl,
-        savedUrls: auth.savedUrls,
-        onSelected: auth.setActiveUrl,
-        onAdd: _showAddUrlDialog,
-        onEdit: _showEditUrlDialog,
-        onRemove: auth.removeUrl,
+    );
+    return AuthPage(
+      form: AnimatedSize(
+        duration: Motion.base,
+        curve: Motion.emphasized,
+        alignment: Alignment.topCenter,
+        child: AnimatedSwitcher(
+          duration: Motion.base,
+          switchInCurve: Motion.standard,
+          switchOutCurve: Motion.standard,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.topCenter,
+            children: [...previous, ?current],
+          ),
+          child: switch (_pane) {
+            _Pane.signIn => signIn,
+            _Pane.servers => _ServerStep(
+              key: const ValueKey(_Pane.servers),
+              activeUrl: auth.activeUrl,
+              savedUrls: auth.savedUrls,
+              findServer: auth.findServer,
+              onSelect: (url) => _useServer(auth.setActiveUrl, url),
+              onAdd: (url) => _useServer(auth.addUrl, url),
+              onRemove: auth.removeUrl,
+              onBack: () => _showPane(_Pane.signIn),
+            ),
+          },
+        ),
       ),
     );
   }

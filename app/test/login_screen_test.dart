@@ -250,6 +250,8 @@ void main() {
       ),
       'secret1',
     );
+    // Nothing answers, so the server banner pushes the button down.
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
 
@@ -476,5 +478,85 @@ void main() {
     expect(find.text('Create account'), findsNothing);
     expect(find.text('Forgot password?'), findsNothing);
     expect(find.text('or'), findsNothing);
+  });
+
+  group('server choice', () {
+    /// Capabilities from server.test only while [up]; /api/health answers
+    /// only at the root of family.test.
+    http.Client servers({required bool Function() up}) =>
+        MockClient((request) async {
+          final url = request.url;
+          if (url.host == 'server.test' && !up()) {
+            return http.Response('', 502);
+          }
+          if (url.path.endsWith('/capabilities')) {
+            return http.Response(
+              jsonEncode({'password_reset': false, 'password_login': true}),
+              200,
+            );
+          }
+          if (url.host == 'family.test' && url.path == '/api/health') {
+            return http.Response('{"status":"ok"}', 200);
+          }
+          return http.Response('', 404);
+        });
+
+    testWidgets('names the server above the form, and offers a way out '
+        'when it is down', (tester) async {
+      var up = false;
+      await tester.pumpWidget(loginApp(server: servers(up: () => up)));
+      await tester.pumpAndSettle();
+      expect(find.text("Can't reach server.test"), findsOneWidget);
+
+      up = true;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text("Can't reach server.test"), findsNothing);
+      expect(find.text('Signing in to'), findsOneWidget);
+    });
+
+    testWidgets('finds the server behind a pasted link and signs in there', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(loginApp(server: servers(up: () => true)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+      expect(find.text('Where are your notes?'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'family.test/s/8f2a?x=1');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('Found Skippy at family.test'), findsOneWidget);
+
+      await tester.tap(find.text('Use this server'));
+      await tester.pumpAndSettle();
+      final auth = tester.element(find.byType(LoginScreen)).read<AuthStore>();
+      expect(auth.activeUrl, 'https://family.test');
+      expect(find.text('family.test'), findsOneWidget);
+    });
+
+    testWidgets('saves an address nothing answers at only on a second press', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(loginApp(server: servers(up: () => true)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'nowhere.test');
+      await tester.tap(find.text('Use this server'));
+      await tester.pumpAndSettle();
+      expect(find.text('No Skippy server answers there.'), findsOneWidget);
+      final auth = tester.element(find.byType(LoginScreen)).read<AuthStore>();
+      expect(auth.activeUrl, 'http://server.test');
+
+      await tester.tap(find.text('Add anyway'));
+      await tester.pumpAndSettle();
+      expect(auth.activeUrl, 'https://nowhere.test');
+    });
   });
 }

@@ -146,7 +146,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/handlers/workspace_ai.rs`: the AI a workspace runs on, its owner's provider behind its own switches. Every AI read site resolves through it.
 - `backend/src/store/mod.rs`: shared SQLite result and cleanup types.
 - `backend/src/store/sqlite.rs`: SQLite account, workspace, note, and taxonomy implementation plus shared helpers.
-- `backend/src/store/sqlite_accounts.rs` (users, sessions, password resets), `sqlite_reminders.rs`, `sqlite_labels.rs`, `sqlite_stages.rs`, `sqlite_attachments.rs`, `sqlite_avatars.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`, `sqlite_views.rs`: focused SQLite repository implementations. `sqlite.rs` keeps the pool, shared query fragments, workspaces, collections and notes.
+- `backend/src/store/sqlite_accounts.rs` (users, sessions, password resets), `sqlite_reminders.rs`, `sqlite_labels.rs`, `sqlite_link_previews.rs`, `sqlite_stages.rs`, `sqlite_attachments.rs`, `sqlite_avatars.rs`, `sqlite_history.rs`, `sqlite_sharing.rs`, `sqlite_infrastructure.rs`, `sqlite_tokens.rs`, `sqlite_views.rs`: focused SQLite repository implementations. `sqlite.rs` keeps the pool, shared query fragments, workspaces, collections and notes.
 - `backend/src/store/sqlite_schema.rs`: current schema creation; `sqlite_schema/migrations.rs` brings older databases up to it.
 - `backend/src/store/sqlite_rows.rs`: SQL row structs and conversion into domain models.
 - `backend/src/cleanup.rs`: durable retry worker for attachment and vector cleanup enqueued by relational deletes.
@@ -199,7 +199,7 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/state/avatar_cache.dart`, `widgets/user_avatar.dart`, `util/avatar_image.dart`: profile pictures, fetched once per version, drawn over the initial, and cropped to a small square before upload.
 - `app/lib/state/share_intake*.dart`: Android/iOS share-sheet payload intake with platform stubs.
 - `app/lib/state/editor_history.dart`: editor undo/redo grouping.
-- `app/lib/screens/login_screen.dart`: server selection, authentication, and the "Forgot password?" request dialog.
+- `app/lib/screens/login_screen.dart`: authentication and the "Forgot password?" request dialog. The server row above the form and the "Where are your notes?" step that replaces it are in `login_screen_server.dart`; how a typed or pasted address becomes candidates to probe is `util/server_address.dart` (web: `features/auth/server-url.ts`).
 - `app/lib/screens/reset_password_screen.dart`: the form behind an emailed reset link; runs outside the signed-in app like the public share page.
 - `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`, searching in `home_screen_search.dart`, and the page under the top bar in `home_screen_body.dart`.
 - `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_content` (the fields), `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.

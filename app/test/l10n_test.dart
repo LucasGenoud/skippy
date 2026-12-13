@@ -64,4 +64,14 @@ void main() {
     expect(strings.notesCount(3), '3 notes');
     expect(strings.filesCount(2), '2 fichiers');
   });
+
+  test('the task count agrees with its number', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    expect(en.tasksDone(1, 1), '1 of 1 task done');
+    expect(en.tasksDone(2, 5), '2 of 5 tasks done');
+    expect(fr.tasksDone(0, 3), '0 tâche faite sur 3');
+    expect(fr.tasksDone(1, 1), '1 tâche faite sur 1');
+    expect(fr.tasksDone(2, 5), '2 tâches faites sur 5');
+  });
 }

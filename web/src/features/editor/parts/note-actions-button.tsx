@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -143,9 +143,56 @@ interface Action {
 
 const KINDS: readonly { kind: NoteKind; label: (t: Messages) => string }[] = [
   { kind: "text", label: (t) => t.settingsKindText },
-  { kind: "checklist", label: (t) => t.kindChecklist },
+  { kind: "checklist", label: (t) => t.noteTypeChecklist },
   { kind: "markdown", label: (t) => t.kindMarkdown },
 ];
+
+/** Glyph widths do not shrink exactly in step with the font size. */
+const QUICK_LABEL_FIT_MARGIN = 0.96;
+
+/**
+ * Five quick tiles share a phone's width, so when the longest label (French
+ * "Désarchiver") does not fit, every label shrinks by the same amount and the
+ * row stays even. Returns the ref for the row holding `[data-quick-label]`s.
+ */
+function useEvenLabelFit() {
+  const row = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = row.current;
+    if (!node) {
+      return;
+    }
+    const fit = () => {
+      const labels = [...node.querySelectorAll<HTMLElement>("[data-quick-label]")];
+      labels.forEach((label) => label.style.removeProperty("font-size"));
+      // Nothing to fit before layout (or without one, as in tests).
+      if (labels.some((label) => label.clientWidth === 0)) {
+        return;
+      }
+      // A range measures the text to the subpixel; scrollWidth rounds, which
+      // leaves the widest label a pixel short and still cut. Dividing by the
+      // label's own box undoes the surface's opening zoom.
+      const textWidth = (label: HTMLElement) => {
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        const zoom = label.getBoundingClientRect().width / Math.max(label.offsetWidth, 1);
+        return range.getBoundingClientRect().width / zoom;
+      };
+      const scale = Math.min(1, ...labels.map((label) => label.clientWidth / Math.max(textWidth(label), 1)));
+      const first = labels[0];
+      if (!first || scale >= 1) {
+        return;
+      }
+      const size = parseFloat(getComputedStyle(first).fontSize) * scale * QUICK_LABEL_FIT_MARGIN;
+      labels.forEach((label) => (label.style.fontSize = `${size}px`));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    return () => observer.disconnect();
+  });
+  return row;
+}
 
 const MOVE_ICONS: Record<NoteMoveTarget, ReactNode> = { stage: <Kanban />, collection: <Folder />, workspace: <FolderInput /> };
 const GRID_SPANS = ["1", "2", "3"] as const;
@@ -156,7 +203,7 @@ type View = "actions" | "labels";
 function offerFor(props: NoteActionsProps, wide: boolean) {
   // Audio comes from a recording, so it is never a target; drawings and trackers have no text form.
   const convertible = props.onConvert !== null && !holdsData(props.kind);
-  const offersRewrite = props.onRewrite !== null && props.kind !== "audio" && !holdsData(props.kind);
+  const offersRewrite = props.onRewrite !== null && !holdsData(props.kind);
   // A phone's grid is two columns wide, so a choice of card width there would mostly do nothing.
   const offersGridSpan = props.onGridSpan !== null && wide;
   return { convertible, offersRewrite, offersGridSpan };
@@ -176,6 +223,7 @@ function NoteActionsBody({
   close(): void;
 }) {
   const t = useT();
+  const quickRow = useEvenLabelFit();
   const { convertible, offersRewrite, offersGridSpan } = offerFor(props, wide);
 
   if (view === "labels" && props.labelsNoteIds) {
@@ -270,7 +318,7 @@ function NoteActionsBody({
     <div className="flex flex-col pb-3">
       <p className="truncate px-5 pt-1 pb-3 text-base font-semibold">{props.title.trim() || t.noteActions}</p>
       {quick.length > 0 ? (
-        <div className="flex gap-1.5 px-3 pb-2">
+        <div ref={quickRow} className="flex gap-1.5 px-3 pb-2">
           {quick.map((action) => (
             <Tooltip key={action.key}>
               <TooltipTrigger asChild>
@@ -284,7 +332,9 @@ function NoteActionsBody({
                   )}
                 >
                   {action.icon}
-                  <span className="w-full truncate text-center text-xs font-medium">{action.label}</span>
+                  <span data-quick-label className="w-full truncate text-center text-xs font-medium">
+                    {action.label}
+                  </span>
                 </button>
               </TooltipTrigger>
               <TooltipContent>{action.hint}</TooltipContent>

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { BadgeCheck, KeyRound, LogIn, Mail, UserPlus } from "@/lib/theme/material-icons";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
+import { AutoHeight } from "@/components/common/auto-height";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
 import { CrossFade, Reveal } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,9 @@ import { AuthFrame, ButtonSpinner } from "./auth-frame";
 import { ForgotPasswordDialog } from "./forgot-password-dialog";
 import { firstInvalidField, nextOnEnter, validateLogin, type FieldErrors, type LoginField as Field, type LoginMode } from "./form-rules";
 import { LoginField, PasswordField, RevealPasswordButton, usePasswordVisibility } from "./login-field";
-import { ServerPicker, type Reachability } from "./server-picker";
+import { ServerStatus, type Reachability } from "./server-status";
+import { ServerStep } from "./server-step";
+import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
 // Sign in or create an account (`screens/login_screen.dart`), on whichever
 // server is picked underneath. A previously signed-in user never lands here
@@ -35,8 +39,13 @@ interface ServerProbe {
   readonly passwordLogin: boolean;
 }
 
+/** What the sign-in card shows: the form, or the server list. */
+type Pane = "signIn" | "servers";
+
 /** What the sign-in screen offers on the active server. */
 interface ServerOffer {
+  /** Asks the active server again. */
+  retry(): void;
   readonly reachability: Reachability;
   readonly passwordReset: boolean;
   readonly ssoName: string | null;
@@ -48,6 +57,12 @@ function useServerProbe(): ServerOffer {
   const auth = useAuthController();
   const activeUrl = useAuth((s) => s.activeUrl);
   const [probe, setProbe] = useState<ServerProbe | null>(null);
+  // Bumped by a retry, so the probe runs again for the same server.
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setProbe(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -60,12 +75,13 @@ function useServerProbe(): ServerOffer {
     return () => {
       current = false;
     };
-  }, [auth, activeUrl]);
+  }, [auth, activeUrl, attempt]);
 
   if (probe === null || probe.url !== activeUrl) {
-    return { reachability: "checking", passwordReset: false, ssoName: null, passwordLogin: true };
+    return { retry, reachability: "checking", passwordReset: false, ssoName: null, passwordLogin: true };
   }
   return {
+    retry,
     reachability: probe.reachable ? "reachable" : "unreachable",
     passwordReset: probe.passwordReset,
     ssoName: probe.ssoName,
@@ -81,7 +97,9 @@ export function LoginScreen() {
   const errorStatus = useAuth((s) => s.errorStatus);
   const activeUrl = useAuth((s) => s.activeUrl);
   const savedUrls = useAuth((s) => s.savedUrls);
-  const { reachability, passwordReset, ssoName, passwordLogin } = useServerProbe();
+  const { retry, reachability, passwordReset, ssoName, passwordLogin } = useServerProbe();
+  const [pane, setPane] = useState<Pane>("signIn");
+  const fade = transitionFor(TRANSITION.fast, useReducedMotion());
 
   const [mode, setMode] = useState<LoginMode>("signIn");
   // Someone back from the reset page only has the password left to type.
@@ -124,7 +142,7 @@ export function LoginScreen() {
     } else {
       emailRef.current?.focus();
     }
-  }, [mode, prefill]);
+  }, [mode, prefill, pane]);
 
   const switchMode = (next: string): void => {
     if (next !== "signIn" && next !== "create") {
@@ -186,191 +204,212 @@ export function LoginScreen() {
     void auth.signInWithSso().catch(() => setLeaving(false));
   };
 
+  const showPane = (next: Pane): void => {
+    auth.clearError();
+    setPane(next);
+  };
+
+  /** Switches server from the list and returns to the form. */
+  const switchServer = (apply: (url: string) => void, url: string): void => {
+    setPane("signIn");
+    apply(url);
+  };
+
   return (
-    <AuthFrame
-      footer={
-        <ServerPicker
-          activeUrl={activeUrl}
-          savedUrls={savedUrls}
-          defaultUrl={auth.defaultUrl()}
-          reachability={reachability}
-          disabled={busy}
-          onSelect={(url) => auth.setActiveUrl(url)}
-          onAdd={(url) => auth.addUrl(url)}
-          onEdit={(oldUrl, newUrl) => auth.editUrl(oldUrl, newUrl)}
-          onRemove={(url) => auth.removeUrl(url)}
-        />
-      }
-    >
-      {passwordLogin ? (
-        <form onSubmit={submit} noValidate aria-label={creating ? t.createAccount : t.signIn}>
-          <Tabs value={mode} onValueChange={switchMode}>
-            <TabsList className="w-full">
-              <TabsTrigger value="signIn" disabled={busy}>
-                {t.signIn}
-              </TabsTrigger>
-              <TabsTrigger value="create" disabled={busy}>
-                {t.createAccount}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-
-          <div className="mt-5">
-            <Reveal>
-              {creating ? (
-                <div className="pb-4">
-                  <LoginField
-                    ref={nameRef}
-                    label={t.accountFullName}
-                    icon={BadgeCheck}
-                    autoComplete="name"
-                    autoCapitalize="words"
-                    value={name}
-                    error={errors.name}
-                    onChange={(e) => {
-                      setName(e.target.value);
-                      edited("name");
-                    }}
-                    name="name"
-                    onKeyDown={onEnter}
-                  />
-                </div>
-              ) : null}
-            </Reveal>
-
-            <LoginField
-              ref={emailRef}
-              label={t.accountEmail}
-              icon={Mail}
-              type="email"
-              inputMode="email"
-              // Password managers pair `username` with `current-password`; marking
-              // sign-in as plain email makes some treat it as a contact field.
-              autoComplete={creating ? "email" : "username"}
-              autoCapitalize="none"
-              spellCheck={false}
-              value={email}
-              error={errors.email}
-              rejected={emailRejected}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                edited("email");
-              }}
-              name="email"
-              onKeyDown={onEnter}
-            />
-
-            <div className="mt-4">
-              <PasswordField
-                ref={passwordRef}
-                label={t.accountPassword}
-                shown={visibility.shown}
-                autoComplete={creating ? "new-password" : "current-password"}
-                value={password}
-                error={errors.password}
-                rejected={passwordRejected}
-                trailing={passwordToggle}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  edited("password");
-                }}
-                name="password"
-                onKeyDown={onEnter}
+    <AuthFrame>
+      <AutoHeight inset>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div key={pane} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={fade}>
+            {pane === "servers" ? (
+              <ServerStep
+                activeUrl={activeUrl}
+                savedUrls={savedUrls}
+                defaultUrl={auth.defaultUrl()}
+                onSelect={(url) => switchServer((u) => auth.setActiveUrl(u), url)}
+                onAdd={(url) => switchServer((u) => auth.addUrl(u), url)}
+                onRemove={(url) => auth.removeUrl(url)}
+                onBack={() => showPane("signIn")}
               />
-            </div>
-
-            {/* Only while signing in, and only where the server can send the mail. */}
-            <Reveal>
-              {!creating && passwordReset ? (
-                <div className="flex justify-end pt-1">
-                  <Button type="button" variant="link" size="sm" className="h-7 px-0" disabled={busy} onClick={() => setForgotOpen(true)}>
-                    {t.forgotPassword}
-                  </Button>
+            ) : (
+              <>
+                <div className="mb-5">
+                  <ServerStatus url={activeUrl} reachability={reachability} busy={busy} onChange={() => showPane("servers")} onRetry={retry} />
                 </div>
-              ) : null}
-            </Reveal>
+                {passwordLogin ? (
+                  <form onSubmit={submit} noValidate aria-label={creating ? t.createAccount : t.signIn}>
+                    <Tabs value={mode} onValueChange={switchMode}>
+                      <TabsList className="w-full">
+                        <TabsTrigger value="signIn" disabled={busy}>
+                          {t.signIn}
+                        </TabsTrigger>
+                        <TabsTrigger value="create" disabled={busy}>
+                          {t.createAccount}
+                        </TabsTrigger>
+                      </TabsList>
+                    </Tabs>
 
-            <Reveal>
-              {creating ? (
-                <div className="pt-4">
-                  <PasswordField
-                    ref={confirmRef}
-                    label={t.confirmPassword}
-                    shown={visibility.shown}
-                    autoComplete="new-password"
-                    value={confirm}
-                    error={errors.confirm}
-                    onChange={(e) => {
-                      setConfirm(e.target.value);
-                      edited("confirm");
-                    }}
-                    name="confirm"
-                    onKeyDown={onEnter}
-                  />
-                </div>
-              ) : null}
-            </Reveal>
+                    <div className="mt-5">
+                      <Reveal>
+                        {creating ? (
+                          <div className="pb-4">
+                            <LoginField
+                              ref={nameRef}
+                              label={t.accountFullName}
+                              icon={BadgeCheck}
+                              autoComplete="name"
+                              autoCapitalize="words"
+                              value={name}
+                              error={errors.name}
+                              onChange={(e) => {
+                                setName(e.target.value);
+                                edited("name");
+                              }}
+                              name="name"
+                              onKeyDown={onEnter}
+                            />
+                          </div>
+                        ) : null}
+                      </Reveal>
 
-            {/* Only when creating an account: a Demo workspace beside the welcome notes. */}
-            <Reveal>
-              {creating ? (
-                <div className="pt-3">
-                  <label
-                    htmlFor="login-demo"
-                    className="flex cursor-pointer items-start gap-3 rounded-md px-1 py-2 transition-colors duration-150 ease-standard hover:bg-hover"
-                  >
-                    <Checkbox
-                      id="login-demo"
-                      className="mt-0.5"
-                      checked={starter === "demo"}
-                      disabled={busy}
-                      onCheckedChange={(on) => setStarter(on === true ? "demo" : "welcome")}
-                    />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-sm text-on-surface">{t.loginDemoItems}</span>
-                      <span className="text-xs text-on-surface-variant">{t.loginDemoItemsHint}</span>
-                    </span>
-                  </label>
-                </div>
-              ) : null}
-            </Reveal>
+                      <LoginField
+                        ref={emailRef}
+                        label={t.accountEmail}
+                        icon={Mail}
+                        type="email"
+                        inputMode="email"
+                        // Password managers pair `username` with `current-password`; marking
+                        // sign-in as plain email makes some treat it as a contact field.
+                        autoComplete={creating ? "email" : "username"}
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        value={email}
+                        error={errors.email}
+                        rejected={emailRejected}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          edited("email");
+                        }}
+                        name="email"
+                        onKeyDown={onEnter}
+                      />
 
-            <AnimatedFormError message={error} />
+                      <div className="mt-4">
+                        <PasswordField
+                          ref={passwordRef}
+                          label={t.accountPassword}
+                          shown={visibility.shown}
+                          autoComplete={creating ? "new-password" : "current-password"}
+                          value={password}
+                          error={errors.password}
+                          rejected={passwordRejected}
+                          trailing={passwordToggle}
+                          onChange={(e) => {
+                            setPassword(e.target.value);
+                            edited("password");
+                          }}
+                          name="password"
+                          onKeyDown={onEnter}
+                        />
+                      </div>
 
-            {/* The tab switch and the busy spinner trade the button's icon and label in place. */}
-            <Button type="submit" size="lg" className="mt-6 w-full" disabled={busy}>
-              <CrossFade stateKey={`${mode}-${busy}`} className="justify-items-center">
-                <span className="inline-flex items-center gap-2">
-                  {busy ? <ButtonSpinner /> : creating ? <UserPlus /> : <LogIn />}
-                  {creating ? t.createAccount : t.signIn}
-                </span>
-              </CrossFade>
-            </Button>
-          </div>
-        </form>
-      ) : null}
+                      {/* Only while signing in, and only where the server can send the mail. */}
+                      <Reveal>
+                        {!creating && passwordReset ? (
+                          <div className="flex justify-end pt-1">
+                            <Button type="button" variant="link" size="sm" className="h-7 px-0" disabled={busy} onClick={() => setForgotOpen(true)}>
+                              {t.forgotPassword}
+                            </Button>
+                          </div>
+                        ) : null}
+                      </Reveal>
 
-      {ssoName !== null ? (
-        <div className={passwordLogin ? undefined : "flex flex-col"}>
-          {passwordLogin ? (
-            <div className="flex items-center gap-3 py-4" role="separator">
-              <span className="h-px flex-1 bg-outline-variant" />
-              <span className="text-xs text-on-surface-variant">{t.or}</span>
-              <span className="h-px flex-1 bg-outline-variant" />
-            </div>
-          ) : (
-            <>
-              <p className="text-center text-sm text-on-surface-variant">{t.ssoHint(ssoName)}</p>
-              <AnimatedFormError message={error} />
-              <div className="h-6" />
-            </>
-          )}
-          <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy || leaving} onClick={signInWithSso}>
-            {!passwordLogin && (busy || leaving) ? <ButtonSpinner /> : <KeyRound />}
-            {t.ssoContinue(ssoName)}
-          </Button>
-        </div>
-      ) : null}
+                      <Reveal>
+                        {creating ? (
+                          <div className="pt-4">
+                            <PasswordField
+                              ref={confirmRef}
+                              label={t.confirmPassword}
+                              shown={visibility.shown}
+                              autoComplete="new-password"
+                              value={confirm}
+                              error={errors.confirm}
+                              onChange={(e) => {
+                                setConfirm(e.target.value);
+                                edited("confirm");
+                              }}
+                              name="confirm"
+                              onKeyDown={onEnter}
+                            />
+                          </div>
+                        ) : null}
+                      </Reveal>
+
+                      {/* Only when creating an account: a Demo workspace beside the welcome notes. */}
+                      <Reveal>
+                        {creating ? (
+                          <div className="pt-3">
+                            <label
+                              htmlFor="login-demo"
+                              className="flex cursor-pointer items-start gap-[7px] rounded-md py-2 pr-3 pl-[11px] transition-colors duration-150 ease-standard hover:bg-hover"
+                            >
+                              {/* Box centred on the fields' icon column, text on their text column. */}
+                              <Checkbox
+                                id="login-demo"
+                                className="mt-px"
+                                checked={starter === "demo"}
+                                disabled={busy}
+                                onCheckedChange={(on) => setStarter(on === true ? "demo" : "welcome")}
+                              />
+                              <span className="flex min-w-0 flex-col">
+                                <span className="text-sm text-on-surface">{t.loginDemoItems}</span>
+                                <span className="text-xs text-on-surface-variant">{t.loginDemoItemsHint}</span>
+                              </span>
+                            </label>
+                          </div>
+                        ) : null}
+                      </Reveal>
+
+                      <AnimatedFormError message={error} />
+
+                      {/* The tab switch and the busy spinner trade the button's icon and label in place. */}
+                      <Button type="submit" size="lg" className="mt-6 w-full" disabled={busy}>
+                        <CrossFade stateKey={`${mode}-${busy}`} className="justify-items-center">
+                          <span className="inline-flex items-center gap-2">
+                            {busy ? <ButtonSpinner /> : creating ? <UserPlus /> : <LogIn />}
+                            {creating ? t.createAccount : t.signIn}
+                          </span>
+                        </CrossFade>
+                      </Button>
+                    </div>
+                  </form>
+                ) : null}
+
+                {ssoName !== null ? (
+                  <div className={passwordLogin ? undefined : "flex flex-col"}>
+                    {passwordLogin ? (
+                      <div className="flex items-center gap-3 py-4" role="separator">
+                        <span className="h-px flex-1 bg-outline-variant" />
+                        <span className="text-xs text-on-surface-variant">{t.or}</span>
+                        <span className="h-px flex-1 bg-outline-variant" />
+                      </div>
+                    ) : (
+                      <>
+                        <p className="text-center text-sm text-on-surface-variant">{t.ssoHint(ssoName)}</p>
+                        <AnimatedFormError message={error} />
+                        <div className="h-6" />
+                      </>
+                    )}
+                    <Button type="button" variant="outline" size="lg" className="w-full" disabled={busy || leaving} onClick={signInWithSso}>
+                      {!passwordLogin && (busy || leaving) ? <ButtonSpinner /> : <KeyRound />}
+                      {t.ssoContinue(ssoName)}
+                    </Button>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </AutoHeight>
 
       <ForgotPasswordDialog
         open={forgotOpen}

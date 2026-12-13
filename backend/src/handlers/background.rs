@@ -230,7 +230,10 @@ impl AppState {
         tokio::spawn(async move {
             let status_and_content = match state.files.read(&attachment_id).await {
                 Some(bytes) => match transcriber.transcribe(bytes, &filename).await {
-                    Ok(text) => (TRANSCRIPT_DONE, Some(text)),
+                    Ok(text) => (
+                        TRANSCRIPT_DONE,
+                        Some(super::writing::format_transcript(&state, &note_id, text).await),
+                    ),
                     Err(e) => {
                         state.report_background_failure("transcription", &e);
                         (TRANSCRIPT_FAILED, None)

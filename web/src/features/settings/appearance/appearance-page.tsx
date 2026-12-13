@@ -3,7 +3,7 @@
 import { CalendarDays, Clock, FilePlus2, ListChecks, MarkdownMark, Mic, PenLine, SunMoon, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useTouchPrimary } from "@/hooks/use-media-query";
+import { useTouchPrimary, useWide } from "@/hooks/use-media-query";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
 import { DATE_FORMATS, formatClock, formatDate, offersKind, useSettings, useSettingsController, type AppDateFormat, type ThemeMode } from "@/lib/store";
@@ -42,7 +42,6 @@ function startKinds(offered: (kind: NoteKind) => boolean): NoteKind[] {
 export function AppearancePage() {
   const t = useT();
   const settings = useSettingsController();
-  const themeMode = useSettings((s) => s.themeMode);
   const dateFormat = useSettings((s) => s.dateFormat);
   const use24h = useSettings((s) => s.use24hTime);
   const now = new Date();
@@ -50,18 +49,7 @@ export function AppearancePage() {
   return (
     <>
       <SettingsSection title={t.settingsTheme}>
-        <SettingsRow
-          icon={SunMoon}
-          title={t.settingsTheme}
-          trailing={
-            <Segmented
-              label={t.settingsTheme}
-              value={themeMode}
-              onChange={(v) => settings.setThemeMode(v)}
-              options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label(t) }))}
-            />
-          }
-        />
+        <ThemeRow />
         <AccentColorRow />
         <FontSelect />
       </SettingsSection>
@@ -106,6 +94,35 @@ export function AppearancePage() {
           }
         />
       </SettingsSection>
+    </>
+  );
+}
+
+/**
+ * The theme choice: beside its title where there is room, under it on a
+ * phone, where three segments would push a longer language (French "Thème |
+ * Auto Clair Sombre") past the screen's edge.
+ */
+function ThemeRow() {
+  const t = useT();
+  const settings = useSettingsController();
+  const themeMode = useSettings((s) => s.themeMode);
+  const wide = useWide();
+  const choice = (
+    <Segmented
+      label={t.settingsTheme}
+      value={themeMode}
+      onChange={(v) => settings.setThemeMode(v)}
+      options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label(t) }))}
+    />
+  );
+  if (wide) {
+    return <SettingsRow icon={SunMoon} title={t.settingsTheme} trailing={choice} />;
+  }
+  return (
+    <>
+      <SettingsRow icon={SunMoon} title={t.settingsTheme} />
+      <div className="px-3 pb-2 pl-12">{choice}</div>
     </>
   );
 }

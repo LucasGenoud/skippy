@@ -78,6 +78,41 @@ class LlmRewriteTasksTile extends StatelessWidget {
   }
 }
 
+/// Which rewrite task the server runs on each new audio transcript in the
+/// workspaces this user owns. A task deleted since reads as off.
+class LlmTranscriptTaskTile extends StatelessWidget {
+  const LlmTranscriptTaskTile({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsStore>();
+    final l10n = context.l10n;
+    final tasks = settings.llmRewriteTasks;
+    final chosen = tasks.any((task) => task.id == settings.llmTranscriptTask)
+        ? settings.llmTranscriptTask
+        : '';
+    return ListTile(
+      leading: const Icon(Icons.graphic_eq),
+      title: Text(l10n.llmTranscriptTask),
+      subtitle: Text(l10n.llmTranscriptTaskHint),
+      trailing: DropdownButton<String>(
+        value: chosen,
+        underline: const SizedBox.shrink(),
+        onChanged: (taskId) {
+          if (taskId != null) {
+            settings.setLlmTranscriptTask(taskId);
+          }
+        },
+        items: [
+          DropdownMenuItem(value: '', child: Text(l10n.llmTranscriptTaskOff)),
+          for (final task in tasks)
+            DropdownMenuItem(value: task.id, child: Text(task.label)),
+        ],
+      ),
+    );
+  }
+}
+
 class _LlmRewriteTasksDialog extends StatefulWidget {
   const _LlmRewriteTasksDialog();
 

@@ -62,6 +62,10 @@
   "settingsKindList": "List",
   "kindMarkdown": "Markdown",
   "kindChecklist": "Checklist",
+  "noteTypeChecklist": "Checklist",
+  "@noteTypeChecklist": {
+    "description": "Checklist as one choice of the note type picker, kept short to fit beside two others on a phone."
+  },
   "kindAudio": "Audio",
   "kindDrawing": "Drawing",
   "kindTracker": "Counter or habit",
@@ -300,6 +304,9 @@
   "llmBehaviorDefault": "Default prompt and allowed note changes",
   "llmBehaviorCustom": "Custom prompt and allowed note changes",
   "llmRewriteTasks": "AI rewrite tasks",
+  "llmTranscriptTask": "Format transcripts",
+  "llmTranscriptTaskHint": "Runs a rewrite task on each new recording in the workspaces you own",
+  "llmTranscriptTaskOff": "Off",
   "llmTaskCount": "{count, plural, =1{1 task} other{{count} tasks}}",
   "@llmTaskCount": {
     "placeholders": {
@@ -825,12 +832,9 @@
       }
     }
   },
-  "serverEdit": "Edit Server",
-  "serverAdd": "Add Server",
   "add": "Add",
   "edit": "Edit",
   "remove": "Remove",
-  "serverAddEllipsis": "Add server…",
   "resetChoosePassword": "Choose a password",
   "resetTooShort": "Use at least 6 characters",
   "resetChooseNew": "Choose a new password",
@@ -2163,7 +2167,7 @@
   },
   "fileWord": "file",
   "imageWord": "image",
-  "tasksDone": "{done} of {total} tasks done",
+  "tasksDone": "{total, plural, =1{{done} of 1 task done} other{{done} of {total} tasks done}}",
   "@tasksDone": {
     "placeholders": {
       "done": {
@@ -2571,7 +2575,6 @@
   "copyNoteFailed": "Couldn't copy the note",
   "llmChatMay": "Chat may",
   "keepImportFailed": "Couldn't import from Google Keep",
-  "serverUnreachable": "Can't reach this server",
   "savedServers": "Saved servers",
   "serverUseThis": "Use {url}",
   "@serverUseThis": {
@@ -2581,16 +2584,34 @@
       }
     }
   },
-  "serverNoAnswer": "It did not answer.",
-  "serverUrlHint": "The address of a Skippy server, as you would open it in a browser.",
-  "serverUrlUnreachable": "Couldn't reach that server.",
   "serverChecking": "Checking",
-  "serverSaveAnyway": "Save anyway",
   "serverAddAnyway": "Add anyway",
-  "serverUrlScheme": "Start with http:// or https://, like https://notes.example.com",
-  "serverUrlEmpty": "Enter the server's address",
   "serverUrlInvalid": "That doesn't look like a web address",
-  "serverUrlNoQuery": "Leave out anything after ? or #",
+  "serverSigningInTo": "Signing in to",
+  "serverChange": "Change",
+  "serverCantReach": "Can't reach {host}",
+  "@serverCantReach": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverCantReachHint": "It may be down, or you may be offline.",
+  "serverChangeServer": "Change server",
+  "serverStepTitle": "Where are your notes?",
+  "serverAddLabel": "Add a server",
+  "serverAddressHint": "Paste its address, or any link from it.",
+  "serverFound": "Found Skippy at {host}",
+  "@serverFound": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNoSkippy": "No Skippy server answers there.",
+  "serverUseThisServer": "Use this server",
   "resetExpired": "This link has expired",
   "resetExpiredHint": "Reset links work once and expire after an hour. Ask for a new one from the sign-in page.",
   "chatSources": "Sources",

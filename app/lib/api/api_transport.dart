@@ -88,6 +88,14 @@ abstract class _ApiTransport {
     _decode(response, authed: false);
   }
 
+  /// [checkConnection] against a server that is not the active one yet.
+  Future<void> checkConnectionAt(String otherBaseUrl) async {
+    final response = await _client
+        .get(Uri.parse('$otherBaseUrl/api/health'))
+        .timeout(probeTimeout);
+    _decode(response, authed: false);
+  }
+
   // One authenticated JSON request on the timeout-bounded client, decoded.
   // A [body] is sent as JSON.
 

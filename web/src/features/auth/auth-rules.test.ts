@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { firstInvalidField, nextOnEnter, validateLogin, validateReset } from "./form-rules";
-import { checkServerUrl, displayUrl } from "./server-url";
+import { displayUrl, serverCandidates } from "./server-url";
 
 const filled = { name: "Ada", email: "ada@example.test", password: "secret1", confirm: "secret1" };
 
@@ -58,16 +58,23 @@ describe("server addresses", () => {
     expect(displayUrl("http://10.0.0.2:8787")).toBe("10.0.0.2:8787");
   });
 
-  it("accepts http(s) origins and sub-paths, normalized", () => {
-    expect(checkServerUrl(" https://Notes.Example.com/ ")).toEqual({ ok: true, url: "https://notes.example.com" });
-    expect(checkServerUrl("http://localhost:8787/skippy/")).toEqual({ ok: true, url: "http://localhost:8787/skippy" });
+  it("reads a typed address, a bare host, or a pasted link", () => {
+    expect(serverCandidates(" https://Notes.Example.com/ ")).toEqual(["https://notes.example.com"]);
+    expect(serverCandidates("notes.example.com")).toEqual(["https://notes.example.com", "http://notes.example.com"]);
+    expect(serverCandidates("http://localhost:8787")).toEqual(["http://localhost:8787"]);
+    // A link to a page on the server tries the origin before the sub-path.
+    expect(serverCandidates("notes.example.com/s/8f2a?x=1#top")).toEqual([
+      "https://notes.example.com",
+      "https://notes.example.com/s/8f2a",
+      "http://notes.example.com",
+      "http://notes.example.com/s/8f2a",
+    ]);
   });
 
   it("refuses what cannot be a server address", () => {
-    expect(checkServerUrl("")).toMatchObject({ ok: false });
-    expect(checkServerUrl("notes.example.com")).toMatchObject({ ok: false, error: expect.stringContaining("https://") });
-    expect(checkServerUrl("ftp://example.com")).toMatchObject({ ok: false });
-    expect(checkServerUrl("https://")).toMatchObject({ ok: false });
-    expect(checkServerUrl("https://example.com/?x=1")).toMatchObject({ ok: false });
+    expect(serverCandidates("")).toEqual([]);
+    expect(serverCandidates("ftp://example.com")).toEqual([]);
+    expect(serverCandidates("https://")).toEqual([]);
+    expect(serverCandidates("not a host")).toEqual([]);
   });
 });

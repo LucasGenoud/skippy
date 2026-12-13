@@ -236,6 +236,15 @@ CREATE TABLE IF NOT EXISTS attachment_ocr (
     created_at TEXT NOT NULL
 ) WITHOUT ROWID, STRICT;
 
+-- Link previews the server fetched, so a restart does not send every card
+-- back to the site. `preview` is the endpoint's JSON reply and `fetched_at`
+-- unix seconds. Derived data: any row can be dropped and refetched.
+CREATE TABLE IF NOT EXISTS link_previews (
+    url TEXT PRIMARY KEY,
+    preview TEXT NOT NULL,
+    fetched_at INTEGER NOT NULL
+) WITHOUT ROWID, STRICT;
+
 CREATE TABLE IF NOT EXISTS share_links (
     token TEXT PRIMARY KEY,
     created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

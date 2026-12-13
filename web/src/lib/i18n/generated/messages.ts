@@ -64,6 +64,8 @@ export interface Messages {
   readonly kindMarkdown: string;
   /** Checklist */
   readonly kindChecklist: string;
+  /** Checklist (Checklist as one choice of the note type picker, kept short to fit beside two others on a phone.) */
+  readonly noteTypeChecklist: string;
   /** Audio */
   readonly kindAudio: string;
   /** Drawing */
@@ -380,6 +382,12 @@ export interface Messages {
   readonly llmBehaviorCustom: string;
   /** AI rewrite tasks */
   readonly llmRewriteTasks: string;
+  /** Format transcripts */
+  readonly llmTranscriptTask: string;
+  /** Runs a rewrite task on each new recording in the workspaces you own */
+  readonly llmTranscriptTaskHint: string;
+  /** Off */
+  readonly llmTranscriptTaskOff: string;
   /** {count, plural, =1{1 task} other{{count} tasks}} */
   readonly llmTaskCount: (count: number) => string;
   /** These actions appear in each note menu. Language, note format, and response-safety instructions are added automatically. */
@@ -778,18 +786,12 @@ export interface Messages {
   readonly resetIntro: string;
   /** If {email} has an account here, a link to choose a new password is on its way. It works once and expires in an hour. */
   readonly resetSent: (email: string) => string;
-  /** Edit Server */
-  readonly serverEdit: string;
-  /** Add Server */
-  readonly serverAdd: string;
   /** Add */
   readonly add: string;
   /** Edit */
   readonly edit: string;
   /** Remove */
   readonly remove: string;
-  /** Add server… */
-  readonly serverAddEllipsis: string;
   /** Choose a password */
   readonly resetChoosePassword: string;
   /** Use at least 6 characters */
@@ -1876,7 +1878,7 @@ export interface Messages {
   readonly fileWord: string;
   /** image */
   readonly imageWord: string;
-  /** {done} of {total} tasks done */
+  /** {total, plural, =1{{done} of 1 task done} other{{done} of {total} tasks done}} */
   readonly tasksDone: (done: number, total: number) => string;
   /** Image copied */
   readonly imageCopied: string;
@@ -2228,32 +2230,38 @@ export interface Messages {
   readonly llmChatMay: string;
   /** Couldn't import from Google Keep */
   readonly keepImportFailed: string;
-  /** Can't reach this server */
-  readonly serverUnreachable: string;
   /** Saved servers */
   readonly savedServers: string;
   /** Use {url} */
   readonly serverUseThis: (url: string) => string;
-  /** It did not answer. */
-  readonly serverNoAnswer: string;
-  /** The address of a Skippy server, as you would open it in a browser. */
-  readonly serverUrlHint: string;
-  /** Couldn't reach that server. */
-  readonly serverUrlUnreachable: string;
   /** Checking */
   readonly serverChecking: string;
-  /** Save anyway */
-  readonly serverSaveAnyway: string;
   /** Add anyway */
   readonly serverAddAnyway: string;
-  /** Start with http:// or https://, like https://notes.example.com */
-  readonly serverUrlScheme: string;
-  /** Enter the server's address */
-  readonly serverUrlEmpty: string;
   /** That doesn't look like a web address */
   readonly serverUrlInvalid: string;
-  /** Leave out anything after ? or # */
-  readonly serverUrlNoQuery: string;
+  /** Signing in to */
+  readonly serverSigningInTo: string;
+  /** Change */
+  readonly serverChange: string;
+  /** Can't reach {host} */
+  readonly serverCantReach: (host: string) => string;
+  /** It may be down, or you may be offline. */
+  readonly serverCantReachHint: string;
+  /** Change server */
+  readonly serverChangeServer: string;
+  /** Where are your notes? */
+  readonly serverStepTitle: string;
+  /** Add a server */
+  readonly serverAddLabel: string;
+  /** Paste its address, or any link from it. */
+  readonly serverAddressHint: string;
+  /** Found Skippy at {host} */
+  readonly serverFound: (host: string) => string;
+  /** No Skippy server answers there. */
+  readonly serverNoSkippy: string;
+  /** Use this server */
+  readonly serverUseThisServer: string;
   /** This link has expired */
   readonly resetExpired: string;
   /** Reset links work once and expire after an hour. Ask for a new one from the sign-in page. */

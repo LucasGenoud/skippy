@@ -6,6 +6,7 @@ pub(crate) mod sqlite_backup;
 mod sqlite_history;
 mod sqlite_infrastructure;
 mod sqlite_labels;
+mod sqlite_link_previews;
 mod sqlite_reminders;
 mod sqlite_rows;
 mod sqlite_schema;

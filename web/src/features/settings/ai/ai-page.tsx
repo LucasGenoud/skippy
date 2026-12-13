@@ -1,10 +1,12 @@
 "use client";
 
-import { Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "@/lib/theme/material-icons";
+import { AudioLines, Bot, Layers, Mic, ScanSearch, SlidersHorizontal, WandSparkles } from "@/lib/theme/material-icons";
 import { useT } from "@/lib/i18n";
+import { rewriteTaskLabel } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
 import { llmConfigured, useActiveWorkspace, useSettings, useSettingsController } from "@/lib/store";
 import { Hint, ManagedNote, SettingsRow, SettingsSection, SwitchRow } from "@/components/common/settings-rows";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useDialog } from "@/hooks/use-dialog";
 import { AiAccessSection } from "./ai-access-section";
 import { EmbeddingStats } from "./embedding-stats";
@@ -81,6 +83,7 @@ export function AiPage() {
           onClick={() => behavior.show(true)}
         />
         <SettingsRow icon={WandSparkles} title={t.llmRewriteTasks} subtitle={t.llmTaskCount(taskCount)} onClick={() => tasks.show(true)} />
+        {audioCapable ? <TranscriptTaskRow /> : null}
         <WorkspaceAiLink />
       </SettingsSection>
       <SettingsSection title={t.settingsAssistants}>
@@ -91,6 +94,41 @@ export function AiPage() {
       <LlmBehaviorDialog key={`behavior-${behavior.key}`} open={behavior.open} onOpenChange={behavior.onOpenChange} />
       <RewriteTasksDialog key={`tasks-${tasks.key}`} open={tasks.open} onOpenChange={tasks.onOpenChange} />
     </>
+  );
+}
+
+/** A select item cannot carry an empty value, so "off" stands in for it. */
+const TRANSCRIPT_TASK_OFF = "off";
+
+/** Which rewrite task the server runs on each new transcript in the
+ *  workspaces this person owns. A task deleted since reads as off. */
+function TranscriptTaskRow() {
+  const t = useT();
+  const settings = useSettingsController();
+  const tasks = useSettings((s) => s.llmRewriteTasks);
+  const saved = useSettings((s) => s.llmTranscriptTask);
+  const chosen = tasks.some((task) => task.id === saved) ? saved : TRANSCRIPT_TASK_OFF;
+  return (
+    <SettingsRow
+      icon={AudioLines}
+      title={<label htmlFor="settings-transcript-task">{t.llmTranscriptTask}</label>}
+      subtitle={t.llmTranscriptTaskHint}
+      trailing={
+        <Select value={chosen} onValueChange={(v) => settings.setLlmTranscriptTask(v === TRANSCRIPT_TASK_OFF ? "" : v)}>
+          <SelectTrigger id="settings-transcript-task" className="w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TRANSCRIPT_TASK_OFF}>{t.llmTranscriptTaskOff}</SelectItem>
+            {tasks.map((task) => (
+              <SelectItem key={task.id} value={task.id}>
+                {rewriteTaskLabel(task)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
   );
 }
 

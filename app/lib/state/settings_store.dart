@@ -336,6 +336,10 @@ class SettingsStore extends ChangeNotifier {
   bool autoSummarizeLinks = false;
   UrlSummaryLength linkSummaryLength = UrlSummaryLength.short;
   List<NoteRewriteTask> llmRewriteTasks = kDefaultNoteRewriteTasks;
+
+  /// Id of the rewrite task the server runs on each new audio transcript in
+  /// the workspaces this user owns; empty leaves transcripts as heard.
+  String llmTranscriptTask = '';
   bool llmChatCreateEnabled = true;
   bool llmChatEditEnabled = true;
   bool llmChatOrganizeEnabled = true;
@@ -572,6 +576,8 @@ class SettingsStore extends ChangeNotifier {
                     case final NoteRewriteTask task)
                   task,
           ];
+    final transcriptTask = json['llm_transcript_task'];
+    llmTranscriptTask = transcriptTask is String ? transcriptTask : '';
     llmChatCreateEnabled = json['llm_chat_create'] != false;
     llmChatEditEnabled = json['llm_chat_edit'] != false;
     llmChatOrganizeEnabled = json['llm_chat_organize'] != false;
@@ -660,6 +666,7 @@ class SettingsStore extends ChangeNotifier {
     'auto_summarize_links': autoSummarizeLinks,
     'link_summary_length': linkSummaryLength.name,
     'llm_rewrite_tasks': [for (final task in llmRewriteTasks) task.toJson()],
+    'llm_transcript_task': llmTranscriptTask,
     'llm_chat_create': llmChatCreateEnabled,
     'llm_chat_edit': llmChatEditEnabled,
     'llm_chat_organize': llmChatOrganizeEnabled,
@@ -802,6 +809,8 @@ class SettingsStore extends ChangeNotifier {
   });
   void setLlmRewriteTasks(List<NoteRewriteTask> tasks) =>
       _mutate(() => llmRewriteTasks = List.unmodifiable(tasks));
+  void setLlmTranscriptTask(String taskId) =>
+      _mutate(() => llmTranscriptTask = taskId);
   void setLlmBehavior({
     required String prompt,
     required bool create,

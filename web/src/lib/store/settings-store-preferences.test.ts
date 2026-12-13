@@ -83,6 +83,18 @@ describe("new settings", () => {
     expect(settings.state.defaultNoteKind).toBe("text");
   });
 
+  it("keeps the task that lays out new transcripts", async () => {
+    await settings.load();
+    expect(settings.state.llmTranscriptTask).toBe("");
+    settings.setLlmTranscriptTask("grammar");
+    await settleSave();
+    expect(api.settings).toMatchObject({ llm_transcript_task: "grammar" });
+    const reloaded = new SettingsStore(api);
+    await reloaded.load();
+    expect(reloaded.state.llmTranscriptTask).toBe("grammar");
+    reloaded.dispose();
+  });
+
   it("transcribes new recordings only where the server can and the person wants it", async () => {
     await settings.load();
     expect(transcribesAudio(settings.state)).toBe(false);

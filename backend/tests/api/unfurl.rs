@@ -95,6 +95,62 @@ async fn unfurl_serves_the_second_request_from_cache() {
 }
 
 #[tokio::test]
+async fn a_preview_survives_a_server_restart() {
+    allow_private_fetch();
+    let (base, hits) = spawn_og_server().await;
+    let first = state().await;
+    let repo = first.repo.clone();
+    let app = build_app(first);
+    let (token, _) = register(&app, "unfurl_restart").await;
+    let path = format!("/api/unfurl?url={}", urlencoding(&format!("{base}/page")));
+    send(&app, "GET", &path, Some(&token), None).await;
+
+    // A new process on the same database: nothing in memory carries over.
+    let restarted = build_app(AppState::new(
+        repo,
+        Arc::new(sticky_notes_server::files::DiskStore::new(
+            std::env::temp_dir().join(format!("sticky-notes-test-{}", uuid::Uuid::new_v4())),
+        )),
+    ));
+    let (status, body) = send(&restarted, "GET", &path, Some(&token), None).await;
+
+    assert_eq!(status, StatusCode::OK, "unfurl: {body}");
+    assert_eq!(body["title"], "YouTube");
+    assert_eq!(hits.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_failed_refresh_keeps_the_last_good_preview() {
+    allow_private_fetch();
+    let state = state().await;
+    let repo = state.repo.clone();
+    let app = build_app(state);
+    let (token, _) = register(&app, "unfurl_stale").await;
+
+    // A preview fetched long ago, for a site that no longer answers.
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/gone", listener.local_addr().unwrap());
+    drop(listener);
+    let stored = json!({
+        "url": url,
+        "title": "Old title",
+        "description": null,
+        "image": null,
+        "site_name": "Old site",
+        "favicon": null,
+    });
+    repo.put_link_preview(&url, &stored.to_string(), 0, 0)
+        .await
+        .unwrap();
+
+    let path = format!("/api/unfurl?url={}", urlencoding(&url));
+    let (status, body) = send(&app, "GET", &path, Some(&token), None).await;
+
+    assert_eq!(status, StatusCode::OK, "unfurl: {body}");
+    assert_eq!(body["title"], "Old title");
+}
+
+#[tokio::test]
 async fn unfurl_requires_auth() {
     let app = app().await;
     let (status, _) = send(

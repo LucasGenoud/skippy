@@ -21,6 +21,14 @@ describe("generated catalogues", () => {
     expect(en.patternName("dots")).toBe("Dots");
   });
 
+  it("agree the task count with its number", () => {
+    expect(en.tasksDone(1, 1)).toBe("1 of 1 task done");
+    expect(en.tasksDone(2, 5)).toBe("2 of 5 tasks done");
+    expect(fr.tasksDone(0, 3)).toBe("0 tâche faite sur 3");
+    expect(fr.tasksDone(1, 1)).toBe("1 tâche faite sur 1");
+    expect(fr.tasksDone(2, 5)).toBe("2 tâches faites sur 5");
+  });
+
   it("keep apostrophes literal", () => {
     expect(en.passwordsDontMatch).toBe("Passwords don't match");
   });

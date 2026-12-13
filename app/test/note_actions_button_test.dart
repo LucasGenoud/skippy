@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skippy/l10n/l10n.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/widgets/editor/note_actions_button.dart';
 import 'package:skippy/widgets/move_note_sheet.dart';
@@ -19,6 +21,8 @@ void main() {
     bool fromBoard = false,
     ValueChanged<NoteMoveTarget>? onMove,
     VoidCallback? onCopy,
+    VoidCallback? onArchive,
+    bool archived = false,
     VoidCallback? onDelete,
     VoidCallback? onShare,
     bool rewriting = false,
@@ -37,6 +41,8 @@ void main() {
             onDelete: onDelete ?? () {},
             onDuplicate: () {},
             onCopy: onCopy,
+            onArchive: onArchive,
+            archived: archived,
             moveTargets: [
               if (fromBoard) NoteMoveTarget.stage,
               NoteMoveTarget.workspace,
@@ -210,8 +216,21 @@ void main() {
 
     expect(find.text('Text'), findsOneWidget);
     expect(find.text('Checklist'), findsOneWidget);
-    // Rewriting a transcript is not offered either.
-    expect(find.text('Rewrite with AI'), findsNothing);
+  });
+
+  testWidgets('an audio transcript can be rewritten with AI', (tester) async {
+    NoteRewriteTask? rewritten;
+    await tester.pumpWidget(
+      menu(kind: NoteKind.audio, onRewrite: (task) => rewritten = task),
+    );
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rewrite with AI'), findsOneWidget);
+    await tester.ensureVisible(find.text(kDefaultNoteRewriteTasks.first.label));
+    await tester.tap(find.text(kDefaultNoteRewriteTasks.first.label));
+    await tester.pumpAndSettle();
+    expect(rewritten, kDefaultNoteRewriteTasks.first);
   });
 
   testWidgets('card width choices report the selected span', (tester) async {
@@ -268,5 +287,33 @@ void main() {
     await tester.tap(find.text('Transcribe again'));
     await tester.pumpAndSettle();
     expect(transcribed, isTrue);
+  });
+
+  testWidgets('French labels fit the sheet on a phone', (tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    L10n.use(const Locale('fr'));
+    addTearDown(() => L10n.use(L10n.fallback));
+
+    await tester.pumpWidget(
+      menu(
+        kind: NoteKind.checklist,
+        onCopy: () {},
+        onConvert: (_) {},
+        onArchive: () {},
+        archived: true,
+      ),
+    );
+    await tester.tap(findAction('Actions de la note'));
+    await tester.pumpAndSettle();
+
+    // The type picker names the kind in a word, not "Liste de tâches".
+    expect(find.text('Liste'), findsOneWidget);
+    // The quick tiles shrink their labels together rather than cut one.
+    for (final label in ['Copier', 'Partager', 'Désarchiver', 'Supprimer']) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+    }
   });
 }
