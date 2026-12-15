@@ -3,7 +3,7 @@ import { freeTextRewriteTask, generalCollection, makeWorkspace, type Label } fro
 import { FakeApi } from "@/tests/fake-api";
 import { settle, testStore } from "@/tests/helpers";
 import type { NotesStore } from "./notes-store";
-import { collectionLabelsOf } from "./selectors";
+import { activeSortOf, collectionLabelsOf } from "./selectors";
 import type { UiController } from "./ui-store";
 
 // Labels limited to a collection (`notes_store_labels.dart`), the local
@@ -124,6 +124,45 @@ describe("labels limited to a collection", () => {
     await store.refresh();
     store.moveNoteToWorkspace("book", "w-other");
     expect(store.noteById("book")).toMatchObject({ workspaceId: "w-other", labelIds: [] });
+  });
+});
+
+describe("saving a collection", () => {
+  const live = (id: string) => store.workspaceById(WS)!.collections.find((c) => c.id === id)!;
+
+  it("keeps a temporary sort through renames and reorders", () => {
+    store.selectCollection(READING);
+    ui.setSortOverride(READING, "oldest");
+    const opened = live(READING);
+    expect(store.editCollection(opened, { ...opened, name: "Books" })).toBe(true);
+    expect(activeSortOf(store.state, ui.state)).toBe("oldest");
+    store.moveCollection(READING, 0);
+    expect(activeSortOf(store.state, ui.state)).toBe("oldest");
+  });
+
+  it("lands an edit on the latest copy, keeping what changed meanwhile", async () => {
+    const opened = live(READING);
+    // While the editor is open, the list is reordered and the colour changes.
+    store.moveCollection(READING, 0);
+    store.saveCollection({ ...live(READING), color: "#E53935" });
+    const moved = live(READING);
+
+    expect(store.editCollection(opened, { ...opened, name: "Books" })).toBe(true);
+    expect(live(READING)).toMatchObject({ name: "Books", color: "#E53935", position: moved.position });
+    expect(store.workspaceById(WS)!.collections.map((c) => c.id)).toEqual([READING, GENERAL]);
+    await settle();
+    expect(api.workspaces.get(WS)!.collections.find((c) => c.id === READING)?.name).toBe("Books");
+  });
+
+  it("writes nothing for a collection deleted while it was being edited", async () => {
+    const opened = live(READING);
+    store.deleteCollection(READING);
+    await settle();
+    api.log.length = 0;
+    expect(store.editCollection(opened, { ...opened, name: "Books" })).toBe(false);
+    expect(store.workspaceById(WS)!.collections.some((c) => c.id === READING)).toBe(false);
+    await settle();
+    expect(api.log.filter((op) => op.startsWith("putCollection"))).toEqual([]);
   });
 });
 

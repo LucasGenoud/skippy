@@ -770,6 +770,36 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get save;
 
+  /// No description provided for @saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get saveChanges;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @discardChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get discardChangesTitle;
+
+  /// No description provided for @discardChangesBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes to {name} have not been saved.'**
+  String discardChangesBody(String name);
+
+  /// No description provided for @collectionGoneUnsaved.
+  ///
+  /// In en, this message translates to:
+  /// **'This collection was deleted, so your changes were not saved.'**
+  String get collectionGoneUnsaved;
+
   /// No description provided for @showPassword.
   ///
   /// In en, this message translates to:

@@ -402,6 +402,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get save => 'Enregistrer';
 
   @override
+  String get saveChanges => 'Enregistrer les modifications';
+
+  @override
+  String get discard => 'Ignorer';
+
+  @override
+  String get discardChangesTitle => 'Ignorer les modifications ?';
+
+  @override
+  String discardChangesBody(String name) {
+    return 'Vos modifications de $name ne sont pas enregistrées.';
+  }
+
+  @override
+  String get collectionGoneUnsaved =>
+      'Cette collection a été supprimée : vos modifications n\'ont pas été enregistrées.';
+
+  @override
   String get showPassword => 'Afficher le mot de passe';
 
   @override

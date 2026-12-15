@@ -226,6 +226,16 @@ export interface Messages {
   readonly cancel: string;
   /** Save */
   readonly save: string;
+  /** Save changes */
+  readonly saveChanges: string;
+  /** Discard */
+  readonly discard: string;
+  /** Discard changes? */
+  readonly discardChangesTitle: string;
+  /** Your changes to {name} have not been saved. */
+  readonly discardChangesBody: (name: string) => string;
+  /** This collection was deleted, so your changes were not saved. */
+  readonly collectionGoneUnsaved: string;
   /** Show password */
   readonly showPassword: string;
   /** Hide password */

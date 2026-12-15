@@ -399,6 +399,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get save => 'Save';
 
   @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get discardChangesTitle => 'Discard changes?';
+
+  @override
+  String discardChangesBody(String name) {
+    return 'Your changes to $name have not been saved.';
+  }
+
+  @override
+  String get collectionGoneUnsaved =>
+      'This collection was deleted, so your changes were not saved.';
+
+  @override
   String get showPassword => 'Show password';
 
   @override

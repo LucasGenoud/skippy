@@ -14,6 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -102,6 +103,8 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
   const notes = useNotesController();
   const workspace = useWorkspace(workspaceId);
   const original = collectionId === undefined ? null : (workspace?.collections.find((c) => c.id === collectionId) ?? null);
+  // The collection as the editor opened on it; edits are measured against it.
+  const [baseline] = useState(original);
   const ids = useId();
   const [name, setName] = useState(original?.name ?? "");
   const [fields, setFields] = useState<CollectionFieldValues>(() => fieldsOf(original));
@@ -109,22 +112,47 @@ function CollectionForm({ workspaceId, collectionId, open, onOpenChange }: Colle
   const [confirmOpen, setConfirmOpen] = useState(false);
   const editing = collectionId !== undefined;
 
+  const dirty = baseline !== null && isCollectionDirty(baseline, name, fields);
+
   function save() {
     const trimmed = name.trim();
     if (!trimmed) {
       setNameError(t.enterCollectionName);
       return;
     }
-    const collection = collectionFrom({ original, id: collectionId, workspaceId, count: workspace?.collections.length ?? 0, name: trimmed, fields });
-    notes.saveCollection(collection);
-    if (notes.activeWorkspaceId === workspaceId) {
-      notes.selectCollection(collection.id);
+    if (editing && !dirty) {
+      return;
+    }
+    const collection = collectionFrom({ original: baseline, id: collectionId, workspaceId, count: workspace?.collections.length ?? 0, name: trimmed, fields });
+    if (baseline === null) {
+      // A new collection opens in the notes view when it is created in the workspace on screen.
+      notes.saveCollection(collection);
+      if (notes.activeWorkspaceId === workspaceId) {
+        notes.selectCollection(collection.id);
+      }
+    } else if (!notes.editCollection(baseline, collection)) {
+      showAppSnack(t.collectionGoneUnsaved, { kind: "warning" });
     }
     onOpenChange(false);
   }
 
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} title={editing ? t.collectionSettings : t.newCollection} onSubmit={save}>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={editing ? t.collectionSettings : t.newCollection}
+      onSubmit={save}
+      footer={
+        <>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            {t.cancel}
+          </Button>
+          <Button disabled={editing && !dirty} onClick={save}>
+            {t.save}
+          </Button>
+        </>
+      }
+    >
       <div className="flex flex-col gap-5">
         <Field label={t.paletteName} htmlFor={`${ids}-name`} error={nameError}>
           <Input
@@ -166,6 +194,17 @@ export interface CollectionFieldValues {
   readonly sort: string;
   readonly color: string | null;
   readonly icon: string | null;
+}
+
+/** Whether the name or fields differ from the collection the editor opened on. */
+export function isCollectionDirty(baseline: NoteCollection, name: string, fields: CollectionFieldValues): boolean {
+  return (
+    name.trim() !== baseline.name ||
+    fields.layout !== baseline.layout ||
+    fields.sort !== baseline.sort ||
+    fields.icon !== baseline.icon ||
+    fields.color !== baseline.color
+  );
 }
 
 export function fieldsOf(collection: NoteCollection | null): CollectionFieldValues {

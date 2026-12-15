@@ -16,6 +16,7 @@ import '../util/keep_import.dart';
 import 'bulk_import.dart';
 import 'checklist_suggestions.dart';
 import 'checklist_tree.dart';
+import 'collection_edit.dart';
 import 'demo_workspace.dart';
 import 'local_cache.dart';
 import 'note_collection.dart';

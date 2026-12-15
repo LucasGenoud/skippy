@@ -57,7 +57,13 @@ extension NotesStoreWorkspaces on NotesStore {
   }
 
   void saveCollection(NoteCollection collection) {
-    _collectionSorts.remove(collection.id);
+    // A temporary sort gives way only to a new default, not to a rename or
+    // a reorder.
+    final before = _collectionById(collection.id);
+    if (before != null && before.sort != collection.sort) {
+      _collectionSorts.remove(collection.id);
+    }
+
     _workspaces = [
       for (final w in _workspaces)
         if (w.id == collection.workspaceId)
@@ -78,6 +84,32 @@ extension NotesStoreWorkspaces on NotesStore {
       ),
     );
     notifyListeners();
+  }
+
+  /// Saves an editor's changes to [original] onto the collection as it is
+  /// now. False, writing nothing, when the collection is gone: a save must
+  /// not bring back one deleted while the editor was open.
+  bool editCollection(NoteCollection original, NoteCollection edited) {
+    final live = _collectionById(original.id);
+    if (live == null) {
+      return false;
+    }
+
+    saveCollection(
+      mergeCollectionEdit(original: original, edited: edited, live: live),
+    );
+    return true;
+  }
+
+  NoteCollection? _collectionById(String id) {
+    for (final w in _workspaces) {
+      for (final c in w.collections) {
+        if (c.id == id) {
+          return c;
+        }
+      }
+    }
+    return null;
   }
 
   void moveCollection(String id, int newIndex) {

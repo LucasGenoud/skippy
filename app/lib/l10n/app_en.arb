@@ -209,6 +209,18 @@
   "fontSystemDefault": "System default",
   "cancel": "Cancel",
   "save": "Save",
+  "saveChanges": "Save changes",
+  "discard": "Discard",
+  "discardChangesTitle": "Discard changes?",
+  "discardChangesBody": "Your changes to {name} have not been saved.",
+  "@discardChangesBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionGoneUnsaved": "This collection was deleted, so your changes were not saved.",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "showPasswords": "Show passwords",

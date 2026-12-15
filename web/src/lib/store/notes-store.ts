@@ -43,6 +43,7 @@ import {
 import { L10n } from "@/lib/i18n";
 import { BulkImporter } from "@/lib/state/bulk-import";
 import { demoWorkspace, loadDemoPhotos } from "@/lib/state/demo-workspace";
+import { mergeCollectionEdit } from "@/lib/state/collection-edit";
 import { normalizeDepths, setDoneCascading, survivingItemReminders } from "@/lib/state/checklist-tree";
 import { backlinksTo, linkCandidates, noteLinkTitle } from "@/lib/state/note-links";
 import { convertNoteKind, copyTitle } from "@/lib/state/note-conversion";
@@ -1830,13 +1831,41 @@ export class NotesStore {
 
   /** Create or update a collection (shared settings: layout, icon, colour, sort). */
   saveCollection(collection: NoteCollection): void {
-    this.ui.clearSortOverride(collection.id);
+    // A temporary sort gives way only to a new default, not to a rename or a reorder.
+    const before = this.collectionById(collection.id);
+    if (before && before.sort !== collection.sort) {
+      this.ui.clearSortOverride(collection.id);
+    }
     this.replaceWorkspace(collection.workspaceId, (w) => ({
       ...w,
       collections: [...w.collections.filter((c) => c.id !== collection.id), collection].sort(byPosition),
     }));
     this.enqueue(pendingOp("collectionPut", collection.id, collectionToJson(collection)));
     this.notify();
+  }
+
+  /**
+   * Save an editor's changes to `original` onto the collection as it is now.
+   * False, writing nothing, when the collection is gone: a save must not bring
+   * back one deleted while the editor was open.
+   */
+  editCollection(original: NoteCollection, edited: NoteCollection): boolean {
+    const live = this.collectionById(original.id);
+    if (!live) {
+      return false;
+    }
+    this.saveCollection(mergeCollectionEdit(original, edited, live));
+    return true;
+  }
+
+  private collectionById(id: string): NoteCollection | undefined {
+    for (const w of this.data.workspaces) {
+      const found = w.collections.find((c) => c.id === id);
+      if (found) {
+        return found;
+      }
+    }
+    return undefined;
   }
 
   /** Drag-reorder a collection in the active workspace. */
