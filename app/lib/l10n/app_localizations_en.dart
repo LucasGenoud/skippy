@@ -1142,7 +1142,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Also archive, move, delete and restore notes. Deleted notes go to the trash.';
 
   @override
-  String get tokenChangeScope => 'Change what it may do';
+  String get tokenChangeScope => 'Change access';
 
   @override
   String get tokenUpdated => 'Token updated';
@@ -4307,4 +4307,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'To do:';
+
+  @override
+  String get historyChanges => 'Changes';
+
+  @override
+  String get historyFullVersion => 'Full version';
+
+  @override
+  String get historyNoTextChanges => 'No text changes';
+
+  @override
+  String historyUnchangedLines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unchanged lines',
+      one: '1 unchanged line',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLineAdded => 'Added:';
+
+  @override
+  String get historyLineRemoved => 'Removed:';
+
+  @override
+  String chatReads(String place) {
+    return 'Reads: $place';
+  }
+
+  @override
+  String get chatReadsHint => 'Choose which notes chat can read';
+
+  @override
+  String get chatReadsTitle => 'Notes chat can read';
+
+  @override
+  String get chatThisCollection => 'This collection';
+
+  @override
+  String get chatThisWorkspace => 'This workspace';
+
+  @override
+  String get chatAllWorkspacesHint => 'And notes shared with you';
+
+  @override
+  String chatNotRead(String names) {
+    return 'Not read, AI chat is off: $names';
+  }
+
+  @override
+  String chatNewNotesIn(String place) {
+    return 'New notes go to $place';
+  }
+
+  @override
+  String chatSearched(String place) {
+    return 'Searched: $place';
+  }
+
+  @override
+  String get tokenAllWorkspacesHint => 'Including any you join later';
+
+  @override
+  String get tokenPickWorkspace => 'Choose at least one workspace.';
+
+  @override
+  String tokenWorkspaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count workspaces',
+      one: '1 workspace',
+    );
+    return '$_temp0';
+  }
 }

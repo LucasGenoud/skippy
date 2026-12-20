@@ -50,11 +50,22 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     scope TEXT NOT NULL CHECK (scope IN ('read', 'write', 'manage')),
     created_at TEXT NOT NULL,
     last_used_at TEXT,
-    -- The one workspace the token reaches; NULL reaches all of them. The
-    -- token is revoked with its workspace.
-    workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE
+    -- 1 limits the token to its rows in api_token_workspaces. A flag rather
+    -- than the absence of rows, so losing the last row can never widen it.
+    limited INTEGER NOT NULL DEFAULT 0 CHECK (limited IN (0, 1))
 ) STRICT;
 CREATE INDEX IF NOT EXISTS api_tokens_user ON api_tokens(user_id);
+
+-- The workspaces a limited token reaches. Deleting one takes it out of the
+-- token's reach; a token left with none is revoked by the trigger
+-- `migrate_token_workspaces` creates.
+CREATE TABLE IF NOT EXISTS api_token_workspaces (
+    token_id TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    PRIMARY KEY (token_id, workspace_id)
+) WITHOUT ROWID, STRICT;
+CREATE INDEX IF NOT EXISTS api_token_workspaces_workspace
+    ON api_token_workspaces(workspace_id);
 
 -- One-shot password reset grants. The row holds a SHA-256 digest of the
 -- token, never the token itself, so a database copy cannot be used to reset
@@ -329,7 +340,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_grid_span(pool).await?;
     migrations::migrate_note_pattern(pool).await?;
     migrations::migrate_workspace_ai(pool).await?;
-    migrations::migrate_token_workspace(pool).await?;
+    migrations::migrate_token_workspaces(pool).await?;
     migrations::migrate_token_scopes(pool).await?;
     migrations::migrate_note_kinds(pool).await?;
     migrations::migrate_collection_layouts(pool).await?;

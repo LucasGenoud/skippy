@@ -75,6 +75,19 @@ export type UploadBody = Blob | Uint8Array;
 /** Unsubscribes from [Api.changeEvents] and closes its socket. */
 export type Unsubscribe = () => void;
 
+/** What a token may do, and the workspaces it reaches (null for all of them). */
+export interface TokenAccess {
+  readonly scope: TokenScope;
+  readonly workspaceIds: readonly string[] | null;
+}
+
+export interface ChatTurnOptions {
+  readonly workspaceId?: string | null;
+  readonly collectionId?: string | null;
+  readonly collectionOnly?: boolean;
+  readonly readOnly?: boolean;
+}
+
 /**
  * One chat turn's frames. Iterate with `for await`; breaking out (or calling
  * `cancel`) closes the socket. The stream ends after a `done` or `error` frame.
@@ -160,10 +173,10 @@ export interface Api {
 
   // personal access tokens (MCP)
   fetchApiTokens(): Promise<ApiToken[]>;
-  /** A token reaching every workspace, or only [options.workspaceId]. */
-  createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken>;
-  /** Change what a token may do. Its secret and reach stay. */
-  updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken>;
+  /** A token reaching only [workspaceIds], or every workspace when null. */
+  createApiToken(name: string, scope: TokenScope, workspaceIds?: readonly string[] | null): Promise<CreatedApiToken>;
+  /** Change what a token may do and where. Its secret stays. */
+  updateApiToken(id: string, access: TokenAccess): Promise<ApiToken>;
   deleteApiToken(id: string): Promise<void>;
 
   /** Unauthenticated: the token is the credential. */
@@ -236,12 +249,9 @@ export interface Api {
 
   /**
    * One notes-chat turn over its own WebSocket. [workspaceId] scopes retrieval
-   * and writes; [collectionId] is where new notes go; a [readOnly] turn
-   * answers and never writes.
+   * and writes, and without one the turn reads every workspace;
+   * [collectionId] is where new notes go, and with [collectionOnly] all the
+   * turn reads; a [readOnly] turn answers and never writes.
    */
-  chat(
-    message: string,
-    history: readonly ChatMessage[],
-    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
-  ): ChatStream;
+  chat(message: string, history: readonly ChatMessage[], options?: ChatTurnOptions): ChatStream;
 }

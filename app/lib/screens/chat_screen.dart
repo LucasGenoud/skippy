@@ -6,11 +6,13 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/chat.dart';
+import '../state/chat_reach.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/linkify.dart';
 import '../util/motion.dart';
+import '../widgets/chat_reach_button.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/small_spinner.dart';
 import 'editor_screen.dart';
@@ -43,13 +45,19 @@ class _Turn {
   List<ChatSource> sources;
   bool streaming;
   String? error;
+  // What this answer searched; the choice may change between turns.
+  final String? place;
   // Set when the turn created or appended to a note (the chat write path).
   ChatCreatedEvent? created;
   bool undoing = false;
   bool undone = false;
 
-  _Turn.user(this.text) : role = 'user', sources = const [], streaming = false;
-  _Turn.pending()
+  _Turn.user(this.text)
+    : role = 'user',
+      place = null,
+      sources = const [],
+      streaming = false;
+  _Turn.pending({required this.place})
     : role = 'assistant',
       text = '',
       sources = const [],
@@ -62,6 +70,15 @@ class _ChatScreenState extends State<ChatScreen> {
   final FocusNode _inputFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
   StreamSubscription<ChatEvent>? _sub;
+
+  /// Which notes the next question reads, as chosen.
+  ChatReach _reach = ChatReach.workspace;
+
+  ChatPlaces _places(NotesStore notes) => ChatPlaces(
+    workspaces: notes.workspaces,
+    workspace: notes.workspaceById(notes.activeWorkspaceId),
+    collection: notes.activeCollection,
+  );
 
   bool get _busy => _turns.isNotEmpty && _turns.last.streaming;
 
@@ -112,22 +129,27 @@ class _ChatScreenState extends State<ChatScreen> {
         if (!t.streaming && t.error == null && t.text.isNotEmpty)
           ChatMessage(role: t.role, content: t.text),
     ];
-    final pending = _Turn.pending();
+    final settings = context.read<SettingsStore>();
+    final notes = context.read<NotesStore>();
+    final places = _places(notes);
+    final reach = places.effective(_reach);
+    final pending = _Turn.pending(place: places.nameOf(reach));
     setState(() {
       _turns.add(_Turn.user(message));
       _turns.add(pending);
       _input.clear();
     });
-    final settings = context.read<SettingsStore>();
-    final notes = context.read<NotesStore>();
-    // Answer over the workspace the user is looking at, and file anything the
-    // turn writes in the collection they have open.
+    // Answer over the workspace the user is looking at, unless told otherwise,
+    // and file anything the turn writes in the collection they have open.
+    // Naming no workspace reads all of them.
+    final everywhere = reach == ChatReach.all;
     _sub = settings.api
         .chat(
           message,
           history,
-          workspaceId: notes.activeWorkspaceId,
-          collectionId: notes.activeCollection?.id,
+          workspaceId: everywhere ? null : notes.activeWorkspaceId,
+          collectionId: everywhere ? null : notes.activeCollection?.id,
+          collectionOnly: reach == ChatReach.collection,
           readOnly: settings.chatReadOnly,
         )
         .listen(
@@ -210,6 +232,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     final settings = context.watch<SettingsStore>();
     final readOnly = settings.chatReadOnly;
+    final places = _places(context.watch<NotesStore>());
     return Scaffold(
       appBar: AppBar(
         title: Text(context.l10n.chatTitle),
@@ -260,57 +283,74 @@ class _ChatScreenState extends State<ChatScreen> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        // Never disabled: disabling while the answer streams
-                        // tears down the engine's text editing element, and
-                        // (on Firefox) focus doesn't survive the re-enable,
-                        // the composer went dead after the first reply. The
-                        // user can type the follow-up during streaming; only
-                        // sending is gated on _busy.
-                        child: TextField(
-                          controller: _input,
-                          focusNode: _inputFocus,
-                          minLines: 1,
-                          maxLines: 4,
-                          textCapitalization: TextCapitalization.sentences,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          decoration: InputDecoration(
-                            hintText: readOnly
-                                ? context.l10n.chatHintReadOnly
-                                : context.l10n.chatHint,
-
-                            filled: true,
-                            border: OutlineInputBorder(
-                              borderRadius: kBorderRadius,
-                              borderSide: BorderSide.none,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: kSpaceLg,
-                              vertical: kSpaceMd,
-                            ),
-                          ),
-                        ),
+                      ChatReachButton(
+                        reach: places.effective(_reach),
+                        places: places,
+                        readOnly: readOnly,
+                        onChanged: (reach) => setState(() => _reach = reach),
                       ),
-                      const SizedBox(width: kSpaceSm),
-                      Tooltip(
-                        message: context.l10n.send,
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: FilledButton(
-                            onPressed: _busy ? null : _send,
-                            style: const ButtonStyle(
-                              padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                              minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-                              shape: WidgetStatePropertyAll(kRoundedShape),
+                      const SizedBox(height: kSpaceXs),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            // Never disabled: disabling while the answer streams
+                            // tears down the engine's text editing element, and
+                            // (on Firefox) focus doesn't survive the re-enable,
+                            // the composer went dead after the first reply. The
+                            // user can type the follow-up during streaming; only
+                            // sending is gated on _busy.
+                            child: TextField(
+                              controller: _input,
+                              focusNode: _inputFocus,
+                              minLines: 1,
+                              maxLines: 4,
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.send,
+                              onSubmitted: (_) => _send(),
+                              decoration: InputDecoration(
+                                hintText: readOnly
+                                    ? context.l10n.chatHintReadOnly
+                                    : context.l10n.chatHint,
+
+                                filled: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: kBorderRadius,
+                                  borderSide: BorderSide.none,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: kSpaceLg,
+                                  vertical: kSpaceMd,
+                                ),
+                              ),
                             ),
-                            child: const Icon(Icons.arrow_upward),
                           ),
-                        ),
+                          const SizedBox(width: kSpaceSm),
+                          Tooltip(
+                            message: context.l10n.send,
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: FilledButton(
+                                onPressed: _busy ? null : _send,
+                                style: const ButtonStyle(
+                                  padding: WidgetStatePropertyAll(
+                                    EdgeInsets.zero,
+                                  ),
+                                  minimumSize: WidgetStatePropertyAll(
+                                    Size(48, 48),
+                                  ),
+                                  shape: WidgetStatePropertyAll(kRoundedShape),
+                                ),
+                                child: const Icon(Icons.arrow_upward),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -452,19 +492,37 @@ class _Bubble extends StatelessWidget {
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.only(bottom: kSpaceInline),
-            child: Wrap(
-              spacing: kSpaceInline,
-              runSpacing: kSpaceInline,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final source in turn.sources)
-                  ActionChip(
-                    avatar: const Icon(Icons.sticky_note_2_outlined, size: 16),
-                    label: Text(
-                      _chipLabel(source, store),
-                      overflow: TextOverflow.ellipsis,
+                if (turn.place case final place?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: kSpaceXs),
+                    child: Text(
+                      context.l10n.chatSearched(place),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    onPressed: () => onOpenNote(source.id),
                   ),
+                Wrap(
+                  spacing: kSpaceInline,
+                  runSpacing: kSpaceInline,
+                  children: [
+                    for (final source in turn.sources)
+                      ActionChip(
+                        avatar: const Icon(
+                          Icons.sticky_note_2_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          _chipLabel(source, store),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onPressed: () => onOpenNote(source.id),
+                      ),
+                  ],
+                ),
               ],
             ),
           );

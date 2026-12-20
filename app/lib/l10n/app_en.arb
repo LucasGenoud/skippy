@@ -647,7 +647,7 @@
   "tokenScopeWrite": "Read and write",
   "tokenScopeManage": "Full control",
   "tokenManageHint": "Also archive, move, delete and restore notes. Deleted notes go to the trash.",
-  "tokenChangeScope": "Change what it may do",
+  "tokenChangeScope": "Change access",
   "tokenUpdated": "Token updated",
   "tokenUpdateFailed": "Couldn't update the token",
   "settingsAssistants": "Assistants",
@@ -2638,5 +2638,65 @@
   "chatNoProviderMember": "This workspace's owner hasn't connected an AI provider yet.",
   "chatSetUpAi": "Set up AI",
   "itemDonePrefix": "Done:",
-  "itemToDoPrefix": "To do:"
+  "itemToDoPrefix": "To do:",
+  "historyChanges": "Changes",
+  "historyFullVersion": "Full version",
+  "historyNoTextChanges": "No text changes",
+  "historyUnchangedLines": "{count, plural, =1{1 unchanged line} other{{count} unchanged lines}}",
+  "@historyUnchangedLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyLineAdded": "Added:",
+  "historyLineRemoved": "Removed:",
+  "chatReads": "Reads: {place}",
+  "@chatReads": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReadsHint": "Choose which notes chat can read",
+  "chatReadsTitle": "Notes chat can read",
+  "chatThisCollection": "This collection",
+  "chatThisWorkspace": "This workspace",
+  "chatAllWorkspacesHint": "And notes shared with you",
+  "chatNotRead": "Not read, AI chat is off: {names}",
+  "@chatNotRead": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatNewNotesIn": "New notes go to {place}",
+  "@chatNewNotesIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSearched": "Searched: {place}",
+  "@chatSearched": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenAllWorkspacesHint": "Including any you join later",
+  "tokenPickWorkspace": "Choose at least one workspace.",
+  "tokenWorkspaceCount": "{count, plural, =1{1 workspace} other{{count} workspaces}}",
+  "@tokenWorkspaceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -208,15 +208,10 @@ abstract class Api {
   Future<List<ApiToken>> fetchApiTokens();
 
   /// Create a token; the result carries its secret, which is never sent again.
-  /// A token reaching every workspace, or only [workspaceId].
-  Future<CreatedApiToken> createApiToken(
-    String name,
-    TokenScope scope, {
-    String? workspaceId,
-  });
+  Future<CreatedApiToken> createApiToken(String name, TokenAccess access);
 
-  /// Change what a token may do. Its secret and reach stay.
-  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope);
+  /// Change what a token may do and where. Its secret stays.
+  Future<ApiToken> updateApiToken(String id, TokenAccess access);
 
   /// Revoke a token. A client using it is refused from its next request.
   Future<void> deleteApiToken(String id);
@@ -382,13 +377,16 @@ abstract class Api {
   /// One notes-chat turn: sends [message] with prior [history] and emits the
   /// server's frames (sources, streamed deltas, then done/error). The stream
   /// closes after the terminal event. [workspaceId] scopes retrieval, and any
-  /// note the turn writes, to the workspace the user has open; [collectionId]
-  /// is where new notes go. A [readOnly] turn answers and never writes.
+  /// note the turn writes, to one workspace, and without it the turn reads
+  /// every workspace; [collectionId] is where new notes go, and with
+  /// [collectionOnly] all the turn reads. A [readOnly] turn answers and never
+  /// writes.
   Stream<ChatEvent> chat(
     String message,
     List<ChatMessage> history, {
     String? workspaceId,
     String? collectionId,
+    bool collectionOnly = false,
     bool readOnly = false,
   });
 }

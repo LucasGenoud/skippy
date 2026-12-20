@@ -84,14 +84,46 @@ function useViewTitle(): string {
   );
 }
 
+/**
+ * Opens notes chat, right beside the search it complements: one finds a note,
+ * the other answers from them. Wide, it wears the field's own fill so the two
+ * read as a pair; on a phone it sits inside the search pill.
+ */
+function ChatButton({ variant }: { variant: "wide" | "compact" }) {
+  const t = useT();
+  const chat = useChatAvailable();
+  const reduced = useReducedMotion();
+  const wide = variant === "wide";
+  return (
+    <AnimatePresence initial={false}>
+      {chat ? (
+        <motion.span
+          key="chat"
+          className="inline-flex shrink-0"
+          initial={{ opacity: 0, scale: 0.6 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.6 }}
+          transition={transitionFor(TRANSITION.fast, reduced)}
+        >
+          <IconButton
+            size={wide ? "default" : "sm"}
+            label={t.chatTitle}
+            icon={<MessagesSquare />}
+            className={wide ? "bg-surface-container-high hover:bg-surface-container-highest" : undefined}
+            onClick={() => navigate({ name: "chat" })}
+          />
+        </motion.span>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
 /** The brand mark beside the view's name on the wide bar. */
 const LOGO_PX = 28;
 
 function WideBar({ onMenu }: { onMenu(): void }) {
   const t = useT();
   const title = useViewTitle();
-  const chat = useChatAvailable();
-  const reduced = useReducedMotion();
   return (
     <>
       <IconButton label={t.mainMenu} icon={<Menu />} onClick={onMenu} />
@@ -101,24 +133,12 @@ function WideBar({ onMenu }: { onMenu(): void }) {
         <RollingText label={title} />
       </h1>
       <div className="ml-4 flex min-w-0 flex-[2]">
-        <div className="w-full max-w-[560px]">
+        <div className="flex w-full max-w-[560px] items-center gap-1.5">
           <SearchField variant="wide" />
+          <ChatButton variant="wide" />
         </div>
       </div>
       <div className="ml-2 flex shrink-0 items-center gap-0.5">
-        <AnimatePresence initial={false}>
-          {chat ? (
-            <motion.span
-              key="chat"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.6 }}
-              transition={transitionFor(TRANSITION.fast, reduced)}
-            >
-              <IconButton label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
         <ShareViewButton />
         <SortMenu />
         <ThemeToggle />
@@ -134,8 +154,6 @@ function WideBar({ onMenu }: { onMenu(): void }) {
 /** Phone: the whole bar is one search pill holding the drawer button, the field, chat and the avatar. */
 function CompactBar({ onMenu }: { onMenu(): void }) {
   const t = useT();
-  const chat = useChatAvailable();
-  const reduced = useReducedMotion();
   return (
     <div className="flex min-w-0 flex-1 items-center">
       <SearchField
@@ -143,20 +161,7 @@ function CompactBar({ onMenu }: { onMenu(): void }) {
         leading={<IconButton size="sm" label={t.mainMenu} icon={<Menu />} onClick={onMenu} />}
         idleControls={
           <span className="flex items-center gap-0.5 pr-0.5">
-            <AnimatePresence initial={false}>
-              {chat ? (
-                <motion.span
-                  key="chat"
-                  className="inline-flex"
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.6 }}
-                  transition={transitionFor(TRANSITION.fast, reduced)}
-                >
-                  <IconButton size="sm" label={t.chatTitle} icon={<MessagesSquare />} onClick={() => navigate({ name: "chat" })} />
-                </motion.span>
-              ) : null}
-            </AnimatePresence>
+            <ChatButton variant="compact" />
             <UserMenu variant="compact" />
           </span>
         }

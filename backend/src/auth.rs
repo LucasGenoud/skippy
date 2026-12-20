@@ -87,8 +87,8 @@ impl FromRequestParts<AppState> for AuthUser {
 pub struct TokenUser {
     pub user_id: String,
     pub scope: TokenScope,
-    /// The one workspace the token reaches; None for all of them.
-    pub workspace_id: Option<String>,
+    /// The workspaces the token reaches; None for all of them.
+    pub workspace_ids: Option<Vec<String>>,
 }
 
 impl FromRequestParts<AppState> for TokenUser {
@@ -104,7 +104,7 @@ impl FromRequestParts<AppState> for TokenUser {
         Ok(TokenUser {
             user_id: grant.user_id,
             scope: grant.scope,
-            workspace_id: grant.workspace_id,
+            workspace_ids: grant.workspace_ids,
         })
     }
 }

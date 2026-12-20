@@ -11,7 +11,7 @@ import { initialKeepWorkspace } from "./data/keep-import-dialog";
 import { settingsSummary } from "./pages";
 import { notifyFormValues, orList, resolvedChoice, trimmedValues } from "./reminders/notify-form";
 import { settingsLayout } from "./settings-screen";
-import { tokenMeta } from "./ai/ai-access-section";
+import { reachLabel, tokenMeta } from "./ai/ai-access-section";
 import { makeWorkspace } from "@/lib/models";
 
 describe("account form", () => {
@@ -97,11 +97,11 @@ describe("wording", () => {
   });
 
   it("describes a token by scope and last use", () => {
-    const token = { id: "t", name: "n", scope: "write" as const, createdAt: new Date(0), lastUsedAt: null };
+    const token = { id: "t", name: "n", scope: "write" as const, createdAt: new Date(0), lastUsedAt: null, workspaceIds: null };
     expect(tokenMeta(token, () => "x")).toBe("Read and write · never used");
     expect(tokenMeta({ ...token, scope: "read", lastUsedAt: new Date(0) }, () => "1 Jan")).toBe("Read only · last used 1 Jan");
-    // A token limited to one workspace names it, or says so when it is not one of yours.
-    const limited = { ...token, workspaceId: "w2" };
+    // A limited token names its workspace, or says so when it is not one of yours.
+    const limited = { ...token, workspaceIds: ["w2"] };
     expect(
       tokenMeta(
         limited,
@@ -110,6 +110,8 @@ describe("wording", () => {
       ),
     ).toBe("Read and write · Only Family · never used");
     expect(tokenMeta(limited, () => "x")).toBe("Read and write · Only one workspace · never used");
+    expect(reachLabel(["a", "b"], (id) => id.toUpperCase())).toBe("A, B");
+    expect(reachLabel(["a", "b", "c"], (id) => id)).toBe("3 workspaces");
   });
 
   it("mints custom task ids in microseconds, like the Dart client", () => {

@@ -1157,7 +1157,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aussi archiver, déplacer, supprimer et restaurer des notes. Les notes supprimées vont dans la corbeille.';
 
   @override
-  String get tokenChangeScope => 'Modifier ce qu\'il peut faire';
+  String get tokenChangeScope => 'Modifier l\'accès';
 
   @override
   String get tokenUpdated => 'Jeton mis à jour';
@@ -4376,4 +4376,83 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'À faire :';
+
+  @override
+  String get historyChanges => 'Modifications';
+
+  @override
+  String get historyFullVersion => 'Version complète';
+
+  @override
+  String get historyNoTextChanges => 'Aucune modification du texte';
+
+  @override
+  String historyUnchangedLines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lignes inchangées',
+      one: '1 ligne inchangée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLineAdded => 'Ajouté :';
+
+  @override
+  String get historyLineRemoved => 'Supprimé :';
+
+  @override
+  String chatReads(String place) {
+    return 'Lit : $place';
+  }
+
+  @override
+  String get chatReadsHint => 'Choisir les notes que le chat peut lire';
+
+  @override
+  String get chatReadsTitle => 'Notes que le chat peut lire';
+
+  @override
+  String get chatThisCollection => 'Cette collection';
+
+  @override
+  String get chatThisWorkspace => 'Cet espace de travail';
+
+  @override
+  String get chatAllWorkspacesHint => 'Et les notes partagées avec vous';
+
+  @override
+  String chatNotRead(String names) {
+    return 'Non lus, chat IA désactivé : $names';
+  }
+
+  @override
+  String chatNewNotesIn(String place) {
+    return 'Les nouvelles notes vont dans $place';
+  }
+
+  @override
+  String chatSearched(String place) {
+    return 'Recherche dans : $place';
+  }
+
+  @override
+  String get tokenAllWorkspacesHint =>
+      'Y compris ceux que vous rejoindrez plus tard';
+
+  @override
+  String get tokenPickWorkspace => 'Choisissez au moins un espace de travail.';
+
+  @override
+  String tokenWorkspaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count espaces de travail',
+      one: '1 espace de travail',
+    );
+    return '$_temp0';
+  }
 }

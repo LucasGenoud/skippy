@@ -41,15 +41,36 @@ pub(super) async fn migrate_grid_span(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(super) async fn migrate_token_workspace(pool: &SqlitePool) -> anyhow::Result<()> {
+/// Tokens went from one optional workspace to any number of them. A token
+/// limited through the old `workspace_id` column keeps exactly that reach; the
+/// column is then cleared, since its cascade would still revoke the token.
+pub(super) async fn migrate_token_workspaces(pool: &SqlitePool) -> anyhow::Result<()> {
+    const MOVE_REACH: &str = r"
+        INSERT OR IGNORE INTO api_token_workspaces (token_id, workspace_id)
+            SELECT id, workspace_id FROM api_tokens WHERE workspace_id IS NOT NULL;
+        UPDATE api_tokens SET limited = 1, workspace_id = NULL WHERE workspace_id IS NOT NULL;
+    ";
+    // Created here rather than in SCHEMA because an older `api_tokens` has no
+    // `limited` column until this runs.
+    const REVOKE_UNREACHABLE: &str = r"
+        CREATE TRIGGER IF NOT EXISTS api_token_unreachable
+        AFTER DELETE ON api_token_workspaces
+        WHEN NOT EXISTS (SELECT 1 FROM api_token_workspaces WHERE token_id = OLD.token_id) BEGIN
+            DELETE FROM api_tokens WHERE id = OLD.token_id AND limited = 1;
+        END;
+    ";
     let mut tx = pool.begin().await?;
-    if !table_has_column(&mut tx, "api_tokens", "workspace_id").await? {
+    if !table_has_column(&mut tx, "api_tokens", "limited").await? {
         sqlx::query(
-            "ALTER TABLE api_tokens ADD COLUMN workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE",
+            "ALTER TABLE api_tokens ADD COLUMN limited INTEGER NOT NULL DEFAULT 0 CHECK (limited IN (0, 1))",
         )
         .execute(&mut *tx)
         .await?;
     }
+    if table_has_column(&mut tx, "api_tokens", "workspace_id").await? {
+        sqlx::raw_sql(MOVE_REACH).execute(&mut *tx).await?;
+    }
+    sqlx::raw_sql(REVOKE_UNREACHABLE).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(())
 }

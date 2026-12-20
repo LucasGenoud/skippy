@@ -61,6 +61,12 @@
   --snack-success-fg: #0E5A2B;
   --snack-warning-bg: #FBE9C7;
   --snack-warning-fg: #7A5300;
+  --diff-added-bg: #E1F4E6;
+  --diff-added-mark: #ABE0BA;
+  --diff-added-sign: #0E5A2B;
+  --diff-removed-bg: #FCE6E4;
+  --diff-removed-mark: #F3BAB4;
+  --diff-removed-sign: #A3211B;
 }
 
 .dark {
@@ -112,6 +118,12 @@
   --snack-success-fg: #9BE0AE;
   --snack-warning-bg: #3A2E12;
   --snack-warning-fg: #F3C778;
+  --diff-added-bg: #14281B;
+  --diff-added-mark: #27603A;
+  --diff-added-sign: #9BE0AE;
+  --diff-removed-bg: #341A18;
+  --diff-removed-mark: #73302B;
+  --diff-removed-sign: #FFB4AB;
 }
 
 /* Accent-independent tokens, and the shadcn names mapped onto the system. */

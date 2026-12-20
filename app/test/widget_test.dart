@@ -5346,10 +5346,27 @@ void main() {
       // Current state sits on top; both past versions are listed with a
       // Restore action each (the current card has none).
       expect(find.text('Current'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Restore'), findsNWidgets(2));
+
+      // Each card shows what it changed: its own line added, the previous
+      // version's removed. The oldest has nothing to compare with.
       expect(find.text('v3 body'), findsOneWidget);
+      expect(find.text('v2 body'), findsNWidgets(2));
+      expect(find.text('v1 body'), findsNWidgets(2));
+      expect(find.text('+'), findsNWidgets(2));
+      expect(find.text('−'), findsNWidgets(2));
+
+      // The oldest version's full text starts on the card's margin.
+      expect(
+        tester.getTopLeft(find.text('v1 body').last).dx,
+        tester.getTopLeft(find.textContaining('14 Jul')).dx,
+      );
+
+      await tester.tap(find.text('Full version'));
+      await tester.pumpAndSettle();
       expect(find.text('v2 body'), findsOneWidget);
       expect(find.text('v1 body'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Restore'), findsNWidgets(2));
+      expect(find.text('+'), findsNothing);
 
       // Restoring the oldest asks for confirmation, then rolls content back.
       await tester.tap(find.widgetWithText(TextButton, 'Restore').last);

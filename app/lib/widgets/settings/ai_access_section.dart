@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -16,6 +17,20 @@ import '../form_dialog.dart';
 import '../state_cross_fade.dart';
 
 const _maxNameLength = 80;
+
+/// Past this many, a reach is counted rather than spelled out.
+const _maxNamedWorkspaces = 2;
+
+/// "Home, Work", or "4 workspaces".
+String _reachLabel(List<String> ids, List<Workspace> workspaces) {
+  if (ids.length > _maxNamedWorkspaces) {
+    return L10n.current.tokenWorkspaceCount(ids.length);
+  }
+  final names = {for (final w in workspaces) w.id: w.name};
+  return [
+    for (final id in ids) names[id] ?? L10n.current.tokenOneWorkspace,
+  ].join(', ');
+}
 
 /// Personal access tokens, which let an AI assistant reach these notes over
 /// MCP. Each one is created here, shown once, and revocable here.
@@ -75,11 +90,7 @@ class _AiAccessSectionState extends State<AiAccessSection> {
 
     final CreatedApiToken created;
     try {
-      created = await api.createApiToken(
-        request.name,
-        request.scope,
-        workspaceId: request.workspaceId,
-      );
+      created = await api.createApiToken(request.name, request.access);
     } catch (_) {
       showAppSnack(
         L10n.current.tokenCreateFailed,
@@ -98,15 +109,16 @@ class _AiAccessSectionState extends State<AiAccessSection> {
     );
   }
 
-  Future<void> _changeScope(ApiToken token) async {
+  Future<void> _changeAccess(ApiToken token) async {
     final api = context.read<NotesStore>().api;
-    final scope = await showFormDialog<TokenScope>(
+    final workspaces = context.read<NotesStore>().workspaces;
+    final access = await showFormDialog<TokenAccess>(
       context,
-      builder: (_) => _ScopeDialog(token: token, where: _where(token)),
+      builder: (_) => _AccessDialog(token: token, workspaces: workspaces),
     );
-    if (scope == null || scope == token.scope || !mounted) return;
+    if (access == null || !mounted) return;
     try {
-      final updated = await api.updateApiTokenScope(token.id, scope);
+      final updated = await api.updateApiToken(token.id, access);
       if (!mounted) return;
       setState(
         () => _tokens = [
@@ -122,16 +134,6 @@ class _AiAccessSectionState extends State<AiAccessSection> {
         kind: SnackKind.danger,
       );
     }
-  }
-
-  /// Where [token] reaches, in words, for its scope's hint.
-  String _where(ApiToken token) {
-    final id = token.workspaceId;
-    if (id == null) {
-      return context.l10n.tokenEveryWorkspace;
-    }
-    return context.read<NotesStore>().workspaceById(id)?.name ??
-        context.l10n.tokenOneWorkspace;
   }
 
   Future<void> _revoke(ApiToken token) async {
@@ -231,16 +233,16 @@ class _AiAccessSectionState extends State<AiAccessSection> {
 
   Widget _tokenTile(ApiToken token, SettingsStore settings) {
     final used = token.lastUsedAt;
-    final workspaceId = token.workspaceId;
-    final reach = workspaceId == null
+    final workspaceIds = token.workspaceIds;
+    final reach = workspaceIds == null
         ? ''
-        : '${context.l10n.tokenOnly(context.read<NotesStore>().workspaceById(workspaceId)?.name ?? context.l10n.tokenOneWorkspace)} · ';
+        : '${context.l10n.tokenOnly(_reachLabel(workspaceIds, context.read<NotesStore>().workspaces))} · ';
     return ListTile(
       dense: true,
       contentPadding: const EdgeInsets.only(left: 32, right: 8),
       leading: Icon(token.scope.icon, size: 20),
       title: Text(token.name, overflow: TextOverflow.ellipsis),
-      onTap: () => _changeScope(token),
+      onTap: () => _changeAccess(token),
       subtitle: Text(
         '${token.scope.label} · $reach'
         '${used == null ? context.l10n.tokenNeverUsed : context.l10n.tokenLastUsed(settings.formatDate(used))}',
@@ -255,7 +257,7 @@ class _AiAccessSectionState extends State<AiAccessSection> {
   }
 }
 
-typedef _TokenRequest = ({String name, TokenScope scope, String? workspaceId});
+typedef _TokenRequest = ({String name, TokenAccess access});
 
 /// Names a token and picks what it may do, and where.
 class _NewTokenDialog extends StatefulWidget {
@@ -269,10 +271,9 @@ class _NewTokenDialog extends StatefulWidget {
 
 class _NewTokenDialogState extends State<_NewTokenDialog> {
   final _name = TextEditingController();
-  TokenScope _scope = TokenScope.read;
+  TokenAccess _access = (scope: TokenScope.read, workspaceIds: null);
 
-  /// The one workspace it reaches; null for all of them.
-  String? _workspaceId;
+  bool get _ready => _name.text.trim().isNotEmpty && _access.reachesSomething;
 
   @override
   void dispose() {
@@ -281,25 +282,11 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
   }
 
   void _submit() {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
+    if (!_ready) {
       return;
     }
-    final _TokenRequest request = (
-      name: name,
-      scope: _scope,
-      workspaceId: _workspaceId,
-    );
+    final _TokenRequest request = (name: _name.text.trim(), access: _access);
     Navigator.pop(context, request);
-  }
-
-  String _where() {
-    for (final workspace in widget.workspaces) {
-      if (workspace.id == _workspaceId) {
-        return workspace.name;
-      }
-    }
-    return context.l10n.tokenEveryWorkspace;
   }
 
   @override
@@ -323,38 +310,11 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: kSpaceSm),
-          FormSectionLabel(context.l10n.tokenWhatItMayDo),
-          _ScopeButtons(
-            scope: _scope,
-            onChanged: (scope) => setState(() => _scope = scope),
+          _AccessFields(
+            access: _access,
+            workspaces: widget.workspaces,
+            onChanged: (access) => setState(() => _access = access),
           ),
-          // One workspace leaves nothing to choose.
-          if (widget.workspaces.length > 1) ...[
-            const SizedBox(height: kSpaceLg),
-            DropdownButtonFormField<String?>(
-              key: const Key('api-token-workspace'),
-              initialValue: _workspaceId,
-              decoration: InputDecoration(
-                labelText: context.l10n.tokenWhere,
-                isDense: true,
-                border: kFieldBorder,
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: null,
-                  child: Text(context.l10n.allWorkspaces),
-                ),
-                for (final workspace in widget.workspaces)
-                  DropdownMenuItem(
-                    value: workspace.id,
-                    child: Text(workspace.name),
-                  ),
-              ],
-              onChanged: (value) => setState(() => _workspaceId = value),
-            ),
-          ],
-          const SizedBox(height: kSpaceSm),
-          _ScopeHint(scope: _scope, where: _where()),
         ],
       ),
       actions: [
@@ -364,7 +324,7 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
         ),
         FilledButton(
           key: const Key('create-api-token'),
-          onPressed: _name.text.trim().isEmpty ? null : _submit,
+          onPressed: _ready ? _submit : null,
           child: Text(context.l10n.create),
         ),
       ],
@@ -372,19 +332,31 @@ class _NewTokenDialogState extends State<_NewTokenDialog> {
   }
 }
 
-/// Changes what an existing token may do. Its secret and reach stay.
-class _ScopeDialog extends StatefulWidget {
+/// Changes what an existing token may do and where. Its secret stays.
+class _AccessDialog extends StatefulWidget {
   final ApiToken token;
-  final String where;
+  final List<Workspace> workspaces;
 
-  const _ScopeDialog({required this.token, required this.where});
+  const _AccessDialog({required this.token, required this.workspaces});
 
   @override
-  State<_ScopeDialog> createState() => _ScopeDialogState();
+  State<_AccessDialog> createState() => _AccessDialogState();
 }
 
-class _ScopeDialogState extends State<_ScopeDialog> {
-  late TokenScope _scope = widget.token.scope;
+class _AccessDialogState extends State<_AccessDialog> {
+  late TokenAccess _access = (
+    scope: widget.token.scope,
+    // A workspace the account has since left cannot be granted again.
+    workspaceIds: widget.token.workspaceIds
+        ?.where((id) => widget.workspaces.any((w) => w.id == id))
+        .toList(),
+  );
+
+  bool get _changed {
+    final now = _access.workspaceIds?.toSet();
+    final was = widget.token.workspaceIds?.toSet();
+    return _access.scope != widget.token.scope || !setEquals(now, was);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -394,13 +366,11 @@ class _ScopeDialogState extends State<_ScopeDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FormSectionLabel(context.l10n.tokenWhatItMayDo),
-          _ScopeButtons(
-            scope: _scope,
-            onChanged: (scope) => setState(() => _scope = scope),
+          _AccessFields(
+            access: _access,
+            workspaces: widget.workspaces,
+            onChanged: (access) => setState(() => _access = access),
           ),
-          const SizedBox(height: kSpaceSm),
-          _ScopeHint(scope: _scope, where: widget.where),
         ],
       ),
       actions: [
@@ -409,11 +379,120 @@ class _ScopeDialogState extends State<_ScopeDialog> {
           child: Text(context.l10n.cancel),
         ),
         FilledButton(
-          key: const Key('save-api-token-scope'),
-          onPressed: _scope == widget.token.scope
-              ? null
-              : () => Navigator.pop(context, _scope),
+          key: const Key('save-api-token-access'),
+          onPressed: _changed && _access.reachesSomething
+              ? () => Navigator.pop(context, _access)
+              : null,
           child: Text(context.l10n.save),
+        ),
+      ],
+    );
+  }
+}
+
+extension on TokenAccess {
+  /// A token limited to no workspace at all would be no use.
+  bool get reachesSomething => workspaceIds == null || workspaceIds!.isNotEmpty;
+}
+
+/// What a token may do, and where.
+class _AccessFields extends StatelessWidget {
+  final TokenAccess access;
+  final List<Workspace> workspaces;
+  final ValueChanged<TokenAccess> onChanged;
+
+  const _AccessFields({
+    required this.access,
+    required this.workspaces,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (:scope, :workspaceIds) = access;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FormSectionLabel(context.l10n.tokenWhatItMayDo),
+        _ScopeButtons(
+          scope: scope,
+          onChanged: (scope) =>
+              onChanged((scope: scope, workspaceIds: workspaceIds)),
+        ),
+        // One workspace leaves nothing to choose, unless the token is already
+        // limited.
+        if (workspaces.length > 1 || workspaceIds != null) ...[
+          const SizedBox(height: kSpaceLg),
+          FormSectionLabel(context.l10n.tokenWhere),
+          _WorkspaceChecks(
+            chosen: workspaceIds,
+            workspaces: workspaces,
+            onChanged: (ids) => onChanged((scope: scope, workspaceIds: ids)),
+          ),
+        ],
+        const SizedBox(height: kSpaceSm),
+        _ScopeHint(
+          scope: scope,
+          where: workspaceIds == null
+              ? context.l10n.tokenEveryWorkspace
+              : _reachLabel(workspaceIds, workspaces),
+          reachesSomething: access.reachesSomething,
+        ),
+      ],
+    );
+  }
+}
+
+/// "All workspaces", or any number of them picked one by one.
+class _WorkspaceChecks extends StatelessWidget {
+  /// Null for every workspace.
+  final List<String>? chosen;
+  final List<Workspace> workspaces;
+  final ValueChanged<List<String>?> onChanged;
+
+  const _WorkspaceChecks({
+    required this.chosen,
+    required this.workspaces,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final chosen = this.chosen;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        CheckboxListTile(
+          key: const Key('api-token-all-workspaces'),
+          contentPadding: kModalRowPadding,
+          shape: kRoundedShape,
+          title: Text(context.l10n.allWorkspaces),
+          subtitle: Text(context.l10n.tokenAllWorkspacesHint),
+          value: chosen == null,
+          onChanged: (all) => onChanged(all ?? false ? null : const []),
+        ),
+        AnimatedReveal(
+          child: chosen == null
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final workspace in workspaces)
+                      CheckboxListTile(
+                        contentPadding: kModalRowPadding,
+                        shape: kRoundedShape,
+                        title: Text(workspace.name),
+                        value: chosen.contains(workspace.id),
+                        onChanged: (on) => onChanged([
+                          for (final id in chosen)
+                            if (id != workspace.id) id,
+                          if (on ?? false) workspace.id,
+                        ]),
+                      ),
+                  ],
+                ),
         ),
       ],
     );
@@ -445,13 +524,21 @@ class _ScopeHint extends StatelessWidget {
   final TokenScope scope;
   final String where;
 
-  const _ScopeHint({required this.scope, required this.where});
+  /// Without a workspace, the hint asks for one instead.
+  final bool reachesSomething;
+
+  const _ScopeHint({
+    required this.scope,
+    required this.where,
+    required this.reachesSomething,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Text(
       switch (scope) {
+        _ when !reachesSomething => context.l10n.tokenPickWorkspace,
         TokenScope.read => context.l10n.tokenReadHint(where),
         TokenScope.write => context.l10n.tokenWriteHint,
         TokenScope.manage => context.l10n.tokenManageHint,

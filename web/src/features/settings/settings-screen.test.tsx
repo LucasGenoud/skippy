@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { makeWorkspace } from "@/lib/models/workspace";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
 import { getRoute, useRoute } from "@/lib/router";
 import { AuthStore } from "@/lib/store/auth-store";
@@ -19,6 +20,15 @@ beforeEach(async () => {
     configurable: true,
     value: (query: string) => ({ matches: wide, media: query, addEventListener() {}, removeEventListener() {} }),
   });
+  // jsdom has none, and Radix measures a checkbox inside a form.
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   api = new FakeApi();
   auth = new AuthStore(api, new MemoryPrefs());
   session = new Session({ api, userId: "u-me", cache: new MemoryKeyValueStore(), accountOrigin: "existing", restoredSession: false, offlineGraceMs: 20 });
@@ -28,6 +38,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   session.dispose();
   window.history.replaceState(null, "", "/");
 });
@@ -119,10 +130,33 @@ it("lists assistant tokens under AI and changes what one may do", async () => {
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "AI & search" })));
   expect(await screen.findByText("Agent")).toBeTruthy();
 
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change what it may do" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change access" })));
   await act(async () => fireEvent.click(await screen.findByRole("radio", { name: "Full control" })));
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save" })));
 
   expect([...api.apiTokens.values()][0]?.scope).toBe("manage");
   expect(await screen.findByText(/^Full control ·/)).toBeTruthy();
+});
+
+it("limits a token to several workspaces", async () => {
+  wide = true;
+  api.workspaces.set("w-work", makeWorkspace({ id: "w-work", name: "Work" }));
+  api.workspaces.set("w-side", makeWorkspace({ id: "w-side", name: "Side" }));
+  await session.notes.load();
+  await api.createApiToken("Agent", "read");
+  window.history.replaceState(null, "", "/settings/ai");
+  mount();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "AI & search" })));
+  await screen.findByText("Agent");
+
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change access" })));
+  await act(async () => fireEvent.click(await screen.findByRole("checkbox", { name: /^All workspaces/ })));
+  const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  await act(async () => fireEvent.click(screen.getByRole("checkbox", { name: "Work" })));
+  await act(async () => fireEvent.click(screen.getByRole("checkbox", { name: "Side" })));
+  await act(async () => fireEvent.click(save));
+
+  expect([...api.apiTokens.values()][0]?.workspaceIds).toEqual(["w-work", "w-side"]);
+  expect(await screen.findByText(/Only Work, Side/)).toBeTruthy();
 });

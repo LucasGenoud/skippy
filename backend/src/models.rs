@@ -749,7 +749,9 @@ pub struct ApiTokenView {
     pub scope: TokenScope,
     pub created_at: String,
     pub last_used_at: Option<String>,
-    /// The one workspace the token reaches; null for every workspace.
+    /// The workspaces the token reaches; null for every workspace.
+    pub workspace_ids: Option<Vec<String>>,
+    /// The first of them, for clients that predate several.
     pub workspace_id: Option<String>,
 }
 
@@ -767,15 +769,22 @@ pub struct CreateApiToken {
     /// `read`, `write` or `manage`; anything else is refused rather than
     /// defaulted.
     pub scope: String,
-    /// Limit the token to one of the account's workspaces.
+    /// Limit the token to these of the account's workspaces.
+    #[serde(default)]
+    pub workspace_ids: Option<Vec<String>>,
+    /// The same for a single workspace, from clients that predate several.
     #[serde(default)]
     pub workspace_id: Option<String>,
 }
 
-/// Changes what an existing token may do. Its secret and reach stay.
+/// Changes what an existing token may do, where, or both. Its secret stays.
 #[derive(Debug, Deserialize)]
 pub struct UpdateApiToken {
-    pub scope: String,
+    #[serde(default)]
+    pub scope: Option<String>,
+    /// Absent keeps the reach; null opens every workspace.
+    #[serde(default, with = "double_option")]
+    pub workspace_ids: Option<Option<Vec<String>>>,
 }
 
 /// A note as served to an anonymous reader.
@@ -1028,11 +1037,12 @@ impl UpdateNote {
 mod double_option {
     use serde::{Deserialize, Deserializer};
 
-    pub fn deserialize<'de, D>(d: D) -> Result<Option<Option<String>>, D::Error>
+    pub fn deserialize<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
     where
         D: Deserializer<'de>,
+        T: Deserialize<'de>,
     {
-        Option::<String>::deserialize(d).map(Some)
+        Option::<T>::deserialize(d).map(Some)
     }
 }
 

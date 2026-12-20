@@ -507,20 +507,25 @@ class ApiClient extends _ApiTransport implements Api {
   @override
   Future<CreatedApiToken> createApiToken(
     String name,
-    TokenScope scope, {
-    String? workspaceId,
-  }) async {
+    TokenAccess access,
+  ) async {
     final data = await _post('/tokens', {
       'name': name,
-      'scope': scope.wire,
-      'workspace_id': ?workspaceId,
+      'scope': access.scope.wire,
+      'workspace_ids': ?access.workspaceIds,
+      // A server from before several could be chosen reads only this one, and
+      // must not take its absence for "every workspace".
+      'workspace_id': ?access.workspaceIds?.firstOrNull,
     });
     return CreatedApiToken.fromJson(data as Map<String, dynamic>);
   }
 
   @override
-  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) async {
-    final data = await _patch('/tokens/$id', {'scope': scope.wire});
+  Future<ApiToken> updateApiToken(String id, TokenAccess access) async {
+    final data = await _patch('/tokens/$id', {
+      'scope': access.scope.wire,
+      'workspace_ids': access.workspaceIds,
+    });
     return ApiToken.fromJson(data as Map<String, dynamic>);
   }
 
@@ -996,6 +1001,7 @@ class ApiClient extends _ApiTransport implements Api {
     List<ChatMessage> history, {
     String? workspaceId,
     String? collectionId,
+    bool collectionOnly = false,
     bool readOnly = false,
   }) {
     // One WebSocket per turn: the server answers a single request per
@@ -1057,6 +1063,7 @@ class ApiClient extends _ApiTransport implements Api {
               'workspace_id': workspaceId,
             if (collectionId != null && collectionId.isNotEmpty)
               'collection_id': collectionId,
+            if (collectionOnly) 'collection_only': true,
             if (readOnly) 'read_only': true,
           }),
         );

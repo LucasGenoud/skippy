@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skippy/models/chat.dart';
 import 'package:skippy/models/note.dart';
+import 'package:skippy/models/workspace.dart';
 import 'package:skippy/screens/chat_screen.dart';
 import 'package:skippy/screens/settings_screen.dart';
 import 'package:skippy/state/notes_store.dart';
@@ -127,6 +128,36 @@ void main() {
 
       expect(api.lastChatReadOnly, isTrue);
       expect(api.lastChatCollectionId, store.activeCollection?.id);
+    });
+
+    testWidgets('reads the open workspace until told to read them all', (
+      tester,
+    ) async {
+      api.workspaces['w-work'] = const Workspace(id: 'w-work', name: 'Work');
+      await store.load();
+      api.chatScript = const [
+        ChatSourcesEvent([ChatSource(id: 'n1', title: 'Groceries')]),
+        ChatDeltaEvent('Milk.'),
+        ChatDoneEvent(),
+      ];
+      await tester.pumpWidget(harness(const ChatScreen()));
+
+      Future<void> ask() async {
+        await tester.enterText(find.byType(TextField), 'what do I need?');
+        await tester.tap(findAction('Send'));
+        await tester.pumpAndSettle();
+      }
+
+      await ask();
+      expect(api.lastChatWorkspaceId, store.activeWorkspaceId);
+
+      await tester.tap(find.byKey(const Key('chat-reach')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All workspaces'));
+      await tester.pumpAndSettle();
+      await ask();
+      expect(api.lastChatWorkspaceId, isNull);
+      expect(find.text('Searched: All workspaces'), findsOneWidget);
     });
 
     // The question sits on the accent fill, so it takes the accent's own

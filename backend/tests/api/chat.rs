@@ -733,3 +733,94 @@ async fn chat_read_only_turn_never_writes() {
         calls[1][0].content
     );
 }
+
+/// A turn kept to the open collection never reads the rest of the workspace,
+/// and is refused rather than widened when that collection is gone.
+#[tokio::test]
+async fn chat_can_be_kept_to_one_collection() {
+    let (state, _calls) = chat_state(&[r#"{"search": "budget plan"}"#, "Here."]).await;
+    let app = build_app(state.clone());
+    let (token, _) = register(&app, "ada").await;
+    configure_llm(&app, &token).await;
+    let workspace = workspace_with_work(&app, &token).await;
+    for (id, collection) in [("in", Some("work")), ("out", None)] {
+        create_note(
+            &app,
+            &token,
+            json!({"id":id,"title":"Budget plan","content":"budget plan",
+                   "workspace_id":workspace,"collection_id":collection}),
+        )
+        .await;
+    }
+    settle_index().await;
+
+    let turn = |collection: &str, only: bool| {
+        json!({"token": token, "message": "what is the budget plan?",
+               "workspace_id": workspace, "collection_id": collection,
+               "collection_only": only})
+    };
+    let sources = |frames: &[Value]| {
+        let frame = frames.iter().find(|f| f["type"] == "sources").cloned();
+        let notes = frame.unwrap()["notes"].as_array().unwrap().clone();
+        let mut ids: Vec<String> = notes
+            .iter()
+            .map(|n| n["id"].as_str().unwrap().to_string())
+            .collect();
+        ids.sort();
+        ids
+    };
+    let kept = chat_request(state.clone(), turn("work", true)).await;
+    assert_eq!(sources(&kept), ["in"]);
+
+    let gone = chat_request(state, turn("missing", true)).await;
+    assert_eq!(gone.last().unwrap()["type"], "error", "{gone:?}");
+}
+
+/// With no workspace named, a turn reads all of them, less those whose owner
+/// turned chat off.
+#[tokio::test]
+async fn chat_over_every_workspace_skips_the_closed_ones() {
+    let (state, _calls) = chat_state(&[r#"{"search": "budget plan"}"#, "Here."]).await;
+    let app = build_app(state.clone());
+    let (token, _) = register(&app, "ada").await;
+    configure_llm(&app, &token).await;
+    create_note(&app, &token, json!({"id":"home","title":"Budget plan"})).await;
+    for (id, chat) in [("open", true), ("closed", false)] {
+        let (_, made) = send(
+            &app,
+            "POST",
+            "/api/workspaces",
+            Some(&token),
+            Some(json!({"name":id})),
+        )
+        .await;
+        let workspace = made["id"].as_str().unwrap();
+        create_note(
+            &app,
+            &token,
+            json!({"id":id,"title":"Budget plan","workspace_id":workspace}),
+        )
+        .await;
+        let (status, body) = send(
+            &app,
+            "PATCH",
+            &format!("/api/workspaces/{workspace}"),
+            Some(&token),
+            Some(json!({"ai":{"chat":chat}})),
+        )
+        .await;
+        assert!(status.is_success(), "{body}");
+    }
+    settle_index().await;
+
+    let frames = chat_request(state, json!({"token": token, "message": "budget plan?"})).await;
+    let frame = frames.iter().find(|f| f["type"] == "sources").unwrap();
+    let mut ids: Vec<&str> = frame["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["home", "open"]);
+}

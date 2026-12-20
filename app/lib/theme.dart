@@ -229,6 +229,39 @@ Color excludedFilterColor(ColorScheme scheme) => Color.alphaBlend(
   scheme.surface,
 );
 
+/// Added and removed lines in a note's history: the row's tint, the stronger
+/// [mark] behind its reworded words, and its [sign]. Fixed per brightness
+/// rather than taken from the accent, since green and red carry the meaning;
+/// the sign repeats it for anyone who cannot tell them apart.
+typedef DiffColors = ({Color tint, Color mark, Color sign});
+
+({DiffColors added, DiffColors removed}) diffColors(ColorScheme scheme) =>
+    scheme.brightness == Brightness.light
+    ? (
+        added: (
+          tint: const Color(0xFFE1F4E6),
+          mark: const Color(0xFFABE0BA),
+          sign: const Color(0xFF0E5A2B),
+        ),
+        removed: (
+          tint: const Color(0xFFFCE6E4),
+          mark: const Color(0xFFF3BAB4),
+          sign: const Color(0xFFA3211B),
+        ),
+      )
+    : (
+        added: (
+          tint: const Color(0xFF14281B),
+          mark: const Color(0xFF27603A),
+          sign: const Color(0xFF9BE0AE),
+        ),
+        removed: (
+          tint: const Color(0xFF341A18),
+          mark: const Color(0xFF73302B),
+          sign: const Color(0xFFFFB4AB),
+        ),
+      );
+
 /// How far a card rises off whatever it sits on.
 enum CardLift { resting, raised }
 

@@ -289,64 +289,68 @@ class HomeTopBar extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _searchWidth),
-                child: _SearchPill(
-                  focusNode: focusNode,
-                  height: _pillHeight,
-                  // The pill's buttons hover smaller than a toolbar's, keeping
-                  // their shape off its edges.
-                  child: IconButtonTheme(
-                    data: IconButtonThemeData(
-                      style: IconButton.styleFrom(
-                        fixedSize: const Size.square(_pillButtonSize),
-                        minimumSize: const Size.square(_pillButtonSize),
-                        padding: EdgeInsets.zero,
-                      ).merge(IconButtonTheme.of(context).style),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: kSpaceMd),
-                        Icon(
-                          Icons.search,
-                          color: scheme.onSurfaceVariant,
-                          size: 18,
-                        ),
-                        const SizedBox(width: kSpaceSm),
-                        Expanded(
-                          child: TextField(
-                            controller: controller,
-                            focusNode: focusNode,
-                            onChanged: onQuery,
-                            textInputAction: TextInputAction.search,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            decoration: InputDecoration(
-                              hintText: context.l10n.settingsSearch,
-                              hintStyle: TextStyle(
-                                color: scheme.onSurfaceVariant,
+                child: _searchWithChat(
+                  context,
+                  scheme,
+                  child: _SearchPill(
+                    focusNode: focusNode,
+                    height: _pillHeight,
+                    // The pill's buttons hover smaller than a toolbar's, keeping
+                    // their shape off its edges.
+                    child: IconButtonTheme(
+                      data: IconButtonThemeData(
+                        style: IconButton.styleFrom(
+                          fixedSize: const Size.square(_pillButtonSize),
+                          minimumSize: const Size.square(_pillButtonSize),
+                          padding: EdgeInsets.zero,
+                        ).merge(IconButtonTheme.of(context).style),
+                      ),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: kSpaceMd),
+                          Icon(
+                            Icons.search,
+                            color: scheme.onSurfaceVariant,
+                            size: 18,
+                          ),
+                          const SizedBox(width: kSpaceSm),
+                          Expanded(
+                            child: TextField(
+                              controller: controller,
+                              focusNode: focusNode,
+                              onChanged: onQuery,
+                              textInputAction: TextInputAction.search,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                              decoration: InputDecoration(
+                                hintText: context.l10n.settingsSearch,
+                                hintStyle: TextStyle(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                                border: InputBorder.none,
+                                isCollapsed: true,
                               ),
-                              border: InputBorder.none,
-                              isCollapsed: true,
                             ),
                           ),
-                        ),
-                        ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: controller,
-                          builder: (context, value, _) => _fadeScale(
-                            child: value.text.isEmpty
-                                ? const SizedBox.shrink()
-                                : AppIconButton(
-                                    icon: const Icon(Icons.close, size: 18),
-                                    tooltip: context.l10n.clearSearch,
-                                    onPressed: () {
-                                      controller.clear();
-                                      onQuery('');
-                                    },
-                                  ),
+                          ValueListenableBuilder<TextEditingValue>(
+                            valueListenable: controller,
+                            builder: (context, value, _) => _fadeScale(
+                              child: value.text.isEmpty
+                                  ? const SizedBox.shrink()
+                                  : AppIconButton(
+                                      icon: const Icon(Icons.close, size: 18),
+                                      tooltip: context.l10n.clearSearch,
+                                      onPressed: () {
+                                        controller.clear();
+                                        onQuery('');
+                                      },
+                                    ),
+                            ),
                           ),
-                        ),
-                        _filtersControl(),
-                        if (semanticAvailable) _semanticControl(scheme),
-                        const SizedBox(width: _pillButtonInset),
-                      ],
+                          _filtersControl(),
+                          if (semanticAvailable) _semanticControl(scheme),
+                          const SizedBox(width: _pillButtonInset),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -358,20 +362,13 @@ class HomeTopBar extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // These two come and go with the view and the workspace's
-              // AI, so they grow in and out rather than shoving the row.
+              // Comes and goes with the view, so it grows in and out rather
+              // than shoving the row.
               AnimatedPresence(
                 axis: Axis.horizontal,
                 layout: (children) =>
                     Row(mainAxisSize: MainAxisSize.min, children: children),
                 children: [
-                  if (_chatAvailable(context))
-                    AppIconButton(
-                      key: const ValueKey('chat'),
-                      icon: const Icon(Icons.forum_outlined),
-                      tooltip: context.l10n.chatTitle,
-                      onPressed: () => ChatScreen.open(context),
-                    ),
                   if (onShareView != null)
                     AppIconButton(
                       key: const ValueKey('share-view'),
@@ -419,6 +416,43 @@ class HomeTopBar extends StatelessWidget {
       ),
     );
   }
+
+  /// [child] with notes chat right beside it: one finds a note, the other
+  /// answers from them. The button wears the pill's own fill and height, so
+  /// the two read as a pair.
+  Widget _searchWithChat(
+    BuildContext context,
+    ColorScheme scheme, {
+    required Widget child,
+  }) => Row(
+    children: [
+      Expanded(child: child),
+      AnimatedPresence(
+        axis: Axis.horizontal,
+        layout: (children) =>
+            Row(mainAxisSize: MainAxisSize.min, children: children),
+        children: [
+          if (_chatAvailable(context))
+            Padding(
+              key: const ValueKey('chat'),
+              padding: const EdgeInsetsDirectional.only(start: kSpaceInline),
+              child: IconButton(
+                icon: const Icon(Icons.forum_outlined, size: 20),
+                tooltip: context.l10n.chatTitle,
+                style: IconButton.styleFrom(
+                  backgroundColor: scheme.surfaceContainerHigh,
+                  fixedSize: const Size.square(_pillHeight),
+                  minimumSize: const Size.square(_pillHeight),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () => ChatScreen.open(context),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
 
   /// The in-pill filter control: opens the cheat sheet of search operators.
   Widget _filtersControl() => AppIconButton(

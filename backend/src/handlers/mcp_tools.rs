@@ -3,7 +3,7 @@
 //! the note pipelines the HTTP handlers and chat use, so an AI client sees and
 //! changes exactly what its token's owner could, with the same side effects,
 //! less any workspace whose owner closed it to assistants, and, for a token
-//! limited to one workspace, every other workspace.
+//! limited to some workspaces, every other one.
 
 use std::collections::{HashMap, HashSet};
 
@@ -28,14 +28,24 @@ const SNIPPET_CHARS: usize = 200;
 /// not part of, says it lives.
 const SHARED_WORKSPACE: &str = "Shared with you";
 const CLOSED: &str = "assistants are turned off in that workspace";
-const OUT_OF_REACH: &str = "this token is limited to another workspace";
+const OUT_OF_REACH: &str = "this token does not reach that workspace";
 
-/// Whose notes a call acts on, and the one workspace it may reach, if the
-/// token was limited to one.
+const PICK_WORKSPACE: &str =
+    "this token reaches several workspaces; give a workspace_id from list_workspaces";
+
+/// Whose notes a call acts on, and the workspaces it may reach, if the token
+/// was limited to some.
 #[derive(Clone, Copy)]
 struct Reach<'a> {
     user: &'a str,
-    workspace: Option<&'a str>,
+    workspaces: Option<&'a [String]>,
+}
+
+impl Reach<'_> {
+    fn includes(&self, workspace_id: &str) -> bool {
+        self.workspaces
+            .is_none_or(|ids| ids.iter().any(|id| id == workspace_id))
+    }
 }
 
 type Outcome = Result<Value, String>;
@@ -118,7 +128,7 @@ pub(super) fn definitions(scope: TokenScope) -> Vec<Value> {
                 "content": {"type": "string"},
                 "items": {"type": "array", "items": {"type": "string"}},
                 "kind": {"type": "string", "enum": [KIND_TEXT, KIND_MARKDOWN, KIND_CHECKLIST]},
-                "workspace_id": {"type": "string", "description": "Default: the account's default workspace"},
+                "workspace_id": {"type": "string", "description": "Default: the account's default workspace, or the only one this token reaches"},
                 "collection_id": {"type": "string"},
                 "labels": {"type": "array", "items": {"type": "string"}},
             },
@@ -270,7 +280,7 @@ pub(super) async fn call(
     }
     let reach = Reach {
         user: &token.user_id,
-        workspace: token.workspace_id.as_deref(),
+        workspaces: token.workspace_ids.as_deref(),
     };
     let outcome = match name {
         "search_notes" => search_notes(state, reach, args).await,
@@ -449,7 +459,7 @@ async fn list_workspaces(state: &AppState, reach: Reach<'_>) -> Outcome {
         .map_err(message)?
         .into_iter()
         .filter(|w| w.ai.switches.assistant_access)
-        .filter(|w| reach.workspace.is_none_or(|id| w.id == id))
+        .filter(|w| reach.includes(&w.id))
         .collect();
     let labels = state
         .repo
@@ -504,13 +514,22 @@ async fn create_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcom
         None => KIND_TEXT,
     };
 
-    // A limited token files new notes in its workspace unless told otherwise.
-    let requested = optional(args, "workspace_id").or(reach.workspace);
-    let workspace_id = resolve_workspace(state, user_id, requested)
+    let requested = optional(args, "workspace_id");
+    let mut workspace_id = resolve_workspace(state, user_id, requested)
         .await
         .map_err(message)?;
-    if reach.workspace.is_some_and(|id| id != workspace_id) {
-        return Err(OUT_OF_REACH.into());
+    if !reach.includes(&workspace_id) {
+        // Only the unasked-for default may be swapped for one in reach, and
+        // only when there is a single candidate to swap it for.
+        match (requested, reach.workspaces) {
+            (None, Some([only])) => {
+                workspace_id = resolve_workspace(state, user_id, Some(only))
+                    .await
+                    .map_err(message)?;
+            }
+            (None, _) => return Err(PICK_WORKSPACE.into()),
+            _ => return Err(OUT_OF_REACH.into()),
+        }
     }
     if !open_to_assistants(state, reach, &workspace_id).await? {
         return Err(CLOSED.into());
@@ -728,7 +747,7 @@ async fn move_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome 
     if let Some(target) = workspace_id
         && target != record.workspace_id
     {
-        if reach.workspace.is_some() {
+        if !reach.includes(target) {
             return Err(OUT_OF_REACH.into());
         }
         if !open_to_assistants(state, reach, target).await? {
@@ -909,7 +928,7 @@ async fn open_to_assistants(
     reach: Reach<'_>,
     workspace_id: &str,
 ) -> Result<bool, String> {
-    if reach.workspace.is_some_and(|id| id != workspace_id) {
+    if !reach.includes(workspace_id) {
         return Ok(false);
     }
     Ok(state

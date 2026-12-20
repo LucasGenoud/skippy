@@ -47,7 +47,19 @@ import {
   type WorkspaceCopyContent,
 } from "@/lib/models";
 import { asArray, asObject, num, str, type JsonObject } from "@/lib/util/json";
-import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, SsoResult, Unsubscribe, UploadBody } from "./client";
+import type {
+  AccountUpdate,
+  Api,
+  AuthResult,
+  ChatStream,
+  ChatTurnOptions,
+  ProbeResult,
+  ShareLinkRequest,
+  SsoResult,
+  TokenAccess,
+  Unsubscribe,
+  UploadBody,
+} from "./client";
 import { ApiError } from "./errors";
 import { connectChangeEvents, openChatStream } from "./sockets";
 import { HttpTransport, type TransportOptions } from "./transport";
@@ -366,16 +378,20 @@ export class HttpApi implements Api {
     return asArray(await this.http.get("/tokens")).map(parseApiToken);
   }
 
-  async createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken> {
+  async createApiToken(name: string, scope: TokenScope, workspaceIds: readonly string[] | null = null): Promise<CreatedApiToken> {
     const body: JsonObject = { name, scope };
-    if (options?.workspaceId) {
-      body.workspace_id = options.workspaceId;
+    if (workspaceIds) {
+      body.workspace_ids = [...workspaceIds];
+      // A server from before several could be chosen reads only this one, and
+      // must not take its absence for "every workspace".
+      body.workspace_id = workspaceIds[0] ?? null;
     }
     return parseCreatedApiToken(await this.http.post("/tokens", body));
   }
 
-  async updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken> {
-    return parseApiToken(await this.http.patch(`/tokens/${id}`, { scope }));
+  async updateApiToken(id: string, access: TokenAccess): Promise<ApiToken> {
+    const body: JsonObject = { scope: access.scope, workspace_ids: access.workspaceIds ? [...access.workspaceIds] : null };
+    return parseApiToken(await this.http.patch(`/tokens/${id}`, body));
   }
 
   async deleteApiToken(id: string): Promise<void> {
@@ -617,11 +633,7 @@ export class HttpApi implements Api {
     return { ok: map.ok === true, error: typeof map.error === "string" ? map.error : null };
   }
 
-  chat(
-    message: string,
-    history: readonly ChatMessage[],
-    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
-  ): ChatStream {
+  chat(message: string, history: readonly ChatMessage[], options?: ChatTurnOptions): ChatStream {
     let url = "";
     try {
       url = this.http.webSocketUrl("/chat");
@@ -648,6 +660,9 @@ export class HttpApi implements Api {
         }
         if (options?.collectionId) {
           frame.collection_id = options.collectionId;
+        }
+        if (options?.collectionOnly) {
+          frame.collection_only = true;
         }
         if (options?.readOnly) {
           frame.read_only = true;

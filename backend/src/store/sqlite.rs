@@ -506,6 +506,16 @@ impl SqliteRepository {
         Ok(ids.into_iter().collect())
     }
 
+    /// The notes filed in a collection. Says nothing about who may read them:
+    /// intersect it with [`Self::visible_note_ids_in`].
+    pub async fn note_ids_in_collection(&self, collection_id: &str) -> RepoResult<HashSet<String>> {
+        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM notes WHERE collection_id = ?")
+            .bind(collection_id)
+            .fetch_all(&self.pool)
+            .await?;
+        Ok(ids.into_iter().collect())
+    }
+
     /// Every workspace holding a note `user_id` can see, direct shares
     /// included: the collections an unscoped search or chat reads.
     pub async fn visible_note_workspaces(&self, user_id: &str) -> RepoResult<Vec<String>> {

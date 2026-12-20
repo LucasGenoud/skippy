@@ -37,15 +37,10 @@ pub async fn create_api_token(
         )));
     }
     let scope = parse_scope(&body.scope)?;
-    let workspace_id = body
-        .workspace_id
-        .as_deref()
-        .map(str::trim)
-        .filter(|id| !id.is_empty());
-    if let Some(id) = workspace_id
-        && !state.repo.is_workspace_member(id, &user_id).await?
-    {
-        return Err(ApiError::NotFound);
+    let single = body.workspace_id.filter(|id| !id.trim().is_empty());
+    let workspace_ids = body.workspace_ids.or_else(|| single.map(|id| vec![id]));
+    if let Some(ids) = &workspace_ids {
+        check_reach(&state, &user_id, ids).await?;
     }
     if state.repo.api_tokens_for_user(&user_id).await?.len() >= MAX_TOKENS_PER_USER {
         return Err(ApiError::BadRequest(format!(
@@ -56,7 +51,7 @@ pub async fn create_api_token(
     let secret = format!("{SECRET_PREFIX}{}", new_token());
     let token = state
         .repo
-        .create_api_token(&new_id(), &user_id, name, scope, workspace_id, &secret)
+        .create_api_token(&new_id(), &user_id, name, scope, workspace_ids.as_deref(), &secret)
         .await?;
     Ok((StatusCode::CREATED, Json(CreatedApiToken { token, secret })))
 }
@@ -67,10 +62,14 @@ pub async fn update_api_token(
     Path(id): Path<String>,
     Json(body): Json<UpdateApiToken>,
 ) -> ApiResult<Json<ApiTokenView>> {
-    let scope = parse_scope(&body.scope)?;
+    let scope = body.scope.as_deref().map(parse_scope).transpose()?;
+    if let Some(Some(ids)) = &body.workspace_ids {
+        check_reach(&state, &user_id, ids).await?;
+    }
+    let reach = body.workspace_ids.as_ref().map(Option::as_deref);
     state
         .repo
-        .set_api_token_scope(&id, &user_id, scope)
+        .update_api_token(&id, &user_id, scope, reach)
         .await?
         .map(Json)
         .ok_or(ApiError::NotFound)
@@ -85,6 +84,21 @@ pub async fn delete_api_token(
         return Err(ApiError::NotFound);
     }
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// A limited token names at least one workspace, each one the account is in.
+async fn check_reach(state: &AppState, user_id: &str, ids: &[String]) -> ApiResult<()> {
+    if ids.is_empty() {
+        return Err(ApiError::BadRequest(
+            "choose at least one workspace".to_string(),
+        ));
+    }
+    for id in ids {
+        if !state.repo.is_workspace_member(id, user_id).await? {
+            return Err(ApiError::NotFound);
+        }
+    }
+    Ok(())
 }
 
 fn parse_scope(wire: &str) -> Result<TokenScope, ApiError> {

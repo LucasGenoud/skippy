@@ -16,6 +16,8 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { chatAvailability, unavailableMessage, type ChatAvailability } from "./chat-availability";
 import { ChatBubble } from "./chat-bubble";
 import { ChatComposer } from "./chat-composer";
+import { ChatReachPicker } from "./chat-reach-picker";
+import { effectiveReach, homeOf, placeName, scopeOf, type ChatPlaces } from "./chat-reach";
 import { ChatConversation, conversationFor, type ConversationState } from "./chat-conversation";
 
 // Ask questions about your notes (`screens/chat_screen.dart`). Each turn the
@@ -27,6 +29,7 @@ import { ChatConversation, conversationFor, type ConversationState } from "./cha
 const RISE_PX = 12;
 
 const selectTurns = (s: ConversationState) => s.turns;
+const selectReach = (s: ConversationState) => s.reach;
 
 export function ChatScreen() {
   const t = useT();
@@ -44,17 +47,19 @@ export function ChatScreen() {
     ),
   );
   const turns = useStoreSelector(conversation.store, selectTurns);
-  // The chat answers over the workspace being looked at, and files writes there.
-  const scopeId = useUi((s) => s.activeWorkspaceId);
-  // New notes it writes go in the collection that is open.
-  const collectionId = useActiveCollection()?.id ?? null;
+  const chosenReach = useStoreSelector(conversation.store, selectReach);
+  const openWorkspaceId = useUi((s) => s.activeWorkspaceId);
+  const collection = useActiveCollection();
   // A personal switch: a read-only turn answers a change request instead of making it.
   const readOnly = useSettings((s) => s.chatReadOnly);
   const workspaces = useWorkspaces();
   const userId = useAuth((s) => s.user?.id ?? null);
 
-  const scope = workspaces.find((w) => w.id === scopeId) ?? null;
-  const ai = useAiIn(scopeId);
+  // The chat reads the workspace being looked at, unless told otherwise.
+  const places: ChatPlaces = { workspaces, workspace: workspaces.find((w) => w.id === openWorkspaceId) ?? null, collection };
+  const reach = effectiveReach(chosenReach, places);
+  const scope = homeOf(reach, places);
+  const ai = useAiIn(scope?.id);
   const settingsLoaded = useSettings((s) => s.loaded);
   const semanticSearchCapable = useSettings((s) => s.semanticSearchCapable);
   const availability = chatAvailability({ settingsLoaded, semanticSearchCapable, ai });
@@ -76,7 +81,7 @@ export function ChatScreen() {
     if (blocked) {
       return;
     }
-    if (conversation.send(input, { workspaceId: scopeId, collectionId, readOnly })) {
+    if (conversation.send(input, scopeOf(reach, places, readOnly), placeName(reach, places))) {
       setInput("");
     }
   };
@@ -115,7 +120,7 @@ export function ChatScreen() {
               >
                 <MessagesSquare aria-hidden className="size-12 text-on-surface-variant/40" strokeWidth={1.25} />
                 {blocked ? (
-                  <Unavailable availability={availability} role={role} workspaceId={scopeId} />
+                  <Unavailable availability={availability} role={role} workspaceId={scope?.id ?? null} />
                 ) : (
                   <p className="mt-4 max-w-sm text-sm text-on-surface-variant">{t.chatIntro}</p>
                 )}
@@ -137,7 +142,7 @@ export function ChatScreen() {
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-[720px] shrink-0 px-4 pt-1 pb-3">
+      <div className="mx-auto flex w-full max-w-[720px] shrink-0 flex-col gap-1.5 px-4 pt-1 pb-3">
         <Reveal>
           {blocked && turns.length > 0 ? (
             <p className="pb-2 text-xs text-on-surface-variant" role="status">
@@ -145,6 +150,9 @@ export function ChatScreen() {
             </p>
           ) : null}
         </Reveal>
+        <div className="flex min-w-0">
+          <ChatReachPicker reach={reach} places={places} readOnly={readOnly} onChange={(next) => conversation.setReach(next)} />
+        </div>
         <ChatComposer
           value={input}
           onChange={setInput}

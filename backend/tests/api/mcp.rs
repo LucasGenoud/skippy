@@ -491,6 +491,152 @@ async fn a_token_can_be_limited_to_one_workspace() {
     assert!(tokens.as_array().unwrap().is_empty());
 }
 
+async fn create_workspace(app: &Router, session: &str, name: &str) -> String {
+    let (status, body) = send(
+        app,
+        "POST",
+        "/api/workspaces",
+        Some(session),
+        Some(json!({"name":name})),
+    )
+    .await;
+    assert!(status.is_success(), "{body}");
+    body["id"].as_str().unwrap().to_string()
+}
+
+async fn listed_titles(app: &Router, secret: &str) -> Vec<String> {
+    let listed = call(app, secret, "list_notes", json!({})).await;
+    let mut titles: Vec<String> = listed["structuredContent"]["notes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["title"].as_str().unwrap().to_string())
+        .collect();
+    titles.sort();
+    titles
+}
+
+#[tokio::test]
+async fn a_token_can_reach_several_workspaces() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let work = create_workspace(&app, &ada, "Work").await;
+    let side = create_workspace(&app, &ada, "Side").await;
+    create_note(&app, &ada, json!({"title":"work","workspace_id":work})).await;
+    let moved = create_note(&app, &ada, json!({"title":"side","workspace_id":side})).await;
+    let home = create_note(&app, &ada, json!({"title":"home"})).await;
+
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/tokens",
+        Some(&ada),
+        Some(json!({"name":"Claude","scope":"manage","workspace_ids":[]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _) = send(
+        &app,
+        "POST",
+        "/api/tokens",
+        Some(&ada),
+        Some(json!({"name":"Claude","scope":"manage","workspace_ids":[work, "nope"]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    let (status, body) = send(
+        &app,
+        "POST",
+        "/api/tokens",
+        Some(&ada),
+        Some(json!({"name":"Claude","scope":"manage","workspace_ids":[work, side]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(body["workspace_ids"].as_array().unwrap().len(), 2);
+    let secret = body["secret"].as_str().unwrap().to_string();
+    assert_eq!(listed_titles(&app, &secret).await, ["side", "work"]);
+
+    // With several to choose from, a new note has to say where it goes.
+    let vague = call(&app, &secret, "create_note", json!({"title":"x"})).await;
+    assert_eq!(vague["isError"], true, "{vague}");
+
+    // It may move notes between the workspaces it reaches, not out of them.
+    let (_, me) = send(&app, "GET", "/api/workspaces", Some(&ada), None).await;
+    let home_id = me
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["is_default"] == true)
+        .unwrap()["id"]
+        .clone();
+    let out = call(
+        &app,
+        &secret,
+        "move_note",
+        json!({"id":moved["id"],"workspace_id":home_id}),
+    )
+    .await;
+    assert_eq!(out["isError"], true, "{out}");
+    let within = call(
+        &app,
+        &secret,
+        "move_note",
+        json!({"id":moved["id"],"workspace_id":work}),
+    )
+    .await;
+    assert_eq!(within["structuredContent"]["workspace_id"], work, "{within}");
+    let hidden = call(&app, &secret, "get_note", json!({"id":home["id"]})).await;
+    assert_eq!(hidden["isError"], true);
+
+    // Losing one workspace narrows the token; losing the last revokes it.
+    for (gone, left) in [(&side, StatusCode::OK), (&work, StatusCode::UNAUTHORIZED)] {
+        let path = format!("/api/workspaces/{gone}");
+        let (status, _) = send(&app, "DELETE", &path, Some(&ada), None).await;
+        assert!(status.is_success());
+        let (status, _) = rpc(&app, &secret, "tools/list", json!({})).await;
+        assert_eq!(status, left);
+    }
+}
+
+#[tokio::test]
+async fn a_tokens_reach_can_be_changed_later() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let work = create_workspace(&app, &ada, "Work").await;
+    let side = create_workspace(&app, &ada, "Side").await;
+    create_note(&app, &ada, json!({"title":"work","workspace_id":work})).await;
+    create_note(&app, &ada, json!({"title":"side","workspace_id":side})).await;
+    create_note(&app, &ada, json!({"title":"home"})).await;
+    let secret = api_token(&app, &ada, "read").await;
+    let (_, tokens) = send(&app, "GET", "/api/tokens", Some(&ada), None).await;
+    assert_eq!(tokens[0]["workspace_ids"], Value::Null);
+    let path = format!("/api/tokens/{}", tokens[0]["id"].as_str().unwrap());
+
+    for (patch, titles) in [
+        (json!({"workspace_ids":[work]}), vec!["work"]),
+        // Replacing the whole reach must not pass through an empty one.
+        (json!({"workspace_ids":[side]}), vec!["side"]),
+        // A scope change alone keeps the reach.
+        (json!({"scope":"write"}), vec!["side"]),
+        (json!({"workspace_ids":null}), vec!["home", "side", "work"]),
+    ] {
+        let (status, body) = send(&app, "PATCH", &path, Some(&ada), Some(patch)).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(listed_titles(&app, &secret).await, titles);
+    }
+    let (status, _) = send(
+        &app,
+        "PATCH",
+        &path,
+        Some(&ada),
+        Some(json!({"workspace_ids":[]})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn each_scope_is_offered_its_own_tools_and_refused_the_rest() {
     let app = app().await;

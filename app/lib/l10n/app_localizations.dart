@@ -1943,7 +1943,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenChangeScope.
   ///
   /// In en, this message translates to:
-  /// **'Change what it may do'**
+  /// **'Change access'**
   String get tokenChangeScope;
 
   /// No description provided for @tokenUpdated.
@@ -6997,6 +6997,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'To do:'**
   String get itemToDoPrefix;
+
+  /// No description provided for @historyChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes'**
+  String get historyChanges;
+
+  /// No description provided for @historyFullVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Full version'**
+  String get historyFullVersion;
+
+  /// No description provided for @historyNoTextChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'No text changes'**
+  String get historyNoTextChanges;
+
+  /// No description provided for @historyUnchangedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 unchanged line} other{{count} unchanged lines}}'**
+  String historyUnchangedLines(int count);
+
+  /// No description provided for @historyLineAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added:'**
+  String get historyLineAdded;
+
+  /// No description provided for @historyLineRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed:'**
+  String get historyLineRemoved;
+
+  /// No description provided for @chatReads.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads: {place}'**
+  String chatReads(String place);
+
+  /// No description provided for @chatReadsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which notes chat can read'**
+  String get chatReadsHint;
+
+  /// No description provided for @chatReadsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes chat can read'**
+  String get chatReadsTitle;
+
+  /// No description provided for @chatThisCollection.
+  ///
+  /// In en, this message translates to:
+  /// **'This collection'**
+  String get chatThisCollection;
+
+  /// No description provided for @chatThisWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'This workspace'**
+  String get chatThisWorkspace;
+
+  /// No description provided for @chatAllWorkspacesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'And notes shared with you'**
+  String get chatAllWorkspacesHint;
+
+  /// No description provided for @chatNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Not read, AI chat is off: {names}'**
+  String chatNotRead(String names);
+
+  /// No description provided for @chatNewNotesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'New notes go to {place}'**
+  String chatNewNotesIn(String place);
+
+  /// No description provided for @chatSearched.
+  ///
+  /// In en, this message translates to:
+  /// **'Searched: {place}'**
+  String chatSearched(String place);
+
+  /// No description provided for @tokenAllWorkspacesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Including any you join later'**
+  String get tokenAllWorkspacesHint;
+
+  /// No description provided for @tokenPickWorkspace.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one workspace.'**
+  String get tokenPickWorkspace;
+
+  /// No description provided for @tokenWorkspaceCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 workspace} other{{count} workspaces}}'**
+  String tokenWorkspaceCount(int count);
 }
 
 class _AppLocalizationsDelegate

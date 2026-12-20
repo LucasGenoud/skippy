@@ -3,6 +3,7 @@ import type { Api, ChatStream } from "@/lib/api/client";
 import { L10n } from "@/lib/i18n";
 import type { ChatMessage, ChatSource } from "@/lib/models/misc";
 import type { JsonObject } from "@/lib/util/json";
+import type { ChatReach } from "./chat-reach";
 
 // One notes-chat conversation (`_ChatScreenState` in `screens/chat_screen.dart`),
 // kept outside the screen so it survives opening a cited note and coming back.
@@ -12,6 +13,8 @@ import type { JsonObject } from "@/lib/util/json";
 export interface ChatScope {
   readonly workspaceId: string | null;
   readonly collectionId: string | null;
+  /** Read only that collection, rather than the whole workspace. */
+  readonly collectionOnly: boolean;
   readonly readOnly: boolean;
 }
 
@@ -34,10 +37,14 @@ export interface Turn {
   readonly status: TurnStatus;
   readonly error: string | null;
   readonly write: TurnWrite | null;
+  /** The name of what this answer searched; the choice may change between turns. */
+  readonly place: string | null;
 }
 
 export interface ConversationState {
   readonly turns: readonly Turn[];
+  /** Which notes the next turn reads, as chosen. */
+  readonly reach: ChatReach;
 }
 
 interface ConversationDeps {
@@ -59,7 +66,7 @@ export class ChatConversation {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly deps: ConversationDeps) {
-    this.store = createStore<ConversationState>(() => ({ turns: [] }));
+    this.store = createStore<ConversationState>(() => ({ turns: [], reach: "workspace" }));
   }
 
   get state(): ConversationState {
@@ -71,11 +78,15 @@ export class ChatConversation {
     return this.state.turns.at(-1)?.status === "streaming";
   }
 
+  setReach(reach: ChatReach): void {
+    this.store.setState({ reach });
+  }
+
   /**
-   * Send [message] over [scope]. False when there is nothing to send or
+   * Send [message] over [scope], which [place] names. False when there is nothing to send or
    * a reply is still streaming.
    */
-  send(message: string, scope: ChatScope): boolean {
+  send(message: string, scope: ChatScope, place: string | null = null): boolean {
     const text = message.trim();
     if (text === "" || this.busy) {
       return false;
@@ -84,7 +95,7 @@ export class ChatConversation {
     // stays out so it does not poison the next turn.
     const history: ChatMessage[] = this.state.turns.filter((t) => t.status === "done" && t.text !== "").map((t) => ({ role: t.role, content: t.text }));
     const user = this.turn("user", text, "done");
-    const reply = this.turn("assistant", "", "streaming");
+    const reply = { ...this.turn("assistant", "", "streaming"), place };
     this.store.setState({ turns: [...this.state.turns, user, reply] });
 
     const stream = this.deps.api.chat(text, history, scope);
@@ -219,7 +230,7 @@ export class ChatConversation {
   // -- state --------------------------------------------------------------------
 
   private turn(role: Turn["role"], text: string, status: TurnStatus): Turn {
-    return { id: this.nextId++, role, text, sources: [], status, error: null, write: null };
+    return { id: this.nextId++, role, text, sources: [], status, error: null, write: null, place: null };
   }
 
   private update(id: number, patch: Partial<Turn>): void {

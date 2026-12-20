@@ -616,7 +616,7 @@ export interface Messages {
   readonly tokenScopeManage: string;
   /** Also archive, move, delete and restore notes. Deleted notes go to the trash. */
   readonly tokenManageHint: string;
-  /** Change what it may do */
+  /** Change access */
   readonly tokenChangeScope: string;
   /** Token updated */
   readonly tokenUpdated: string;
@@ -2302,4 +2302,40 @@ export interface Messages {
   readonly itemDonePrefix: string;
   /** To do: */
   readonly itemToDoPrefix: string;
+  /** Changes */
+  readonly historyChanges: string;
+  /** Full version */
+  readonly historyFullVersion: string;
+  /** No text changes */
+  readonly historyNoTextChanges: string;
+  /** {count, plural, =1{1 unchanged line} other{{count} unchanged lines}} */
+  readonly historyUnchangedLines: (count: number) => string;
+  /** Added: */
+  readonly historyLineAdded: string;
+  /** Removed: */
+  readonly historyLineRemoved: string;
+  /** Reads: {place} */
+  readonly chatReads: (place: string) => string;
+  /** Choose which notes chat can read */
+  readonly chatReadsHint: string;
+  /** Notes chat can read */
+  readonly chatReadsTitle: string;
+  /** This collection */
+  readonly chatThisCollection: string;
+  /** This workspace */
+  readonly chatThisWorkspace: string;
+  /** And notes shared with you */
+  readonly chatAllWorkspacesHint: string;
+  /** Not read, AI chat is off: {names} */
+  readonly chatNotRead: (names: string) => string;
+  /** New notes go to {place} */
+  readonly chatNewNotesIn: (place: string) => string;
+  /** Searched: {place} */
+  readonly chatSearched: (place: string) => string;
+  /** Including any you join later */
+  readonly tokenAllWorkspacesHint: string;
+  /** Choose at least one workspace. */
+  readonly tokenPickWorkspace: string;
+  /** {count, plural, =1{1 workspace} other{{count} workspaces}} */
+  readonly tokenWorkspaceCount: (count: number) => string;
 }
