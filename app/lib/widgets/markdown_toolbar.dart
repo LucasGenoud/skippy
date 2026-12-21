@@ -2,6 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../theme.dart';
+import '../util/motion.dart';
+
+/// How wide the formatting tray is drawn.
+enum MarkdownToolbarSpan {
+  /// Across the whole width it is given, the buttons centred inside: the
+  /// floating editor, a phone.
+  fill,
+
+  /// Hugging its buttons, centred: the editor filling a wide window, where a
+  /// window-wide band would read as a second bottom bar.
+  hug,
+
+  /// Hugging its buttons at the start, under the quick-add composer.
+  start,
+}
 
 /// Formatting accessory bar for markdown notes: each button inserts the
 /// matching markdown around the current selection (or at the caret), so
@@ -14,7 +29,14 @@ class MarkdownToolbar extends StatelessWidget {
   /// Refocused after a button runs so typing continues in the field.
   final FocusNode? focusNode;
 
-  const MarkdownToolbar({super.key, required this.controller, this.focusNode});
+  final MarkdownToolbarSpan span;
+
+  const MarkdownToolbar({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.span = MarkdownToolbarSpan.start,
+  });
 
   /// A button's hover shape, inside the tray.
   static const double _buttonSize = 36;
@@ -150,81 +172,109 @@ class MarkdownToolbar extends StatelessWidget {
       color: hairlineColor(scheme),
     );
 
-    // The tray hugs its buttons and scrolls sideways when they outgrow it.
-    // Buttons keep [_inset] from its edges and its corner is theirs plus that
-    // inset, so their hover shapes sit concentric inside it.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: toolbarTrayColor(scheme),
-          borderRadius: kCardBorderRadius,
+    // The tray scrolls sideways when the buttons outgrow it. Buttons keep
+    // [_inset] from its edges and its corner is theirs plus that inset, so
+    // their hover shapes sit concentric inside it. The buttons stay centred
+    // in both spans; switching span cross-fades a full-width tray with one
+    // that hugs them, so nothing jumps (the tray colour is translucent, so
+    // the two fade against each other rather than stacking).
+    final decoration = BoxDecoration(
+      color: toolbarTrayColor(scheme),
+      borderRadius: kCardBorderRadius,
+    );
+    final duration = Motion.reduced(context) ? Duration.zero : Motion.base;
+    final fill = span == MarkdownToolbarSpan.fill;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: AnimatedOpacity(
+            opacity: fill ? 1 : 0,
+            duration: duration,
+            curve: Motion.standard,
+            child: DecoratedBox(decoration: decoration),
+          ),
         ),
-        child: ClipRRect(
-          borderRadius: kCardBorderRadius,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(_inset),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                heading(1),
-                heading(2),
-                heading(3),
-                divider,
-                btn(
-                  context.l10n.mdBold,
-                  const Icon(Icons.format_bold),
-                  () => _wrap('**', '**'),
+        Align(
+          alignment: span == MarkdownToolbarSpan.start
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.center,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Motion.standard,
+            decoration: fill
+                ? decoration.copyWith(color: Colors.transparent)
+                : decoration,
+            child: ClipRRect(
+              borderRadius: kCardBorderRadius,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.all(_inset),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    heading(1),
+                    heading(2),
+                    heading(3),
+                    divider,
+                    btn(
+                      context.l10n.mdBold,
+                      const Icon(Icons.format_bold),
+                      () => _wrap('**', '**'),
+                    ),
+                    btn(
+                      context.l10n.mdItalic,
+                      const Icon(Icons.format_italic),
+                      () => _wrap('_', '_'),
+                    ),
+                    btn(
+                      context.l10n.mdStrike,
+                      const Icon(Icons.format_strikethrough),
+                      () => _wrap('~~', '~~'),
+                    ),
+                    btn(
+                      context.l10n.mdInlineCode,
+                      const Icon(Icons.code),
+                      () => _wrap('`', '`'),
+                    ),
+                    divider,
+                    btn(
+                      context.l10n.mdCodeBlock,
+                      const Icon(Icons.data_object),
+                      () => _wrap('```\n', '\n```'),
+                    ),
+                    btn(
+                      context.l10n.mdBullets,
+                      const Icon(Icons.format_list_bulleted),
+                      () => _lines((line) => _togglePrefix('- ', line)),
+                    ),
+                    btn(
+                      context.l10n.mdTask,
+                      const Icon(Icons.check_box_outlined),
+                      () => _lines(_toggleTask),
+                    ),
+                    btn(
+                      context.l10n.mdNumbered,
+                      const Icon(Icons.format_list_numbered),
+                      () => _lines((line) => _togglePrefix('1. ', line)),
+                    ),
+                    btn(
+                      context.l10n.mdQuote,
+                      const Icon(Icons.format_quote),
+                      () => _lines((line) => _togglePrefix('> ', line)),
+                    ),
+                    divider,
+                    btn(
+                      context.l10n.mdLink,
+                      const Icon(Icons.link),
+                      _insertLink,
+                    ),
+                  ],
                 ),
-                btn(
-                  context.l10n.mdItalic,
-                  const Icon(Icons.format_italic),
-                  () => _wrap('_', '_'),
-                ),
-                btn(
-                  context.l10n.mdStrike,
-                  const Icon(Icons.format_strikethrough),
-                  () => _wrap('~~', '~~'),
-                ),
-                btn(
-                  context.l10n.mdInlineCode,
-                  const Icon(Icons.code),
-                  () => _wrap('`', '`'),
-                ),
-                divider,
-                btn(
-                  context.l10n.mdCodeBlock,
-                  const Icon(Icons.data_object),
-                  () => _wrap('```\n', '\n```'),
-                ),
-                btn(
-                  context.l10n.mdBullets,
-                  const Icon(Icons.format_list_bulleted),
-                  () => _lines((line) => _togglePrefix('- ', line)),
-                ),
-                btn(
-                  context.l10n.mdTask,
-                  const Icon(Icons.check_box_outlined),
-                  () => _lines(_toggleTask),
-                ),
-                btn(
-                  context.l10n.mdNumbered,
-                  const Icon(Icons.format_list_numbered),
-                  () => _lines((line) => _togglePrefix('1. ', line)),
-                ),
-                btn(
-                  context.l10n.mdQuote,
-                  const Icon(Icons.format_quote),
-                  () => _lines((line) => _togglePrefix('> ', line)),
-                ),
-                divider,
-                btn(context.l10n.mdLink, const Icon(Icons.link), _insertLink),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

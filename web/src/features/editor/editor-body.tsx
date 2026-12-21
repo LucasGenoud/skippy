@@ -683,7 +683,7 @@ export function EditorBody({
         ) : null}
       </Reveal>
       {/* The formatting tray rises out of the bottom bar while markdown source has the caret. */}
-      <Reveal>{formatBar ? <MarkdownToolbar onAction={formatMarkdown} /> : null}</Reveal>
+      <Reveal>{formatBar ? <MarkdownToolbar span={fullScreen === true ? "hug" : "fill"} onAction={formatMarkdown} /> : null}</Reveal>
       <UploadProgress visible={uploads.busy} />
       <div className={cn("[opacity:var(--editor-chrome-opacity,1)]", !wide && "border-t border-hairline")}>
         <BottomBar

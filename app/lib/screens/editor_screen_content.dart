@@ -91,6 +91,9 @@ extension _EditorContent on _EditorScreenState {
                     child: MarkdownToolbar(
                       controller: _contentController,
                       focusNode: _contentFocus,
+                      span: _EditorExpansion.of(context)?.value ?? false
+                          ? MarkdownToolbarSpan.hug
+                          : MarkdownToolbarSpan.fill,
                     ),
                   ),
                 ),
