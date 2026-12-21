@@ -278,6 +278,11 @@ enum _Cycle { off, matching, excluding }
 /// The exclusion is a peer of the match rather than a mode hidden behind a
 /// long press or a second control: it costs no extra hit target, which is what
 /// keeps the sheet usable one-thumbed on a phone.
+///
+/// Drawn by hand rather than as a [FilterChip], whose check, fill and width
+/// each animate on their own clock: here the fill, the mark's slot, the mark
+/// and the label all move on one beat ([Motion.base]), so a tap reads as one
+/// change and the chips beside it flow along with the width.
 class _FilterCycleChip extends StatelessWidget {
   /// The positive form, e.g. `has:link`.
   final String token;
@@ -289,6 +294,12 @@ class _FilterCycleChip extends StatelessWidget {
     required this.query,
     required this.onCycle,
   });
+
+  static const double _height = 32;
+  static const double _markSize = 16;
+
+  /// The mark plus the gap between it and the label.
+  static const double _markSlot = _markSize + kSpaceInline;
 
   @override
   Widget build(BuildContext context) {
@@ -306,47 +317,117 @@ class _FilterCycleChip extends StatelessWidget {
     // Exclusion gets its own wash rather than the selected one, so "with" and
     // "without" are told apart at a glance and not only by reading the three
     // letters in the middle of the token.
-    final duration = Motion.reduced(context) ? Duration.zero : Motion.fast;
-    final selectedColor = excluding
-        ? excludedFilterColor(scheme)
-        : scheme.secondaryContainer;
+    final reduced = Motion.reduced(context);
+    final duration = reduced ? Duration.zero : Motion.base;
+    final fill = switch (state) {
+      _Cycle.off => scheme.secondaryContainer.withValues(alpha: 0),
+      _Cycle.matching => scheme.secondaryContainer,
+      _Cycle.excluding => excludedFilterColor(scheme),
+    };
+    final ink = state == _Cycle.off
+        ? scheme.onSurfaceVariant
+        : scheme.onSecondaryContainer;
 
-    return TweenAnimationBuilder<Color?>(
-      // The fill has to move between the two containers, because a chip that
-      // is already selected keeps its selection animation at rest and would
-      // otherwise change colour in one frame.
-      tween: ColorTween(end: selectedColor),
-      duration: duration,
-      curve: Motion.standard,
-      builder: (context, fill, _) => FilterChip(
-        label: AnimatedSize(
-          duration: duration,
-          curve: Motion.standard,
-          alignment: Alignment.centerLeft,
-          // Each tap moves the chip on through its cycle, so it rolls up.
-          child: RollingText(
-            label: shown,
-            // Read out as words: a screen reader saying "hasnot colon link"
-            // explains nothing.
-            semanticsLabel: excluding
-                ? context.l10n.excludingThing(token)
-                : token,
-          ),
-        ),
-        labelStyle: theme.textTheme.bodySmall,
-        tooltip: switch (state) {
+    // Padded to the hit height the chips had as [FilterChip]s.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: kSpaceXs),
+      child: Tooltip(
+        message: switch (state) {
           _Cycle.off => context.l10n.matchThing(token),
           _Cycle.matching => context.l10n.excludeInstead,
           _Cycle.excluding => context.l10n.clear,
         },
-        visualDensity: VisualDensity.compact,
-        selected: state != _Cycle.off,
-        selectedColor: fill,
-        showCheckmark: !excluding,
-        avatar: excluding
-            ? Icon(Icons.block, size: 16, color: scheme.error)
-            : null,
-        onSelected: (_) => onCycle(),
+        child: Semantics(
+          button: true,
+          selected: state != _Cycle.off,
+          // Read out as words: a screen reader saying "hasnot colon link"
+          // explains nothing.
+          label: excluding ? context.l10n.excludingThing(token) : token,
+          excludeSemantics: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onCycle,
+              borderRadius: kBorderRadius,
+              child: AnimatedContainer(
+                duration: duration,
+                curve: Motion.standard,
+                height: _height,
+                padding: const EdgeInsets.symmetric(horizontal: kSpaceMd - 1),
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: kBorderRadius,
+                  border: Border.all(
+                    color: state == _Cycle.off ? scheme.outlineVariant : fill,
+                  ),
+                ),
+                child: AnimatedDefaultTextStyle(
+                  duration: duration,
+                  curve: Motion.standard,
+                  style: theme.textTheme.bodySmall!.copyWith(color: ink),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _mark(state, scheme, duration),
+                      // The label's width follows its roll, on the same beat.
+                      AnimatedSize(
+                        duration: duration,
+                        curve: Motion.emphasized,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: RollingText(
+                          label: shown,
+                          sizing: RollSizing.incoming,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The check or the stop sign, in a slot that opens and closes with it. The
+  /// two marks trade the slot in place, shrinking out as the other grows in.
+  Widget _mark(_Cycle state, ColorScheme scheme, Duration duration) {
+    final Widget mark = switch (state) {
+      _Cycle.off => const SizedBox(key: ValueKey('none'), width: _markSize),
+      _Cycle.matching => Icon(
+        Icons.check,
+        key: const ValueKey('check'),
+        size: _markSize,
+        color: scheme.onSecondaryContainer,
+      ),
+      _Cycle.excluding => Icon(
+        Icons.block,
+        key: const ValueKey('block'),
+        size: _markSize,
+        color: scheme.error,
+      ),
+    };
+    return AnimatedContainer(
+      duration: duration,
+      curve: Motion.emphasized,
+      width: state == _Cycle.off ? 0 : _markSlot,
+      clipBehavior: Clip.hardEdge,
+      decoration: const BoxDecoration(),
+      child: OverflowBox(
+        alignment: AlignmentDirectional.centerStart,
+        minWidth: _markSize,
+        maxWidth: _markSize,
+        child: AnimatedSwitcher(
+          duration: duration,
+          switchInCurve: Motion.pop,
+          switchOutCurve: Motion.standard,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: animation, child: child),
+          ),
+          child: mark,
+        ),
       ),
     );
   }

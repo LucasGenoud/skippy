@@ -35,6 +35,9 @@ export function SearchFilterChips({ query, onChange }: { query: string; onChange
   );
 }
 
+/** The mark's glyph (size-3.5) plus the gap before the label. */
+const MARK_SLOT_PX = 20;
+
 function FilterChip({ token, query, onCycle }: { token: string; query: string; onCycle(): void }) {
   const t = useT();
   const state = chipState(query, token);
@@ -43,37 +46,44 @@ function FilterChip({ token, query, onCycle }: { token: string; query: string; o
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <motion.button
-          layout="size"
-          transition={transitionFor(TRANSITION.fast, reduced)}
+        <button
           type="button"
           onClick={onCycle}
           aria-pressed={state !== "off"}
           aria-label={state === "excluding" ? t.excludingThing(token) : token}
           className={cn(
-            "relative inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 font-mono text-xs transition-colors duration-150 ease-standard outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "relative inline-flex h-7 items-center overflow-hidden rounded-md border px-2.5 font-mono text-xs transition-colors duration-240 ease-emphasized outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
             state === "off" && "border-outline-variant text-on-surface hover:bg-hover",
             state === "matching" && "border-transparent bg-secondary-container text-on-secondary-container",
             state === "excluding" && "border-transparent bg-excluded text-on-surface",
           )}
         >
-          <AnimatePresence initial={false} mode="popLayout">
-            {state !== "off" ? (
-              <motion.span
-                key={state}
-                className="inline-flex"
-                initial={{ opacity: 0, scale: 0.5 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.5 }}
-                transition={transitionFor(TRANSITION.pop, reduced)}
-              >
-                {state === "matching" ? <Check aria-hidden className="size-3.5" /> : <Ban aria-hidden className="size-3.5 text-error" />}
-              </motion.span>
-            ) : null}
-          </AnimatePresence>
+          {/* One beat: the mark's slot opens, its glyph swaps in place and the
+              label rolls to its new width, all over BASE. */}
+          <motion.span
+            className="relative inline-flex h-3.5 shrink-0 items-center"
+            initial={false}
+            animate={{ width: state === "off" ? 0 : MARK_SLOT_PX }}
+            transition={transitionFor(TRANSITION.base, reduced)}
+          >
+            <AnimatePresence initial={false}>
+              {state !== "off" ? (
+                <motion.span
+                  key={state}
+                  className="absolute top-0 left-0 inline-flex"
+                  initial={{ opacity: 0, scale: 0.5 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.5 }}
+                  transition={transitionFor(TRANSITION.base, reduced)}
+                >
+                  {state === "matching" ? <Check aria-hidden className="size-3.5" /> : <Ban aria-hidden className="size-3.5 text-error" />}
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </motion.span>
           {/* Each tap moves the chip on through its cycle, so its text rolls up. */}
-          <RollingText label={text} />
-        </motion.button>
+          <RollingText label={text} sizing="incoming" />
+        </button>
       </TooltipTrigger>
       <TooltipContent>{chipHint(state, token, t)}</TooltipContent>
     </Tooltip>

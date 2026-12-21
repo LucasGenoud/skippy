@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/theme.dart';
+import 'package:skippy/util/motion.dart';
 import 'package:skippy/widgets/search_filters_sheet.dart';
 import 'package:skippy/widgets/search_query_controller.dart';
 
@@ -37,7 +38,11 @@ void main() {
   /// The chip spelled [label]. Scoped to the chips, because the sheet also
   /// echoes the whole query along its bottom edge.
   Finder chip(String label) =>
-      find.descendant(of: find.byType(FilterChip), matching: find.text(label));
+      find.descendant(of: find.byType(Wrap), matching: find.text(label));
+
+  /// The whole chip around [label].
+  Finder chipBox(String label) =>
+      find.ancestor(of: chip(label), matching: find.byType(InkWell)).first;
 
   /// Settles the chip's label and colour animations.
   Future<void> tapChip(WidgetTester tester, String label) async {
@@ -77,11 +82,19 @@ void main() {
       tester.element(find.byType(SearchFiltersSheet)),
     ).colorScheme;
 
-    Color? fillOf(String label) => tester
-        .widget<FilterChip>(
-          find.ancestor(of: chip(label), matching: find.byType(FilterChip)),
-        )
-        .selectedColor;
+    Color? fillOf(String label) =>
+        (tester
+                    .widget<AnimatedContainer>(
+                      find
+                          .ancestor(
+                            of: chip(label),
+                            matching: find.byType(AnimatedContainer),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration?)
+            ?.color;
 
     await tapChip(tester, 'is:pinned');
     expect(fillOf('is:pinned'), scheme.secondaryContainer);
@@ -103,5 +116,25 @@ void main() {
 
     await tapChip(tester, 'notkind:audio');
     expect(controller.text, '');
+  });
+
+  testWidgets('a chip grows, swaps its mark and rolls its label on one beat', (
+    tester,
+  ) async {
+    await tester.pumpWidget(sheetApp([]));
+    await tapChip(tester, 'has:link');
+    final before = tester.getSize(chipBox('has:link')).width;
+
+    // To the longer exclusion: the width moves for as long as the label rolls.
+    await tester.tap(chip('has:link'));
+    await tester.pump();
+    await tester.pump(Motion.fast + const Duration(milliseconds: 20));
+    final midway = tester.getSize(chipBox('hasnot:link')).width;
+    await tester.pumpAndSettle();
+    final after = tester.getSize(chipBox('hasnot:link')).width;
+
+    expect(after, greaterThan(before));
+    expect(midway, greaterThan(before));
+    expect(midway, lessThan(after));
   });
 }

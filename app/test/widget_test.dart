@@ -5468,9 +5468,20 @@ void main() {
       await tester.tap(findAction('Search filters'));
       await tester.pumpAndSettle();
 
-      Finder chip(String token) => find.widgetWithText(FilterChip, token);
-      bool selected(String token) =>
-          tester.widget<FilterChip>(chip(token)).selected;
+      Finder chip(String token) => find.widgetWithText(InkWell, token);
+      bool selected(String token) => tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text(token),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && w.properties.selected != null,
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .selected!;
 
       await tester.tap(chip('is:pinned'));
       await tester.pumpAndSettle();
