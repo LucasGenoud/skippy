@@ -326,6 +326,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   /// Handed-over cards still flying, painted above the cards they pass.
   final Set<String> _flying = {};
 
+  /// A card let go this frame, which flies home from where its lifted copy
+  /// was and settles from that copy's lift into a resting card.
+  String? _released;
+
   // Tile widgets, kept between our own rebuilds. A note card is expensive to
   // build (markdown, linkified spans, image resolution, an OpenContainer
   // each), while a reorder changes where cards go, not what they are, so the
@@ -762,6 +766,20 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     });
   }
 
+  /// Starts [id] at [from], the lifted copy's corner on screen, flying to its
+  /// slot. The flight reuses a hand-off's landing.
+  void _flyHome(String id, Offset from) {
+    final box = context.findRenderObject();
+    if (Motion.reduced(context) || box is! RenderBox || !box.hasSize) {
+      return;
+    }
+    setState(() {
+      _landing[id] = box.globalToLocal(from);
+      _flying.add(id);
+      _released = id;
+    });
+  }
+
   void _onDeparted(String id) {
     if (!mounted || !_departing.containsKey(id)) {
       return;
@@ -927,7 +945,14 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   /// sidebar action, while a board verifies whether the card actually changed
   /// columns. Keeping that policy outside this layout avoids target-specific
   /// behavior in a generic masonry widget.
-  void _onDragEnd({bool selectWhenStationary = false, bool tookIt = false}) {
+  ///
+  /// [releasedAt] is where the lifted copy was let go, on screen. A card no
+  /// target took flies home from there instead of reappearing in its slot.
+  void _onDragEnd({
+    bool selectWhenStationary = false,
+    bool tookIt = false,
+    Offset? releasedAt,
+  }) {
     _stopAutoScroll();
     // A drop before the pointer settled still lands where it was held.
     if (_reorderTimer != null) {
@@ -973,6 +998,9 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     }
     _dragChangedOrder = false;
     _dragStartOrder = null;
+    if (releasedAt != null && !tookIt && !stationary) {
+      _flyHome(draggingId, releasedAt);
+    }
     if (selectWhenStationary && stationary) {
       widget.onStationaryLongPress?.call(draggingId);
     }
@@ -1070,14 +1098,31 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     child: _TilePresence(
       presence: presence,
       onDeparted: () => _onDeparted(note.id),
-      child: MeasureSize(
-        onChange: (size) => _onHeightMeasured(note.id, size),
-        child: _enterCard(
+      child: _DropSettle(
+        released: _released == note.id,
+        child: _groupDim(
           note.id,
-          RepaintBoundary(child: _buildTile(note, layout)),
+          MeasureSize(
+            onChange: (size) => _onHeightMeasured(note.id, size),
+            child: _enterCard(
+              note.id,
+              RepaintBoundary(child: _buildTile(note, layout)),
+            ),
+          ),
         ),
       ),
     ),
+  );
+
+  /// Fades the cards carried along with a selection while it is in the air,
+  /// and back once it lands.
+  Widget _groupDim(String id, Widget child) => AnimatedOpacity(
+    opacity: _draggingIds.contains(id) && id != _draggingId
+        ? _DragFeedback.ghostOpacity
+        : 1,
+    duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
+    curve: Motion.standard,
+    child: child,
   );
 
   Widget _enterCard(String id, Widget child) {
@@ -1116,8 +1161,9 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
 
   Widget _buildTile(Note note, _Layout layout) {
     final child = _tileFor(note);
+    // Dimmed by [_groupDim] while it rides along with the carried card.
     if (_draggingIds.contains(note.id) && note.id != _draggingId) {
-      return Opacity(opacity: 0.30, child: child);
+      return child;
     }
     final reorders = widget.dragEnabled && widget.onReorder != null;
     final canDrag =
@@ -1141,7 +1187,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
         child: widget.itemBuilder(context, note),
       ),
     );
-    final ghost = Opacity(opacity: 0.30, child: child);
+    final ghost = Opacity(opacity: _DragFeedback.ghostOpacity, child: child);
 
     // Mouse users get instant grab-and-drag (desktop scrolls with the wheel,
     // so nothing competes for the gesture). On touch, moving after the hold
@@ -1156,8 +1202,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
           _dragMoved = true;
           _onDragMove(details.globalPosition);
         },
-        onDraggableCanceled: (velocity, offset) => _onDragEnd(),
-        onDragEnd: (details) => _onDragEnd(tookIt: details.wasAccepted),
+        onDraggableCanceled: (velocity, offset) =>
+            _onDragEnd(releasedAt: offset),
+        onDragEnd: (details) =>
+            _onDragEnd(tookIt: details.wasAccepted, releasedAt: details.offset),
         maxSimultaneousDrags: canDrag ? 1 : 0,
         child: child,
       );
@@ -1173,9 +1221,12 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
         if (_dragMoved) _onDragMove(details.globalPosition);
       },
       onDraggableCanceled: (velocity, offset) =>
-          _onDragEnd(selectWhenStationary: true),
-      onDragEnd: (details) =>
-          _onDragEnd(selectWhenStationary: true, tookIt: details.wasAccepted),
+          _onDragEnd(selectWhenStationary: true, releasedAt: offset),
+      onDragEnd: (details) => _onDragEnd(
+        selectWhenStationary: true,
+        tookIt: details.wasAccepted,
+        releasedAt: details.offset,
+      ),
       maxSimultaneousDrags: canDrag ? 1 : 0,
       child: child,
     );
@@ -1271,6 +1322,11 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
           final started = [..._landing.keys];
           WidgetsBinding.instance.addPostFrameCallback((_) {
             started.forEach(_landing.remove);
+          });
+        }
+        if (_released != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _released = null;
           });
         }
 

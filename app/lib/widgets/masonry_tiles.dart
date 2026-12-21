@@ -282,10 +282,24 @@ class _IncomingSlot extends StatelessWidget {
 /// The floating tile that follows the pointer: lifts with a quick scale and
 /// shadow animation on pick-up.
 class _DragFeedback extends StatelessWidget {
+  /// How much bigger the lifted copy is than the card.
+  static const double liftScale = 0.04;
+  static const double liftOpacity = 0.84;
+
+  /// The card left behind in its slot, and the ones carried along with it.
+  static const double ghostOpacity = 0.30;
+
   final double width;
   final String? label;
   final Widget child;
   const _DragFeedback({required this.width, this.label, required this.child});
+
+  /// The lifted copy's shadow at lift [t] (0 resting, 1 held).
+  static BoxShadow shadow(double t) => BoxShadow(
+    color: Colors.black.withValues(alpha: 0.28 * t),
+    blurRadius: 18,
+    offset: const Offset(0, 8),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -297,7 +311,7 @@ class _DragFeedback extends StatelessWidget {
       // boundary of its own, each of those moves repaints the whole card *and*
       // its blurred shadow; with one, the rasterized layer is simply moved.
       child: Opacity(
-        opacity: 0.84,
+        opacity: liftOpacity,
         child: RepaintBoundary(
           child: Material(
             type: MaterialType.transparency,
@@ -333,18 +347,12 @@ class _DragFeedback extends StatelessWidget {
       ),
       builder: (context, t, child) {
         return Transform.scale(
-          scale: 1 + 0.04 * t,
+          scale: 1 + liftScale * t,
           child: Container(
             width: width,
             decoration: BoxDecoration(
               borderRadius: kBorderRadius,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.28 * t),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
+              boxShadow: [shadow(t)],
             ),
             child: child,
           ),
@@ -352,4 +360,69 @@ class _DragFeedback extends StatelessWidget {
       },
     );
   }
+}
+
+/// A card let go mid-air settles from the lifted copy's look (a little
+/// larger, translucent, shadowed) into a resting card while it flies home,
+/// so the hand-over from the copy to the card is not a jump.
+class _DropSettle extends StatefulWidget {
+  /// True in the frame the card was let go.
+  final bool released;
+  final Widget child;
+
+  const _DropSettle({required this.released, required this.child});
+
+  @override
+  State<_DropSettle> createState() => _DropSettleState();
+}
+
+class _DropSettleState extends State<_DropSettle>
+    with SingleTickerProviderStateMixin {
+  // At rest (0) by default; a release jumps to 1 and eases back down.
+  late final AnimationController _lift = AnimationController(
+    vsync: this,
+    duration: Motion.base,
+  );
+  late final Animation<double> _eased = CurvedAnimation(
+    parent: _lift,
+    curve: Motion.emphasized.flipped,
+  );
+
+  @override
+  void didUpdateWidget(_DropSettle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.released && !oldWidget.released) {
+      _lift.reverse(from: 1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _lift.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _eased,
+    child: widget.child,
+    // The same widgets at rest as in flight: swapping them out would rebuild
+    // the card beneath.
+    builder: (context, child) {
+      final t = _eased.value;
+      return Transform.scale(
+        scale: 1 + _DragFeedback.liftScale * t,
+        child: Opacity(
+          opacity: 1 - (1 - _DragFeedback.liftOpacity) * t,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: kBorderRadius,
+              boxShadow: [_DragFeedback.shadow(t)],
+            ),
+            child: child,
+          ),
+        ),
+      );
+    },
+  );
 }

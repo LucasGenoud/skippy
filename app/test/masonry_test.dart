@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/models/note.dart';
@@ -372,4 +373,52 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  testWidgets('a released card glides back from where it was let go', (
+    tester,
+  ) async {
+    // Alone, so nothing reorders and the card's slot never moves.
+    final notes = [serverNote('a', title: 'Carried')];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AnimatedMasonry(
+            notes: notes,
+            columns: 2,
+            dragEnabled: true,
+            onReorder: (_) => MasonryReorderDecision.restore,
+            itemBuilder: (_, note) =>
+                SizedBox(height: 60, child: Text(note.title)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slot = tester.getTopLeft(find.text('Carried'));
+
+    // Carried off to the side, onto nothing, and let go.
+    const travel = Offset(300, 300);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Carried')),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var i = 1; i <= 10; i++) {
+      await gesture.moveBy(travel / 10);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pump();
+
+    // The card starts where its lifted copy was, not back in its slot.
+    final released = tester.getTopLeft(find.text('Carried'));
+    expect((released - (slot + travel)).distance, lessThan(16));
+
+    await tester.pump(Motion.fast);
+    final midway = tester.getTopLeft(find.text('Carried'));
+    expect((midway - slot).distance, lessThan((released - slot).distance));
+    expect((midway - slot).distance, greaterThan(0));
+
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Carried')), slot);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }
