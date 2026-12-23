@@ -138,6 +138,15 @@ abstract class _ApiTransport {
     );
   }
 
+  /// A kept-alive response starts before its outcome is known, so a failure
+  /// arrives under a 200 with its status in the body:
+  /// `{"error": …, "status": 502}`.
+  static void _throwLateError(Object? data) {
+    if (data case {'error': final String error, 'status': final int status}) {
+      throw ApiException(status, jsonEncode({'error': error}));
+    }
+  }
+
   static String? _json(Object? body) => body == null ? null : jsonEncode(body);
 
   dynamic _decode(

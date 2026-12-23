@@ -35,10 +35,10 @@ class ApiClient extends _ApiTransport implements Api {
   /// Longest wait for one attachment's bytes, as a backup reads every file.
   static const _attachmentTimeout = Duration(seconds: 60);
 
-  /// Ceiling on a request a model answers: a rewrite or a page summary. A
-  /// model on a home server can take most of a minute, and the server gives
-  /// up on a rewrite at 50 seconds, so the app waits longer than that rather
-  /// than calling a rewrite failed while the server goes on to apply it.
+  /// Ceiling on a request a model answers starting to arrive: a rewrite or a
+  /// page summary. A model on a home server can take most of a minute. A long
+  /// rewrite takes longer still, but its response starts within seconds and
+  /// is kept alive until the note is written, which this does not bound.
   static const aiRequestTimeout = Duration(seconds: 90);
 
   /// Resolution order: --dart-define=API_BASE (compile-time), then the URL the
@@ -415,10 +415,11 @@ class ApiClient extends _ApiTransport implements Api {
 
   @override
   Future<Note> rewriteNote(String id, NoteRewriteTask task) async {
-    final data = await _postToAi(
-      '/notes/$id/rewrite',
-      task.isFreeText ? {'instruction': task.prompt} : {'task_id': task.id},
-    );
+    final data = await _postToAi('/notes/$id/rewrite', {
+      if (task.isFreeText) 'instruction': task.prompt else 'task_id': task.id,
+      'keep_alive': true,
+    });
+    _ApiTransport._throwLateError(data);
     return Note.fromJson(data as Map<String, dynamic>);
   }
 

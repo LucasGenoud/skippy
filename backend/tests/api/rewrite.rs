@@ -127,12 +127,43 @@ async fn a_rewrite_never_empties_a_note() {
 async fn a_note_too_long_to_rewrite_is_refused_before_asking() {
     let (llm, calls) = FakeLlm::new(r#"{"title": "", "content": "x"}"#);
     let (app, token) = rewrite_app(llm).await;
-    let note = create_note(&app, &token, json!({"content": "x".repeat(20_001)})).await;
+    let note = create_note(&app, &token, json!({"content": "x".repeat(60_001)})).await;
 
     let (status, _) = rewrite(&app, &token, note["id"].as_str().unwrap()).await;
 
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(calls.lock().unwrap().is_empty());
+}
+
+fn one_reply(reply: &str) -> TokenStream {
+    use futures::StreamExt;
+    futures::stream::iter([Ok(reply.to_string())]).boxed()
+}
+
+/// Stands in for a long reply: the one-shot call runs into its 30 second
+/// limit, and only a streamed reply arrives whole.
+struct SlowWriter;
+
+#[async_trait]
+impl Llm for SlowWriter {
+    async fn complete(&self, _: &LlmConfig, _: Vec<ChatMessage>) -> anyhow::Result<String> {
+        anyhow::bail!("operation timed out")
+    }
+
+    async fn stream(&self, _: &LlmConfig, _: Vec<ChatMessage>) -> anyhow::Result<TokenStream> {
+        Ok(one_reply(r#"{"title": "Groceries", "content": "Buy milk."}"#))
+    }
+}
+
+#[tokio::test]
+async fn a_rewrite_outlasts_the_one_shot_limit() {
+    let (app, token) = rewrite_app(Arc::new(SlowWriter)).await;
+    let id = groceries(&app, &token).await;
+
+    let (status, body) = rewrite(&app, &token, &id).await;
+
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["content"], "Buy milk.");
 }
 
 /// Edits the note through the API while the model is still "thinking", the
@@ -147,6 +178,10 @@ struct EditsMeanwhile {
 #[async_trait]
 impl Llm for EditsMeanwhile {
     async fn complete(&self, _: &LlmConfig, _: Vec<ChatMessage>) -> anyhow::Result<String> {
+        unreachable!("a rewrite streams its reply")
+    }
+
+    async fn stream(&self, _: &LlmConfig, _: Vec<ChatMessage>) -> anyhow::Result<TokenStream> {
         let (app, token, id) = (
             self.app.get().unwrap(),
             self.token.get().unwrap(),
@@ -161,11 +196,7 @@ impl Llm for EditsMeanwhile {
         )
         .await;
         assert_eq!(status, StatusCode::OK);
-        Ok(r#"{"title": "Groceries", "content": "Buy milk."}"#.to_string())
-    }
-
-    async fn stream(&self, _: &LlmConfig, _: Vec<ChatMessage>) -> anyhow::Result<TokenStream> {
-        unreachable!("rewrites never stream")
+        Ok(one_reply(r#"{"title": "Groceries", "content": "Buy milk."}"#))
     }
 }
 

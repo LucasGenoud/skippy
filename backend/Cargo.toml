@@ -48,5 +48,7 @@ lettre = { version = "0.11", default-features = false, features = ["smtp-transpo
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
+# Paused time, for the waits no test should sit through.
+tokio = { version = "1", features = ["test-util"] }
 # WS client for exercising the /api/chat websocket end to end.
 tokio-tungstenite = "0.30"

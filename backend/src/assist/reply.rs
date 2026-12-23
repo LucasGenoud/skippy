@@ -60,9 +60,37 @@ fn first_json(reply: &str, open: char, wanted: fn(&Value) -> bool) -> Option<Val
         .match_indices(open)
         .take(MAX_JSON_STARTS)
         .find_map(|(start, _)| {
-            let mut values = serde_json::Deserializer::from_str(&answer[start..]).into_iter();
-            values.next()?.ok().filter(wanted)
+            let text = &answer[start..];
+            leading_json(text)
+                .or_else(|| leading_json(&escape_bare_controls(text)))
+                .filter(wanted)
         })
+}
+
+fn leading_json(text: &str) -> Option<Value> {
+    let mut values = serde_json::Deserializer::from_str(text).into_iter();
+    values.next()?.ok()
+}
+
+/// Escapes line breaks and tabs left bare inside strings, which JSON forbids
+/// and models writing a long text into one often do.
+fn escape_bare_controls(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut in_string = false;
+    let mut escaped = false;
+    for c in text.chars() {
+        match c {
+            '\n' if in_string => out.push_str("\\n"),
+            '\r' if in_string => out.push_str("\\r"),
+            '\t' if in_string => out.push_str("\\t"),
+            _ => out.push(c),
+        }
+        if c == '"' && !escaped {
+            in_string = !in_string;
+        }
+        escaped = in_string && c == '\\' && !escaped;
+    }
+    out
 }
 
 #[cfg(test)]
@@ -101,6 +129,15 @@ mod tests {
         }
         assert_eq!(json_object("no json here"), None);
         assert_eq!(json_object(r#"{"a": 1"#), None);
+    }
+
+    #[test]
+    fn line_breaks_left_bare_in_a_string_are_read_as_written() {
+        let reply = "{\n  \"content\": \"# Plan\n\n- say \\\"hi\\\"\n\tdone\"\n}";
+        assert_eq!(
+            json_object(reply).unwrap()["content"],
+            "# Plan\n\n- say \"hi\"\n\tdone"
+        );
     }
 
     #[test]

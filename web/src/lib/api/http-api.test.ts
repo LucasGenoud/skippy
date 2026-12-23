@@ -49,8 +49,16 @@ describe("requests", () => {
     await api.rewriteNote("n1", DEFAULT_REWRITE_TASKS[0]!);
     await api.rewriteNote("n1", freeTextRewriteTask("Translate to Spanish"));
     expect(calls[0]?.url).toBe("http://server.test/api/notes/n1/rewrite");
-    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ task_id: "concise" });
-    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ instruction: "Translate to Spanish" });
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ task_id: "concise", keep_alive: true });
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({ instruction: "Translate to Spanish", keep_alive: true });
+  });
+
+  it("reads a rewrite's failure that arrives after the response started", async () => {
+    const { api } = apiWith(() => respond(200, { error: "the AI took too long to answer", status: 502 }));
+    await expect(api.rewriteNote("n1", DEFAULT_REWRITE_TASKS[0]!)).rejects.toMatchObject({
+      statusCode: 502,
+      serverMessage: "the AI took too long to answer",
+    });
   });
 
   it("sends the bearer token and decodes JSON", async () => {

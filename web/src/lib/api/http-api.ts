@@ -62,7 +62,7 @@ import type {
 } from "./client";
 import { ApiError } from "./errors";
 import { connectChangeEvents, openChatStream } from "./sockets";
-import { HttpTransport, type TransportOptions } from "./transport";
+import { HttpTransport, throwLateError, type TransportOptions } from "./transport";
 
 // The fetch/WebSocket implementation of `Api`, one method per endpoint
 // (`ApiClient` in `app/lib/api/`). Requests go through `HttpTransport`.
@@ -305,13 +305,13 @@ export class HttpApi implements Api {
   }
 
   async rewriteNote(id: string, task: NoteRewriteTask, signal?: AbortSignal): Promise<Note> {
-    return parseNote(
-      await this.http.request("POST", `/notes/${id}/rewrite`, {
-        body: isFreeTextTask(task) ? { instruction: task.prompt } : { task_id: task.id },
-        deadline: "ai",
-        signal,
-      }),
-    );
+    const data = await this.http.request("POST", `/notes/${id}/rewrite`, {
+      body: { ...(isFreeTextTask(task) ? { instruction: task.prompt } : { task_id: task.id }), keep_alive: true },
+      deadline: "rewrite",
+      signal,
+    });
+    throwLateError(data);
+    return parseNote(data);
   }
 
   async deleteNote(id: string): Promise<void> {

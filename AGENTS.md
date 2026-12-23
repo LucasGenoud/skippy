@@ -358,6 +358,8 @@ Every AI feature acting on a workspace's notes (labeling, link summaries, rewrit
 
 The switches (`ai_enabled`, `ai_labeling`, `ai_chat`, `ai_writing`, `assistant_access` on `workspaces`) default on, only the owner changes them, and `enabled` gates the three features without overwriting them. A server-pinned `LLM_LABELING`/`LLM_CHAT`/`LLM_WRITING` overrides the matching switch in every workspace. The one-time upgrade seeded each existing workspace from its owner's old personal `llm_*` toggles: a feature the owner had turned off stays off. On the client, `NotesStore.aiIn(workspaceId)` answers for a note or the open workspace; a note reached through a direct share, from a workspace the user is not in, gets no AI. Backups carry the switches.
 
+A rewrite of a long note can outlast a proxy's idle limit. A client that sends `keep_alive: true` gets a 200 whose body is blanks until the note is ready; a failure after that arrives in the body as `{"error", "status"}`, which both clients turn back into an API error. Without the flag a rewrite keeps the short budget.
+
 ### Profile pictures
 
 A picture is personal state in `user_avatars`, stored as the bytes the app uploads: a 160 px PNG it crops and shrinks itself, so the server keeps no image library. User payloads (`UserPublic`, `AccountPublic`) carry only its version, `avatar`, never the bytes, because they ride on every note view and roster. `GET /api/users/{id}/avatar` serves it to the person themselves, their workspace co-members, and the participants of notes that show them, and answers not found to anyone else. Clients key their copy by user and version, so a new upload is fetched once and an old one never again.

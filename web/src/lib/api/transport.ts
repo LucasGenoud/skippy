@@ -7,8 +7,10 @@ import { defaultWebSocketFactory, type WebSocketFactory } from "./sockets";
 
 /** Ceiling on any ordinary request. */
 const REQUEST_TIMEOUT_MS = 15_000;
-/** Ceiling on a request a model answers (the server gives up on a rewrite at 50s). */
+/** Ceiling on a request a model answers. */
 const AI_REQUEST_TIMEOUT_MS = 90_000;
+/** Ceiling on a rewrite, which writes a whole note; the server gives up at ten minutes. */
+const REWRITE_TIMEOUT_MS = 11 * 60_000;
 /** Ceiling on the reachability probe. */
 const PROBE_TIMEOUT_MS = 3_000;
 const HTTP_UNAUTHORIZED = 401;
@@ -24,7 +26,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 type Auth = "session" | "revoking" | "anonymous";
 
 /** Which timeout bounds a request. */
-type Deadline = "standard" | "ai" | "probe" | "none";
+type Deadline = "standard" | "ai" | "rewrite" | "probe" | "none";
 
 interface RequestOptions {
   readonly body?: unknown;
@@ -41,6 +43,7 @@ interface RequestOptions {
 const DEADLINES: Record<Deadline, number | null> = {
   standard: REQUEST_TIMEOUT_MS,
   ai: AI_REQUEST_TIMEOUT_MS,
+  rewrite: REWRITE_TIMEOUT_MS,
   probe: PROBE_TIMEOUT_MS,
   none: null,
 };
@@ -219,6 +222,20 @@ export class HttpTransport {
     } finally {
       clearTimeout(timer);
     }
+  }
+}
+
+/**
+ * A kept-alive response starts before its outcome is known, so a failure
+ * arrives under a 200 with its status in the body: `{"error": …, "status": 502}`.
+ */
+export function throwLateError(data: unknown): void {
+  if (data === null || typeof data !== "object") {
+    return;
+  }
+  const { error, status } = data as Record<string, unknown>;
+  if (typeof error === "string" && typeof status === "number") {
+    throw new ApiError(status, JSON.stringify({ error }));
   }
 }
 

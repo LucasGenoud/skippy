@@ -79,6 +79,31 @@ void main() {
       // An empty body is no note; only the request matters here.
     }
 
-    expect(sent, {'instruction': 'Make it rhyme'});
+    expect(sent, {'instruction': 'Make it rhyme', 'keep_alive': true});
+  });
+
+  test('a rewrite that fails after its response started still fails', () async {
+    final api = ApiClient(
+      baseUrl: 'http://skippy.test',
+      httpClient: MockClient(
+        (_) async => http.Response(
+          '   {"error": "the AI took too long to answer", "status": 502}',
+          200,
+        ),
+      ),
+    )..token = 't';
+
+    await expectLater(
+      api.rewriteNote('n1', kDefaultNoteRewriteTasks.first),
+      throwsA(
+        isA<ApiException>()
+            .having((e) => e.statusCode, 'status', 502)
+            .having(
+              (e) => e.serverMessage,
+              'message',
+              'the AI took too long to answer',
+            ),
+      ),
+    );
   });
 }
