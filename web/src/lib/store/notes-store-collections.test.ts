@@ -3,7 +3,7 @@ import { freeTextRewriteTask, generalCollection, makeWorkspace, type Label } fro
 import { FakeApi } from "@/tests/fake-api";
 import { settle, testStore } from "@/tests/helpers";
 import type { NotesStore } from "./notes-store";
-import { activeSortOf, collectionLabelsOf } from "./selectors";
+import { activeSortOf, collectionLabelsOf, elsewhereOf, sectionsOf } from "./selectors";
 import type { UiController } from "./ui-store";
 
 // Labels limited to a collection (`notes_store_labels.dart`), the local
@@ -124,6 +124,42 @@ describe("labels limited to a collection", () => {
     await store.refresh();
     store.moveNoteToWorkspace("book", "w-other");
     expect(store.noteById("book")).toMatchObject({ workspaceId: "w-other", labelIds: [] });
+  });
+});
+
+describe("searching beyond the open collection", () => {
+  const elsewhere = (): string[][] => elsewhereOf(store.state, ui.state, "u-me", false).map((g) => [g.collection.id, ...g.ids]);
+  const shown = (): string[] => {
+    const { pinned, others } = sectionsOf(store.state, ui.state, "u-me", false);
+    return [...pinned, ...others].map((n) => n.id).sort();
+  };
+
+  it("groups what the other collections hold, only while something is typed", () => {
+    store.selectCollection(GENERAL);
+    expect(elsewhere()).toEqual([]);
+    ui.setQuery("dune");
+    expect(shown()).toEqual([]);
+    expect(elsewhere()).toEqual([[READING, "book"]]);
+  });
+
+  it("keeps a label's filter on what it finds elsewhere", () => {
+    store.selectCollection(GENERAL);
+    ui.selectDestination({ label: "urgent" });
+    ui.setQuery("dune");
+    expect(elsewhere()).toEqual([[READING, "book"]]);
+  });
+
+  it("shows every collection in All notes and carries a search there", () => {
+    store.selectCollection(GENERAL);
+    ui.selectDestination("all");
+    expect(shown()).toEqual(["book", "todo"]);
+    expect(activeSortOf(store.state, ui.state)).toBe("edited");
+
+    ui.selectDestination("notes");
+    ui.searchAllNotes("dune");
+    expect(ui.state.destination).toBe("all");
+    expect(shown()).toEqual(["book"]);
+    expect(elsewhere()).toEqual([]);
   });
 });
 

@@ -3,69 +3,26 @@
 
 use std::time::Duration;
 
-use chrono::{DateTime, Datelike, Months, Utc};
+use chrono::Utc;
 
 use super::{
     Notification, item_reminder_notification, notifications_enabled, reminder_notification,
     send_configured,
 };
 use crate::AppState;
+use crate::repeat::Repeat;
 use crate::store::RepoResult;
 
 /// How often the background scheduler looks for due reminders.
 const REMINDER_SWEEP_SECS: u64 = 30;
 
-/// Calculate the first future occurrence of a recurring reminder. Recurrence
-/// is based on the reminder's RFC3339 offset. Missed occurrences coalesce into
-/// one catch-up delivery; the next scheduled occurrence is always in the
-/// future.
-pub(super) fn next_recurring_reminder(reminder_at: &str, repeat: &str, now: DateTime<Utc>) -> Option<String> {
-    let due = DateTime::parse_from_rfc3339(reminder_at).ok()?;
-    let now = now.with_timezone(due.offset());
-
-    let advance = |months: u32| due.checked_add_months(Months::new(months));
-    let mut next = match repeat {
-        "daily" => {
-            let days = now.signed_duration_since(due).num_days().max(0) + 1;
-            due.checked_add_signed(chrono::Duration::days(days))?
-        }
-        "weekly" => {
-            let weeks = now.signed_duration_since(due).num_weeks().max(0) + 1;
-            due.checked_add_signed(chrono::Duration::weeks(weeks))?
-        }
-        "monthly" => {
-            let months = (now.year() - due.year()) * 12 + now.month() as i32 - due.month() as i32;
-            let months = months.max(1) as u32;
-            let mut next = advance(months)?;
-            if next <= now {
-                next = advance(months + 1)?;
-            }
-            next
-        }
-        "yearly" => {
-            let years = now.year() - due.year();
-            let years = years.max(1) as u32;
-            let mut next = advance(years * 12)?;
-            if next <= now {
-                next = advance((years + 1) * 12)?;
-            }
-            next
-        }
-        _ => return None,
-    };
-    // Daily and weekly use exact-duration arithmetic, so this only matters
-    // for a future clock skew. It also protects callers if this helper gains
-    // additional cadence kinds later.
-    while next <= now {
-        next = match repeat {
-            "daily" => next.checked_add_signed(chrono::Duration::days(1))?,
-            "weekly" => next.checked_add_signed(chrono::Duration::weeks(1))?,
-            "monthly" => next.checked_add_months(Months::new(1))?,
-            "yearly" => next.checked_add_months(Months::new(12))?,
-            _ => return None,
-        };
-    }
-    Some(next.to_rfc3339())
+/// The repeat that moves a reminder on by itself once it fires. One counted
+/// from completion fires once, like a one-shot, and waits for its note to be
+/// marked done.
+fn scheduled_repeat(repeat: Option<&str>) -> Option<Repeat> {
+    repeat
+        .and_then(Repeat::parse)
+        .filter(|repeat| !repeat.is_after_done())
 }
 
 /// One scheduler pass: find due, unfired reminders and push them to every
@@ -88,10 +45,10 @@ pub async fn sweep_due_reminders(state: &AppState) {
         let Some(reminder_at) = note.reminder_at.as_deref() else {
             continue;
         };
-        let recurring = note.reminder_repeat.is_some();
-        let claimed = match note.reminder_repeat.as_deref() {
+        let repeat = scheduled_repeat(note.reminder_repeat.as_deref());
+        let claimed = match repeat {
             Some(repeat) => {
-                let Some(next) = next_recurring_reminder(reminder_at, repeat, now_utc) else {
+                let Some(next) = repeat.next_after(reminder_at, now_utc) else {
                     continue;
                 };
                 state
@@ -111,7 +68,7 @@ pub async fn sweep_due_reminders(state: &AppState) {
         }
         // The recurrence advance changes the note's visible due time. Nudge
         // every participant so their clients re-arm the new local alarm.
-        if recurring {
+        if repeat.is_some() {
             state.notify_note(&note.id).await;
         }
         deliver_to_participants(state, &note.id, &reminder_notification(&note)).await;
@@ -195,11 +152,10 @@ pub async fn sweep_due_item_reminders(state: &AppState) {
             }
             continue;
         }
-        let recurring = entry.reminder_repeat.is_some();
-        let claimed = match entry.reminder_repeat.as_deref() {
+        let repeat = scheduled_repeat(entry.reminder_repeat.as_deref());
+        let claimed = match repeat {
             Some(repeat) => {
-                let Some(next) = next_recurring_reminder(&entry.reminder_at, repeat, now_utc)
-                else {
+                let Some(next) = repeat.next_after(&entry.reminder_at, now_utc) else {
                     continue;
                 };
                 state
@@ -229,7 +185,7 @@ pub async fn sweep_due_item_reminders(state: &AppState) {
         }
         // The advance moved a due time the clients can see, so they have to
         // re-arm; the note-level sweep nudges for the same reason.
-        if recurring {
+        if repeat.is_some() {
             state.notify_note(&entry.note.id).await;
         }
         let notification = item_reminder_notification(&entry.note, &entry.item_id);

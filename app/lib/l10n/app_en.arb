@@ -1331,11 +1331,9 @@
     }
   },
   "untitledNote": "Untitled note",
-  "syncConflictHint": "This note changed elsewhere. Copy your edit before loading the server version.",
   "editCopied": "Edit copied",
   "copyEdit": "Copy edit",
   "retry": "Retry",
-  "loadServerVersion": "Load server version",
   "dismiss": "Dismiss",
   "offlineWillSyncShort": "Offline, changes will sync when you reconnect",
   "changesNeedAttentionShort": "Changes need attention",
@@ -1669,7 +1667,7 @@
       }
     }
   },
-  "repeatName": "{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} other{{repeat}}}",
+  "repeatName": "{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} weekdays{Every weekday} other{{repeat}}}",
   "@repeatName": {
     "placeholders": {
       "repeat": {
@@ -2700,6 +2698,111 @@
     "placeholders": {
       "count": {
         "type": "int"
+      }
+    }
+  },
+  "repeatEvery": "{unit, select, daily{Every {count} days} weekly{Every {count} weeks} monthly{Every {count} months} other{Every {count} years}}",
+  "@repeatEvery": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatSpan": "{unit, select, daily{{count, plural, =1{1 day} other{{count} days}}} weekly{{count, plural, =1{1 week} other{{count} weeks}}} monthly{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}",
+  "@repeatSpan": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatUnit": "{unit, select, daily{{count, plural, =1{day} other{days}}} weekly{{count, plural, =1{week} other{weeks}}} monthly{{count, plural, =1{month} other{months}}} other{{count, plural, =1{year} other{years}}}}",
+  "@repeatUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatAfterDone": "{span} after done",
+  "@repeatAfterDone": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCustom": "Custom…",
+  "repeatInterval": "Every",
+  "repeatStartsFrom": "Next one counts from",
+  "repeatFromDate": "The date",
+  "repeatFromDone": "When I'm done",
+  "repeatFromDateHint": "Comes back on time, finished or not.",
+  "repeatFromDoneHint": "Comes back {span} after you mark it done.",
+  "@repeatFromDoneHint": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "intervalDecrease": "Shorter interval",
+  "intervalIncrease": "Longer interval",
+  "doneNextReminder": "Done. Next reminder: {when}",
+  "@doneNextReminder": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDone": "Done",
+  "notifySnoozeHour": "Snooze 1 hour",
+  "allNotes": "All notes",
+  "inOtherCollections": "In other collections",
+  "matchesElsewhere": "{count, plural, =1{1 match in other collections} other{{count} matches in other collections}}",
+  "@matchesElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "showMatches": "Show",
+  "conflictHint": "This note was changed in two places. Choose what to keep.",
+  "conflictTitle": "Which version do you want?",
+  "conflictMine": "Your version",
+  "conflictTheirs": "The other version",
+  "conflictMineHint": "Edited on this device",
+  "conflictReview": "Compare and choose",
+  "conflictKeepMine": "Keep mine",
+  "conflictKeepTheirs": "Keep the other",
+  "conflictKeepBoth": "Keep both",
+  "conflictKeepBothHint": "Keeping both saves yours as a separate note.",
+  "conflictCopyTitle": "{title} (my version)",
+  "@conflictCopyTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictUnavailable": "Couldn't load the other version. Check your connection and try again.",
+  "noMatchesIn": "No matches in {collection}",
+  "@noMatchesIn": {
+    "placeholders": {
+      "collection": {
+        "type": "String"
       }
     }
   }

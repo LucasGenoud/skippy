@@ -1,5 +1,6 @@
 import type { AiSwitches, NoteCollection, SavedView } from "@/lib/models/workspace";
-import type { ItemReminder, NoteKind, NotePattern, ReminderRepeat } from "@/lib/models/note";
+import type { ItemReminder, NoteKind, NotePattern } from "@/lib/models/note";
+import { type ReminderRepeat } from "@/lib/models/reminder-repeat";
 
 // Shared by archive parsing, restore, and demo data without loading JSZip.
 export type BackupProgress = (completed: number, total: number) => void;

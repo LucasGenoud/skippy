@@ -183,10 +183,8 @@ class _AppSidebarState extends State<AppSidebar> {
     final baseSelection = activeCollection?.layout == 'board'
         ? ViewSelection.board
         : ViewSelection.notes;
-    final collectionScopeVisible =
-        selection.view != NoteView.archive &&
-        selection.view != NoteView.trash &&
-        selection.view != NoteView.reminders;
+    final collectionScopeVisible = !selection.view.spansWorkspace;
+    final showsAll = selection.view == NoteView.all;
     Iterable<String> draggedIds(String id) =>
         selectedNoteIds.contains(id) ? selectedNoteIds : [id];
     bool acceptsAny(String id, bool Function(String) accepts) =>
@@ -210,14 +208,16 @@ class _AppSidebarState extends State<AppSidebar> {
       (ViewSelection.trash, Icons.delete_outline, context.l10n.trash),
     ];
     _placeWashes({
-      'collections': activeCollection != null && collectionScopeVisible
+      'collections': showsAll
+          ? 'collection:all'
+          : activeCollection != null && collectionScopeVisible
           ? 'collection:${activeCollection.id}'
           : null,
       'labels': selection.labelId == null ? null : 'label:${selection.labelId}',
       'views': selection.savedViewId == null
           ? null
           : 'view:${selection.savedViewId}',
-      'library': collectionScopeVisible
+      'library': collectionScopeVisible || showsAll
           ? null
           : 'library:${selection.view.name}',
     });
@@ -263,6 +263,17 @@ class _AppSidebarState extends State<AppSidebar> {
                         label: context.l10n.collections,
                         isOpen: isOpen,
                       ),
+                      // With a single collection it would only repeat it.
+                      if (store.collections.length > 1 || showsAll)
+                        _SidebarItem(
+                          key: _rowKey('collection:all'),
+                          icon: Icons.layers_outlined,
+                          selectedIcon: Icons.layers,
+                          label: context.l10n.allNotes,
+                          isOpen: isOpen,
+                          isSelected: showsAll,
+                          onTap: () => onSelect(ViewSelection.all),
+                        ),
                       for (final c in store.collections)
                         _SidebarItem(
                           key: _rowKey('collection:${c.id}'),

@@ -1035,7 +1035,7 @@ class NotesStore extends ChangeNotifier {
     }
   }
 
-  void retryCacheWrite() => _persistNow();
+  void saveSnapshot() => _persistNow();
 
   /// Switching shows other notes but changes none, so it tells listeners and
   /// saves where this device is without re-encoding the note snapshot.
@@ -1173,14 +1173,10 @@ class NotesStore extends ChangeNotifier {
       labels: _labels,
       selection: selection,
       query: query,
-      sortMode: sortMode,
+      // Positions only mean something inside one collection.
+      sortMode: selection.view == NoteView.all ? SortMode.edited : sortMode,
       currentUserId: currentUserId,
-      scope:
-          selection.view == NoteView.trash ||
-              selection.view == NoteView.archive ||
-              selection.view == NoteView.reminders
-          ? workspaceScope
-          : collectionScope,
+      scope: selection.view.spansWorkspace ? workspaceScope : collectionScope,
     );
     _selectionKey = key;
     _selectionNotes = List.of(notes);

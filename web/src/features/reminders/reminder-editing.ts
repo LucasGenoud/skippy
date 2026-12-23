@@ -1,10 +1,11 @@
 import { BellOff, CalendarDays, CircleCheck, MapPinOff, MapPinX } from "@/lib/theme/material-icons";
 
 import type { PlaceChoice } from "@/components/common/reminder-picker";
-import type { ReminderValue } from "@/components/common/reminder-format";
+import { formatMediumWhen, type ReminderValue } from "@/components/common/reminder-format";
 import { showAppSnack } from "@/components/common/snack";
 import { movedToDay, occurrenceTitle, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { L10n } from "@/lib/i18n";
+import { nextAfterDone } from "@/lib/models/reminder-repeat";
 import { LOCATION_REMINDER_CAP, type LocationReminder } from "@/lib/models";
 import type { NotesStore, SettingsStore } from "@/lib/store";
 
@@ -27,8 +28,25 @@ export function removeReminder(notes: NotesStore, reminder: ReminderOccurrence):
   showAppSnack(L10n.current.reminderRemoved, { icon: BellOff, undo: () => rescheduleReminder(notes, reminder, reminder.at) });
 }
 
+/** Marks [reminder] done: ticks its checklist row, or moves one counted from completion to its next turn. */
+export function completeReminder(notes: NotesStore, reminder: ReminderOccurrence, use24h: boolean): void {
+  if (reminder.item !== null) {
+    completeReminderItem(notes, reminder);
+    return;
+  }
+  if (reminder.repeat === null) {
+    return;
+  }
+  const next = nextAfterDone(reminder.at, reminder.repeat, new Date());
+  rescheduleReminder(notes, reminder, next);
+  showAppSnack(L10n.current.doneNextReminder(formatMediumWhen(next, use24h)), {
+    icon: CircleCheck,
+    undo: () => rescheduleReminder(notes, reminder, reminder.at),
+  });
+}
+
 /** Ticks off the row [reminder] belongs to. The server drops a checked row's reminder, so undo restores both. */
-export function completeReminderItem(notes: NotesStore, reminder: ReminderOccurrence): void {
+function completeReminderItem(notes: NotesStore, reminder: ReminderOccurrence): void {
   const item = reminder.item;
   if (item === null) {
     return;

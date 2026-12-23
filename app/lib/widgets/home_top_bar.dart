@@ -14,6 +14,7 @@ import '../util/motion.dart';
 import 'animated_presence.dart';
 import 'app_icon_button.dart';
 import 'app_logo.dart';
+import 'conflict_dialog.dart';
 import 'menu_label.dart';
 import 'roll_switcher.dart';
 import 'screen_width.dart';
@@ -147,6 +148,9 @@ class HomeTopBar extends StatelessWidget {
   /// is not something that can be published (trash, archive, reminders, a
   /// smart view, or a workspace this user does not own).
   final VoidCallback? onShareView;
+
+  /// Whether the open view has an order to choose.
+  final bool sortable;
   final VoidCallback onToggleSidebar;
 
   /// The selection bar's contents while notes are selected; null while
@@ -168,6 +172,7 @@ class HomeTopBar extends StatelessWidget {
     required this.onToggleSemantic,
     required this.onOpenFilters,
     required this.onShareView,
+    required this.sortable,
     required this.onToggleSidebar,
     required this.selection,
     required this.title,
@@ -378,7 +383,7 @@ class HomeTopBar extends StatelessWidget {
                     ),
                 ],
               ),
-              const _SortButton(),
+              if (sortable) const _SortButton(),
               AppIconButton(
                 // The sun/moon rotates in as the theme flips, a nod to the
                 // day/night metaphor without slowing the switch down.
@@ -408,7 +413,7 @@ class HomeTopBar extends StatelessWidget {
                     Navigator.of(context).push(SettingsScreen.route()),
               ),
               const SizedBox(width: kSpaceInline),
-              _UserAvatarMenu(onShareView: onShareView),
+              _UserAvatarMenu(onShareView: onShareView, sortable: sortable),
               const SizedBox(width: kSpaceXs),
             ],
           ),
@@ -568,7 +573,10 @@ class HomeTopBar extends StatelessWidget {
                           tooltip: context.l10n.chatTitle,
                           onPressed: () => ChatScreen.open(context),
                         ),
-                      _UserAvatarMenu(onShareView: onShareView),
+                      _UserAvatarMenu(
+                        onShareView: onShareView,
+                        sortable: sortable,
+                      ),
                       const SizedBox(width: _narrowPillInset),
                     ],
                   );

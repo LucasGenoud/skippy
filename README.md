@@ -32,7 +32,9 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - Links between notes: type `[[` to link one, and see what links back
 - Workspaces, collections, masonry, list, Kanban board, and calendar (journal) layouts
 - Shared smart views, live sync, collaboration, version history, archive, and trash
-- Offline edits with automatic synchronization when the connection returns
+- Offline edits with automatic synchronization when the connection returns, and a side-by-side choice when two edits collide
+- Search across every collection, and an All notes view of the whole workspace
+- Reminders that repeat every few days, weeks, months or years, or start over when you are done; Done and Snooze on the notification itself on phones
 - Semantic search, optional transcription, OCR, and OpenAI-compatible AI tools
 - Share-sheet intake, keyboard shortcuts, dark mode, exports, and home-screen widgets
 - English and French, chosen per account under Settings > Account

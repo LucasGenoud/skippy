@@ -21,7 +21,7 @@ import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { ReminderPicker, type PlaceOptions, type ReminderValue } from "@/components/common/reminder-picker";
-import { REPEAT_LABELS } from "@/components/common/reminder-format";
+import type { ReminderSubject } from "@/components/common/repeat-field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,9 +29,12 @@ import { useBrightness } from "@/lib/theme/use-brightness";
 import { useT } from "@/lib/i18n";
 import { openNote } from "@/features/editor/lib/morph";
 import { noteDisplayTitle } from "@/lib/state/display-title";
+import { repeatLabel, repeatsAfterDone } from "@/lib/models/reminder-repeat";
 import { locationReminderLabel } from "@/lib/models/saved-location";
 import {
   REMINDER_SNOOZES,
+  dayOf,
+  isWaitingForDone,
   occurrenceKey,
   occurrenceTitle,
   placeName,
@@ -43,7 +46,7 @@ import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesControll
 import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { displayFill } from "@/lib/theme/palette";
 
-import { completeReminderItem, removePlaceReminder, removeReminder, rescheduleReminder, setNotePlaceReminder, setNoteTimeReminder } from "./reminder-editing";
+import { completeReminder, removePlaceReminder, removeReminder, rescheduleReminder, setNotePlaceReminder, setNoteTimeReminder } from "./reminder-editing";
 
 // The rows of the Reminders view (`reminder_tiles.dart`):
 //
@@ -121,6 +124,7 @@ function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
   const t = useT();
   const notes = useNotesController();
   const reduced = useReducedMotion();
+  const use24h = useSettings((s) => s.use24hTime);
   const [checked, setChecked] = useState(false);
   const enabled = !reminder.projected;
   return (
@@ -135,7 +139,7 @@ function CompleteBox({ reminder }: { reminder: ReminderOccurrence }) {
           return;
         }
         setChecked(true);
-        window.setTimeout(() => completeReminderItem(notes, reminder), reduced ? 0 : DURATION.base);
+        window.setTimeout(() => completeReminder(notes, reminder, use24h), reduced ? 0 : DURATION.base);
       }}
     />
   );
@@ -260,13 +264,17 @@ export function ReminderTile({
   const use24h = useSettings((s) => s.use24hTime);
   const dateFormat = useSettings((s) => s.dateFormat);
   const key = occurrenceKey(reminder);
+  const completes = reminder.item !== null || repeatsAfterDone(reminder.repeat);
   const drag = useDraggable({
     id: key,
     data: { type: REMINDER_DRAG_TYPE, occurrence: reminder },
     disabled: !draggable || reminder.projected,
   });
-  const past = reminder.at.getTime() < now.getTime();
-  const time = timeStyle === "clock" ? formatClock(reminder.at, use24h) : reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }, now);
+  const waiting = isWaitingForDone(reminder, now);
+  // One waiting to be marked done is still to do, however late.
+  const past = !waiting && reminder.at.getTime() < now.getTime();
+  const late = waiting && reminder.at.getTime() < dayOf(now).getTime();
+  const time = timeStyle === "clock" && !late ? formatClock(reminder.at, use24h) : reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }, now);
 
   return (
     <TileShell
@@ -275,15 +283,15 @@ export function ReminderTile({
       past={past}
       drag={drag}
       leading={
-        <span className="relative z-[1] grid size-10 shrink-0 place-items-center" onClick={(event) => reminder.item && event.stopPropagation()}>
-          {reminder.item ? <CompleteBox key={key} reminder={reminder} /> : <NoteBadge noteId={reminder.note.id} />}
+        <span className="relative z-[1] grid size-10 shrink-0 place-items-center" onClick={(event) => completes && event.stopPropagation()}>
+          {completes ? <CompleteBox key={key} reminder={reminder} /> : <NoteBadge noteId={reminder.note.id} />}
         </span>
       }
       meta={
         reminder.item || reminder.repeat || reminder.note.archived ? (
           <>
             {reminder.item ? <Meta icon={ListTodo}>{noteDisplayTitle(reminder.note)}</Meta> : null}
-            {reminder.repeat ? <Meta icon={Repeat}>{REPEAT_LABELS[reminder.repeat]}</Meta> : null}
+            {reminder.repeat ? <Meta icon={Repeat}>{repeatLabel(reminder.repeat)}</Meta> : null}
             {reminder.note.archived ? <Meta icon={Archive}>{t.statsArchived}</Meta> : null}
           </>
         ) : null
@@ -309,8 +317,10 @@ export function ReminderTile({
 function TileMenu({ reminder, onEdit, onRemove }: { reminder: ReminderOccurrence; onEdit(): void; onRemove(): void }) {
   const t = useT();
   const notes = useNotesController();
-  // Snoozing a repeating reminder would move the whole series.
-  const snoozes = reminder.projected || reminder.repeat !== null ? [] : REMINDER_SNOOZES;
+  // Snoozing a repeating reminder would move the whole series, unless the
+  // series counts from completion anyway.
+  const series = reminder.repeat !== null && !repeatsAfterDone(reminder.repeat);
+  const snoozes = reminder.projected || series ? [] : REMINDER_SNOOZES;
   return (
     <OptionsMenu onEdit={onEdit}>
       {snoozes.map((snooze) => (
@@ -357,7 +367,7 @@ function EditReminderDialog({ reminder, open, onOpenChange }: { reminder: Remind
     onOpenChange(false);
     notes.setItemReminder(reminder.note.id, item.id, next?.at ?? null, next?.repeat ?? null);
   };
-  return <ReminderDialog title={occurrenceTitle(reminder)} open={open} onOpenChange={onOpenChange} value={value} onChange={apply} />;
+  return <ReminderDialog subject="item" title={occurrenceTitle(reminder)} open={open} onOpenChange={onOpenChange} value={value} onChange={apply} />;
 }
 
 /** A note's own reminder, at a time or at a place (`editNoteReminder`). */
@@ -394,6 +404,7 @@ function ReminderDialog({
   value,
   onChange,
   placeOptions,
+  subject = "note",
 }: {
   title: string;
   open: boolean;
@@ -401,6 +412,7 @@ function ReminderDialog({
   value: ReminderValue | null;
   onChange(value: ReminderValue | null): void;
   placeOptions?: PlaceOptions;
+  subject?: ReminderSubject;
 }) {
   const t = useT();
   const use24h = useSettings((s) => s.use24hTime);
@@ -411,7 +423,7 @@ function ReminderDialog({
           <DialogTitle className="truncate">{title}</DialogTitle>
           <DialogDescription>{t.editReminder}</DialogDescription>
         </DialogHeader>
-        {open ? <ReminderPicker value={value} onChange={onChange} use24h={use24h} {...placeOptions} /> : null}
+        {open ? <ReminderPicker subject={subject} value={value} onChange={onChange} use24h={use24h} {...placeOptions} /> : null}
       </DialogContent>
     </Dialog>
   );

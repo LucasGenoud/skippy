@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n";
 import {
   semanticSearchAvailable,
   useActiveLayout,
+  useElsewhere,
   useNotesController,
   useNotesLoading,
   useNotesSelector,
@@ -47,6 +48,9 @@ export function ViewHeader() {
   switch (selection.view) {
     case "trash":
       header = { key: "trash", title: titled ? undefined : t.trash, subtitle: t.trashAutoDelete, trailing: <EmptyTrashButton /> };
+      break;
+    case "all":
+      header = titled ? null : { key: "all", title: t.allNotes };
       break;
     case "archive":
       header = titled ? null : { key: "archive", title: t.archive };
@@ -201,7 +205,9 @@ export function ViewEmptyState() {
   const waitingForRanking = ranking && semanticActive && rankedPending;
   // A journal draws its own empty days, so the calendar layout has none here.
   const journal = (selection.view === "notes" || selection.view === "label" || selection.view === "smart") && layout === "calendar";
-  const empty = !(journal || loading || waitingForRanking || pinned.length + others.length > 0);
+  // The grid says so itself when only other collections match.
+  const elsewhere = useElsewhere().length > 0;
+  const empty = !(journal || elsewhere || loading || waitingForRanking || pinned.length + others.length > 0);
   const copy = emptyCopy(selection, query.trim() !== "", t);
   const action =
     copy.action === "browse"

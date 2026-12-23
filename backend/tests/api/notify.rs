@@ -165,6 +165,62 @@ async fn recurring_reminders_deliver_once_then_advance_to_a_future_occurrence() 
 }
 
 #[tokio::test]
+async fn a_repeat_after_done_fires_once_and_waits() {
+    let (state, log) = state_with_notifiers().await;
+    let app = build_app(state.clone());
+    let (ada, _) = register(&app, "ada").await;
+    put_settings(&app, &ada, json!({"ntfy_url": "https://ntfy.sh/a"})).await;
+    let note = create_note(
+        &app,
+        &ada,
+        json!({
+            "title": "Water plants",
+            "reminder_at": "2020-01-05T10:00:00Z",
+            "reminder_repeat": "daily:3:done",
+        }),
+    )
+    .await;
+    let path = format!("/api/notes/{}", note["id"].as_str().unwrap());
+
+    notify::sweep_due_reminders(&state).await;
+    notify::sweep_due_reminders(&state).await;
+
+    assert_eq!(log.lock().unwrap().len(), 1);
+    let (_, waiting) = send(&app, "GET", &path, Some(&ada), None).await;
+    assert_eq!(waiting["reminder_at"], "2020-01-05T10:00:00Z");
+
+    // Marking it done moves it on, and the new turn fires in its time.
+    let done = json!({"reminder_at": "2020-01-08T10:00:00Z", "reminder_repeat": "daily:3:done"});
+    let (status, _) = send(&app, "PATCH", &path, Some(&ada), Some(done)).await;
+    assert_eq!(status, StatusCode::OK);
+    notify::sweep_due_reminders(&state).await;
+    assert_eq!(log.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn a_checklist_item_repeats_by_interval_but_not_after_done() {
+    let (state, _) = state_with_notifiers().await;
+    let app = build_app(state.clone());
+    let (ada, _) = register(&app, "ada").await;
+    let note = create_note(
+        &app,
+        &ada,
+        json!({"kind": "checklist", "items": [{"id": "bins", "text": "Bins", "done": false}]}),
+    )
+    .await;
+    let path = format!("/api/notes/{}/item-reminders/bins", note["id"].as_str().unwrap());
+    for (repeat, expected) in [
+        ("weekly:2", StatusCode::OK),
+        ("weekdays", StatusCode::OK),
+        ("weekly:done", StatusCode::BAD_REQUEST),
+    ] {
+        let body = json!({"reminder_at": "2999-01-01T10:00:00Z", "reminder_repeat": repeat});
+        let (status, _) = send(&app, "PUT", &path, Some(&ada), Some(body)).await;
+        assert_eq!(status, expected, "{repeat}");
+    }
+}
+
+#[tokio::test]
 async fn rescheduling_a_reminder_fires_again_but_content_edits_do_not() {
     let (state, log) = state_with_notifiers().await;
     let app = build_app(state.clone());

@@ -15,6 +15,7 @@ pub mod ocr;
 pub mod oidc;
 mod outbound;
 pub mod rate_limit;
+pub mod repeat;
 pub mod search;
 pub mod store;
 pub mod telemetry;

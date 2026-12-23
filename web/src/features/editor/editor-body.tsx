@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import type { PlaceOptions, ReminderValue } from "@/components/common/reminder-picker";
-import { REPEAT_LABELS } from "@/components/common/reminder-format";
+import { repeatLabel } from "@/lib/models/reminder-repeat";
 import { useT } from "@/lib/i18n";
 import {
   audioClip,
@@ -402,7 +402,7 @@ export function EditorBody({
   const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
   const reminderText = note.reminderAt
-    ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${REPEAT_LABELS[note.reminderRepeat]}` : ""}`
+    ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${repeatLabel(note.reminderRepeat)}` : ""}`
     : "";
   const formatBar = kind === "markdown" && bodyFocused && !preview && !find.finding && !trashed;
   const findQueryLive = find.finding ? find.query : "";

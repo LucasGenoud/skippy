@@ -54,6 +54,10 @@ class ReminderOccurrence {
     return widgetDisplayTitle(note);
   }
 
+  /// Due, and still waiting to be marked done: its next turn counts from then.
+  bool isWaitingForDone(DateTime now) =>
+      (repeat?.isAfterDone ?? false) && !at.isAfter(now);
+
   ReminderOccurrence _at(DateTime when) => ReminderOccurrence(
     note: note,
     item: item,
@@ -106,53 +110,20 @@ int _bySoonest(ReminderOccurrence a, ReminderOccurrence b) {
   return a.title.toLowerCase().compareTo(b.title.toLowerCase());
 }
 
-/// The [n]th turn of a reminder first due at [first]. Months clamp to their
-/// last day (Jan 31 -> Feb 28), as the server's `checked_add_months` does, so
-/// the calendar draws the same days the alarms actually fire on.
-DateTime _nthRepeat(DateTime first, ReminderRepeat repeat, int n) {
-  DateTime addMonths(int months) {
-    final month = first.month - 1 + months;
-    final year = first.year + month ~/ 12;
-    final monthOfYear = month % 12 + 1;
-    final lastDay = DateTime(year, monthOfYear + 1, 0).day;
-    return DateTime(
-      year,
-      monthOfYear,
-      first.day > lastDay ? lastDay : first.day,
-      first.hour,
-      first.minute,
-    );
-  }
-
-  DateTime addDays(int days) => DateTime(
-    first.year,
-    first.month,
-    first.day + days,
-    first.hour,
-    first.minute,
-  );
-
-  return switch (repeat) {
-    ReminderRepeat.daily => addDays(n),
-    ReminderRepeat.weekly => addDays(n * DateTime.daysPerWeek),
-    ReminderRepeat.monthly => addMonths(n),
-    ReminderRepeat.yearly => addMonths(n * DateTime.monthsPerYear),
-  };
-}
-
 /// Rough count of turns between [first] and [from], so projecting a daily
 /// reminder into a month two years out does not walk every day in between.
 int _turnsBefore(DateTime first, ReminderRepeat repeat, DateTime from) {
   final days = from.difference(first).inDays;
-  final turns = switch (repeat) {
-    ReminderRepeat.daily => days,
-    ReminderRepeat.weekly => days ~/ DateTime.daysPerWeek,
-    ReminderRepeat.monthly =>
+  final units = switch (repeat.unit) {
+    RepeatUnit.daily || RepeatUnit.weekdays => days,
+    RepeatUnit.weekly => days ~/ DateTime.daysPerWeek,
+    RepeatUnit.monthly =>
       (from.year - first.year) * DateTime.monthsPerYear +
           from.month -
           first.month,
-    ReminderRepeat.yearly => from.year - first.year,
+    RepeatUnit.yearly => from.year - first.year,
   };
+  final turns = units ~/ repeat.every;
   // One turn of slack: the estimate may overshoot by a partial period.
   return turns > 1 ? turns - 1 : 0;
 }
@@ -168,7 +139,8 @@ List<ReminderOccurrence> occurrencesBetween(
   final found = <ReminderOccurrence>[];
   for (final reminder in scheduled) {
     final repeat = reminder.repeat;
-    if (repeat == null) {
+    // Counted from completion, the next turn has no date until it is done.
+    if (repeat == null || repeat.isAfterDone) {
       if (!reminder.at.isBefore(from) && reminder.at.isBefore(to)) {
         found.add(reminder);
       }
@@ -176,11 +148,11 @@ List<ReminderOccurrence> occurrencesBetween(
     }
     // Turn 0 is the stored occurrence; earlier ones have already fired.
     for (var n = _turnsBefore(reminder.at, repeat, from); ; n++) {
-      final when = _nthRepeat(reminder.at, repeat, n);
+      final when = repeat.nth(reminder.at, n);
       if (!when.isBefore(to)) {
         break;
       }
-      if (when.isBefore(from)) {
+      if (when.isBefore(from) || (n > 0 && !repeat.fallsOn(when))) {
         continue;
       }
       found.add(n == 0 ? reminder : reminder._at(when));
@@ -213,7 +185,8 @@ class AgendaDay {
 
 /// The agenda: stored reminders from before today, then one group per day
 /// that has any, in order. Each reminder appears once, at its next turn;
-/// repeats are the calendar's business.
+/// repeats are the calendar's business. One waiting to be marked done stays on
+/// today's list rather than among the past ones.
 ({List<ReminderOccurrence> earlier, List<AgendaDay> days}) agendaFor(
   List<ReminderOccurrence> scheduled,
   DateTime now,
@@ -222,7 +195,7 @@ class AgendaDay {
   final earlier = <ReminderOccurrence>[];
   final days = <AgendaDay>[];
   for (final reminder in scheduled) {
-    final day = dayOf(reminder.at);
+    final day = reminder.isWaitingForDone(now) ? today : dayOf(reminder.at);
     if (day.isBefore(today)) {
       earlier.add(reminder);
       continue;

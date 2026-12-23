@@ -1226,16 +1226,12 @@ export interface Messages {
   readonly pendingChanges: (count: number) => string;
   /** Untitled note */
   readonly untitledNote: string;
-  /** This note changed elsewhere. Copy your edit before loading the server version. */
-  readonly syncConflictHint: string;
   /** Edit copied */
   readonly editCopied: string;
   /** Copy edit */
   readonly copyEdit: string;
   /** Retry */
   readonly retry: string;
-  /** Load server version */
-  readonly loadServerVersion: string;
   /** Dismiss */
   readonly dismiss: string;
   /** Offline, changes will sync when you reconnect */
@@ -1490,7 +1486,7 @@ export interface Messages {
   readonly remindersCountLower: (count: number) => string;
   /** {name, select, none{Plain} dots{Dots} grid{Grid} lines{Lines} diagonal{Diagonal} checks{Checks} airplanes{Airplanes} cars{Cars} notes{Notes} ideas{Ideas} hearts{Hearts} stars{Stars} coffee{Coffee} leaves{Leaves} weather{Weather} music{Music} paws{Paws} space{Space} sea{Sea} food{Food} other{{name}}} */
   readonly patternName: (name: string) => string;
-  /** {repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} other{{repeat}}} */
+  /** {repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} weekdays{Every weekday} other{{repeat}}} */
   readonly repeatName: (repeat: string) => string;
   /** {trigger, select, arrive{When I arrive} leave{When I leave} other{{trigger}}} */
   readonly placeTrigger: (trigger: string) => string;
@@ -2346,4 +2342,70 @@ export interface Messages {
   readonly tokenPickWorkspace: string;
   /** {count, plural, =1{1 workspace} other{{count} workspaces}} */
   readonly tokenWorkspaceCount: (count: number) => string;
+  /** {unit, select, daily{Every {count} days} weekly{Every {count} weeks} monthly{Every {count} months} other{Every {count} years}} */
+  readonly repeatEvery: (unit: string, count: number) => string;
+  /** {unit, select, daily{{count, plural, =1{1 day} other{{count} days}}} weekly{{count, plural, =1{1 week} other{{count} weeks}}} monthly{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}} */
+  readonly repeatSpan: (unit: string, count: number) => string;
+  /** {unit, select, daily{{count, plural, =1{day} other{days}}} weekly{{count, plural, =1{week} other{weeks}}} monthly{{count, plural, =1{month} other{months}}} other{{count, plural, =1{year} other{years}}}} */
+  readonly repeatUnit: (unit: string, count: number) => string;
+  /** {span} after done */
+  readonly repeatAfterDone: (span: string) => string;
+  /** Custom… */
+  readonly repeatCustom: string;
+  /** Every */
+  readonly repeatInterval: string;
+  /** Next one counts from */
+  readonly repeatStartsFrom: string;
+  /** The date */
+  readonly repeatFromDate: string;
+  /** When I'm done */
+  readonly repeatFromDone: string;
+  /** Comes back on time, finished or not. */
+  readonly repeatFromDateHint: string;
+  /** Comes back {span} after you mark it done. */
+  readonly repeatFromDoneHint: (span: string) => string;
+  /** Shorter interval */
+  readonly intervalDecrease: string;
+  /** Longer interval */
+  readonly intervalIncrease: string;
+  /** Done. Next reminder: {when} */
+  readonly doneNextReminder: (when: string) => string;
+  /** Done */
+  readonly notifyDone: string;
+  /** Snooze 1 hour */
+  readonly notifySnoozeHour: string;
+  /** All notes */
+  readonly allNotes: string;
+  /** In other collections */
+  readonly inOtherCollections: string;
+  /** {count, plural, =1{1 match in other collections} other{{count} matches in other collections}} */
+  readonly matchesElsewhere: (count: number) => string;
+  /** Show */
+  readonly showMatches: string;
+  /** This note was changed in two places. Choose what to keep. */
+  readonly conflictHint: string;
+  /** Which version do you want? */
+  readonly conflictTitle: string;
+  /** Your version */
+  readonly conflictMine: string;
+  /** The other version */
+  readonly conflictTheirs: string;
+  /** Edited on this device */
+  readonly conflictMineHint: string;
+  /** Compare and choose */
+  readonly conflictReview: string;
+  /** Keep mine */
+  readonly conflictKeepMine: string;
+  /** Keep the other */
+  readonly conflictKeepTheirs: string;
+  /** Keep both */
+  readonly conflictKeepBoth: string;
+  /** Keeping both saves yours as a separate note. */
+  readonly conflictKeepBothHint: string;
+  /** {title} (my version) */
+  readonly conflictCopyTitle: (title: string) => string;
+  /** Couldn't load the other version. Check your connection and try again. */
+  readonly conflictUnavailable: string;
+  /** No matches in {collection} */
+  readonly noMatchesIn: (collection: string) => string;
 }

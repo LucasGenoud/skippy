@@ -1,19 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import { CircleAlert, CloudCheck, CloudOff, Copy, LoaderCircle, RefreshCw } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { isConflictIssue, syncIssueCopyText, syncIssueLabel } from "@/lib/state/sync-issue";
+import { isConflictIssue, syncIssueCopyText, syncIssueLabel, type SyncIssue } from "@/lib/state/sync-issue";
 import { useT } from "@/lib/i18n";
 import { useNotesController, useNotesSelector, useSyncIssues } from "@/lib/store";
 import { AdaptiveSurface } from "./adaptive-surface";
+import { ConflictDialog } from "./conflict-dialog";
 import { syncSummary } from "./sync-rules";
 
 /**
  * What has and has not reached the server (`_showSyncSheet`): the queue, an
  * offline-copy failure, and each refused write with a way to copy the text
- * out, retry, load the server's version, or let it go.
+ * out, retry, choose between two versions, or let it go.
  */
 export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(open: boolean): void }) {
   const t = useT();
@@ -23,6 +25,7 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
   const pending = useNotesSelector((s) => s.pendingChanges);
   const cacheFailure = useNotesSelector((s) => s.cacheFailure);
   const refreshing = useNotesSelector((s) => s.refreshing);
+  const [comparing, setComparing] = useState<{ issue: SyncIssue; open: boolean; run: number } | null>(null);
   const summary = syncSummary({ status, pending, issues: issues.length, cacheFailure: cacheFailure !== null }, t);
   const Icon = summary.tone === "error" ? CircleAlert : status === "offline" ? CloudOff : CloudCheck;
 
@@ -69,26 +72,21 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
               <Separator className="bg-hairline" />
               <div>
                 <p className="text-sm font-medium text-on-surface">{label === "" ? t.untitledNote : label}</p>
-                <p className="text-xs text-on-surface-variant">{conflict ? t.syncConflictHint : issue.message}</p>
+                <p className="text-xs text-on-surface-variant">{conflict ? t.conflictHint : issue.message}</p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {conflict ? (
+                  <Button size="sm" onClick={() => setComparing((last) => ({ issue, open: true, run: (last?.run ?? 0) + 1 }))}>
+                    {t.conflictReview}
+                  </Button>
+                ) : null}
                 {copyText ? (
                   <Button variant="ghost" size="sm" onClick={() => void copy(copyText)}>
                     <Copy />
                     {t.copyEdit}
                   </Button>
                 ) : null}
-                {conflict ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void notes.refresh().then(() => onOpenChange(false));
-                    }}
-                  >
-                    {t.loadServerVersion}
-                  </Button>
-                ) : (
+                {conflict ? null : (
                   <Button variant="ghost" size="sm" onClick={() => notes.retrySyncIssue(issue)}>
                     {t.retry}
                   </Button>
@@ -100,6 +98,14 @@ export function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange(
             </div>
           );
         })}
+        {comparing ? (
+          <ConflictDialog
+            key={comparing.run}
+            issue={comparing.issue}
+            open={comparing.open}
+            onOpenChange={(open) => setComparing((last) => (last ? { ...last, open } : last))}
+          />
+        ) : null}
       </div>
     </AdaptiveSurface>
   );

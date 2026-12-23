@@ -35,6 +35,25 @@ extension NotesStoreWorkspaces on NotesStore {
     );
   }
 
+  /// What [selection] and [query] also match in the workspace's other
+  /// collections, in the open collection's order.
+  List<Note> notesElsewhere(ViewSelection selection, String query) {
+    if (selection.view.spansWorkspace || activeCollection == null) {
+      return const [];
+    }
+    final here = collectionScope;
+    final found = selectNotes(
+      notes: _displayNotes.where((note) => !here.contains(note)),
+      labels: _labels,
+      selection: selection,
+      query: query,
+      sortMode: sortMode,
+      currentUserId: currentUserId,
+      scope: workspaceScope,
+    );
+    return [...found.pinned, ...found.others];
+  }
+
   Future<void> duplicateWorkspace(
     String id,
     String name,

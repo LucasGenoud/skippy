@@ -14,6 +14,21 @@ extension _HomeBody on _HomeScreenState {
     return ViewSwap(viewKey: kind, child: _viewBody(store, view));
   }
 
+  /// [child] under a line saying the search found more elsewhere: a board or
+  /// a calendar has no room for another collection's cards.
+  Widget _withElsewhereBar(_HomeView view, Widget child) {
+    final query = _effectiveQuery;
+    return Column(
+      children: [
+        ElsewhereBar(
+          count: view.elsewhere.fold(0, (sum, m) => sum + m.notes.length),
+          onShow: () => _searchAllNotes(query),
+        ),
+        Expanded(child: child),
+      ],
+    );
+  }
+
   /// What fills the area beside the sidebar. The board and the reminders lay
   /// their notes out their own way; every other view is the grid.
   Widget _viewBody(NotesStore store, _HomeView view) {
@@ -21,31 +36,37 @@ extension _HomeBody on _HomeScreenState {
     // so it replaces the sliver stack rather than nesting an opposing scroll
     // inside it.
     if (view.collectionView && store.activeCollection?.layout == 'board') {
-      return BoardView(
-        query: _effectiveQuery,
-        rankedIds: view.semanticActive ? _semanticIds?.toSet() : null,
-        selectionMode: _selectionMode,
-        selectedIds: _selectedNoteIds,
-        onSelectionChanged: _toggleNoteSelection,
-        onToggleColumnSelection: _toggleSelectAll,
-        onSelectionFiled: _cancelSelection,
+      return _withElsewhereBar(
+        view,
+        BoardView(
+          query: _effectiveQuery,
+          rankedIds: view.semanticActive ? _semanticIds?.toSet() : null,
+          selectionMode: _selectionMode,
+          selectedIds: _selectedNoteIds,
+          onSelectionChanged: _toggleNoteSelection,
+          onToggleColumnSelection: _toggleSelectAll,
+          onSelectionFiled: _cancelSelection,
+        ),
       );
     }
     // A journal files notes on the days they were written, a month at a
     // time, beside a calendar.
     if (view.collectionView && store.activeCollection?.layout == 'calendar') {
-      return JournalView(
-        notes: [...view.sections.pinned, ...view.sections.others],
-        query: _highlightQuery,
-        composer: _showsQuickAdd(store, view, ScreenWidth.of(context))
-            ? QuickAddBar(labelIds: _composeLabelIds)
-            : null,
-        selectionMode: _selectionMode,
-        selectionModeListenable: isTouchPrimaryPlatform
-            ? null
-            : _selectionModeNotifier,
-        selectedIds: _selectedNoteIds,
-        onSelectionChanged: _toggleNoteSelection,
+      return _withElsewhereBar(
+        view,
+        JournalView(
+          notes: [...view.sections.pinned, ...view.sections.others],
+          query: _highlightQuery,
+          composer: _showsQuickAdd(store, view, ScreenWidth.of(context))
+              ? QuickAddBar(labelIds: _composeLabelIds)
+              : null,
+          selectionMode: _selectionMode,
+          selectionModeListenable: isTouchPrimaryPlatform
+              ? null
+              : _selectionModeNotifier,
+          selectedIds: _selectedNoteIds,
+          onSelectionChanged: _toggleNoteSelection,
+        ),
       );
     }
     // Reminders fall on days rather than in a grid, so they get an agenda and
@@ -234,7 +255,23 @@ extension _HomeBody on _HomeScreenState {
     // empty state fades in once the grid is clear.
     final sections = view.sections;
     final pinned = sections.pinned.isNotEmpty;
+    final elsewhere = view.elsewhere.any((m) => m.notes.isNotEmpty);
     return [
+      _folding(
+        grid,
+        shown: elsewhere && sections.isEmpty,
+        child: Padding(
+          key: const ValueKey('none-here'),
+          padding: const EdgeInsets.all(kSpaceSm),
+          child: Text(
+            context.l10n.noMatchesIn(store.activeCollection?.name ?? ''),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ),
       _sectionLabel(context.l10n.pinned, grid, shown: pinned),
       _grid(
         store,
@@ -257,6 +294,26 @@ extension _HomeBody on _HomeScreenState {
         section: 'others',
         entranceOffset: sections.pinned.length,
       ),
+      _sectionLabel(context.l10n.inOtherCollections, grid, shown: elsewhere),
+      for (final (:collection, :notes) in view.elsewhere) ...[
+        _folding(
+          grid,
+          shown: notes.isNotEmpty,
+          child: ElsewhereHeading(
+            key: ValueKey('elsewhere-${collection.id}'),
+            collection: collection,
+            onTap: () => _searchCollection(collection.id),
+          ),
+        ),
+        _grid(
+          store,
+          notes,
+          grid,
+          view,
+          section: 'elsewhere-${collection.id}',
+          entranceOffset: 0,
+        ),
+      ],
       // Fills unused space without extending it, or holds the empty state.
       SliverFillRemaining(
         hasScrollBody: false,
@@ -268,7 +325,7 @@ extension _HomeBody on _HomeScreenState {
           switchInCurve: Motion.emphasized,
           switchOutCurve: Motion.standard,
           transitionBuilder: Motion.viewSwap,
-          child: sections.isEmpty
+          child: sections.isEmpty && !elsewhere
               ? KeyedSubtree(
                   key: const ValueKey('empty'),
                   child: _emptyState(view),
@@ -288,7 +345,8 @@ extension _HomeBody on _HomeScreenState {
     }
 
     final (icon, message) = switch (_selection.view) {
-      NoteView.notes => (Icons.sticky_note_2_outlined, context.l10n.emptyNotes),
+      NoteView.notes ||
+      NoteView.all => (Icons.sticky_note_2_outlined, context.l10n.emptyNotes),
       NoteView.board => (Icons.view_kanban_outlined, context.l10n.emptyNotes),
       NoteView.reminders => (
         Icons.notifications_outlined,
@@ -315,6 +373,7 @@ extension _HomeBody on _HomeScreenState {
           onAction: () => _selectView(_primaryView(context.read<NotesStore>())),
         );
       case NoteView.notes ||
+          NoteView.all ||
           NoteView.board ||
           NoteView.reminders ||
           NoteView.label:

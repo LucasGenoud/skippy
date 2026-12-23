@@ -33,6 +33,60 @@ extension NotesStoreSync on NotesStore {
     _enqueue(issue.operation);
   }
 
+  /// The other side of a conflict, as the server holds it now.
+  Future<Note?> conflictingNote(SyncIssue issue) async =>
+      _pendingOperations.savedNote(issue.operation.id!);
+
+  /// Settles a conflict against [theirs], the version the user compared with.
+  void resolveConflict(SyncIssue issue, Note theirs, ConflictChoice choice) {
+    final mine = issue.mine;
+    if (mine == null || !_syncIssues.contains(issue)) {
+      return;
+    }
+    // From here on the user has seen this version: writing over it is no
+    // longer a conflict, while anything newer still is.
+    _serverUpdatedAt[theirs.id] = theirs.updatedAt.toUtc().toIso8601String();
+    if (choice == ConflictChoice.mine) {
+      _keepMine(issue, mine);
+      return;
+    }
+    _syncIssues.remove(issue);
+    if (noteById(theirs.id) == null) {
+      _notes.add(theirs);
+    } else {
+      _replace(theirs);
+    }
+    if (choice == ConflictChoice.both) {
+      _addCopy(mine, L10n.current.conflictCopyTitle(mine.title).trim());
+      return;
+    }
+    _persistNow();
+    notifyListeners();
+  }
+
+  /// Sends all of [mine], not only the refused fields, so the note ends up as
+  /// the version the user picked.
+  void _keepMine(SyncIssue issue, Note mine) {
+    final whole = SyncIssue(
+      PendingOp(
+        issue.operation.kind,
+        id: mine.id,
+        data: {
+          ...issue.operation.data,
+          'kind': mine.kind.wire,
+          'title': mine.title,
+          'content': mine.content,
+          'items': Note.itemsToJson(mine.items),
+        },
+      ),
+      issue.message,
+      issue.statusCode,
+      issue.note,
+    );
+    _syncIssues[_syncIssues.indexOf(issue)] = whole;
+    retrySyncIssue(whole);
+  }
+
   /// Wait for the serial queue to empty (used before await-based calls that
   /// depend on queued writes, like sharing right after creating).
   Future<void> _drainQueue() async {

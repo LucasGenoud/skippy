@@ -4,7 +4,9 @@
 /// the last pass) are unit-testable without a platform channel.
 library;
 
+import '../l10n/l10n.dart';
 import '../models/note.dart';
+import 'reminder_actions.dart';
 
 /// Max characters of note content in a notification body. Mirrors the
 /// backend's `NOTIFICATION_BODY_CHARS` so a reminder reads the same whether it
@@ -20,6 +22,16 @@ const int kMaxScheduledReminders = 64;
 /// reminders apart from anything else this app might schedule later.
 const String _payloadPrefix = 'skippy-reminder:';
 
+/// Marks one put off from the notification itself, for a reminder that repeats
+/// on schedule: its own next alarm is already armed, so this one is extra and
+/// a reconcile leaves it alone.
+const String _snoozedPrefix = 'skippy-snooze:';
+
+/// Opens the payload field saying which language the notification's buttons
+/// are in. An alarm without it was armed before there were buttons, so it no
+/// longer matches and is armed again with them.
+const String _buttonsMark = 'b-';
+
 /// Separates the note id from the due timestamp inside a notification payload.
 /// Note ids are UUIDs, so this never occurs in one.
 const String _payloadSeparator = '|';
@@ -29,6 +41,25 @@ const String _payloadSeparator = '|';
 /// written before item reminders existed still reads correctly and the alarms
 /// armed by an older build survive the upgrade.
 const String _payloadItemSeparator = '#';
+
+/// What an armed alarm is: the reminder itself, or one put off for later.
+enum ReminderAlarm {
+  scheduled(_payloadPrefix),
+  snoozed(_snoozedPrefix);
+
+  final String prefix;
+  const ReminderAlarm(this.prefix);
+}
+
+/// The reminder a notification was about, read back from its payload.
+typedef ReminderTarget = ({
+  String noteId,
+  String? itemId,
+  DateTime due,
+
+  /// The language the notification was written in.
+  String? language,
+});
 
 /// One reminder armed with the OS notification scheduler.
 class ScheduledReminder {
@@ -46,6 +77,7 @@ class ScheduledReminder {
   final DateTime dueUtc;
   final String title;
   final String body;
+  final ReminderAlarm alarm;
 
   const ScheduledReminder({
     required this.id,
@@ -54,6 +86,7 @@ class ScheduledReminder {
     required this.title,
     required this.body,
     this.itemId,
+    this.alarm = ReminderAlarm.scheduled,
   });
 
   /// Round-trips the note id and the exact due time through the OS, so a
@@ -61,8 +94,9 @@ class ScheduledReminder {
   /// back what is actually pending, so there is no local bookkeeping to drift
   /// out of sync.
   String get payload =>
-      '$_payloadPrefix$noteId'
+      '${alarm.prefix}$noteId'
       '${itemId == null ? '' : '$_payloadItemSeparator$itemId'}'
+      '$_payloadSeparator$_buttonsMark${L10n.current.localeName}'
       '$_payloadSeparator${dueUtc.millisecondsSinceEpoch}';
 
   /// The note a delivered notification refers to, for tap handling. Returns
@@ -77,6 +111,33 @@ class ScheduledReminder {
     final item = id.indexOf(_payloadItemSeparator);
     if (item >= 0) id = id.substring(0, item);
     return id.isEmpty ? null : id;
+  }
+
+  /// What a notification of ours was about, whichever [ReminderAlarm] sent it.
+  static ReminderTarget? targetFromPayload(String? payload) {
+    for (final alarm in ReminderAlarm.values) {
+      if (payload == null || !payload.startsWith(alarm.prefix)) {
+        continue;
+      }
+      final parts = payload
+          .substring(alarm.prefix.length)
+          .split(_payloadSeparator);
+      final ids = parts.first.split(_payloadItemSeparator);
+      final due = int.tryParse(parts.last);
+      if (ids.first.isEmpty || due == null) {
+        return null;
+      }
+      return (
+        noteId: ids.first,
+        itemId: ids.length > 1 ? ids[1] : null,
+        due: DateTime.fromMillisecondsSinceEpoch(due, isUtc: true),
+        language: parts
+            .where((part) => part.startsWith(_buttonsMark))
+            .map((part) => part.substring(_buttonsMark.length))
+            .firstOrNull,
+      );
+    }
+    return null;
   }
 
   /// The due time encoded in one of our payloads, or null if it isn't ours or
@@ -256,6 +317,9 @@ ReminderScheduleDiff diffReminders({
   required List<ScheduledReminder> desired,
   required List<PendingReminder> pending,
   required DateTime now,
+
+  /// Whether a note can still be reminded about; a snooze goes with its note.
+  bool Function(String noteId)? isLive,
 }) {
   final nowUtc = now.toUtc();
   final pendingById = {for (final p in pending) p.id: p};
@@ -277,6 +341,13 @@ ReminderScheduleDiff diffReminders({
   final cancel = <int>[];
   for (final p in pending) {
     if (desiredIds.contains(p.id)) continue;
+    if (p.payload?.startsWith(_snoozedPrefix) ?? false) {
+      final target = ScheduledReminder.targetFromPayload(p.payload);
+      if (target != null && isLive != null && !isLive(target.noteId)) {
+        cancel.add(p.id);
+      }
+      continue;
+    }
     // Not ours: leave it be.
     if (ScheduledReminder.noteIdFromPayload(p.payload) == null) continue;
     final due = ScheduledReminder.dueFromPayload(p.payload);
@@ -290,4 +361,41 @@ ReminderScheduleDiff diffReminders({
   }
 
   return ReminderScheduleDiff(cancel: cancel, schedule: schedule);
+}
+
+/// The alarm [change] calls for, null when it calls for none.
+ScheduledReminder? snoozedAlarm(
+  Note note,
+  ReminderActionOp op,
+  ReminderChange change,
+) {
+  final (at, alarm) = switch (change) {
+    MoveReminder(:final at?) => (at, ReminderAlarm.scheduled),
+    SnoozeAlarm(:final at) => (at, ReminderAlarm.snoozed),
+    MoveReminder() || TickItem() => (null, ReminderAlarm.scheduled),
+  };
+  if (at == null) {
+    return null;
+  }
+  final itemId = op.itemId;
+  final text = itemId == null
+      ? reminderText(note)
+      : itemReminderText(note, itemId);
+  final id = switch (alarm) {
+    ReminderAlarm.scheduled => reminderNotificationId(note.id, itemId: itemId),
+    // Its own id: the reminder's next alarm is armed under the usual one.
+    ReminderAlarm.snoozed => reminderNotificationId(
+      '${alarm.prefix}${note.id}',
+      itemId: itemId,
+    ),
+  };
+  return ScheduledReminder(
+    id: id,
+    noteId: note.id,
+    itemId: itemId,
+    dueUtc: at.toUtc(),
+    title: text.title,
+    body: text.body,
+    alarm: alarm,
+  );
 }

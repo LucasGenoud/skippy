@@ -371,7 +371,7 @@ class ApiClient extends _ApiTransport implements Api {
       'position': note.position,
       'grid_span': note.gridSpan,
       if (note.reminderAt != null)
-        'reminder_at': note.reminderAt!.toUtc().toIso8601String(),
+        'reminder_at': reminderAtToWire(note.reminderAt!, note.reminderRepeat),
       if (note.reminderRepeat != null)
         'reminder_repeat': note.reminderRepeat!.wire,
       // A checklist composed offline arrives with its item alarms in the
@@ -408,7 +408,7 @@ class ApiClient extends _ApiTransport implements Api {
     ReminderRepeat? repeat,
   }) async {
     await _put('/notes/$noteId/item-reminders/${Uri.encodeComponent(itemId)}', {
-      'reminder_at': at?.toUtc().toIso8601String(),
+      'reminder_at': at == null ? null : reminderAtToWire(at, repeat),
       'reminder_repeat': at == null ? null : repeat?.wire,
     });
   }

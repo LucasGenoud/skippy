@@ -46,6 +46,7 @@ import {
   type Workspace,
   type WorkspaceCopyContent,
 } from "@/lib/models";
+import { reminderAtToWire } from "@/lib/models/reminder-repeat";
 import { asArray, asObject, num, str, type JsonObject } from "@/lib/util/json";
 import type {
   AccountUpdate,
@@ -272,7 +273,7 @@ export class HttpApi implements Api {
       stage_position: note.stagePosition,
     };
     if (note.reminderAt) {
-      body.reminder_at = note.reminderAt.toISOString();
+      body.reminder_at = reminderAtToWire(note.reminderAt, note.reminderRepeat);
     }
     if (note.reminderRepeat) {
       body.reminder_repeat = note.reminderRepeat;
@@ -299,7 +300,7 @@ export class HttpApi implements Api {
 
   async setItemReminder(noteId: string, itemId: string, at: Date | null, repeat?: ReminderRepeat | null): Promise<void> {
     await this.http.put(`/notes/${noteId}/item-reminders/${encodeURIComponent(itemId)}`, {
-      reminder_at: at?.toISOString() ?? null,
+      reminder_at: at === null ? null : reminderAtToWire(at, repeat),
       reminder_repeat: at === null ? null : (repeat ?? null),
     });
   }

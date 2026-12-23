@@ -90,8 +90,11 @@ pub fn write_plan_messages(
          {\"action\":\"update\",\"note_id\":\"<id>\",\"title\":\"…\",\"content\":\"…\",\
          \"items\":[\"…\"],\"pinned\":true|false,\"archived\":true|false,\
          \"trashed\":true|false,\"color\":\"…\",\"reminder_at\":\"RFC3339\"|null,\
-         \"reminder_repeat\":\"daily\"|\"weekly\"|\"monthly\"|\"yearly\"|null,\
+         \"reminder_repeat\":\"daily\"|\"weekly\"|\"monthly\"|\"yearly\"|\"weekdays\"|null,\
          \"add_labels\":[\"…\"],\"remove_labels\":[\"…\"],\"collection\":\"…\"}\n\
+         A repeat may name an interval, as \"weekly:2\" for every 2 weeks, and \
+         end in \":done\" to count from when the user finishes, as \
+         \"daily:3:done\". \
          \"collection\" moves the note to another collection. Labels and \
          collections are named exactly as listed under \"Where the user is\"; \
          never invent one. Include only fields the user requested. The items array is the full \

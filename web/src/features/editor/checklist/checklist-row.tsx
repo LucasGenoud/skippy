@@ -199,6 +199,7 @@ function ReminderButton({
       <PopoverContent className={REMINDER_POPOVER_CLASS} align="end">
         <ReminderPicker
           title={t.setReminder}
+          subject="item"
           value={reminder ? { at: reminder.at, repeat: reminder.repeat ?? undefined } : null}
           use24h={use24h}
           onChange={(value) => {

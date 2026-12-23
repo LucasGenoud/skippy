@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/saved_location.dart';
 import 'package:skippy/widgets/reminder_picker.dart';
+import 'package:skippy/widgets/repeat_field.dart';
 
 void main() {
   group('reminderPresets', () {
@@ -37,6 +38,8 @@ void main() {
     Future<void> pumpPicker(
       WidgetTester tester, {
       DateTime? current,
+      ReminderRepeat? currentRepeat,
+      ReminderSubject subject = ReminderSubject.note,
       bool use24hTime = true,
       ValueChanged<ReminderSelection?>? onResult,
     }) async {
@@ -49,6 +52,8 @@ void main() {
                   final result = await ReminderPicker.show(
                     context,
                     current: current,
+                    currentRepeat: currentRepeat,
+                    subject: subject,
                     use24hTime: use24hTime,
                     clock: () => now,
                   );
@@ -106,6 +111,98 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(result?.repeat, ReminderRepeat.weekly);
+    });
+
+    Future<void> choose(WidgetTester tester, String label) async {
+      await tester.tap(find.byKey(const ValueKey('reminder-repeat')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapPreset(WidgetTester tester, String id) async {
+      final preset = find.byKey(ValueKey('reminder-preset-$id'));
+      await tester.ensureVisible(preset);
+      await tester.pumpAndSettle();
+      await tester.tap(preset);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('builds an interval counted from when it is done', (
+      tester,
+    ) async {
+      tester.view.physicalSize = phoneSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      ReminderSelection? result;
+      await pumpPicker(tester, onResult: (value) => result = value);
+      await choose(tester, 'Custom…');
+      await tester.tap(find.bySemanticsLabel('Longer interval'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text("When I'm done"));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Comes back 3 weeks after you mark it done.'),
+        findsOneWidget,
+      );
+      await tapPreset(tester, 'tomorrow-morning');
+
+      expect(result?.repeat?.wire, 'weekly:3:done');
+    });
+
+    testWidgets('a weekday repeat starts on a weekday', (tester) async {
+      tester.view.physicalSize = phoneSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      ReminderSelection? result;
+      await pumpPicker(
+        tester,
+        current: DateTime(2026, 8, 1, 9),
+        onResult: (value) => result = value,
+      );
+      await choose(tester, 'Every weekday');
+      // Saturday the 1st, kept as the time but moved to Monday.
+      await tester.ensureVisible(find.byKey(const ValueKey('save-repeat')));
+      await tester.tap(find.byKey(const ValueKey('save-repeat')));
+      await tester.pumpAndSettle();
+
+      expect(result?.at, DateTime(2026, 8, 3, 9));
+      expect(result?.repeat, ReminderRepeat.weekdays);
+    });
+
+    testWidgets('marking it done sets the next turn', (tester) async {
+      tester.view.physicalSize = phoneSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      ReminderSelection? result;
+      await pumpPicker(
+        tester,
+        current: DateTime(2026, 7, 20, 8),
+        currentRepeat: ReminderRepeat.fromWire('daily:3:done'),
+        onResult: (value) => result = value,
+      );
+      final done = find.byKey(const ValueKey('complete-reminder'));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+
+      expect(result?.at, DateTime(2026, 7, 31, 8));
+      expect(result?.repeat?.wire, 'daily:3:done');
+    });
+
+    testWidgets('a checklist row is not offered "when I\'m done"', (
+      tester,
+    ) async {
+      tester.view.physicalSize = phoneSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpPicker(tester, subject: ReminderSubject.item);
+      await choose(tester, 'Every week');
+      expect(find.text("When I'm done"), findsNothing);
     });
 
     testWidgets('keeps custom date and time inside the same sheet', (

@@ -26,6 +26,7 @@ import { SquareKanban } from "@/lib/theme/material-icons";
 import { animate, useReducedMotion } from "motion/react";
 import { EmptyState } from "@/components/common/empty-state";
 import { moveCardFocus } from "@/features/notes/card/card-focus";
+import { ElsewhereBar } from "@/features/notes/elsewhere";
 import { dropTargetAt, NOTE_DROP_EVENT, type NoteDropDetail } from "@/features/notes/masonry/drop";
 import { useT } from "@/lib/i18n";
 import {
@@ -148,7 +149,7 @@ function BoardBody({ collectionId }: { collectionId: string | null }) {
   return (
     // Arrow keys move focus between cards, across columns too; Enter opens, Space selects.
     <div
-      className="contents"
+      className="flex h-full min-h-0 flex-col"
       data-card-grid
       onKeyDown={(event) => {
         if (moveCardFocus(event.nativeEvent, event.currentTarget)) {
@@ -156,15 +157,20 @@ function BoardBody({ collectionId }: { collectionId: string | null }) {
         }
       }}
     >
-      <BoardDnd
-        columns={columns}
-        exits={exits}
-        layout={wide ? "wide" : "paged"}
-        onShowAll={() => setShowAll(true)}
-        onEditStages={() => open({ kind: "stages" })}
-        onEditStage={(stageId) => open({ kind: "stage", stageId })}
-        onDeleteStage={(stageId) => notes.deleteStage(stageId)}
-      />
+      <div className="shrink-0 px-4">
+        <ElsewhereBar />
+      </div>
+      <div className="min-h-0 flex-1">
+        <BoardDnd
+          columns={columns}
+          exits={exits}
+          layout={wide ? "wide" : "paged"}
+          onShowAll={() => setShowAll(true)}
+          onEditStages={() => open({ kind: "stages" })}
+          onEditStage={(stageId) => open({ kind: "stage", stageId })}
+          onDeleteStage={(stageId) => notes.deleteStage(stageId)}
+        />
+      </div>
       {dialogs}
     </div>
   );

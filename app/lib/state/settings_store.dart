@@ -298,6 +298,10 @@ class SettingsStore extends ChangeNotifier {
   List<PaletteEntry> palette = List.of(kDefaultPalette);
   bool loaded = false;
 
+  /// Whether the server's document was ever read. [loaded] alone may mean
+  /// offline with the defaults, which say nothing about what the user chose.
+  bool fetched = false;
+
   // Optional server-backed features. Semantic search has a user toggle;
   // transcription is reported separately because recording and playing audio
   // notes must remain available even while Whisper is offline.
@@ -476,6 +480,7 @@ class SettingsStore extends ChangeNotifier {
         final nextSettings = await api.fetchSettings();
         if (_disposed) return;
         _applyJson(nextSettings);
+        fetched = true;
       } catch (_) {
         if (_disposed) return;
         // Offline: defaults (or last applied values) stay in effect.

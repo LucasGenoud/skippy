@@ -9,6 +9,9 @@ import { parsePendingOp, pendingOpToJson, type PendingOp } from "./pending-opera
 const HTTP_CONFLICT = 409;
 const CONFLICT_MESSAGE = "note changed elsewhere";
 
+/** Which side of a conflict the user keeps. */
+export type ConflictChoice = "mine" | "theirs" | "both";
+
 export interface SyncIssue {
   readonly operation: PendingOp;
   readonly message: string;

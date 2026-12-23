@@ -2239,10 +2239,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get untitledNote => 'Untitled note';
 
   @override
-  String get syncConflictHint =>
-      'This note changed elsewhere. Copy your edit before loading the server version.';
-
-  @override
   String get editCopied => 'Edit copied';
 
   @override
@@ -2250,9 +2246,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
-
-  @override
-  String get loadServerVersion => 'Load server version';
 
   @override
   String get dismiss => 'Dismiss';
@@ -2800,6 +2793,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'weekly': 'Every week',
       'monthly': 'Every month',
       'yearly': 'Every year',
+      'weekdays': 'Every weekday',
       'other': '$repeat',
     });
     return '$_temp0';
@@ -4398,5 +4392,197 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 workspace',
     );
     return '$_temp0';
+  }
+
+  @override
+  String repeatEvery(String unit, int count) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'daily': 'Every $count days',
+      'weekly': 'Every $count weeks',
+      'monthly': 'Every $count months',
+      'other': 'Every $count years',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String repeatSpan(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '1 week',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count years',
+      one: '1 year',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatUnit(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'weeks',
+      one: 'week',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'months',
+      one: 'month',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'years',
+      one: 'year',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatAfterDone(String span) {
+    return '$span after done';
+  }
+
+  @override
+  String get repeatCustom => 'Custom…';
+
+  @override
+  String get repeatInterval => 'Every';
+
+  @override
+  String get repeatStartsFrom => 'Next one counts from';
+
+  @override
+  String get repeatFromDate => 'The date';
+
+  @override
+  String get repeatFromDone => 'When I\'m done';
+
+  @override
+  String get repeatFromDateHint => 'Comes back on time, finished or not.';
+
+  @override
+  String repeatFromDoneHint(String span) {
+    return 'Comes back $span after you mark it done.';
+  }
+
+  @override
+  String get intervalDecrease => 'Shorter interval';
+
+  @override
+  String get intervalIncrease => 'Longer interval';
+
+  @override
+  String doneNextReminder(String when) {
+    return 'Done. Next reminder: $when';
+  }
+
+  @override
+  String get notifyDone => 'Done';
+
+  @override
+  String get notifySnoozeHour => 'Snooze 1 hour';
+
+  @override
+  String get allNotes => 'All notes';
+
+  @override
+  String get inOtherCollections => 'In other collections';
+
+  @override
+  String matchesElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches in other collections',
+      one: '1 match in other collections',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get showMatches => 'Show';
+
+  @override
+  String get conflictHint =>
+      'This note was changed in two places. Choose what to keep.';
+
+  @override
+  String get conflictTitle => 'Which version do you want?';
+
+  @override
+  String get conflictMine => 'Your version';
+
+  @override
+  String get conflictTheirs => 'The other version';
+
+  @override
+  String get conflictMineHint => 'Edited on this device';
+
+  @override
+  String get conflictReview => 'Compare and choose';
+
+  @override
+  String get conflictKeepMine => 'Keep mine';
+
+  @override
+  String get conflictKeepTheirs => 'Keep the other';
+
+  @override
+  String get conflictKeepBoth => 'Keep both';
+
+  @override
+  String get conflictKeepBothHint =>
+      'Keeping both saves yours as a separate note.';
+
+  @override
+  String conflictCopyTitle(String title) {
+    return '$title (my version)';
+  }
+
+  @override
+  String get conflictUnavailable =>
+      'Couldn\'t load the other version. Check your connection and try again.';
+
+  @override
+  String noMatchesIn(String collection) {
+    return 'No matches in $collection';
   }
 }

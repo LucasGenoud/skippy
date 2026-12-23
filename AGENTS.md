@@ -78,6 +78,7 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/collection_edit.dart`: lands a collection editor's changed fields on the collection as it is at save time (web: `lib/state/collection-edit.ts`).
 - `state/starter_notes.dart`: the notes a just-created account opens on; `NotesStore` adds them after its first successful load.
 - `state/bulk_import.dart`: the awaited server writes behind backup restore and Keep import; `NotesStore` only decides when one may run.
+- `models/reminder_repeat.dart`: a reminder's repeat rule and its wire text (web: `lib/models/reminder-repeat.ts`; server: `repeat.rs`).
 - `state/drawing.dart`, `state/tracker.dart`, `state/bookmark.dart`: drawing strokes, the counter/habit log, and when a note reads as a bookmark. Their widgets live in `widgets/drawing/` and `widgets/tracker/`; the bookmark card is in `widgets/link_preview.dart`.
 - `state/snapshot_reuse.dart`: keeps the previous instance of each record a refetch returned unchanged, so identity-based selectors skip what did not change.
 - `state/version_diff.dart`: what changed between two versions of a note, by line and then by word (web: `lib/state/version-diff.ts`). Drawings and trackers are never diffed.
@@ -168,6 +169,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
   the ntfy/Telegram connectors; SMTP is in `notify/email.rs`, the due-reminder sweeps in `notify/reminders.rs`.
 - `backend/src/unfurl.rs`: outbound URL validation, SSRF protections and fetching; `unfurl/html.rs` parses the metadata, `unfurl/images.rs` handles preview pictures.
+- `backend/src/repeat.rs`: parses a reminder's repeat rule and works out its next date.
 - `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
 - `backend/src/text_color.rs`: reads coloured text, to keep its syntax out of search, the LLM and assistants.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
@@ -225,6 +227,9 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
+- `app/lib/widgets/repeat_field.dart`: the repeat choice in the reminder picker (web: `components/common/repeat-field.tsx`).
+- `app/lib/widgets/elsewhere.dart`: search matches in the workspace's other collections (web: `features/notes/elsewhere.tsx`).
+- `app/lib/widgets/conflict_dialog.dart`: compares two colliding edits and keeps one or both (web: `features/shell/conflict-dialog.tsx`).
 - `app/lib/widgets/reminder_chip.dart`: the shared "when" pill, used by the card
   for a note's reminder and by the checklist editor for a row's.
 - `app/lib/widgets/swipe_to_archive.dart`: the touch-only swipe that archives a card from the grid.
@@ -335,6 +340,12 @@ A checklist item can carry a reminder of its own, stored in `note_item_reminders
 On the client, item reminders live on `Note.itemReminders`, never on `ChecklistItem`, for the same reason: items travel in content patches, version snapshots, and the editor's undo stack, and a reminder belongs in none of those. `plannedReminders` arms one alarm per note reminder and per item reminder, competing for the same 64 slots; a note alarm's notification id is unchanged, and an item's payload carries `noteId#itemId` so an alarm armed by an older build still parses.
 
 Client-generated UUIDs allow offline creation. Empty drafts remain local until meaningful text or a file exists. The server rejects reused note ids with 409 Conflict, so preserve the serial queue's create-before-update ordering.
+
+### Repeats and notification buttons
+
+A repeat is `weekdays` or `<daily|weekly|monthly|yearly>[:<2..99>][:done]`. `done` counts from completion, so the server never advances it; it is allowed on a note's reminder, not on a checklist item's.
+
+Done and Snooze on a device notification (`util/reminder_actions.dart` holds the rules) run in a background isolate, `util/reminder_action_handler.dart`, usually with the app closed. It saves the press in `state/reminder_action_queue.dart`, arms the new alarm, then tries the server. Only the app removes a saved press, in `ReminderScheduler`, and applying one twice changes nothing. Snoozing a reminder that repeats on schedule adds an alarm on that device alone (`skippy-snooze:` payload), which a reconcile keeps. The handler reads the note from the offline cache, so arming alarms also saves the snapshot. Settings that were never read from the server must not cancel alarms (`SettingsStore.fetched`).
 
 ### Note links
 

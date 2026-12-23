@@ -1,5 +1,9 @@
 import '../l10n/l10n.dart';
+import '../models/note.dart';
 import 'pending_operation.dart';
+
+/// Which side of a conflict the user keeps.
+enum ConflictChoice { mine, theirs, both }
 
 /// A queued write the server refused for good. Kept, with the note as it
 /// stood, so the user can copy their text out, retry, or dismiss it.
@@ -13,6 +17,12 @@ class SyncIssue {
 
   bool get isConflict =>
       statusCode == 409 && message == 'note changed elsewhere';
+
+  /// The user's side of a conflict: the note as it stood when refused.
+  Note? get mine => switch (note) {
+    final snapshot? => Note.fromJson(snapshot),
+    null => null,
+  };
 
   String get label =>
       note?['title'] as String? ??

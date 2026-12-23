@@ -3,8 +3,24 @@ import '../models/note.dart';
 import '../util/search_query.dart';
 
 /// Notes/board select the collection renderer; labels and smart views narrow
-/// that collection. Reminders, archive and trash span the current workspace.
-enum NoteView { notes, board, reminders, archive, trash, label, smart }
+/// that collection. All notes, reminders, archive and trash span the current
+/// workspace.
+enum NoteView {
+  notes,
+  all,
+  board,
+  reminders,
+  archive,
+  trash,
+  label,
+  smart;
+
+  /// Whether the view shows the whole workspace rather than one collection.
+  bool get spansWorkspace => switch (this) {
+    all || reminders || archive || trash => true,
+    notes || board || label || smart => false,
+  };
+}
 
 enum SortMode { custom, edited, newest, oldest, reminder }
 
@@ -25,6 +41,7 @@ class ViewSelection {
       savedViewId = id;
 
   static const notes = ViewSelection(NoteView.notes);
+  static const all = ViewSelection(NoteView.all);
   static const board = ViewSelection(NoteView.board);
   static const reminders = ViewSelection(NoteView.reminders);
   static const archive = ViewSelection(NoteView.archive);
@@ -144,6 +161,28 @@ NoteSections selectNotes({
   );
 }
 
+/// One collection's share of a search that looked beyond the open one.
+typedef CollectionMatches = ({NoteCollection collection, List<Note> notes});
+
+/// [notes] grouped by the collection they are filed in, in the order of
+/// [collections]; one entry per collection, empty when it holds none.
+List<CollectionMatches> groupByCollection(
+  List<Note> notes,
+  Iterable<NoteCollection> collections,
+) => [
+  for (final collection in collections)
+    (
+      collection: collection,
+      notes: [
+        for (final note in notes)
+          if ((note.collectionId ??
+                  NoteCollection.generalId(note.workspaceId)) ==
+              collection.id)
+            note,
+      ],
+    ),
+];
+
 /// Which notes belong in [selection] under [query], in whatever order they
 /// arrived.
 ///
@@ -197,6 +236,7 @@ bool _isInView(
   // spans both, so none of them defer.
   final defers =
       selection.view == NoteView.notes ||
+      selection.view == NoteView.all ||
       selection.view == NoteView.board ||
       selection.view == NoteView.label ||
       selection.view == NoteView.smart;
@@ -215,7 +255,9 @@ bool _isInView(
   return switch (selection.view) {
     // A smart view starts from the live notes and lets its saved query narrow
     // them, so one that says nothing about state behaves like the grid.
-    NoteView.notes || NoteView.smart => !note.archived && !note.trashed,
+    NoteView.notes ||
+    NoteView.all ||
+    NoteView.smart => !note.archived && !note.trashed,
     // The board groups notes by stage rather than filtering a flat list, so
     // it builds its own columns (see state/board_layout.dart) and never
     // reaches selectNotes. Matching `notes` keeps the switch total and any

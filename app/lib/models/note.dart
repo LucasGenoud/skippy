@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import '../l10n/l10n.dart';
+import 'reminder_repeat.dart';
+
+export 'reminder_repeat.dart';
 
 enum NoteKind {
   text,
@@ -63,27 +66,6 @@ enum NotePattern {
     (pattern) => pattern.wire == value,
     orElse: () => NotePattern.none,
   );
-}
-
-/// Optional cadence for a note reminder. The wire values are shared with the
-/// backend; null on [Note.reminderRepeat] means a one-shot reminder.
-enum ReminderRepeat {
-  daily('daily'),
-  weekly('weekly'),
-  monthly('monthly'),
-  yearly('yearly');
-
-  final String wire;
-  const ReminderRepeat(this.wire);
-
-  String get label => L10n.current.repeatName(wire);
-
-  static ReminderRepeat? fromWire(String? value) {
-    for (final repeat in values) {
-      if (repeat.wire == value) return repeat;
-    }
-    return null;
-  }
 }
 
 /// One user-configurable AI action shown in note menus.
@@ -250,7 +232,7 @@ class ItemReminder {
 
   Map<String, dynamic> toJson() => {
     'item_id': itemId,
-    'reminder_at': at.toUtc().toIso8601String(),
+    'reminder_at': reminderAtToWire(at, repeat),
     'reminder_repeat': repeat?.wire,
   };
 

@@ -23,6 +23,7 @@ import {
   type ReminderRepeat,
   type Stage,
 } from "@/lib/models";
+import { reminderAtToWire } from "@/lib/models/reminder-repeat";
 import {
   aiSwitchesToJson,
   collectionToJson,
@@ -63,7 +64,7 @@ import {
   type AccountOrigin,
   type StarterContent,
 } from "@/lib/state/starter-notes";
-import type { SyncIssue } from "@/lib/state/sync-issue";
+import type { ConflictChoice, SyncIssue } from "@/lib/state/sync-issue";
 import { byLabelPosition } from "@/lib/state/snapshot-reuse";
 import { notesFittingLabel, notesOfDeletedCollection, notesWithoutLabel, notesWithoutStage } from "@/lib/state/taxonomy-edits";
 import { reconcileWorkspaceDeparture } from "@/lib/state/workspace-reconciliation";
@@ -207,6 +208,7 @@ export class NotesStore {
   private readonly triggers: SyncTriggers;
   private readonly cache: NotesCache;
   private readonly serverUpdatedAt = new Map<string, string>();
+  private readonly executor: PendingOperationExecutor;
   private readonly saveDebounce = new Map<string, Timer>();
   private readonly snapshotWriter: WriteBehind;
   private readonly navigationWriter: WriteBehind;
@@ -228,10 +230,10 @@ export class NotesStore {
       options.migrateLegacyCache ?? false,
     );
     this.connection = new ConnectionMonitor(options.offlineGraceMs ?? DEFAULT_OFFLINE_GRACE_MS, () => this.notify());
-    const executor = new PendingOperationExecutor(this.api, (id) => this.noteById(id), this.serverUpdatedAt);
+    this.executor = new PendingOperationExecutor(this.api, (id) => this.noteById(id), this.serverUpdatedAt);
     this.sync = new SyncQueue(
       {
-        run: (op) => executor.run(op),
+        run: (op) => this.executor.run(op),
         noteSnapshot: (id) => {
           const note = this.noteById(id);
           return note ? noteToJson(note) : null;
@@ -1356,7 +1358,14 @@ export class NotesStore {
       return;
     }
     const cadence = at === null ? null : repeat;
-    this.patchNote(id, { ...note, reminderAt: at, reminderRepeat: cadence }, { reminder_at: at?.toISOString() ?? null, reminder_repeat: cadence });
+    this.patchNote(
+      id,
+      { ...note, reminderAt: at, reminderRepeat: cadence },
+      {
+        reminder_at: at === null ? null : reminderAtToWire(at, cadence),
+        reminder_repeat: cadence,
+      },
+    );
     // A reminder makes even a wordless draft durable.
     if (at !== null && this.isDraftInternal(id)) {
       this.materializeIfNeeded(id);
@@ -1487,15 +1496,20 @@ export class NotesStore {
     if (!source) {
       return null;
     }
+    return this.addCopy(source, copyTitle(source.title));
+  }
+
+  /** File [source]'s content as a new note called [title], beside it. */
+  private addCopy(source: Note, title: string): Note {
     const now = new Date();
     const copy = makeNote({
       id: newId(),
       workspaceId: source.workspaceId,
       collectionId: source.collectionId,
       kind: source.kind,
-      title: copyTitle(source.title),
+      title,
       content: source.content,
-      items: source.items.map((item) => ({ id: newId(), text: item.text, done: item.done, depth: 0 })),
+      items: source.items.map((item) => ({ id: newId(), text: item.text, done: item.done, depth: item.depth })),
       color: source.color,
       pattern: source.pattern,
       position: this.frontPosition(),
@@ -2360,6 +2374,47 @@ export class NotesStore {
     this.persistNow();
     this.notify();
     this.enqueue(issue.operation);
+  }
+
+  /** The other side of a conflict, as the server holds it now. */
+  conflictingNote(issue: SyncIssue): Promise<Note | null> {
+    return this.executor.fetchNote(issue.operation.id ?? "");
+  }
+
+  /** Settle a conflict against [theirs], the version the user compared with. */
+  resolveConflict(issue: SyncIssue, theirs: Note, choice: ConflictChoice): void {
+    if (!issue.note || !this.sync.removeIssue(issue)) {
+      return;
+    }
+    const mine = parseNote(issue.note);
+    // From here on the user has seen this version: writing over it is no
+    // longer a conflict, while anything newer still is.
+    this.serverUpdatedAt.set(theirs.id, noteServerStamp(theirs));
+    const kept = choice === "mine" ? mine : theirs;
+    if (this.noteById(kept.id) === null) {
+      this.insertNote(kept, "back");
+    } else {
+      this.putNote(kept);
+    }
+    if (choice === "both") {
+      this.addCopy(mine, L10n.current.conflictCopyTitle(mine.title).trim());
+      return;
+    }
+    this.persistNow();
+    this.notify();
+    if (choice === "mine") {
+      // All of it, not only the refused fields, so the note ends up as the
+      // version the user picked.
+      this.enqueue(
+        pendingOp(issue.operation.kind, mine.id, {
+          ...issue.operation.data,
+          kind: mine.kind,
+          title: mine.title,
+          content: mine.content,
+          items: itemsToJson(mine.items),
+        }),
+      );
+    }
   }
 
   /** Push the queue now (or reload when it is empty). */

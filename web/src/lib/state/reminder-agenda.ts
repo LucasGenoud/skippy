@@ -1,5 +1,6 @@
 import { L10n } from "@/lib/i18n";
-import type { ChecklistItem, Note, ReminderRepeat } from "@/lib/models/note";
+import type { ChecklistItem, Note } from "@/lib/models/note";
+import { nthRepeat, repeatFallsOn, repeatRule, repeatsAfterDone, type ReminderRepeat } from "@/lib/models/reminder-repeat";
 import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
 import { noteDisplayTitle } from "./display-title";
 
@@ -72,33 +73,13 @@ export function scheduledReminders(notes: Iterable<Note>): ReminderOccurrence[] 
   return scheduled.sort(bySoonest);
 }
 
-/** The [n]th turn of a reminder first due at [first]. Months clamp to their last day. */
-function nthRepeat(first: Date, repeat: ReminderRepeat, n: number): Date {
-  const addMonths = (months: number): Date => {
-    const month = first.getMonth() + months;
-    const year = first.getFullYear() + Math.floor(month / MONTHS_PER_YEAR);
-    const monthOfYear = ((month % MONTHS_PER_YEAR) + MONTHS_PER_YEAR) % MONTHS_PER_YEAR;
-    const lastDay = new Date(year, monthOfYear + 1, 0).getDate();
-    return new Date(year, monthOfYear, Math.min(first.getDate(), lastDay), first.getHours(), first.getMinutes());
-  };
-  const addDays = (days: number): Date => new Date(first.getFullYear(), first.getMonth(), first.getDate() + days, first.getHours(), first.getMinutes());
-  switch (repeat) {
-    case "daily":
-      return addDays(n);
-    case "weekly":
-      return addDays(n * DAYS_PER_WEEK);
-    case "monthly":
-      return addMonths(n);
-    case "yearly":
-      return addMonths(n * MONTHS_PER_YEAR);
-  }
-}
-
 /** Rough count of turns before [from], so projecting far ahead does not walk every day. */
 function turnsBefore(first: Date, repeat: ReminderRepeat, from: Date): number {
   const days = Math.trunc((from.getTime() - first.getTime()) / MS_PER_DAY);
+  const { unit, every } = repeatRule(repeat);
   let turns: number;
-  switch (repeat) {
+  switch (unit) {
+    case "weekdays":
     case "daily":
       turns = days;
       break;
@@ -112,6 +93,7 @@ function turnsBefore(first: Date, repeat: ReminderRepeat, from: Date): number {
       turns = from.getFullYear() - first.getFullYear();
       break;
   }
+  turns = Math.trunc(turns / every);
   // One turn of slack: the estimate may overshoot by a partial period.
   return turns > 1 ? turns - 1 : 0;
 }
@@ -123,7 +105,8 @@ export function occurrencesBetween(scheduled: Iterable<ReminderOccurrence>, from
   const toMs = to.getTime();
   for (const reminder of scheduled) {
     const repeat = reminder.repeat;
-    if (repeat === null) {
+    // Counted from completion, the next turn has no date until it is done.
+    if (repeat === null || repeatsAfterDone(repeat)) {
       const at = reminder.at.getTime();
       if (at >= fromMs && at < toMs) {
         found.push(reminder);
@@ -136,7 +119,7 @@ export function occurrencesBetween(scheduled: Iterable<ReminderOccurrence>, from
       if (when.getTime() >= toMs) {
         break;
       }
-      if (when.getTime() < fromMs) {
+      if (when.getTime() < fromMs || (n > 0 && !repeatFallsOn(repeat, when))) {
         continue;
       }
       found.push(n === 0 ? reminder : { ...reminder, at: when, projected: true });
@@ -162,13 +145,21 @@ interface AgendaDay {
   readonly reminders: ReminderOccurrence[];
 }
 
-/** Stored reminders from before today, then one group per day. */
+/** Late, but still waiting to be marked done: its next turn counts from then. */
+export function isWaitingForDone(reminder: ReminderOccurrence, now: Date): boolean {
+  return repeatsAfterDone(reminder.repeat) && reminder.at.getTime() <= now.getTime();
+}
+
+/**
+ * Stored reminders from before today, then one group per day. One waiting to
+ * be marked done stays on today's list rather than among the past ones.
+ */
 export function agendaFor(scheduled: readonly ReminderOccurrence[], now: Date): { earlier: ReminderOccurrence[]; days: AgendaDay[] } {
   const today = dayOf(now).getTime();
   const earlier: ReminderOccurrence[] = [];
   const days: AgendaDay[] = [];
   for (const reminder of scheduled) {
-    const day = dayOf(reminder.at);
+    const day = isWaitingForDone(reminder, now) ? dayOf(now) : dayOf(reminder.at);
     if (day.getTime() < today) {
       earlier.push(reminder);
       continue;

@@ -204,6 +204,11 @@ class PendingOperationExecutor {
     if (error.statusCode != _httpConflict) {
       return null;
     }
+    return savedNote(id);
+  }
+
+  /// The server's copy of note [id], null when it is out of reach.
+  Future<Note?> savedNote(String id) async {
     final notes = await api.fetchNotes();
     return notes.where((note) => note.id == id).firstOrNull;
   }

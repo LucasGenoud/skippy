@@ -7,6 +7,20 @@ extension _HomeSearch on _HomeScreenState {
     _scheduleSemantic();
   }
 
+  /// Opens every collection's notes on [query], from a search that was
+  /// looking in one.
+  void _searchAllNotes(String query) {
+    _selectView(ViewSelection.all);
+    _searchController.text = query;
+    _onQueryChanged(query);
+  }
+
+  /// Opens the collection a match is in, keeping the search.
+  void _searchCollection(String id) {
+    context.read<NotesStore>().selectCollection(id);
+    _rebuild(() {});
+  }
+
   void _toggleSemantic() {
     final settings = context.read<SettingsStore>();
     settings.setSemanticRanking(!settings.semanticRanking);

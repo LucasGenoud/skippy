@@ -3770,12 +3770,6 @@ abstract class AppLocalizations {
   /// **'Untitled note'**
   String get untitledNote;
 
-  /// No description provided for @syncConflictHint.
-  ///
-  /// In en, this message translates to:
-  /// **'This note changed elsewhere. Copy your edit before loading the server version.'**
-  String get syncConflictHint;
-
   /// No description provided for @editCopied.
   ///
   /// In en, this message translates to:
@@ -3793,12 +3787,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get retry;
-
-  /// No description provided for @loadServerVersion.
-  ///
-  /// In en, this message translates to:
-  /// **'Load server version'**
-  String get loadServerVersion;
 
   /// No description provided for @dismiss.
   ///
@@ -4565,7 +4553,7 @@ abstract class AppLocalizations {
   /// No description provided for @repeatName.
   ///
   /// In en, this message translates to:
-  /// **'{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} other{{repeat}}}'**
+  /// **'{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} weekdays{Every weekday} other{{repeat}}}'**
   String repeatName(String repeat);
 
   /// No description provided for @placeTrigger.
@@ -7129,6 +7117,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 workspace} other{{count} workspaces}}'**
   String tokenWorkspaceCount(int count);
+
+  /// No description provided for @repeatEvery.
+  ///
+  /// In en, this message translates to:
+  /// **'{unit, select, daily{Every {count} days} weekly{Every {count} weeks} monthly{Every {count} months} other{Every {count} years}}'**
+  String repeatEvery(String unit, int count);
+
+  /// No description provided for @repeatSpan.
+  ///
+  /// In en, this message translates to:
+  /// **'{unit, select, daily{{count, plural, =1{1 day} other{{count} days}}} weekly{{count, plural, =1{1 week} other{{count} weeks}}} monthly{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}'**
+  String repeatSpan(String unit, int count);
+
+  /// No description provided for @repeatUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{unit, select, daily{{count, plural, =1{day} other{days}}} weekly{{count, plural, =1{week} other{weeks}}} monthly{{count, plural, =1{month} other{months}}} other{{count, plural, =1{year} other{years}}}}'**
+  String repeatUnit(String unit, int count);
+
+  /// No description provided for @repeatAfterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{span} after done'**
+  String repeatAfterDone(String span);
+
+  /// No description provided for @repeatCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get repeatCustom;
+
+  /// No description provided for @repeatInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Every'**
+  String get repeatInterval;
+
+  /// No description provided for @repeatStartsFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Next one counts from'**
+  String get repeatStartsFrom;
+
+  /// No description provided for @repeatFromDate.
+  ///
+  /// In en, this message translates to:
+  /// **'The date'**
+  String get repeatFromDate;
+
+  /// No description provided for @repeatFromDone.
+  ///
+  /// In en, this message translates to:
+  /// **'When I\'m done'**
+  String get repeatFromDone;
+
+  /// No description provided for @repeatFromDateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back on time, finished or not.'**
+  String get repeatFromDateHint;
+
+  /// No description provided for @repeatFromDoneHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Comes back {span} after you mark it done.'**
+  String repeatFromDoneHint(String span);
+
+  /// No description provided for @intervalDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter interval'**
+  String get intervalDecrease;
+
+  /// No description provided for @intervalIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Longer interval'**
+  String get intervalIncrease;
+
+  /// No description provided for @doneNextReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Done. Next reminder: {when}'**
+  String doneNextReminder(String when);
+
+  /// No description provided for @notifyDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get notifyDone;
+
+  /// No description provided for @notifySnoozeHour.
+  ///
+  /// In en, this message translates to:
+  /// **'Snooze 1 hour'**
+  String get notifySnoozeHour;
+
+  /// No description provided for @allNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'All notes'**
+  String get allNotes;
+
+  /// No description provided for @inOtherCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'In other collections'**
+  String get inOtherCollections;
+
+  /// No description provided for @matchesElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 match in other collections} other{{count} matches in other collections}}'**
+  String matchesElsewhere(int count);
+
+  /// No description provided for @showMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get showMatches;
+
+  /// No description provided for @conflictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This note was changed in two places. Choose what to keep.'**
+  String get conflictHint;
+
+  /// No description provided for @conflictTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Which version do you want?'**
+  String get conflictTitle;
+
+  /// No description provided for @conflictMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Your version'**
+  String get conflictMine;
+
+  /// No description provided for @conflictTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'The other version'**
+  String get conflictTheirs;
+
+  /// No description provided for @conflictMineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited on this device'**
+  String get conflictMineHint;
+
+  /// No description provided for @conflictReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare and choose'**
+  String get conflictReview;
+
+  /// No description provided for @conflictKeepMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep mine'**
+  String get conflictKeepMine;
+
+  /// No description provided for @conflictKeepTheirs.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the other'**
+  String get conflictKeepTheirs;
+
+  /// No description provided for @conflictKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get conflictKeepBoth;
+
+  /// No description provided for @conflictKeepBothHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeping both saves yours as a separate note.'**
+  String get conflictKeepBothHint;
+
+  /// No description provided for @conflictCopyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} (my version)'**
+  String conflictCopyTitle(String title);
+
+  /// No description provided for @conflictUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the other version. Check your connection and try again.'**
+  String get conflictUnavailable;
+
+  /// No description provided for @noMatchesIn.
+  ///
+  /// In en, this message translates to:
+  /// **'No matches in {collection}'**
+  String noMatchesIn(String collection);
 }
 
 class _AppLocalizationsDelegate

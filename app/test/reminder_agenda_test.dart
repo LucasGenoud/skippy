@@ -112,6 +112,27 @@ void main() {
       expect(february.single.at, DateTime(2027, 2, 28, 9));
     });
 
+    test('weekdays skip the weekend, and an unfinished turn is the last', () {
+      List<int> daysOf(String repeat) => [
+        for (final r in occurrencesBetween(
+          scheduledReminders([
+            note(
+              'r',
+              reminderAt: DateTime(2026, 12, 17, 9),
+              repeat: ReminderRepeat.fromWire(repeat),
+            ),
+          ]),
+          DateTime(2026, 12, 17),
+          DateTime(2026, 12, 23),
+        ))
+          r.at.day,
+      ];
+
+      expect(daysOf('weekdays'), [17, 18, 21, 22]);
+      expect(daysOf('daily:2'), [17, 19, 21]);
+      expect(daysOf('daily:done'), [17]);
+    });
+
     test('a one-shot reminder shows only on its own day', () {
       final scheduled = scheduledReminders([
         note('o', reminderAt: DateTime(2026, 9, 30, 23)),
@@ -119,6 +140,22 @@ void main() {
 
       expect(occurrencesBetween(scheduled, october.$1, october.$2), isEmpty);
     });
+  });
+
+  test('a late reminder waiting to be marked done stays on today', () {
+    final agenda = agendaFor(
+      scheduledReminders([
+        note(
+          'plants',
+          reminderAt: now.subtract(const Duration(days: 8)),
+          repeat: ReminderRepeat.fromWire('daily:3:done'),
+        ),
+      ]),
+      now,
+    );
+
+    expect(agenda.earlier, isEmpty);
+    expect(agenda.days.single.day, dayOf(now));
   });
 
   test('the agenda groups by day and sets earlier days apart', () {

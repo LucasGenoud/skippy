@@ -4,8 +4,9 @@ class _UserAvatarMenu extends StatelessWidget {
   /// Below the wide breakpoint the bar has no room for a share button, so it
   /// joins sort and theme in here. Null when the open view cannot be shared.
   final VoidCallback? onShareView;
+  final bool sortable;
 
-  const _UserAvatarMenu({this.onShareView});
+  const _UserAvatarMenu({this.onShareView, required this.sortable});
 
   @override
   Widget build(BuildContext context) {
@@ -142,21 +143,22 @@ class _UserAvatarMenu extends StatelessWidget {
                 ],
               ),
             ),
-          PopupMenuItem<String>(
-            value: 'sort',
-            child: Row(
-              children: [
-                Icon(Icons.swap_vert, size: 20, color: scheme.onSurface),
-                const SizedBox(width: kSpaceMd),
-                Expanded(
-                  child: MenuLabel(
-                    context.l10n.sortBy,
-                    hint: context.l10n.sortByHint,
+          if (sortable)
+            PopupMenuItem<String>(
+              value: 'sort',
+              child: Row(
+                children: [
+                  Icon(Icons.swap_vert, size: 20, color: scheme.onSurface),
+                  const SizedBox(width: kSpaceMd),
+                  Expanded(
+                    child: MenuLabel(
+                      context.l10n.sortBy,
+                      hint: context.l10n.sortByHint,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           PopupMenuItem<String>(
             value: 'theme',
             child: Row(
@@ -240,7 +242,7 @@ void _showSyncSheet(BuildContext context) {
               if (store.cacheFailure != null) ...[
                 Text(context.l10n.offlineCopyFailedHint),
                 TextButton(
-                  onPressed: store.retryCacheWrite,
+                  onPressed: store.saveSnapshot,
                   child: Text(context.l10n.retryOfflineSave),
                 ),
               ],
@@ -268,13 +270,18 @@ void _showSyncSheet(BuildContext context) {
                   ),
                   subtitle: Text(
                     issue.isConflict
-                        ? context.l10n.syncConflictHint
+                        ? context.l10n.conflictHint
                         : issue.message,
                   ),
                 ),
                 Wrap(
                   spacing: 8,
                   children: [
+                    if (issue.isConflict)
+                      FilledButton(
+                        onPressed: () => ConflictDialog.show(context, issue),
+                        child: Text(context.l10n.conflictReview),
+                      ),
                     if (issue.copyText case final text? when text.isNotEmpty)
                       TextButton.icon(
                         onPressed: () async {
@@ -292,14 +299,6 @@ void _showSyncSheet(BuildContext context) {
                       TextButton(
                         onPressed: () => store.retrySyncIssue(issue),
                         child: Text(context.l10n.retry),
-                      ),
-                    if (issue.isConflict)
-                      TextButton(
-                        onPressed: () async {
-                          await store.refresh();
-                          if (context.mounted) Navigator.pop(context);
-                        },
-                        child: Text(context.l10n.loadServerVersion),
                       ),
                     TextButton(
                       onPressed: () => store.dismissSyncIssue(issue),

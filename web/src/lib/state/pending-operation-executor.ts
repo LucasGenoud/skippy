@@ -1,6 +1,7 @@
 import type { Api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
-import { itemsToJson, noteServerStamp, noteToJson, parseNote, reminderRepeatFromWire, type Note } from "@/lib/models/note";
+import { itemsToJson, noteServerStamp, noteToJson, parseNote, type Note } from "@/lib/models/note";
+import { reminderRepeatFromWire } from "@/lib/models/reminder-repeat";
 import { parseAiSwitches, parseCollection, parseSavedView } from "@/lib/models/workspace";
 import { optNum, optStr, str, strings, type JsonObject } from "@/lib/util/json";
 import type { PendingOp } from "./pending-operation";
@@ -174,7 +175,8 @@ export class PendingOperationExecutor {
     }
   }
 
-  private async fetchNote(id: string): Promise<Note | null> {
+  /** The server's copy of note [id], null when it is out of reach. */
+  async fetchNote(id: string): Promise<Note | null> {
     return (await this.api.fetchNotes()).find((note) => note.id === id) ?? null;
   }
 }

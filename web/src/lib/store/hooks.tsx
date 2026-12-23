@@ -24,6 +24,8 @@ import {
   collectionLabelsOf,
   composeLabelIdsOf,
   effectiveQueryOf,
+  elsewhereEqual,
+  elsewhereOf,
   highlightQueryOf,
   idsEqual,
   labelsOf,
@@ -38,6 +40,7 @@ import {
   stagesOfCollection,
   viewSelectionOf,
   workspaceOf,
+  type ElsewhereGroup,
   type SectionIds,
 } from "./selectors";
 import type { Session } from "./session";
@@ -144,6 +147,13 @@ export function useVisibleNoteIds(): SectionIds {
     sectionIdsEqual,
     [ranking],
   );
+}
+
+/** What the search also finds in the workspace's other collections. */
+export function useElsewhere(): readonly ElsewhereGroup[] {
+  const session = useSession();
+  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  return useStorePairSelector(session.notes.store, session.ui.store, (notes, ui) => elsewhereOf(notes, ui, session.userId, ranking), elsewhereEqual, [ranking]);
 }
 
 /** The active collection's board for the current search. */

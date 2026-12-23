@@ -245,6 +245,30 @@
     }
 
     #[tokio::test]
+    async fn older_repeat_check_accepts_intervals() {
+        const OLD: &str = "reminder_repeat IN ('daily', 'weekly', 'monthly', 'yearly')";
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        // The tables as a database from before intervals has them.
+        let old = super::SCHEMA.replace("reminder_repeat <> ''", OLD);
+        assert!(old.contains(OLD));
+        sqlx::raw_sql(sqlx::AssertSqlSafe(old)).execute(&pool).await.unwrap();
+
+        super::initialize(&pool).await.unwrap();
+
+        sqlx::raw_sql("INSERT INTO users VALUES ('u','User','u@test','hash','now');
+            INSERT INTO workspaces(id,owner_id,name,created_at) VALUES('w','u','Work','now');
+            INSERT INTO collections(id,workspace_id,name) VALUES('c','w','General');
+            INSERT INTO notes(id,workspace_id,collection_id,reminder_at,reminder_repeat,created_at,updated_at)
+                VALUES('n','w','c','now','weekly:2','now','now');
+            INSERT INTO note_item_reminders VALUES('n','i','now','weekdays',NULL);")
+            .execute(&pool).await.unwrap();
+    }
+
+    #[tokio::test]
     async fn older_sort_check_widens_to_reminder() {
         let pool = SqlitePoolOptions::new()
             .max_connections(1)

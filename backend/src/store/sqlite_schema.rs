@@ -145,9 +145,10 @@ CREATE TABLE IF NOT EXISTS notes (
     position REAL NOT NULL DEFAULT 0,
     grid_span INTEGER NOT NULL DEFAULT 1 CHECK (grid_span BETWEEN 1 AND 3),
     reminder_at TEXT,
+    -- The syntax is checked by `crate::repeat`.
     reminder_repeat TEXT CHECK (
         reminder_repeat IS NULL OR
-        reminder_repeat IN ('daily', 'weekly', 'monthly', 'yearly')
+        reminder_repeat <> ''
     ),
     reminder_fired_at TEXT,
     transcript_status TEXT NOT NULL DEFAULT 'none'
@@ -179,9 +180,10 @@ CREATE TABLE IF NOT EXISTS note_item_reminders (
     note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
     item_id TEXT NOT NULL CHECK (trim(item_id) <> ''),
     reminder_at TEXT NOT NULL,
+    -- The syntax is checked by `crate::repeat`.
     reminder_repeat TEXT CHECK (
         reminder_repeat IS NULL OR
-        reminder_repeat IN ('daily', 'weekly', 'monthly', 'yearly')
+        reminder_repeat <> ''
     ),
     fired_at TEXT,
     PRIMARY KEY (note_id, item_id)
@@ -345,6 +347,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_note_kinds(pool).await?;
     migrations::migrate_collection_layouts(pool).await?;
     migrations::migrate_collection_sorts(pool).await?;
+    migrations::migrate_reminder_repeats(pool).await?;
     migrations::migrate_label_collections(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     migrations::import_personal_views(pool).await?;

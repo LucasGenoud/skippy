@@ -5,7 +5,8 @@ import { BellPlus, CalendarDays, FileText, MapPin, Plus, X } from "@/lib/theme/m
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
-import { REPEAT_LABELS, formatWhen } from "@/components/common/reminder-format";
+import { formatWhen } from "@/components/common/reminder-format";
+import { repeatLabel } from "@/lib/models/reminder-repeat";
 import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceChoice } from "@/components/common/reminder-picker";
 import { GrowingTextarea } from "@/features/editor/parts/growing-textarea";
 import { locationReminderLabel } from "@/lib/models/saved-location";
@@ -132,7 +133,7 @@ export function MetaChips({
         <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-on-surface/8 pr-1 pl-2 text-xs">
           <CalendarDays aria-hidden className="size-4 text-on-surface-variant" />
           {formatWhen(draft.reminder.at, { use24h })}
-          {draft.reminder.repeat ? ` · ${REPEAT_LABELS[draft.reminder.repeat]}` : ""}
+          {draft.reminder.repeat ? ` · ${repeatLabel(draft.reminder.repeat)}` : ""}
           <button
             type="button"
             aria-label={t.removeReminder}

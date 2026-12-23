@@ -6,8 +6,8 @@ import { parseSearchQuery, queryMatches, searchContext, stateOverride, type Sear
 // `state/note_collection.dart`; pure so the view rules stay independent of the
 // store's persistence and sync.
 
-/** Notes/board render a collection; labels and smart views narrow it. */
-type NoteView = "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
+/** Notes/board render a collection; labels and smart views narrow it. "all" is every live note of the workspace. */
+type NoteView = "notes" | "all" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
 
 export type SortMode = "custom" | "edited" | "newest" | "oldest" | "reminder";
 
@@ -127,7 +127,7 @@ export function filterNotes(input: FilterNotesInput): Note[] {
 
 function isInView(note: Note, selection: ViewSelection, currentUserId: string | null, override: StateOverride | null, workspaceMember: boolean): boolean {
   const view = selection.view;
-  const defers = view === "notes" || view === "board" || view === "label" || view === "smart";
+  const defers = view === "notes" || view === "all" || view === "board" || view === "label" || view === "smart";
   if (defers && override !== null) {
     // Collaborators never see a trashed note, so an override cannot reveal one.
     const passesState = override === "trashed" ? note.trashed && (isNoteOwnedBy(note, currentUserId) || workspaceMember) : note.archived && !note.trashed;
@@ -138,6 +138,7 @@ function isInView(note: Note, selection: ViewSelection, currentUserId: string | 
   }
   switch (view) {
     case "notes":
+    case "all":
     case "smart":
     case "board":
       return !note.archived && !note.trashed;
