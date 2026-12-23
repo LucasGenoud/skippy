@@ -71,6 +71,7 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
 - `state/inline_images.dart`: the `![alt](attachment:id)` syntax that places a markdown note's own pictures in its text, and which pictures stay in the mosaic.
+- `state/text_color.dart`: the `[text](color:red)` syntax that colours text in a markdown note (web: `lib/state/text-color.ts`).
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
@@ -168,6 +169,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
   the ntfy/Telegram connectors; SMTP is in `notify/email.rs`, the due-reminder sweeps in `notify/reminders.rs`.
 - `backend/src/unfurl.rs`: outbound URL validation, SSRF protections and fetching; `unfurl/html.rs` parses the metadata, `unfurl/images.rs` handles preview pictures.
 - `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
+- `backend/src/text_color.rs`: reads coloured text, to keep its syntax out of search, the LLM and assistants.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
 - `backend/tests/api/main.rs`: modular API integration test entry point.
@@ -341,6 +343,10 @@ A note links to another by writing `[[id|Title]]` into its text or markdown body
 ### Inline images
 
 A markdown note places one of its own image attachments in its text as `![alt](attachment:id)`; the picture then renders there and leaves the mosaic. The attachment stays an ordinary attachment, so upload, signing, OCR and cleanup are unchanged. The syntax belongs to the client (`state/inline_images.dart`); the server only reads it (`inline_images.rs`). Like note links, anything that gives attachments new ids must remap the references: workspace duplication on the server, backup restore on the client (backups carry each attachment's old id for this). A note converted away from markdown shows every picture in the mosaic again.
+
+### Coloured text
+
+A markdown note colours text as a link whose target names the colours: `[text](color:red)`, `[text](highlight:yellow)`, or both, comma separated. The tint names are stored in notes and never renamed; what each looks like is `tintedTextColor`/`tintedFillColor` in `theme.dart` and `--tint-*` in the web's `globals.css`, kept in step. Readable exports drop the syntax.
 
 ### Single sign-on
 

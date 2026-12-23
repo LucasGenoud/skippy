@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'state/text_color.dart';
 import 'util/page_slide.dart';
 
 // Note colors live in SettingsStore (user-customizable palette); this file
@@ -349,6 +350,40 @@ codeSyntaxColors(ColorScheme scheme) {
     type: light ? const Color(0xFF0B6E99) : const Color(0xFF7FCBEB),
     call: light ? const Color(0xFF3A55B5) : const Color(0xFFA6B8F5),
   );
+}
+
+/// Coloured text in a markdown note, legible on a card in either brightness.
+Color tintedTextColor(ColorScheme scheme, TextTint tint) {
+  final light = scheme.brightness == Brightness.light;
+  return switch (tint) {
+    TextTint.red => light ? const Color(0xFFC62828) : const Color(0xFFF2908A),
+    TextTint.orange =>
+      light ? const Color(0xFFA85400) : const Color(0xFFF2B572),
+    TextTint.yellow =>
+      light ? const Color(0xFF7D6300) : const Color(0xFFE8CF6B),
+    TextTint.green => light ? const Color(0xFF2F7D32) : const Color(0xFF9CD69A),
+    TextTint.blue => light ? const Color(0xFF1F62B8) : const Color(0xFF8FBFF5),
+    TextTint.purple =>
+      light ? const Color(0xFF8E3FB5) : const Color(0xFFD7A2F0),
+    TextTint.pink => light ? const Color(0xFFB8327A) : const Color(0xFFF29BC4),
+  };
+}
+
+/// The background behind coloured text, soft enough for ordinary text on it.
+Color tintedFillColor(ColorScheme scheme, TextTint tint) {
+  final light = scheme.brightness == Brightness.light;
+  return switch (tint) {
+    TextTint.red => light ? const Color(0xFFFAD4D1) : const Color(0xFF6B2F2C),
+    TextTint.orange =>
+      light ? const Color(0xFFFBDDBB) : const Color(0xFF6A4420),
+    TextTint.yellow =>
+      light ? const Color(0xFFFBEFA6) : const Color(0xFF5F5318),
+    TextTint.green => light ? const Color(0xFFCDEBCD) : const Color(0xFF2C5731),
+    TextTint.blue => light ? const Color(0xFFCFE3FA) : const Color(0xFF264D78),
+    TextTint.purple =>
+      light ? const Color(0xFFEAD6F5) : const Color(0xFF573169),
+    TextTint.pink => light ? const Color(0xFFF9D3E4) : const Color(0xFF692F4C),
+  };
 }
 
 /// The fill behind a board column: the trough of the depth model at the top of

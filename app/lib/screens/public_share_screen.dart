@@ -546,6 +546,7 @@ class PublicNoteCard extends StatelessWidget {
                       selectable: false,
                       styleSheet: noteMarkdownStyle(theme),
                       builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+                      inlineSyntaxes: noteInlineSyntaxes,
                       imageBuilder: inlineImageBuilder(
                         attachments: note.attachments,
                         urlFor: api.attachmentUrl,

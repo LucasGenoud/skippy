@@ -145,7 +145,7 @@
   "settingsLanguage": "Language",
   "settingsLanguageDevice": "Device language",
   "settingsNotAvailableHere": "Not available on this server",
-  "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} gray{Gray} other{Color}}",
+  "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}}",
   "@colorName": {
     "placeholders": {
       "key": {
@@ -2024,6 +2024,9 @@
   "mdNumbered": "Numbered list",
   "mdQuote": "Quote",
   "mdLink": "Link",
+  "mdTextColor": "Text color",
+  "mdTextBackground": "Background color",
+  "mdNoColor": "No color",
   "mdHeading": "Heading {level}",
   "@mdHeading": {
     "placeholders": {
@@ -2527,6 +2530,7 @@
   "locationReminders": "Location reminders",
   "locationRemindersHint": "Note reminders triggered at saved places",
   "locationGrantsNeeded": "Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed.",
+  "openSystemSettings": "Settings",
   "keepTooLarge": "The export must be a zip under 512 MB",
   "notAZip": "This file is not a readable zip",
   "keepUnpackedTooLarge": "The unpacked export is larger than 512 MB",

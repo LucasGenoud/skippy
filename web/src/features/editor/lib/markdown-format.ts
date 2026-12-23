@@ -2,7 +2,7 @@
 // rewrites the body around the selection and says where the selection lands,
 // so the change goes through the editor's ordinary save and undo path.
 
-interface TextSelectionEdit {
+export interface TextSelectionEdit {
   readonly text: string;
   readonly start: number;
   readonly end: number;

@@ -168,7 +168,7 @@ export interface Messages {
   readonly settingsLanguageDevice: string;
   /** Not available on this server */
   readonly settingsNotAvailableHere: string;
-  /** {key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} gray{Gray} other{Color}} */
+  /** {key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}} */
   readonly colorName: (key: string) => string;
   /** Custom */
   readonly colorCustom: string;
@@ -1774,6 +1774,12 @@ export interface Messages {
   readonly mdQuote: string;
   /** Link */
   readonly mdLink: string;
+  /** Text color */
+  readonly mdTextColor: string;
+  /** Background color */
+  readonly mdTextBackground: string;
+  /** No color */
+  readonly mdNoColor: string;
   /** Heading {level} */
   readonly mdHeading: (level: number) => string;
   /** Add reminder */
@@ -2154,6 +2160,8 @@ export interface Messages {
   readonly locationRemindersHint: string;
   /** Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed. */
   readonly locationGrantsNeeded: string;
+  /** Settings */
+  readonly openSystemSettings: string;
   /** The export must be a zip under 512 MB */
   readonly keepTooLarge: string;
   /** This file is not a readable zip */

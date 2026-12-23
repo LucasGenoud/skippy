@@ -227,6 +227,7 @@ extension _EditorContent on _EditorScreenState {
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),
         builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+        inlineSyntaxes: noteInlineSyntaxes,
         imageBuilder: inlineImageBuilder(
           attachments: _note?.attachments ?? const [],
           urlFor: _store.fileUrl,

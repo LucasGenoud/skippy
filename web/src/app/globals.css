@@ -126,6 +126,41 @@
   --diff-removed-sign: #FFB4AB;
 }
 
+/* Coloured text in a markdown note (`tintedTextColor`, `tintedFillColor`), the same under every accent. */
+:root {
+  --tint-text-red: #C62828;
+  --tint-text-orange: #A85400;
+  --tint-text-yellow: #7D6300;
+  --tint-text-green: #2F7D32;
+  --tint-text-blue: #1F62B8;
+  --tint-text-purple: #8E3FB5;
+  --tint-text-pink: #B8327A;
+  --tint-fill-red: #FAD4D1;
+  --tint-fill-orange: #FBDDBB;
+  --tint-fill-yellow: #FBEFA6;
+  --tint-fill-green: #CDEBCD;
+  --tint-fill-blue: #CFE3FA;
+  --tint-fill-purple: #EAD6F5;
+  --tint-fill-pink: #F9D3E4;
+}
+
+.dark {
+  --tint-text-red: #F2908A;
+  --tint-text-orange: #F2B572;
+  --tint-text-yellow: #E8CF6B;
+  --tint-text-green: #9CD69A;
+  --tint-text-blue: #8FBFF5;
+  --tint-text-purple: #D7A2F0;
+  --tint-text-pink: #F29BC4;
+  --tint-fill-red: #6B2F2C;
+  --tint-fill-orange: #6A4420;
+  --tint-fill-yellow: #5F5318;
+  --tint-fill-green: #2C5731;
+  --tint-fill-blue: #264D78;
+  --tint-fill-purple: #573169;
+  --tint-fill-pink: #692F4C;
+}
+
 /* Accent-independent tokens, and the shadcn names mapped onto the system. */
 :root {
   --radius: 8px;

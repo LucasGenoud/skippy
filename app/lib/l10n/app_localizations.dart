@@ -599,7 +599,7 @@ abstract class AppLocalizations {
   /// No description provided for @colorName.
   ///
   /// In en, this message translates to:
-  /// **'{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} gray{Gray} other{Color}}'**
+  /// **'{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}}'**
   String colorName(String key);
 
   /// No description provided for @colorCustom.
@@ -5414,6 +5414,24 @@ abstract class AppLocalizations {
   /// **'Link'**
   String get mdLink;
 
+  /// No description provided for @mdTextColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Text color'**
+  String get mdTextColor;
+
+  /// No description provided for @mdTextBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background color'**
+  String get mdTextBackground;
+
+  /// No description provided for @mdNoColor.
+  ///
+  /// In en, this message translates to:
+  /// **'No color'**
+  String get mdNoColor;
+
   /// No description provided for @mdHeading.
   ///
   /// In en, this message translates to:
@@ -6553,6 +6571,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed.'**
   String get locationGrantsNeeded;
+
+  /// No description provided for @openSystemSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get openSystemSettings;
 
   /// No description provided for @keepTooLarge.
   ///

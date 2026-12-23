@@ -4,6 +4,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../l10n/l10n.dart';
+import '../state/text_color.dart';
 import '../theme.dart';
 import '../util/app_fonts.dart';
 import '../util/code_highlight.dart';
@@ -58,7 +59,78 @@ MarkdownStyleSheet noteMarkdownStyle(ThemeData theme, {TextStyle? body}) {
 
 /// The custom element builders a note's markdown uses.
 Map<String, MarkdownElementBuilder> noteMarkdownBuilders(CodeBlockMode mode) =>
-    {'pre': _CodeBlockBuilder(mode)};
+    {'pre': _CodeBlockBuilder(mode), _tintTag: _TintBuilder()};
+
+/// The syntaxes a note's markdown adds to the standard ones.
+final List<md.InlineSyntax> noteInlineSyntaxes = [_TintSyntax()];
+
+const _tintTag = 'tint';
+
+/// Reads coloured text (see `state/text_color.dart`).
+class _TintSyntax extends md.InlineSyntax {
+  static const _openBracket = 0x5B;
+
+  _TintSyntax() : super(tintPattern.pattern, startCharacter: _openBracket);
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    final words = parser.document.parseInline(match.group(1)!);
+    parser.addNode(
+      md.Element(_tintTag, words)..attributes['target'] = match.group(2)!,
+    );
+    return true;
+  }
+}
+
+/// Draws coloured text as plain spans, so it wraps with the text around it.
+class _TintBuilder extends MarkdownElementBuilder {
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final tints = parseTints(element.attributes['target']!);
+    final style = (parentStyle ?? const TextStyle()).copyWith(
+      color: switch (tints.text) {
+        final tint? => tintedTextColor(scheme, tint),
+        null => null,
+      },
+      backgroundColor: switch (tints.background) {
+        final tint? => tintedFillColor(scheme, tint),
+        null => null,
+      },
+    );
+    // Flat, each span with its whole style: the renderer merges neighbouring
+    // text one level deep.
+    return Text.rich(
+      TextSpan(children: [..._leaves(element.children ?? const [], style)]),
+    );
+  }
+
+  Iterable<TextSpan> _leaves(List<md.Node> nodes, TextStyle style) sync* {
+    for (final node in nodes) {
+      if (node is! md.Element) {
+        yield TextSpan(text: node.textContent, style: style);
+        continue;
+      }
+      yield* _leaves(node.children ?? const [], _styled(node.tag, style));
+    }
+  }
+
+  TextStyle _styled(String tag, TextStyle style) => switch (tag) {
+    'strong' => style.copyWith(fontWeight: FontWeight.bold),
+    'em' => style.copyWith(fontStyle: FontStyle.italic),
+    'del' => style.copyWith(decoration: TextDecoration.lineThrough),
+    'code' => style.copyWith(
+      fontFamily: _codeFamily,
+      fontFamilyFallback: _codeFallback,
+    ),
+    _ => style,
+  };
+}
 
 /// Replaces the stock fenced block (plain text on a grey box) with a
 /// highlighted one under a language label.

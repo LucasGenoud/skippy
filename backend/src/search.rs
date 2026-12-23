@@ -539,8 +539,8 @@ impl SearchService {
             .map(|i| i.text.as_str())
             .collect::<Vec<_>>()
             .join("\n");
-        let content = crate::inline_images::plain_text(&crate::note_links::plain_text(
-            crate::models::prose(&record.kind, &record.content),
+        let content = crate::text_color::plain_text(&crate::inline_images::plain_text(
+            &crate::note_links::plain_text(crate::models::prose(&record.kind, &record.content)),
         ));
         format!("{}\n{}\n{}", record.title, content, items)
             .trim()

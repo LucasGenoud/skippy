@@ -300,6 +300,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'green': 'Vert',
       'teal': 'Turquoise',
       'blue': 'Bleu',
+      'purple': 'Violet',
+      'pink': 'Rose',
       'gray': 'Gris',
       'other': 'Couleur',
     });
@@ -3396,6 +3398,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get mdLink => 'Lien';
 
   @override
+  String get mdTextColor => 'Couleur du texte';
+
+  @override
+  String get mdTextBackground => 'Couleur du fond';
+
+  @override
+  String get mdNoColor => 'Aucune couleur';
+
+  @override
   String mdHeading(int level) {
     return 'Titre $level';
   }
@@ -4123,6 +4134,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get locationGrantsNeeded =>
       'Autorisez les notifications et l\'accès à la position « toujours » pour que ce rappel fonctionne quand Skippy est fermé.';
+
+  @override
+  String get openSystemSettings => 'Réglages';
 
   @override
   String get keepTooLarge => 'L\'export doit être un zip de moins de 512 Mo';

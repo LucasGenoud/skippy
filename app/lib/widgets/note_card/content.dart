@@ -481,6 +481,8 @@ class _CardTitle extends StatelessWidget {
           child: IgnorePointer(
             child: MarkdownBody(
               data: title,
+              builders: noteMarkdownBuilders(CodeBlockMode.preview),
+              inlineSyntaxes: noteInlineSyntaxes,
               styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
                 p: style,
                 h1: style,
@@ -543,6 +545,7 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
           body: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
         ),
         builders: noteMarkdownBuilders(CodeBlockMode.preview),
+        inlineSyntaxes: noteInlineSyntaxes,
         imageBuilder: inlineImageBuilder(
           attachments: widget.attachments,
           urlFor: widget.store.fileUrl,

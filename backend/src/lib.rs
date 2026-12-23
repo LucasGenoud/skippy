@@ -18,6 +18,7 @@ pub mod rate_limit;
 pub mod search;
 pub mod store;
 pub mod telemetry;
+pub mod text_color;
 pub mod transcribe;
 pub mod unfurl;
 pub mod ws;
