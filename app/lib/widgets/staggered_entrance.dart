@@ -4,11 +4,8 @@ import '../util/motion.dart';
 
 /// Where a [StaggeredEntrance] comes in from.
 enum EntranceFrom {
-  /// Rises a little, for rows of a list.
+  /// Rises a little: a list's rows, a board's columns.
   below,
-
-  /// Slides in from the reading end, for columns side by side.
-  end,
 
   /// Already in place: built after the cascade, so it appears as is.
   none,
@@ -42,7 +39,7 @@ class _StaggeredEntranceState extends State<StaggeredEntrance> {
   static const _stagger = Duration(milliseconds: 28);
   static const _cap = Duration(milliseconds: 200);
 
-  /// A row's rise, and a column's slide, as a share of its own size.
+  /// How far a child rises, as a share of its own height.
   static const _shift = 0.1;
 
   bool _shown = false;
@@ -66,10 +63,8 @@ class _StaggeredEntranceState extends State<StaggeredEntrance> {
     final reduced = Motion.reduced(context);
     final visible = _shown || reduced;
     final duration = reduced ? Duration.zero : Motion.base;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final hidden = switch (widget.from) {
       EntranceFrom.below => const Offset(0, _shift),
-      EntranceFrom.end => Offset(rtl ? -_shift : _shift, 0),
       EntranceFrom.none => Offset.zero,
     };
     return AnimatedSlide(

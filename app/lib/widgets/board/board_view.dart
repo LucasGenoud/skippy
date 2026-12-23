@@ -85,9 +85,9 @@ class _BoardViewState extends State<BoardView> {
   final _droppedIds = <String>{};
   int _page = 0;
 
-  /// Columns built in the board's first frame cascade in from the end;
+  /// Columns built in the board's first frame cascade in from below;
   /// any built later (scrolled to, added) appear in place.
-  EntranceFrom _entrance = EntranceFrom.end;
+  EntranceFrom _entrance = EntranceFrom.below;
 
   @override
   void initState() {

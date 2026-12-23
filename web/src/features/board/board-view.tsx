@@ -19,10 +19,11 @@ import {
   type DragOverEvent,
   type DragStartEvent,
   type DropAnimation,
+  type DropAnimationSideEffects,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { SquareKanban } from "@/lib/theme/material-icons";
-import { useReducedMotion } from "motion/react";
+import { animate, useReducedMotion } from "motion/react";
 import { EmptyState } from "@/components/common/empty-state";
 import { moveCardFocus } from "@/features/notes/card/card-focus";
 import { dropTargetAt, NOTE_DROP_EVENT, type NoteDropDetail } from "@/features/notes/masonry/drop";
@@ -41,7 +42,7 @@ import {
   useUiController,
 } from "@/lib/store";
 import type { BoardExit } from "@/lib/store";
-import { DURATION, EASE, cssEase } from "@/lib/theme/motion";
+import { DURATION, EASE, TRANSITION, cssEase } from "@/lib/theme/motion";
 import { BoardColumnView, COLUMN_WIDTH } from "./board-column";
 import {
   canDropOnExit,
@@ -83,6 +84,17 @@ import { WideBoard } from "./board-wide";
 // title on wide screens, and in the column editor everywhere.
 
 /** How far a touch may wander and still count as a stationary long press. */
+const hideDropped = defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } });
+
+/** While a dropped copy flies home it turns solid, so it hands over to the card without a flash. */
+const settleCopy: DropAnimationSideEffects = (args) => {
+  const face = args.dragOverlay.node.firstElementChild;
+  if (face instanceof HTMLElement) {
+    void animate(face, { opacity: 1 }, TRANSITION.base);
+  }
+  return hideDropped(args);
+};
+
 const STATIONARY_PX = 8;
 const TOUCH_HOLD_MS = 250;
 const TOUCH_TOLERANCE_PX = 8;
@@ -461,9 +473,7 @@ function BoardDnd(props: BoardDndProps) {
   };
 
   const dropAnimation: DropAnimation | null =
-    reduced || cardDrop === "exit"
-      ? null
-      : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: "0.4" } } }) };
+    reduced || cardDrop === "exit" ? null : { duration: DURATION.base, easing: cssEase(EASE.emphasized), sideEffects: settleCopy };
 
   const toggleSelection = (column: ColumnIds): (() => void) | null => (column.ids.length === 0 ? null : () => ui.toggleSelectAll(column.ids));
   const shared = {

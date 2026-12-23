@@ -83,6 +83,9 @@ export function cssEase(ease: Bezier): string {
   return `cubic-bezier(${ease.join(", ")})`;
 }
 
+/** The copy under the pointer while a note is dragged: the slot it would land in shows through. */
+export const DRAG_COPY_OPACITY = 0.7;
+
 const MS_PER_S = 1000;
 const seconds = (ms: number): number => ms / MS_PER_S;
 

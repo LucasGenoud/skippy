@@ -13,7 +13,7 @@ import { normalizeHex } from "@/lib/theme/palette";
 import { columnTitle } from "@/lib/state/board-layout";
 import { canDropOnStage, pageAt, type BoardExitKind, type ColumnIds } from "./board-drag";
 import { ExitTarget } from "./board-exits";
-import { slideIn } from "./board-entrance";
+import { riseIn } from "./board-entrance";
 import { chipId } from "./board-ids";
 
 /** Phone pages leave the neighbours peeking in at either edge. */
@@ -62,7 +62,7 @@ export function PagedBoard({
           // page is the whole padded box: PAGE_FRACTION of the screen.
           <motion.div
             key={column.key}
-            {...(opening.has(column.key) ? slideIn(index, reduced) : {})}
+            {...(opening.has(column.key) ? riseIn(index, reduced) : {})}
             id={`${id}-panel-${index}`}
             role="tabpanel"
             aria-labelledby={`${id}-tab-${index}`}

@@ -9,7 +9,7 @@ import { cn } from "cn";
 import { useT } from "@/lib/i18n";
 import type { BoardExit } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
-import { SLIDE_PX, slideIn, slideTransition } from "./board-entrance";
+import { RISE, riseIn, riseTransition } from "./board-entrance";
 import { COLUMN_WIDTH, type ColumnDragHandle } from "./board-column";
 import { type BoardExitKind, type ColumnIds } from "./board-drag";
 import { ExitTarget } from "./board-exits";
@@ -43,7 +43,7 @@ export function WideBoard({
       }
       return next;
     });
-  // Columns there as the board opens cascade in from the right; any added
+  // Columns there as the board opens cascade in from below; any added
   // later open their slot instead.
   const [opening] = useState<ReadonlySet<string>>(() => new Set(columns.map((c) => c.key)));
   const stageIds = columns.filter((c) => c.stage !== null).map((c) => stageSortId(c.stage!.id));
@@ -57,7 +57,7 @@ export function WideBoard({
           {columns.map((column, index) => {
             const extra = { collapsed: collapsed.has(column.key), onToggleCollapsed: () => toggle(column.key) };
             return (
-              <PresenceColumn key={column.key} index={index} entrance={opening.has(column.key) ? "slide" : "open"}>
+              <PresenceColumn key={column.key} index={index} entrance={opening.has(column.key) ? "rise" : "open"}>
                 {column.stage === null ? (
                   <div className="h-full shrink-0">{renderColumn(column, extra)}</div>
                 ) : (
@@ -73,14 +73,14 @@ export function WideBoard({
       {ordered.length > 0 ? (
         // Both exits share one slot, stacked, so they read as a pair of
         // destinations rather than two more columns.
-        <motion.div {...slideIn(columns.length, reduced)} className="flex h-full shrink-0 flex-col gap-3" style={{ width: EXITS_WIDTH }}>
+        <motion.div {...riseIn(columns.length, reduced)} className="flex h-full shrink-0 flex-col gap-3" style={{ width: EXITS_WIDTH }}>
           {ordered.map((exit) => (
             <ExitTarget key={exit} exit={exit} draggedIds={draggedIds} variant="large" />
           ))}
         </motion.div>
       ) : null}
       <motion.button
-        {...slideIn(columns.length + (ordered.length > 0 ? 1 : 0), reduced)}
+        {...riseIn(columns.length + (ordered.length > 0 ? 1 : 0), reduced)}
         type="button"
         onClick={onEditStages}
         // A half-strength trough: a column that is not there yet.
@@ -98,12 +98,12 @@ export function WideBoard({
 const COLUMN_GAP_PX = 12;
 
 /**
- * A wide board's column slot: slides in with the opening cascade
- * (`entrance` "slide"), opens from nothing as a stage is added ("open") and
+ * A wide board's column slot: rises in with the opening cascade
+ * (`entrance` "rise"), opens from nothing as a stage is added ("open") and
  * closes as one is deleted, so its neighbours glide instead of jumping. It
  * clips only while its width is moving.
  */
-function PresenceColumn({ index, entrance, children }: { index: number; entrance: "slide" | "open"; children: ReactNode }) {
+function PresenceColumn({ index, entrance, children }: { index: number; entrance: "rise" | "open"; children: ReactNode }) {
   const reduced = useReducedMotion();
   const present = useIsPresent();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -116,16 +116,16 @@ function PresenceColumn({ index, entrance, children }: { index: number; entrance
     <motion.div
       ref={ref}
       className="h-full shrink-0"
-      initial={entrance === "slide" ? { opacity: 0, x: SLIDE_PX } : { width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0 }}
+      initial={entrance === "rise" ? { opacity: 0, y: RISE } : { width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0 }}
       animate={{
         width: "auto",
         marginLeft: 0,
         opacity: 1,
-        x: 0,
-        transition: transitionFor(entrance === "slide" ? slideTransition(index) : TRANSITION.base, reduced),
+        y: 0,
+        transition: transitionFor(entrance === "rise" ? riseTransition(index) : TRANSITION.base, reduced),
       }}
       exit={{ width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0, transition: transitionFor(TRANSITION.base, reduced) }}
-      // A slide only moves the slot, so only a width change clips it.
+      // A rise only moves the slot, so only a width change clips it.
       onAnimationStart={() => clip(entrance === "open" || !present)}
       onAnimationComplete={() => clip(false)}
     >

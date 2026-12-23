@@ -97,14 +97,14 @@ void main() {
     await flushTimers(tester);
   });
 
-  testWidgets('columns slide in one after another as the board opens', (
+  testWidgets('columns rise in one after another as the board opens', (
     tester,
   ) async {
     await setViewport(tester, const Size(1200, 900));
     await store.load();
     await tester.pumpWidget(boardApp(store));
 
-    double leftOf(String title) => tester.getTopLeft(find.text(title)).dx;
+    Offset cornerOf(String title) => tester.getTopLeft(find.text(title));
     double opacityOf(String title) => tester
         .widget<AnimatedOpacity>(
           find
@@ -120,6 +120,7 @@ void main() {
     await tester.pump();
     expect(opacityOf('Unassigned'), 0);
     expect(opacityOf('Doing'), 0);
+    final waiting = cornerOf('Todo');
 
     // The first column is on its way before the last one sets off.
     await tester.pump(const Duration(milliseconds: 40));
@@ -127,13 +128,15 @@ void main() {
     expect(opacityOf('Doing'), 0);
 
     await tester.pumpAndSettle();
-    final settled = leftOf('Todo');
+    final settled = cornerOf('Todo');
+    expect(settled.dx, waiting.dx);
+    expect(settled.dy, lessThan(waiting.dy));
     expect(opacityOf('Doing'), 1);
 
     // Scrolling or rebuilding later does not replay it.
     store.notifyListeners();
     await tester.pump();
-    expect(leftOf('Todo'), settled);
+    expect(cornerOf('Todo'), settled);
     await flushTimers(tester);
   });
 
