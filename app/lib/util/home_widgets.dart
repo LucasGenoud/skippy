@@ -27,7 +27,7 @@ const String kAppGroupId = 'group.com.lucasgenoud.skippy';
 /// the Kotlin provider class name exactly.
 const String kIOSWidgetKind = 'SkippyNoteWidget';
 const String kAndroidWidgetProvider =
-    'com.lucasgenoud.skippy.SkippyWidgetProvider';
+    'com.skippynotes.app.SkippyWidgetProvider';
 
 /// Publishes notes to the device's home-screen widgets and reads back the ticks
 /// they made while the app was closed.
