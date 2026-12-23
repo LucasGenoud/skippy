@@ -5,6 +5,7 @@ import '../../l10n/l10n.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/local_notifications.dart';
+import '../../util/location_geofences.dart';
 import '../../util/snack.dart';
 
 /// Toggle for reminders scheduled by this device's OS, with the caveat spelled
@@ -67,6 +68,11 @@ class _DeviceNotificationsTileState extends State<DeviceNotificationsTile> {
       // notification would be the worst of both worlds.
       showAppSnack(
         L10n.current.deviceNotificationsBlocked,
+        // The phone's grants page; macOS has no way in from here.
+        actionLabel: LocationGeofences.supported
+            ? L10n.current.openSystemSettings
+            : null,
+        onAction: LocationGeofences.openSystemSettings,
         icon: Icons.notifications_off_outlined,
         kind: SnackKind.warning,
       );
