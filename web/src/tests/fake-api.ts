@@ -1,4 +1,16 @@
-import type { AccountUpdate, Api, AuthResult, ChatStream, ProbeResult, ShareLinkRequest, SsoResult, Unsubscribe, UploadBody } from "@/lib/api/client";
+import type {
+  AccountUpdate,
+  Api,
+  AuthResult,
+  ChatStream,
+  ChatTurnOptions,
+  ProbeResult,
+  ShareLinkRequest,
+  SsoResult,
+  TokenAccess,
+  Unsubscribe,
+  UploadBody,
+} from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import {
   generalCollectionId,
@@ -113,6 +125,7 @@ export class FakeApi implements Api {
   lastChatWorkspaceId: string | null = null;
   /** Collection and read-only flag sent with the most recent [chat] call. */
   lastChatCollectionId: string | null = null;
+  lastChatCollectionOnly: boolean | null = null;
   lastChatReadOnly: boolean | null = null;
   /** Handoff codes [ssoExchange] accepts, with the verifier each needs. */
   readonly ssoCodes = new Map<string, string>();
@@ -675,22 +688,22 @@ export class FakeApi implements Api {
     return this.run("fetchApiTokens", () => [...this.apiTokens.values()]);
   }
 
-  createApiToken(name: string, scope: TokenScope, options?: { workspaceId?: string | null }): Promise<CreatedApiToken> {
+  createApiToken(name: string, scope: TokenScope, workspaceIds: readonly string[] | null = null): Promise<CreatedApiToken> {
     return this.run("createApiToken", () => {
       const id = `api-${this.apiTokenCount++}`;
-      const token: ApiToken = { id, name, scope, createdAt: new Date(2026, 0, 1), lastUsedAt: null, workspaceId: options?.workspaceId ?? null };
+      const token: ApiToken = { id, name, scope, createdAt: new Date(2026, 0, 1), lastUsedAt: null, workspaceIds };
       this.apiTokens.set(id, token);
       return { token, secret: `skp_secret_${id}` };
     });
   }
 
-  updateApiTokenScope(id: string, scope: TokenScope): Promise<ApiToken> {
-    return this.run("updateApiTokenScope", () => {
+  updateApiToken(id: string, access: TokenAccess): Promise<ApiToken> {
+    return this.run("updateApiToken", () => {
       const old = this.apiTokens.get(id);
       if (!old) {
         throw new ApiError(404, '{"error":"not found"}');
       }
-      const token = { ...old, scope };
+      const token = { ...old, ...access };
       this.apiTokens.set(id, token);
       return token;
     });
@@ -1004,15 +1017,12 @@ export class FakeApi implements Api {
     });
   }
 
-  chat(
-    message: string,
-    history: readonly ChatMessage[],
-    options?: { workspaceId?: string | null; collectionId?: string | null; readOnly?: boolean },
-  ): ChatStream {
+  chat(message: string, history: readonly ChatMessage[], options?: ChatTurnOptions): ChatStream {
     this.log.push(`chat:${message}`);
     this.lastChatHistory = history;
     this.lastChatWorkspaceId = options?.workspaceId ?? null;
     this.lastChatCollectionId = options?.collectionId ?? null;
+    this.lastChatCollectionOnly = options?.collectionOnly ?? false;
     this.lastChatReadOnly = options?.readOnly ?? false;
     const fail = this.failWith;
     const script = [...this.chatScript];

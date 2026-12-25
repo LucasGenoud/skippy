@@ -2,6 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../util/motion.dart';
 
+/// Where a [StaggeredEntrance] comes in from.
+enum EntranceFrom {
+  /// Rises a little: a list's rows, a board's columns.
+  below,
+
+  /// Already in place: built after the cascade, so it appears as is.
+  none,
+}
+
 /// Cascades a short, rarely-opened list's rows in on first mount, each row
 /// fades and rises slightly, offset by [index] so they don't all land at
 /// once. Meant for dialog-sized lists (a handful of rows); the note grid has
@@ -12,11 +21,13 @@ import '../util/motion.dart';
 /// the list, but reordering or rebuilding an existing row does not.
 class StaggeredEntrance extends StatefulWidget {
   final int index;
+  final EntranceFrom from;
   final Widget child;
 
   const StaggeredEntrance({
     super.key,
     required this.index,
+    this.from = EntranceFrom.below,
     required this.child,
   });
 
@@ -28,11 +39,19 @@ class _StaggeredEntranceState extends State<StaggeredEntrance> {
   static const _stagger = Duration(milliseconds: 28);
   static const _cap = Duration(milliseconds: 200);
 
+  /// How far a child rises, as a share of its own height.
+  static const _shift = 0.1;
+
   bool _shown = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.from == EntranceFrom.none) {
+      _shown = true;
+      return;
+    }
+
     final delay = _stagger * widget.index;
     Future<void>.delayed(delay < _cap ? delay : _cap, () {
       if (mounted) setState(() => _shown = true);
@@ -44,8 +63,12 @@ class _StaggeredEntranceState extends State<StaggeredEntrance> {
     final reduced = Motion.reduced(context);
     final visible = _shown || reduced;
     final duration = reduced ? Duration.zero : Motion.base;
+    final hidden = switch (widget.from) {
+      EntranceFrom.below => const Offset(0, _shift),
+      EntranceFrom.none => Offset.zero,
+    };
     return AnimatedSlide(
-      offset: visible ? Offset.zero : const Offset(0, 0.1),
+      offset: visible ? Offset.zero : hidden,
       duration: duration,
       curve: Motion.emphasized,
       child: AnimatedOpacity(

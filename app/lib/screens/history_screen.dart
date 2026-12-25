@@ -7,6 +7,7 @@ import '../state/drawing.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../state/tracker.dart';
+import '../state/version_diff.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
@@ -15,9 +16,11 @@ import '../widgets/confirm_dialog.dart';
 import '../widgets/drawing/drawing_painter.dart';
 import '../widgets/small_spinner.dart';
 import '../widgets/state_cross_fade.dart';
+import '../widgets/version_changes.dart';
 
 /// The edit-history timeline for a single note: the current state on top,
-/// then every past version newest-first, each restorable. Restoring rolls the
+/// then every past version newest-first, each restorable. Each shows what it
+/// changed from the version before it, or its full text. Restoring rolls the
 /// note's content back; the server checkpoints the current state first, so it
 /// is always reversible from this same screen.
 class NoteHistoryScreen extends StatefulWidget {
@@ -37,10 +40,21 @@ class NoteHistoryScreen extends StatefulWidget {
   State<NoteHistoryScreen> createState() => _NoteHistoryScreenState();
 }
 
+/// What each card of the timeline shows.
+enum _HistoryView { changes, full }
+
+VersionContent _contentOf(NoteVersion version) => (
+  kind: version.kind,
+  title: version.title,
+  content: version.content,
+  items: version.items,
+);
+
 class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
   late final NotesStore _store;
   late Future<List<NoteVersion>> _future;
   String? _restoringId;
+  _HistoryView _view = _HistoryView.changes;
 
   @override
   void initState() {
@@ -131,17 +145,51 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
       );
     }
     final versions = snapshot.data ?? const <NoteVersion>[];
+
+    /// What the version at [index] changed from, unless it is the oldest or
+    /// the full text was asked for.
+    VersionContent? before(int index) =>
+        _view == _HistoryView.changes && index < versions.length
+        ? _contentOf(versions[index])
+        : null;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        if (versions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: kSpaceMd),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SegmentedButton<_HistoryView>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(
+                    value: _HistoryView.changes,
+                    label: Text(context.l10n.historyChanges),
+                  ),
+                  ButtonSegment(
+                    value: _HistoryView.full,
+                    label: Text(context.l10n.historyFullVersion),
+                  ),
+                ],
+                selected: {_view},
+                onSelectionChanged: (selection) =>
+                    setState(() => _view = selection.single),
+              ),
+            ),
+          ),
         if (note != null)
           _VersionCard(
             settings: settings,
             isCurrent: true,
-            kind: note.kind,
-            title: note.title,
-            content: note.content,
-            items: note.items,
+            after: (
+              kind: note.kind,
+              title: note.title,
+              content: note.content,
+              items: note.items,
+            ),
+            before: before(0),
             stamp: _stamp(settings, note.updatedAt),
             author: null,
           ),
@@ -156,14 +204,12 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
               ),
             ),
           ),
-        for (final version in versions)
+        for (final (index, version) in versions.indexed)
           _VersionCard(
             settings: settings,
             isCurrent: false,
-            kind: version.kind,
-            title: version.title,
-            content: version.content,
-            items: version.items,
+            after: _contentOf(version),
+            before: before(index + 1),
             stamp: _stamp(settings, version.createdAt),
             author: _authorLabel(version),
             onRestore: canRestore && _restoringId == null
@@ -188,13 +234,16 @@ class _NoteHistoryScreenState extends State<NoteHistoryScreen> {
 /// padding, so the label itself ends on the edge.
 const double _restoreOverhang = kSpaceSm;
 
+/// The card's side margin, which a change's tint crosses to reach its edges.
+const double _cardInset = kSpaceLg;
+
 class _VersionCard extends StatelessWidget {
   final SettingsStore settings;
   final bool isCurrent;
-  final NoteKind kind;
-  final String title;
-  final String content;
-  final List<ChecklistItem> items;
+  final VersionContent after;
+
+  /// The state this one changed from; null shows [after] in full.
+  final VersionContent? before;
   final String stamp;
   final String? author;
   final VoidCallback? onRestore;
@@ -203,10 +252,8 @@ class _VersionCard extends StatelessWidget {
   const _VersionCard({
     required this.settings,
     required this.isCurrent,
-    required this.kind,
-    required this.title,
-    required this.content,
-    required this.items,
+    required this.after,
+    required this.before,
     required this.stamp,
     required this.author,
     this.onRestore,
@@ -216,93 +263,101 @@ class _VersionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    Widget inset(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _cardInset),
+      child: child,
+    );
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.symmetric(vertical: kSpaceMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          stamp,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge,
+            inset(
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            stamp,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
                         ),
-                      ),
-                      if (author != null) ...[
-                        Text(
-                          '  ·  $author',
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
+                        if (author != null) ...[
+                          Text(
+                            '  ·  $author',
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
-                ),
-                if (isCurrent)
-                  Container(
-                    padding: kBadgePadding,
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: kBorderRadius,
                     ),
-                    child: Text(
-                      context.l10n.historyCurrent,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSecondaryContainer,
+                  ),
+                  if (isCurrent)
+                    Container(
+                      padding: kBadgePadding,
+                      decoration: BoxDecoration(
+                        color: scheme.secondaryContainer,
+                        borderRadius: kBorderRadius,
+                      ),
+                      child: Text(
+                        context.l10n.historyCurrent,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: scheme.onSecondaryContainer,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: kSpaceSm),
-            _preview(context),
+            _body(context, inset),
             if (onRestore != null || restoring) ...[
               const SizedBox(height: kSpaceXs),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                // The label ends on the content edge, where Current sits; the
-                // button's own end padding hangs into the card's margin.
-                child: Transform.translate(
-                  offset: Offset(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? -_restoreOverhang
-                        : _restoreOverhang,
-                    0,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: Motion.fast,
-                    switchInCurve: Motion.standard,
-                    switchOutCurve: Motion.standard,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(scale: animation, child: child),
+              inset(
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  // The label ends on the content edge, where Current sits; the
+                  // button's own end padding hangs into the card's margin.
+                  child: Transform.translate(
+                    offset: Offset(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? -_restoreOverhang
+                          : _restoreOverhang,
+                      0,
                     ),
-                    child: restoring
-                        ? const Padding(
-                            key: ValueKey('restoring'),
-                            padding: EdgeInsets.all(8),
-                            child: SmallSpinner(),
-                          )
-                        : TextButton.icon(
-                            key: const ValueKey('restore'),
-                            onPressed: onRestore,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsetsDirectional.only(
-                                start: kSpaceMd,
-                                end: _restoreOverhang,
+                    child: AnimatedSwitcher(
+                      duration: Motion.fast,
+                      switchInCurve: Motion.standard,
+                      switchOutCurve: Motion.standard,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(scale: animation, child: child),
+                      ),
+                      child: restoring
+                          ? const Padding(
+                              key: ValueKey('restoring'),
+                              padding: EdgeInsets.all(8),
+                              child: SmallSpinner(),
+                            )
+                          : TextButton.icon(
+                              key: const ValueKey('restore'),
+                              onPressed: onRestore,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsetsDirectional.only(
+                                  start: kSpaceMd,
+                                  end: _restoreOverhang,
+                                ),
                               ),
+                              icon: const Icon(Icons.restore, size: 18),
+                              label: Text(context.l10n.restore),
                             ),
-                            icon: const Icon(Icons.restore, size: 18),
-                            label: Text(context.l10n.restore),
-                          ),
+                    ),
                   ),
                 ),
               ),
@@ -313,11 +368,29 @@ class _VersionCard extends StatelessWidget {
     );
   }
 
+  /// What changed, or the whole version; the two cross-fade.
+  Widget _body(BuildContext context, Widget Function(Widget) inset) {
+    final before = this.before;
+    final changes = before != null && canDiff(before, after);
+    return AnimatedSize(
+      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+      curve: Motion.emphasized,
+      alignment: Alignment.topCenter,
+      child: StateCrossFade(
+        state: changes,
+        child: changes
+            ? VersionChanges(before: before, after: after, inset: _cardInset)
+            : inset(_preview(context)),
+      ),
+    );
+  }
+
   /// Compact, read-only rendering of a version's content: the title (if any),
   /// then the body text or the checklist rows, both capped so long notes don't
   /// dominate the timeline.
   Widget _preview(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final (:kind, :title, :content, :items) = after;
     final hasTitle = title.trim().isNotEmpty;
     final children = <Widget>[];
     if (hasTitle) {

@@ -42,6 +42,25 @@ class AuthStore extends ChangeNotifier {
   /// credentials, 409 = email taken); null for network/other errors.
   int? errorStatus;
 
+  /// The session this device last saved, for code that runs without the app.
+  /// Null when signed out. A null [baseUrl] is the build's own default.
+  static ({String token, String userId, String? baseUrl})? savedSession(
+    SharedPreferences prefs,
+  ) {
+    final token = prefs.getString(_tokenKey);
+    final user = prefs.getString(_userKey);
+    if (token == null || token.isEmpty || user == null) {
+      return null;
+    }
+    return (
+      token: token,
+      userId: AuthUser.fromJson(
+        (jsonDecode(user) as Map).cast<String, dynamic>(),
+      ).id,
+      baseUrl: prefs.getString(_activeUrlKey),
+    );
+  }
+
   static const _tokenKey = 'sticky_notes_token';
   static const _userKey = 'sticky_notes_user';
   static const _urlsKey = 'sticky_notes_backend_urls';

@@ -70,6 +70,24 @@ pub trait Llm: Send + Sync {
         cfg: &LlmConfig,
         messages: Vec<ChatMessage>,
     ) -> anyhow::Result<TokenStream>;
+    /// A whole reply however long the model writes, for callers that bound the
+    /// time themselves. It is streamed, so neither the one-shot limit nor an
+    /// idle proxy in front of the provider cuts it off.
+    async fn complete_long(
+        &self,
+        cfg: &LlmConfig,
+        messages: Vec<ChatMessage>,
+    ) -> anyhow::Result<String> {
+        let mut deltas = self.stream(cfg, messages).await?;
+        let mut reply = String::new();
+        while let Some(delta) = deltas.next().await {
+            reply.push_str(&delta?);
+            if reply.len() > MAX_COMPLETION_RESPONSE_BYTES {
+                anyhow::bail!("llm reply exceeded {MAX_COMPLETION_RESPONSE_BYTES} bytes");
+            }
+        }
+        Ok(reply)
+    }
 }
 
 /// Talks to an OpenAI-compatible `POST {base}/chat/completions`.

@@ -7,6 +7,7 @@ import '../models/saved_location.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import 'form_dialog.dart';
+import 'repeat_field.dart';
 
 /// The result of editing a reminder. A null result means the picker was
 /// dismissed; [at] being null means the existing reminder should be removed.
@@ -130,6 +131,7 @@ class ReminderPicker {
     /// where the reminder will actually arrive.
     bool locationMonitored = false,
     required bool use24hTime,
+    ReminderSubject subject = ReminderSubject.note,
     DateTime Function()? clock,
   }) {
     final now = (clock ?? DateTime.now)();
@@ -140,6 +142,7 @@ class ReminderPicker {
       currentLocation: currentLocation,
       savedLocations: savedLocations,
       locationMonitored: locationMonitored,
+      subject: subject,
       now: now,
       use24hTime: use24hTime,
       inDialog: !narrow,
@@ -165,6 +168,7 @@ class _ReminderSheet extends StatefulWidget {
   final LocationReminder? currentLocation;
   final List<SavedLocation> savedLocations;
   final bool locationMonitored;
+  final ReminderSubject subject;
   final DateTime now;
   final bool use24hTime;
 
@@ -178,6 +182,7 @@ class _ReminderSheet extends StatefulWidget {
     required this.currentLocation,
     required this.savedLocations,
     required this.locationMonitored,
+    required this.subject,
     required this.now,
     required this.use24hTime,
     required this.inDialog,
@@ -260,9 +265,31 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     return at == null ? null : L10n.current.currentlyAt(_whenLabel(at));
   }
 
+  /// A weekday reminder starts on a weekday, whichever day was picked.
+  DateTime _startOf(DateTime value) => _repeat?.firstFrom(value) ?? value;
+
   void _selectTime(DateTime value) {
-    Navigator.of(context).pop(ReminderSelection.set(value, repeat: _repeat));
+    Navigator.of(
+      context,
+    ).pop(ReminderSelection.set(_startOf(value), repeat: _repeat));
   }
+
+  /// Moves a reminder counted from completion to its next turn.
+  void _markDone(DateTime current, ReminderRepeat repeat) {
+    Navigator.of(context).pop(
+      ReminderSelection.set(
+        repeat.nextAfterDone(current, widget.now),
+        repeat: repeat,
+      ),
+    );
+  }
+
+  /// Whether only the cadence changed, which can be saved on the time the
+  /// reminder already has.
+  bool get _keepsTime =>
+      widget.current != null &&
+      widget.current!.isAfter(widget.now) &&
+      _repeat != widget.currentRepeat;
 
   void _selectPlace() {
     final id = _locationId;
@@ -320,25 +347,6 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       showSelectedIcon: false,
       onSelectionChanged: (value) => setState(() => _kind = value.first),
     ),
-  );
-
-  Widget _repeatControl() => DropdownButtonFormField<ReminderRepeat?>(
-    key: const ValueKey('reminder-repeat'),
-    initialValue: _repeat,
-    decoration: InputDecoration(labelText: context.l10n.repeat),
-    hint: Text(context.l10n.doesNotRepeat),
-    items: [
-      DropdownMenuItem<ReminderRepeat?>(
-        value: null,
-        child: Text(context.l10n.doesNotRepeat),
-      ),
-      for (final repeat in ReminderRepeat.values)
-        DropdownMenuItem<ReminderRepeat?>(
-          value: repeat,
-          child: Text(repeat.label),
-        ),
-    ],
-    onChanged: (value) => setState(() => _repeat = value),
   );
 
   /// The date and time in full. A phone spins a wheel; a wide layout has the
@@ -436,7 +444,7 @@ class _ReminderSheetState extends State<_ReminderSheet> {
         Text(preset.label),
         const SizedBox(height: kSpaceLineGap),
         Text(
-          _whenLabel(preset.at),
+          _whenLabel(_startOf(preset.at)),
           style: theme.textTheme.bodySmall?.copyWith(
             color: scheme.onSurfaceVariant,
           ),
@@ -508,7 +516,11 @@ class _ReminderSheetState extends State<_ReminderSheet> {
     key: const ValueKey('time-reminder-pane'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _repeatControl(),
+      RepeatField(
+        value: _repeat,
+        subject: widget.subject,
+        onChanged: (value) => setState(() => _repeat = value),
+      ),
       const SizedBox(height: kSpaceLg),
       AnimatedSwitcher(
         duration: Motion.base,
@@ -626,14 +638,33 @@ class _ReminderSheetState extends State<_ReminderSheet> {
         icon: const Icon(Icons.notifications_active_outlined),
         label: Text(context.l10n.saveReminder),
       ),
+      _ReminderKind.time when _keepsTime => FilledButton.icon(
+        key: const ValueKey('save-repeat'),
+        onPressed: () => _selectTime(widget.current!),
+        icon: const Icon(Icons.repeat),
+        label: Text(context.l10n.saveReminder),
+      ),
       _ReminderKind.time => null,
     };
+    final current = widget.current;
+    final currentRepeat = widget.currentRepeat;
+    final canComplete =
+        current != null && currentRepeat != null && currentRepeat.isAfterDone;
     if (primary == null && !_hasExisting) return null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ?primary,
+        if (canComplete) ...[
+          if (primary != null) const SizedBox(height: kSpaceSm),
+          OutlinedButton.icon(
+            key: const ValueKey('complete-reminder'),
+            onPressed: () => _markDone(current, currentRepeat),
+            icon: const Icon(Icons.check),
+            label: Text(context.l10n.markDone),
+          ),
+        ],
         if (_hasExisting) ...[
           const SizedBox(height: kSpaceSm),
           TextButton.icon(

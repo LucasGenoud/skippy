@@ -115,6 +115,25 @@ void main() {
     await flushTimers(tester);
   });
 
+  testWidgets('marking an after-done reminder moves it to its next turn', (
+    tester,
+  ) async {
+    await setViewport(tester, const Size(420, 1000));
+    final due = inDays(-4, 9);
+    store.setReminder('rent', due, ReminderRepeat.fromWire('daily:3:done'));
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Mark done').first);
+    await tester.pumpAndSettle();
+
+    expect(store.noteById('rent')!.reminderAt, inDays(3, 9));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(store.noteById('rent')!.reminderAt, due);
+    await flushTimers(tester);
+  });
+
   testWidgets('the calendar lists a picked day, repeats included', (
     tester,
   ) async {

@@ -87,7 +87,7 @@ tick **Fill with demo items** when you create it.
 
 ## Features
 
-- Text, Markdown, checklist, audio, drawing, and counter/habit notes with files, images, and links. A note that is just a link shows as a bookmark.
+- Text, Markdown, checklist, audio, drawing, and counter/habit notes with files, images, and links. A note that is just a link shows as a bookmark. Markdown text can take a colour or a coloured background.
 - Links between notes: type `[[` in a note to link another, and each note
   lists the notes linking to it.
 - Workspaces, collections, labels, boards, reminders, search, and backups.

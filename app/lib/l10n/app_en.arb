@@ -145,7 +145,7 @@
   "settingsLanguage": "Language",
   "settingsLanguageDevice": "Device language",
   "settingsNotAvailableHere": "Not available on this server",
-  "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} gray{Gray} other{Color}}",
+  "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}}",
   "@colorName": {
     "placeholders": {
       "key": {
@@ -209,6 +209,18 @@
   "fontSystemDefault": "System default",
   "cancel": "Cancel",
   "save": "Save",
+  "saveChanges": "Save changes",
+  "discard": "Discard",
+  "discardChangesTitle": "Discard changes?",
+  "discardChangesBody": "Your changes to {name} have not been saved.",
+  "@discardChangesBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionGoneUnsaved": "This collection was deleted, so your changes were not saved.",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "showPasswords": "Show passwords",
@@ -635,7 +647,7 @@
   "tokenScopeWrite": "Read and write",
   "tokenScopeManage": "Full control",
   "tokenManageHint": "Also archive, move, delete and restore notes. Deleted notes go to the trash.",
-  "tokenChangeScope": "Change what it may do",
+  "tokenChangeScope": "Change access",
   "tokenUpdated": "Token updated",
   "tokenUpdateFailed": "Couldn't update the token",
   "settingsAssistants": "Assistants",
@@ -1319,11 +1331,9 @@
     }
   },
   "untitledNote": "Untitled note",
-  "syncConflictHint": "This note changed elsewhere. Copy your edit before loading the server version.",
   "editCopied": "Edit copied",
   "copyEdit": "Copy edit",
   "retry": "Retry",
-  "loadServerVersion": "Load server version",
   "dismiss": "Dismiss",
   "offlineWillSyncShort": "Offline, changes will sync when you reconnect",
   "changesNeedAttentionShort": "Changes need attention",
@@ -1657,7 +1667,7 @@
       }
     }
   },
-  "repeatName": "{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} other{{repeat}}}",
+  "repeatName": "{repeat, select, daily{Every day} weekly{Every week} monthly{Every month} yearly{Every year} weekdays{Every weekday} other{{repeat}}}",
   "@repeatName": {
     "placeholders": {
       "repeat": {
@@ -2012,6 +2022,9 @@
   "mdNumbered": "Numbered list",
   "mdQuote": "Quote",
   "mdLink": "Link",
+  "mdTextColor": "Text color",
+  "mdTextBackground": "Background color",
+  "mdNoColor": "No color",
   "mdHeading": "Heading {level}",
   "@mdHeading": {
     "placeholders": {
@@ -2515,6 +2528,7 @@
   "locationReminders": "Location reminders",
   "locationRemindersHint": "Note reminders triggered at saved places",
   "locationGrantsNeeded": "Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed.",
+  "openSystemSettings": "Settings",
   "keepTooLarge": "The export must be a zip under 512 MB",
   "notAZip": "This file is not a readable zip",
   "keepUnpackedTooLarge": "The unpacked export is larger than 512 MB",
@@ -2626,5 +2640,170 @@
   "chatNoProviderMember": "This workspace's owner hasn't connected an AI provider yet.",
   "chatSetUpAi": "Set up AI",
   "itemDonePrefix": "Done:",
-  "itemToDoPrefix": "To do:"
+  "itemToDoPrefix": "To do:",
+  "historyChanges": "Changes",
+  "historyFullVersion": "Full version",
+  "historyNoTextChanges": "No text changes",
+  "historyUnchangedLines": "{count, plural, =1{1 unchanged line} other{{count} unchanged lines}}",
+  "@historyUnchangedLines": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyLineAdded": "Added:",
+  "historyLineRemoved": "Removed:",
+  "chatReads": "Reads: {place}",
+  "@chatReads": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReadsHint": "Choose which notes chat can read",
+  "chatReadsTitle": "Notes chat can read",
+  "chatThisCollection": "This collection",
+  "chatThisWorkspace": "This workspace",
+  "chatAllWorkspacesHint": "And notes shared with you",
+  "chatNotRead": "Not read, AI chat is off: {names}",
+  "@chatNotRead": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatNewNotesIn": "New notes go to {place}",
+  "@chatNewNotesIn": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSearched": "Searched: {place}",
+  "@chatSearched": {
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "tokenAllWorkspacesHint": "Including any you join later",
+  "tokenPickWorkspace": "Choose at least one workspace.",
+  "tokenWorkspaceCount": "{count, plural, =1{1 workspace} other{{count} workspaces}}",
+  "@tokenWorkspaceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatEvery": "{unit, select, daily{Every {count} days} weekly{Every {count} weeks} monthly{Every {count} months} other{Every {count} years}}",
+  "@repeatEvery": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatSpan": "{unit, select, daily{{count, plural, =1{1 day} other{{count} days}}} weekly{{count, plural, =1{1 week} other{{count} weeks}}} monthly{{count, plural, =1{1 month} other{{count} months}}} other{{count, plural, =1{1 year} other{{count} years}}}}",
+  "@repeatSpan": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatUnit": "{unit, select, daily{{count, plural, =1{day} other{days}}} weekly{{count, plural, =1{week} other{weeks}}} monthly{{count, plural, =1{month} other{months}}} other{{count, plural, =1{year} other{years}}}}",
+  "@repeatUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatAfterDone": "{span} after done",
+  "@repeatAfterDone": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatCustom": "Custom…",
+  "repeatInterval": "Every",
+  "repeatStartsFrom": "Next one counts from",
+  "repeatFromDate": "The date",
+  "repeatFromDone": "When I'm done",
+  "repeatFromDateHint": "Comes back on time, finished or not.",
+  "repeatFromDoneHint": "Comes back {span} after you mark it done.",
+  "@repeatFromDoneHint": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "intervalDecrease": "Shorter interval",
+  "intervalIncrease": "Longer interval",
+  "doneNextReminder": "Done. Next reminder: {when}",
+  "@doneNextReminder": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "notifyDone": "Done",
+  "notifySnoozeHour": "Snooze 1 hour",
+  "allNotes": "All notes",
+  "inOtherCollections": "In other collections",
+  "matchesElsewhere": "{count, plural, =1{1 match in other collections} other{{count} matches in other collections}}",
+  "@matchesElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "showMatches": "Show",
+  "conflictHint": "This note was changed in two places. Choose what to keep.",
+  "conflictTitle": "Which version do you want?",
+  "conflictMine": "Your version",
+  "conflictTheirs": "The other version",
+  "conflictMineHint": "Edited on this device",
+  "conflictReview": "Compare and choose",
+  "conflictKeepMine": "Keep mine",
+  "conflictKeepTheirs": "Keep the other",
+  "conflictKeepBoth": "Keep both",
+  "conflictKeepBothHint": "Keeping both saves yours as a separate note.",
+  "conflictCopyTitle": "{title} (my version)",
+  "@conflictCopyTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictUnavailable": "Couldn't load the other version. Check your connection and try again.",
+  "noMatchesIn": "No matches in {collection}",
+  "@noMatchesIn": {
+    "placeholders": {
+      "collection": {
+        "type": "String"
+      }
+    }
+  }
 }

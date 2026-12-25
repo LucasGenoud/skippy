@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { Plus } from "@/lib/theme/material-icons";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { RollingCount } from "@/components/common/rolling-count";
 import { useT } from "@/lib/i18n";
@@ -13,6 +13,7 @@ import { normalizeHex } from "@/lib/theme/palette";
 import { columnTitle } from "@/lib/state/board-layout";
 import { canDropOnStage, pageAt, type BoardExitKind, type ColumnIds } from "./board-drag";
 import { ExitTarget } from "./board-exits";
+import { riseIn } from "./board-entrance";
 import { chipId } from "./board-ids";
 
 /** Phone pages leave the neighbours peeking in at either edge. */
@@ -39,6 +40,8 @@ export function PagedBoard({
   // A stage deleted while the board is open can leave the page past the end.
   const page = Math.max(0, Math.min(rawPage, columns.length - 1));
   const ordered: BoardExitKind[] = (["archive", "trash"] as const).filter((e) => exits.includes(e));
+  // Pages there as the board opens cascade in from the right; later ones appear in place.
+  const [opening] = useState<ReadonlySet<string>>(() => new Set(columns.map((c) => c.key)));
 
   const pageWidth = (): number => (pagerRef.current?.clientWidth ?? 0) * PAGE_FRACTION;
   const showPage = (index: number): void => {
@@ -57,8 +60,9 @@ export function PagedBoard({
         {columns.map((column, index) => (
           // The pager's padding already leaves the neighbours their edges, so a
           // page is the whole padded box: PAGE_FRACTION of the screen.
-          <div
+          <motion.div
             key={column.key}
+            {...(opening.has(column.key) ? riseIn(index, reduced) : {})}
             id={`${id}-panel-${index}`}
             role="tabpanel"
             aria-labelledby={`${id}-tab-${index}`}
@@ -66,7 +70,7 @@ export function PagedBoard({
             className="h-full w-full shrink-0 snap-center px-1 pb-3"
           >
             {renderColumn(column)}
-          </div>
+          </motion.div>
         ))}
       </div>
     </div>

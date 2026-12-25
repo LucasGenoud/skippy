@@ -15,6 +15,11 @@ import { knownAspect, NoteImage } from "./note-image";
 // up to four in a grid, the last counting any left out. Tiles that stay glide
 // to their new boxes, new ones fade in where they land, removed ones fade out
 // where they were, and the height follows. What is there at first shows at once.
+//
+// Motion waits until the mosaic has been laid out once. Firefox resolves the
+// `cqw` heights against the viewport until the container has a size, then
+// corrects them; a transition live by then animated a wide picture from 280px
+// down to its real height every time a card mounted.
 
 interface Leaving {
   readonly image: Attachment;
@@ -22,6 +27,19 @@ interface Leaving {
 }
 
 const TILE_MOTION = "transition-[left,top,width,height,opacity] duration-240 ease-emphasized motion-reduce:transition-none";
+
+/** False until the frame after the first layout, when moving the tiles starts to show. */
+function useLaidOut(): boolean {
+  const [laidOut, setLaidOut] = useState(false);
+  useEffect(() => {
+    // One frame lays the container out, the next may move what is in it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setLaidOut(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return laidOut;
+}
 
 export const CardMosaic = memo(function CardMosaic({
   images,
@@ -41,6 +59,7 @@ export const CardMosaic = memo(function CardMosaic({
   const lead = shown[0];
   const [leadAspect, setLeadAspect] = useState<number | null>(() => (lead ? knownAspect(lead.id) : null));
   const frame = cardMosaicFrame(shown.length, single ? leadAspect : null);
+  const tileMotion = useLaidOut() && TILE_MOTION;
 
   // Tiles present at the first build show at once; later ones fade in.
   const [firstIds] = useState<ReadonlySet<string>>(() => new Set(shown.map((image) => image.id)));
@@ -70,7 +89,7 @@ export const CardMosaic = memo(function CardMosaic({
 
   return (
     <div role="img" aria-label={t.imagesCount(images.length)} className={cn("@container w-full overflow-hidden", className)} style={style}>
-      <div className={cn("relative w-full", TILE_MOTION)} style={{ height: frame.height }}>
+      <div className={cn("relative w-full", tileMotion)} style={{ height: frame.height }}>
         {leaving.map(({ image, box }) => (
           <div
             key={`gone-${image.id}`}
@@ -86,7 +105,7 @@ export const CardMosaic = memo(function CardMosaic({
           const last = i === shown.length - 1;
           const count = last ? hidden : 0;
           return (
-            <div key={image.id} className={cn("absolute overflow-hidden", TILE_MOTION, !firstIds.has(image.id) && "starting:opacity-0")} style={box}>
+            <div key={image.id} className={cn("absolute overflow-hidden", tileMotion, !firstIds.has(image.id) && "starting:opacity-0")} style={box}>
               <NoteImage
                 attachment={image}
                 url={urlFor(image)}

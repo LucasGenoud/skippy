@@ -6,6 +6,17 @@ import '../util/motion.dart';
 /// upward, the new one rises from below), [down] goes back.
 enum RollDirection { up, down }
 
+/// What a [RollSwitcher] measures while both children are on screen.
+enum RollSizing {
+  /// The larger of the two, so the slot never cuts either.
+  largest,
+
+  /// The incoming child alone, so a parent animating the slot's size
+  /// ([AnimatedSize]) moves on the same beat as the roll. The leaving child
+  /// may spill past the slot sideways; the parent clips it.
+  incoming,
+}
+
 /// Swaps its keyed [child] by rolling it vertically rather than fading it in
 /// place, so a new value reads as the next one, not a replacement.
 ///
@@ -22,6 +33,8 @@ class RollSwitcher extends StatelessWidget {
   /// Masks the roll to the child's box, for a line of text among controls.
   final Clip clip;
 
+  final RollSizing sizing;
+
   /// For a pane of content: far enough to read as movement.
   static const double paneTravel = 24;
 
@@ -32,6 +45,7 @@ class RollSwitcher extends StatelessWidget {
     this.travel = paneTravel,
     this.alignment = Alignment.topCenter,
     this.clip = Clip.none,
+    this.sizing = RollSizing.largest,
   });
 
   Widget _roll(Widget child, Animation<double> animation) {
@@ -67,16 +81,46 @@ class RollSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final switcher = AnimatedSwitcher(
       duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      layoutBuilder: (current, previous) =>
-          Stack(alignment: alignment, children: [...previous, ?current]),
+      layoutBuilder: (current, previous) => switch (sizing) {
+        RollSizing.largest => Stack(
+          alignment: alignment,
+          children: [...previous, ?current],
+        ),
+        RollSizing.incoming => Stack(
+          alignment: alignment,
+          clipBehavior: Clip.none,
+          children: [
+            for (final child in previous)
+              PositionedDirectional(start: 0, top: 0, child: child),
+            ?current,
+          ],
+        ),
+      },
       transitionBuilder: _roll,
       child: child,
     );
     if (clip == Clip.none) {
       return switcher;
     }
-    return ClipRect(clipBehavior: clip, child: switcher);
+    return ClipRect(
+      clipBehavior: clip,
+      // Masks only the roll itself when the leaving child may spill sideways.
+      clipper: sizing == RollSizing.incoming ? const _RollMask() : null,
+      child: switcher,
+    );
   }
+}
+
+/// The slot's height, unbounded sideways.
+class _RollMask extends CustomClipper<Rect> {
+  const _RollMask();
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTRB(-size.width, 0, size.width * 2, size.height);
+
+  @override
+  bool shouldReclip(_RollMask oldClipper) => false;
 }
 
 /// One line of text that rolls when it changes. With an ordered [value] (a
@@ -95,6 +139,7 @@ class RollingText extends StatefulWidget {
   final AlignmentGeometry alignment;
   final TextAlign? textAlign;
   final String? semanticsLabel;
+  final RollSizing sizing;
 
   const RollingText({
     super.key,
@@ -105,6 +150,7 @@ class RollingText extends StatefulWidget {
     this.alignment = AlignmentDirectional.centerStart,
     this.textAlign,
     this.semanticsLabel,
+    this.sizing = RollSizing.largest,
   });
 
   @override
@@ -138,6 +184,7 @@ class _RollingTextState extends State<RollingText> {
       travel: (style.fontSize ?? kDefaultFontSize) * _travelShare,
       alignment: widget.alignment,
       clip: Clip.hardEdge,
+      sizing: widget.sizing,
       child: Text(
         widget.label,
         key: ValueKey(widget.value ?? widget.label),

@@ -13,6 +13,7 @@ use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
 use crate::models::*;
+use crate::repeat::Repeat;
 
 use super::versions::{VERSION_SESSION_GAP_SECS, seconds_since, version_of};
 use super::{
@@ -20,8 +21,6 @@ use super::{
 };
 
 const TRASH_RETENTION_DAYS: i64 = 7;
-
-const REMINDER_REPEATS: &[&str] = &["daily", "weekly", "monthly", "yearly"];
 
 fn validate_grid_span(span: i64) -> ApiResult<()> {
     if (1..=3).contains(&span) {
@@ -54,10 +53,12 @@ fn validate_reminder(value: Option<&str>) -> ApiResult<()> {
 
 fn validate_reminder_repeat(value: Option<&str>) -> ApiResult<()> {
     if let Some(value) = value
-        && !REMINDER_REPEATS.contains(&value)
+        && Repeat::parse(value).is_none()
     {
         return Err(ApiError::BadRequest(
-            "reminder_repeat must be daily, weekly, monthly, or yearly".to_string(),
+            "reminder_repeat must be weekdays, or daily, weekly, monthly or yearly with an \
+             optional interval and \":done\", as in weekly:2 or weekly:2:done"
+                .to_string(),
         ));
     }
     Ok(())
@@ -69,6 +70,17 @@ fn validate_reminder_repeat(value: Option<&str>) -> ApiResult<()> {
 fn validate_item_reminder(record: &NoteRecord, reminder: &ItemReminder) -> ApiResult<()> {
     validate_reminder(Some(&reminder.reminder_at))?;
     validate_reminder_repeat(reminder.reminder_repeat.as_deref())?;
+    // Ticking a row removes its reminder, so there is no "done" to count from.
+    if reminder
+        .reminder_repeat
+        .as_deref()
+        .and_then(Repeat::parse)
+        .is_some_and(Repeat::is_after_done)
+    {
+        return Err(ApiError::BadRequest(
+            "a checklist item cannot repeat after it is done".to_string(),
+        ));
+    }
     let item = record
         .items
         .iter()

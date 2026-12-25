@@ -811,35 +811,32 @@ class FakeApi implements Api {
       _run('fetchApiTokens', () => apiTokens.values.toList());
 
   @override
-  Future<CreatedApiToken> createApiToken(
-    String name,
-    TokenScope scope, {
-    String? workspaceId,
-  }) => _run('createApiToken', () {
-    final id = 'api-${_apiTokens++}';
-    final token = ApiToken(
-      id: id,
-      name: name,
-      scope: scope,
-      createdAt: DateTime(2026, 1, 1),
-      workspaceId: workspaceId,
-    );
-    apiTokens[id] = token;
-    return CreatedApiToken(token: token, secret: 'skp_secret_$id');
-  });
+  Future<CreatedApiToken> createApiToken(String name, TokenAccess access) =>
+      _run('createApiToken', () {
+        final id = 'api-${_apiTokens++}';
+        final token = ApiToken(
+          id: id,
+          name: name,
+          scope: access.scope,
+          createdAt: DateTime(2026, 1, 1),
+          workspaceIds: access.workspaceIds,
+        );
+        apiTokens[id] = token;
+        return CreatedApiToken(token: token, secret: 'skp_secret_$id');
+      });
 
   @override
-  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) =>
-      _run('updateApiTokenScope', () {
+  Future<ApiToken> updateApiToken(String id, TokenAccess access) =>
+      _run('updateApiToken', () {
         final old =
             apiTokens[id] ?? (throw ApiException(404, '{"error":"not found"}'));
         return apiTokens[id] = ApiToken(
           id: old.id,
           name: old.name,
-          scope: scope,
+          scope: access.scope,
           createdAt: old.createdAt,
           lastUsedAt: old.lastUsedAt,
-          workspaceId: old.workspaceId,
+          workspaceIds: access.workspaceIds,
         );
       });
 
@@ -1276,6 +1273,7 @@ class FakeApi implements Api {
 
   /// Collection and read-only flag sent with the most recent [chat] call.
   String? lastChatCollectionId;
+  bool? lastChatCollectionOnly;
   bool? lastChatReadOnly;
 
   @override
@@ -1284,12 +1282,14 @@ class FakeApi implements Api {
     List<ChatMessage> history, {
     String? workspaceId,
     String? collectionId,
+    bool collectionOnly = false,
     bool readOnly = false,
   }) {
     log.add('chat:$message');
     lastChatHistory = history;
     lastChatWorkspaceId = workspaceId;
     lastChatCollectionId = collectionId;
+    lastChatCollectionOnly = collectionOnly;
     lastChatReadOnly = readOnly;
     final fail = failWith;
     if (fail != null) return Stream.error(fail);

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../util/local_notifications.dart';
+import '../util/reminder_actions.dart';
 import '../util/reminder_schedule.dart';
 import 'notes_store.dart';
+import 'reminder_action_queue.dart';
 import 'settings_store.dart';
 
 /// Keeps this device's OS alarms in step with the notes that carry reminders.
@@ -19,11 +21,14 @@ class ReminderScheduler {
     required this.notes,
     required this.settings,
     LocalNotifications? platform,
-  }) : _platform = platform ?? LocalNotifications();
+    ReminderActionQueue? actions,
+  }) : _platform = platform ?? LocalNotifications(),
+       _actions = actions ?? PrefsReminderActionQueue();
 
   final NotesStore notes;
   final SettingsStore settings;
   final LocalNotifications _platform;
+  final ReminderActionQueue _actions;
 
   /// Note edits arrive per keystroke; a reminder is minutes away at the
   /// soonest, so coalescing aggressively costs nothing.
@@ -64,6 +69,7 @@ class ReminderScheduler {
     _debounceTimer?.cancel();
     _wasEnabled = null;
     await _platform.cancelAll();
+    await _actions.clear();
   }
 
   void _schedulePass() {
@@ -90,8 +96,50 @@ class ReminderScheduler {
     }
   }
 
+  /// Folds in what was pressed on a notification while the app was not
+  /// looking. The background already armed the new alarm and told the server
+  /// if it could; this is what makes it certain, and it changes nothing that
+  /// has already happened.
+  Future<void> _applyActions() async {
+    for (final op in await _actions.pending()) {
+      final note = notes.noteById(op.noteId);
+      if (note == null && notes.loading) {
+        continue;
+      }
+      if (note != null) {
+        switch (resolveReminderAction(note, op)) {
+          case MoveReminder(:final at, :final repeat):
+            final itemId = op.itemId;
+            if (itemId == null) {
+              notes.setReminder(note.id, at, repeat);
+            } else {
+              notes.setItemReminder(note.id, itemId, at, repeat);
+            }
+          case TickItem(:final itemId):
+            notes.setChecklistItemDone(note.id, itemId, true);
+          case final SnoozeAlarm change when change.at.isAfter(DateTime.now()):
+            await _platform.apply(
+              ReminderScheduleDiff(
+                cancel: const [],
+                schedule: [snoozedAlarm(note, op, change)!],
+              ),
+            );
+          case SnoozeAlarm() || null:
+            break;
+        }
+      }
+      await _actions.remove(op);
+    }
+  }
+
   Future<void> _pass() async {
+    await _applyActions();
+    if (_disposed) return;
     final enabled = _enabled;
+    // Not read yet, or offline: alarms armed earlier are still wanted.
+    if (!enabled && !settings.fetched && _wasEnabled == null) {
+      return;
+    }
     if (enabled != _wasEnabled) {
       _wasEnabled = enabled;
       if (!enabled) {
@@ -104,7 +152,12 @@ class ReminderScheduler {
     final now = DateTime.now();
     final desired = plannedReminders(notes.notesWithReminders, now: now);
     final pending = await _platform.pending();
-    final diff = diffReminders(desired: desired, pending: pending, now: now);
+    final diff = diffReminders(
+      desired: desired,
+      pending: pending,
+      now: now,
+      isLive: (id) => notes.loading || !(notes.noteById(id)?.trashed ?? true),
+    );
     if (_disposed) return;
     // Debug-only, and only when something actually changes: a feature this
     // quiet is otherwise impossible to tell apart from one that never ran.
@@ -118,5 +171,10 @@ class ReminderScheduler {
       return true;
     }());
     await _platform.apply(diff);
+    // A button on one of these reads its note from the saved copy, which may
+    // not have caught up with the last sync.
+    if (diff.schedule.isNotEmpty) {
+      notes.saveSnapshot();
+    }
   }
 }

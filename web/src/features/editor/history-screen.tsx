@@ -22,35 +22,27 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { useOverlayPresence } from "@/components/common/overlay-presence";
 import { CrossFade } from "@/components/common/reveal";
+import { Segmented } from "@/components/common/segmented";
 import { showAppSnack } from "@/components/common/snack";
 import { StaggeredEntrance } from "@/components/common/staggered-entrance";
+import { DrawingPreview } from "@/features/notes/card/drawing-preview";
 import { useT } from "@/lib/i18n";
 import type { ChecklistItem, NoteKind, NoteVersion } from "@/lib/models/note";
+import { Drawing } from "@/lib/state/drawing";
+import { Tracker } from "@/lib/state/tracker";
+import { canDiff, type VersionContent } from "@/lib/state/version-diff";
 import { formatClock, formatDate, useNote, useNotesController, useSession, useSettings } from "@/lib/store";
 import { TRANSITION, pageVariants, transitionFor } from "@/lib/theme/motion";
+import { CheckMark, VersionChanges } from "./version-changes";
 
 // A note's version timeline (`history_screen.dart`): the current state on top,
-// then every earlier version newest first, each restorable. The server saves
+// then every earlier version newest first, each restorable. Each shows what
+// it changed from the version before it, or its full text. The server saves
 // the current state before restoring, so a restore can itself be undone here.
 
 const PREVIEW_ROWS = 8;
 
 type Load = { state: "loading" } | { state: "failed" } | { state: "ready"; versions: readonly NoteVersion[] };
-
-function CheckMark({ checked }: { checked: boolean }) {
-  return (
-    <span
-      aria-hidden
-      className={
-        checked
-          ? "mt-[3px] inline-flex size-3.5 shrink-0 items-center justify-center rounded-check bg-primary-container text-[9px] leading-none text-on-primary-container"
-          : "mt-[3px] inline-block size-3.5 shrink-0 rounded-check border-2 border-on-surface-variant/70"
-      }
-    >
-      {checked ? "✓" : null}
-    </span>
-  );
-}
 
 function VersionPreview({ kind, title, content, items }: { kind: NoteKind; title: string; content: string; items: readonly ChecklistItem[] }) {
   const t = useT();
@@ -73,14 +65,20 @@ function VersionPreview({ kind, title, content, items }: { kind: NoteKind; title
               </span>
             </div>
           ))}
-          {items.length > shown.length ? <p className="text-2xs text-on-surface-variant">+{items.length - shown.length} more</p> : null}
+          {items.length > shown.length ? <p className="text-2xs text-on-surface-variant">{t.moreCount(items.length - shown.length)}</p> : null}
         </>
+      ) : kind === "drawing" ? (
+        <DrawingPreview drawing={Drawing.parse(content)} />
+      ) : kind === "tracker" ? (
+        <p className="text-sm text-on-surface">{Tracker.parse(content).summary(new Date())}</p>
       ) : content.trim() !== "" ? (
         <p className="line-clamp-[8] text-sm whitespace-pre-wrap text-on-surface">{content}</p>
       ) : null}
     </div>
   );
 }
+
+type HistoryView = "changes" | "full";
 
 function VersionCard({
   stamp,
@@ -138,6 +136,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   const reduced = useReducedMotion();
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [view, setView] = useState<HistoryView>("changes");
   const [confirm, setConfirm] = useState<NoteVersion | null>(null);
   const presence = useOverlayPresence();
   const closed = useRef(false);
@@ -197,6 +196,14 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   const canRestore = note !== null && !note.trashed;
   const authorOf = (version: NoteVersion): string | null => (version.editedBy === null || version.editedBy.id === userId ? null : version.editedBy.name);
 
+  /** [after] as the chosen view shows it; the oldest version has nothing to compare with. */
+  const preview = (after: VersionContent, before: VersionContent | undefined) =>
+    view === "changes" && before && canDiff(before, after) ? (
+      <VersionChanges before={before} after={after} />
+    ) : (
+      <VersionPreview kind={after.kind} title={after.title} content={after.content} items={after.items} />
+    );
+
   let body;
   if (load.state === "loading") {
     body = (
@@ -215,9 +222,21 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
   } else {
     body = (
       <div key="ready" className="flex flex-col gap-3">
+        {load.versions.length > 0 ? (
+          <Segmented
+            label={t.versionHistory}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "changes", label: t.historyChanges },
+              { value: "full", label: t.historyFullVersion },
+            ]}
+            className="self-start"
+          />
+        ) : null}
         {note ? (
           <VersionCard stamp={stamp(note.updatedAt)} author={null} current onRestore={null} restoring={false}>
-            <VersionPreview kind={note.kind} title={note.title} content={note.content} items={note.items} />
+            {preview(note, load.versions[0])}
           </VersionCard>
         ) : null}
         {load.versions.length === 0 ? <p className="py-8 text-center text-sm whitespace-pre-line text-on-surface-variant">{t.historyEmpty}</p> : null}
@@ -230,7 +249,7 @@ export default function HistoryScreen({ noteId, onClose }: { noteId: string; onC
               onRestore={canRestore && restoringId === null ? () => setConfirm(version) : null}
               restoring={restoringId === version.id}
             >
-              <VersionPreview kind={version.kind} title={version.title} content={version.content} items={version.items} />
+              {preview(version, load.versions[index + 1])}
             </VersionCard>
           </StaggeredEntrance>
         ))}

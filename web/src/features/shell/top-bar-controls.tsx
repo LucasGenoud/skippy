@@ -84,13 +84,13 @@ const THEME: Record<ThemeMode, { icon: LucideIcon; label: (t: Messages) => strin
   dark: { icon: Moon, label: (t) => t.settingsThemeDark },
 };
 
-/** Sorting and the grid/list switch apply to a collection's own grid only. */
+/** Sorting and the grid/list switch apply to a collection's own grid only; All notes keeps its own order. */
 function useGridControls(): { collectionId: string | null; layout: string; grid: boolean } {
   const collection = useActiveCollection();
   const layout = useActiveLayout();
   const view = useViewSelection().view;
   const grid = collection !== null && layout !== "board" && view !== "reminders";
-  return { collectionId: collection?.id ?? null, layout, grid };
+  return { collectionId: view === "all" ? null : (collection?.id ?? null), layout, grid };
 }
 
 /** Sort override for the open collection; anything but custom order stops drag reordering. */

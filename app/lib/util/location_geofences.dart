@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:native_geofence/native_geofence.dart';
@@ -166,8 +168,43 @@ class LocationGeofences {
     if (!background.isGranted) {
       background = await Permission.locationAlways.request();
     }
+    if (!background.isGranted && defaultTargetPlatform == TargetPlatform.iOS) {
+      // iOS answers "refused" while its "Always" prompt is still on screen.
+      await _systemPromptClosed();
+      background = await Permission.locationAlways.status;
+    }
     return background.isGranted;
   }
+
+  /// How long a system prompt may take to come up, and its answer to be
+  /// readable once it has closed.
+  static const _promptSettle = Duration(milliseconds: 500);
+
+  /// Completes once no system prompt covers the app: at once, more or less,
+  /// when none came up.
+  Future<void> _systemPromptClosed() async {
+    await Future<void>.delayed(_promptSettle);
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null || state == AppLifecycleState.resumed) {
+      return;
+    }
+
+    final resumed = Completer<void>();
+    final listener = AppLifecycleListener(
+      onResume: () {
+        if (!resumed.isCompleted) {
+          resumed.complete();
+        }
+      },
+    );
+    await resumed.future;
+    listener.dispose();
+    await Future<void>.delayed(_promptSettle);
+  }
+
+  /// The app's page in the system settings, the only place a grant can still
+  /// be given once the system has asked for it.
+  static Future<void> openSystemSettings() => openAppSettings();
 
   /// A foreground-only fix used to create a named place in Settings.
   Future<({double latitude, double longitude})?> currentPosition() async {

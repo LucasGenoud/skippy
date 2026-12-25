@@ -4,10 +4,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { motion, useReducedMotion, type Transition } from "motion/react";
 import { cn } from "cn";
-import { DURATION, EASE, TRANSITION } from "@/lib/theme/motion";
+import { DRAG_COPY_OPACITY, TRANSITION } from "@/lib/theme/motion";
 import { cardsToMount, ESTIMATED_CARD_HEIGHT, mergeDuringDrag, packMasonry, sameSet, type MasonryLayout, type MasonrySlot } from "./layout";
 import { useMasonryDrag, type DragSession } from "./drag";
 import { seededHeights, useCardHeights } from "./measure";
+import { settleDrop } from "./settle";
 import { LeavingTile, SNAP, Tile } from "./tile";
 import { useViewportBounds } from "./viewport";
 
@@ -249,13 +250,13 @@ export function Masonry({
           </Tile>
         ))}
       </div>
-      <DragOverlay dropAnimation={reduced ? null : { duration: DURATION.base, easing: `cubic-bezier(${EASE.emphasized.join(",")})` }} zIndex={60}>
+      <DragOverlay dropAnimation={reduced ? null : settleDrop} zIndex={60}>
         {activeId && activeSlot ? (
           <motion.div
             className="pointer-events-none relative rounded-md shadow-raised"
             style={{ width: activeSlot.width }}
             initial={{ scale: 1, opacity: 1 }}
-            animate={{ scale: 1.04, opacity: 0.84 }}
+            animate={{ scale: 1.04, opacity: DRAG_COPY_OPACITY }}
             transition={TRANSITION.fast}
           >
             {renderCard(activeId)}

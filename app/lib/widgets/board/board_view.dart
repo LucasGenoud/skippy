@@ -14,6 +14,7 @@ import '../../util/search_query.dart';
 import '../empty_state.dart';
 import '../rolling_count.dart';
 import '../screen_width.dart';
+import '../staggered_entrance.dart';
 import 'board_column_view.dart';
 import 'stage_editor.dart';
 
@@ -83,6 +84,22 @@ class _BoardViewState extends State<BoardView> {
   final _collapsedStageIds = <String?>{};
   final _droppedIds = <String>{};
   int _page = 0;
+
+  /// Columns built in the board's first frame cascade in from below;
+  /// any built later (scrolled to, added) appear in place.
+  EntranceFrom _entrance = EntranceFrom.below;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _entrance = EntranceFrom.none,
+    );
+  }
+
+  /// [child], the board's [index]th slot, cascading in on the first frame.
+  Widget _entering(int index, Widget child) =>
+      StaggeredEntrance(index: index, from: _entrance, child: child);
 
   @override
   void dispose() {
@@ -243,43 +260,51 @@ class _BoardViewState extends State<BoardView> {
             itemCount: board.columns.length + (actions.isEmpty ? 0 : 1) + 1,
             itemBuilder: (context, index) {
               if (index == board.columns.length && actions.isNotEmpty) {
-                return Container(
-                  width: 180,
-                  margin: const EdgeInsets.only(right: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, trash) in actions.indexed) ...[
-                        if (i > 0) const SizedBox(height: kSpaceMd),
-                        Expanded(
-                          child: _BoardActionTarget(
-                            trash: trash,
-                            onWillDrop: (id) => _canDropOnAction(id, trash),
-                            onDrop: (id) => _dropOnAction(id, trash),
+                return _entering(
+                  index,
+                  Container(
+                    width: 180,
+                    margin: const EdgeInsets.only(right: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, trash) in actions.indexed) ...[
+                          if (i > 0) const SizedBox(height: kSpaceMd),
+                          Expanded(
+                            child: _BoardActionTarget(
+                              trash: trash,
+                              onWillDrop: (id) => _canDropOnAction(id, trash),
+                              onDrop: (id) => _dropOnAction(id, trash),
+                            ),
                           ),
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 );
               }
               if (index >= board.columns.length) {
-                return const _AddColumnTile();
+                return _entering(index, const _AddColumnTile());
               }
               final column = board.columns[index];
               final collapsed = _collapsedStageIds.contains(column.stage?.id);
-              return AnimatedContainer(
-                width: collapsed
-                    ? BoardView._collapsedColumnWidth
-                    : BoardView._columnWidth,
-                duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-                curve: Motion.standard,
-                margin: const EdgeInsets.only(right: 12),
-                child: _column(
-                  column,
-                  dragEnabled: dragEnabled,
-                  collapsed: collapsed,
-                  onToggleCollapsed: () => _toggleCollapsed(column.stage?.id),
+              return _entering(
+                index,
+                AnimatedContainer(
+                  width: collapsed
+                      ? BoardView._collapsedColumnWidth
+                      : BoardView._columnWidth,
+                  duration: Motion.reduced(context)
+                      ? Duration.zero
+                      : Motion.base,
+                  curve: Motion.standard,
+                  margin: const EdgeInsets.only(right: 12),
+                  child: _column(
+                    column,
+                    dragEnabled: dragEnabled,
+                    collapsed: collapsed,
+                    onToggleCollapsed: () => _toggleCollapsed(column.stage?.id),
+                  ),
                 ),
               );
             },
@@ -345,13 +370,16 @@ class _BoardViewState extends State<BoardView> {
               final column = board.columns[index];
               // The column draws its own trough, so the page reads as one
               // column of the board rather than as the whole of it.
-              return Container(
-                margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                child: _column(
-                  column,
-                  dragEnabled:
-                      dragEnabled, // The strip above already names the column and counts it.
-                  showHeader: false,
+              return _entering(
+                index,
+                Container(
+                  margin: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: _column(
+                    column,
+                    dragEnabled:
+                        dragEnabled, // The strip above already names the column and counts it.
+                    showHeader: false,
+                  ),
                 ),
               );
             },

@@ -85,9 +85,7 @@ void main() {
     }.entries) {
       final loader = FontLoader(entry.key)
         ..addFont(
-          File(
-            '$root/${entry.value}',
-          ).readAsBytes().then(ByteData.sublistView),
+          File('$root/${entry.value}').readAsBytes().then(ByteData.sublistView),
         );
       await loader.load();
     }
@@ -146,6 +144,158 @@ void main() {
     expect(store.stages.map((s) => s.name), ['Done', 'To do']);
     expect(store.stageById(todo.id)!.collectionId, projects.id);
     store.dispose();
+  });
+
+  test(
+    'a temporary sort survives renames and reorders of its collection',
+    () async {
+      final api = FakeApi();
+      api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+        collections: [reading, projects],
+      );
+      final store = NotesStore(api: api, currentUserId: 'u-me');
+      await store.load();
+      store.selectCollection(reading.id);
+      store.setSortMode(SortMode.oldest);
+
+      final live = store.collections.firstWhere((c) => c.id == reading.id);
+      final renamed = NoteCollection(
+        id: live.id,
+        workspaceId: live.workspaceId,
+        name: 'Books',
+        icon: live.icon,
+        color: live.color,
+        layout: live.layout,
+        sort: live.sort,
+        position: live.position,
+      );
+      expect(store.editCollection(live, renamed), isTrue);
+      expect(store.sortMode, SortMode.oldest);
+
+      store.moveCollection(reading.id, 1);
+      expect(store.sortMode, SortMode.oldest);
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      store.dispose();
+    },
+  );
+
+  test('an edit lands on the latest copy of its collection', () async {
+    final api = FakeApi();
+    api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+      collections: [reading, projects],
+    );
+    final store = NotesStore(api: api, currentUserId: 'u-me');
+    await store.load();
+    final opened = store.collections.firstWhere((c) => c.id == reading.id);
+
+    // While the editor is open, the list is reordered and the colour changes.
+    store.moveCollection(reading.id, 1);
+    final moved = store.collections.firstWhere((c) => c.id == reading.id);
+    store.saveCollection(
+      NoteCollection(
+        id: moved.id,
+        workspaceId: moved.workspaceId,
+        name: moved.name,
+        icon: moved.icon,
+        color: '#E53935',
+        layout: moved.layout,
+        sort: moved.sort,
+        position: moved.position,
+      ),
+    );
+
+    // The editor only changed the name.
+    final edited = NoteCollection(
+      id: opened.id,
+      workspaceId: opened.workspaceId,
+      name: 'Books',
+      icon: opened.icon,
+      color: opened.color,
+      layout: opened.layout,
+      sort: opened.sort,
+      position: opened.position,
+    );
+    expect(store.editCollection(opened, edited), isTrue);
+
+    final saved = store.collections.firstWhere((c) => c.id == reading.id);
+    expect(saved.name, 'Books');
+    expect(saved.color, '#E53935');
+    expect(saved.position, moved.position);
+    expect(store.collections.map((c) => c.id), [projects.id, reading.id]);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(api.workspaces['w-default']!.collections.last.name, 'Books');
+    store.dispose();
+  });
+
+  test('editing a collection deleted meanwhile writes nothing', () async {
+    final api = FakeApi();
+    api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+      collections: [reading, projects],
+    );
+    final store = NotesStore(api: api, currentUserId: 'u-me');
+    await store.load();
+    final opened = store.collections.firstWhere((c) => c.id == reading.id);
+    store.deleteCollection(reading.id);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    api.log.clear();
+
+    final edited = NoteCollection(
+      id: opened.id,
+      workspaceId: opened.workspaceId,
+      name: 'Books',
+      position: opened.position,
+    );
+    expect(store.editCollection(opened, edited), isFalse);
+    expect(store.collections.any((c) => c.id == reading.id), isFalse);
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(api.log.where((e) => e.startsWith('putCollection')), isEmpty);
+    store.dispose();
+  });
+
+  testWidgets('editing a collection leaves the open one in view', (
+    tester,
+  ) async {
+    final api = FakeApi();
+    api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+      collections: [reading, projects],
+    );
+    final store = NotesStore(api: api, currentUserId: 'u-me');
+    await store.load();
+    store.selectCollection(projects.id);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: store),
+          ChangeNotifierProvider(create: (_) => SettingsStore(api: api)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () =>
+                    CollectionSettings.show(context, collection: reading),
+                child: const Text('Settings'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Reading'), 'Books');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      store.collections.firstWhere((c) => c.id == reading.id).name,
+      'Books',
+    );
+    expect(store.activeCollection?.id, projects.id);
+    store.dispose();
+    await tester.pump(const Duration(milliseconds: 700));
   });
 
   test(
@@ -498,7 +648,9 @@ void main() {
     );
     expect(tester.getRect(add).bottom, lessThan(tester.getRect(firstRow).top));
 
-    // Edits save without a Save button.
+    // Nothing is written until Save changes, which is off until an edit.
+    final saveButton = find.widgetWithText(FilledButton, 'Save changes');
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('collection-layout')),
@@ -507,16 +659,42 @@ void main() {
     );
     await tester.enterText(find.widgetWithText(TextField, 'Reading'), 'Books');
     await tester.pump(const Duration(milliseconds: 600));
+    expect(
+      store.collections.firstWhere((c) => c.id == reading.id).name,
+      'Reading',
+    );
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
     final saved = store.collections.firstWhere((c) => c.id == reading.id);
     expect(saved.name, 'Books');
     expect(saved.layout, 'board');
+    expect(tester.widget<FilledButton>(saveButton).onPressed, isNull);
 
-    // Switching collections opens the other one in the same pane.
+    // Leaving with unsaved edits asks first; staying keeps them.
+    await tester.enterText(find.widgetWithText(TextField, 'Books'), 'Novels');
+    await tester.pump();
     await tester.tap(
       find.descendant(of: dialog, matching: find.text('Projects')).first,
     );
     await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Novels'), findsOneWidget);
+
+    // Discarding writes nothing, even after the old autosave delay.
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.text('Projects')).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.widgetWithText(TextField, 'Projects'), findsOneWidget);
+    expect(
+      store.collections.firstWhere((c) => c.id == reading.id).name,
+      'Books',
+    );
 
     // A new collection waits for Create, then opens like any other. While
     // drafting, the index shows it and adding again is off.

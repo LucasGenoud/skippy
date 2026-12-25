@@ -4,11 +4,12 @@ import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SortableContext, horizontalListSortingStrategy, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Plus } from "@/lib/theme/material-icons";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 import { useT } from "@/lib/i18n";
 import type { BoardExit } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
+import { RISE, riseIn, riseTransition } from "./board-entrance";
 import { COLUMN_WIDTH, type ColumnDragHandle } from "./board-column";
 import { type BoardExitKind, type ColumnIds } from "./board-drag";
 import { ExitTarget } from "./board-exits";
@@ -32,6 +33,7 @@ export function WideBoard({
   onEditStages: () => void;
 }) {
   const t = useT();
+  const reduced = useReducedMotion();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (key: string): void =>
     setCollapsed((prev) => {
@@ -41,6 +43,9 @@ export function WideBoard({
       }
       return next;
     });
+  // Columns there as the board opens cascade in from below; any added
+  // later open their slot instead.
+  const [opening] = useState<ReadonlySet<string>>(() => new Set(columns.map((c) => c.key)));
   const stageIds = columns.filter((c) => c.stage !== null).map((c) => stageSortId(c.stage!.id));
   const ordered: BoardExitKind[] = (["archive", "trash"] as const).filter((e) => exits.includes(e));
 
@@ -48,11 +53,11 @@ export function WideBoard({
     <motion.div layoutScroll className="flex h-full min-h-0 gap-3 overflow-x-auto overflow-y-hidden px-4 py-3">
       <SortableContext items={stageIds} strategy={horizontalListSortingStrategy}>
         {/* A column added or deleted opens or closes its slot; the rest slide over. */}
-        <AnimatePresence initial={false}>
-          {columns.map((column) => {
+        <AnimatePresence>
+          {columns.map((column, index) => {
             const extra = { collapsed: collapsed.has(column.key), onToggleCollapsed: () => toggle(column.key) };
             return (
-              <PresenceColumn key={column.key}>
+              <PresenceColumn key={column.key} index={index} entrance={opening.has(column.key) ? "rise" : "open"}>
                 {column.stage === null ? (
                   <div className="h-full shrink-0">{renderColumn(column, extra)}</div>
                 ) : (
@@ -68,13 +73,14 @@ export function WideBoard({
       {ordered.length > 0 ? (
         // Both exits share one slot, stacked, so they read as a pair of
         // destinations rather than two more columns.
-        <div className="flex h-full shrink-0 flex-col gap-3" style={{ width: EXITS_WIDTH }}>
+        <motion.div {...riseIn(columns.length, reduced)} className="flex h-full shrink-0 flex-col gap-3" style={{ width: EXITS_WIDTH }}>
           {ordered.map((exit) => (
             <ExitTarget key={exit} exit={exit} draggedIds={draggedIds} variant="large" />
           ))}
-        </div>
+        </motion.div>
       ) : null}
-      <button
+      <motion.button
+        {...riseIn(columns.length + (ordered.length > 0 ? 1 : 0), reduced)}
         type="button"
         onClick={onEditStages}
         // A half-strength trough: a column that is not there yet.
@@ -83,7 +89,7 @@ export function WideBoard({
       >
         <Plus className="size-4" />
         {t.addColumn}
-      </button>
+      </motion.button>
     </motion.div>
   );
 }
@@ -92,12 +98,14 @@ export function WideBoard({
 const COLUMN_GAP_PX = 12;
 
 /**
- * A wide board's column slot: opens from nothing as a stage is added and
+ * A wide board's column slot: rises in with the opening cascade
+ * (`entrance` "rise"), opens from nothing as a stage is added ("open") and
  * closes as one is deleted, so its neighbours glide instead of jumping. It
  * clips only while its width is moving.
  */
-function PresenceColumn({ children }: { children: ReactNode }) {
+function PresenceColumn({ index, entrance, children }: { index: number; entrance: "rise" | "open"; children: ReactNode }) {
   const reduced = useReducedMotion();
+  const present = useIsPresent();
   const ref = useRef<HTMLDivElement | null>(null);
   const clip = (on: boolean): void => {
     if (ref.current) {
@@ -108,10 +116,17 @@ function PresenceColumn({ children }: { children: ReactNode }) {
     <motion.div
       ref={ref}
       className="h-full shrink-0"
-      initial={{ width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0 }}
-      animate={{ width: "auto", marginLeft: 0, opacity: 1, transition: transitionFor(TRANSITION.base, reduced) }}
+      initial={entrance === "rise" ? { opacity: 0, y: RISE } : { width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0 }}
+      animate={{
+        width: "auto",
+        marginLeft: 0,
+        opacity: 1,
+        y: 0,
+        transition: transitionFor(entrance === "rise" ? riseTransition(index) : TRANSITION.base, reduced),
+      }}
       exit={{ width: 0, marginLeft: -COLUMN_GAP_PX, opacity: 0, transition: transitionFor(TRANSITION.base, reduced) }}
-      onAnimationStart={() => clip(true)}
+      // A rise only moves the slot, so only a width change clips it.
+      onAnimationStart={() => clip(entrance === "open" || !present)}
       onAnimationComplete={() => clip(false)}
     >
       {children}

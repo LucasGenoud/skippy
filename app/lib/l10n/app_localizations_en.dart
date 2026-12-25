@@ -298,6 +298,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'green': 'Green',
       'teal': 'Teal',
       'blue': 'Blue',
+      'purple': 'Purple',
+      'pink': 'Pink',
       'gray': 'Gray',
       'other': 'Color',
     });
@@ -397,6 +399,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get save => 'Save';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get discardChangesTitle => 'Discard changes?';
+
+  @override
+  String discardChangesBody(String name) {
+    return 'Your changes to $name have not been saved.';
+  }
+
+  @override
+  String get collectionGoneUnsaved =>
+      'This collection was deleted, so your changes were not saved.';
 
   @override
   String get showPassword => 'Show password';
@@ -1124,7 +1144,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Also archive, move, delete and restore notes. Deleted notes go to the trash.';
 
   @override
-  String get tokenChangeScope => 'Change what it may do';
+  String get tokenChangeScope => 'Change access';
 
   @override
   String get tokenUpdated => 'Token updated';
@@ -2219,10 +2239,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get untitledNote => 'Untitled note';
 
   @override
-  String get syncConflictHint =>
-      'This note changed elsewhere. Copy your edit before loading the server version.';
-
-  @override
   String get editCopied => 'Edit copied';
 
   @override
@@ -2230,9 +2246,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retry => 'Retry';
-
-  @override
-  String get loadServerVersion => 'Load server version';
 
   @override
   String get dismiss => 'Dismiss';
@@ -2780,6 +2793,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'weekly': 'Every week',
       'monthly': 'Every month',
       'yearly': 'Every year',
+      'weekdays': 'Every weekday',
       'other': '$repeat',
     });
     return '$_temp0';
@@ -3322,6 +3336,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mdLink => 'Link';
+
+  @override
+  String get mdTextColor => 'Text color';
+
+  @override
+  String get mdTextBackground => 'Background color';
+
+  @override
+  String get mdNoColor => 'No color';
 
   @override
   String mdHeading(int level) {
@@ -4045,6 +4068,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow notifications and “all the time” location access so this reminder can fire while Skippy is closed.';
 
   @override
+  String get openSystemSettings => 'Settings';
+
+  @override
   String get keepTooLarge => 'The export must be a zip under 512 MB';
 
   @override
@@ -4289,4 +4315,274 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'To do:';
+
+  @override
+  String get historyChanges => 'Changes';
+
+  @override
+  String get historyFullVersion => 'Full version';
+
+  @override
+  String get historyNoTextChanges => 'No text changes';
+
+  @override
+  String historyUnchangedLines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unchanged lines',
+      one: '1 unchanged line',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLineAdded => 'Added:';
+
+  @override
+  String get historyLineRemoved => 'Removed:';
+
+  @override
+  String chatReads(String place) {
+    return 'Reads: $place';
+  }
+
+  @override
+  String get chatReadsHint => 'Choose which notes chat can read';
+
+  @override
+  String get chatReadsTitle => 'Notes chat can read';
+
+  @override
+  String get chatThisCollection => 'This collection';
+
+  @override
+  String get chatThisWorkspace => 'This workspace';
+
+  @override
+  String get chatAllWorkspacesHint => 'And notes shared with you';
+
+  @override
+  String chatNotRead(String names) {
+    return 'Not read, AI chat is off: $names';
+  }
+
+  @override
+  String chatNewNotesIn(String place) {
+    return 'New notes go to $place';
+  }
+
+  @override
+  String chatSearched(String place) {
+    return 'Searched: $place';
+  }
+
+  @override
+  String get tokenAllWorkspacesHint => 'Including any you join later';
+
+  @override
+  String get tokenPickWorkspace => 'Choose at least one workspace.';
+
+  @override
+  String tokenWorkspaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count workspaces',
+      one: '1 workspace',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String repeatEvery(String unit, int count) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'daily': 'Every $count days',
+      'weekly': 'Every $count weeks',
+      'monthly': 'Every $count months',
+      'other': 'Every $count years',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String repeatSpan(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '1 week',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '1 month',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count years',
+      one: '1 year',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatUnit(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'weeks',
+      one: 'week',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'months',
+      one: 'month',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'years',
+      one: 'year',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatAfterDone(String span) {
+    return '$span after done';
+  }
+
+  @override
+  String get repeatCustom => 'Custom…';
+
+  @override
+  String get repeatInterval => 'Every';
+
+  @override
+  String get repeatStartsFrom => 'Next one counts from';
+
+  @override
+  String get repeatFromDate => 'The date';
+
+  @override
+  String get repeatFromDone => 'When I\'m done';
+
+  @override
+  String get repeatFromDateHint => 'Comes back on time, finished or not.';
+
+  @override
+  String repeatFromDoneHint(String span) {
+    return 'Comes back $span after you mark it done.';
+  }
+
+  @override
+  String get intervalDecrease => 'Shorter interval';
+
+  @override
+  String get intervalIncrease => 'Longer interval';
+
+  @override
+  String doneNextReminder(String when) {
+    return 'Done. Next reminder: $when';
+  }
+
+  @override
+  String get notifyDone => 'Done';
+
+  @override
+  String get notifySnoozeHour => 'Snooze 1 hour';
+
+  @override
+  String get allNotes => 'All notes';
+
+  @override
+  String get inOtherCollections => 'In other collections';
+
+  @override
+  String matchesElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matches in other collections',
+      one: '1 match in other collections',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get showMatches => 'Show';
+
+  @override
+  String get conflictHint =>
+      'This note was changed in two places. Choose what to keep.';
+
+  @override
+  String get conflictTitle => 'Which version do you want?';
+
+  @override
+  String get conflictMine => 'Your version';
+
+  @override
+  String get conflictTheirs => 'The other version';
+
+  @override
+  String get conflictMineHint => 'Edited on this device';
+
+  @override
+  String get conflictReview => 'Compare and choose';
+
+  @override
+  String get conflictKeepMine => 'Keep mine';
+
+  @override
+  String get conflictKeepTheirs => 'Keep the other';
+
+  @override
+  String get conflictKeepBoth => 'Keep both';
+
+  @override
+  String get conflictKeepBothHint =>
+      'Keeping both saves yours as a separate note.';
+
+  @override
+  String conflictCopyTitle(String title) {
+    return '$title (my version)';
+  }
+
+  @override
+  String get conflictUnavailable =>
+      'Couldn\'t load the other version. Check your connection and try again.';
+
+  @override
+  String noMatchesIn(String collection) {
+    return 'No matches in $collection';
+  }
 }

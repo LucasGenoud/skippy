@@ -11,12 +11,17 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../l10n/l10n.dart';
+import 'reminder_action_handler.dart';
+import 'reminder_actions.dart';
 import 'reminder_schedule.dart';
 
 /// Android notification channel for reminders. Created on first use by the
 /// plugin; the id must stay stable or Android treats it as a new channel and
 /// drops the user's sound/importance choices.
 const String _channelId = 'reminders';
+
+/// The iOS and macOS category that puts the buttons on a reminder.
+const String _categoryId = 'reminder';
 
 /// Schedules note reminders with this device's OS alarm scheduler.
 ///
@@ -30,6 +35,9 @@ class LocalNotifications {
   final FlutterLocalNotificationsPlugin _plugin;
 
   bool _initialized = false;
+
+  /// The language the buttons were last registered in.
+  String? _buttonLanguage;
 
   /// The note id of the reminder the user last tapped, whether that tap
   /// foregrounded a running app, resumed a backgrounded one, or launched the
@@ -68,24 +76,7 @@ class LocalNotifications {
       // Unknown zone name: `timezone` falls back to UTC, which still fires at
       // the right instant; only a DST shift near the boundary could nudge it.
     }
-    // Permission prompts are deferred to [requestPermission] so nothing is
-    // asked of the user until they turn the feature on.
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-        macOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
-      ),
-      onDidReceiveNotificationResponse: _onResponse,
-    );
+    await _initializePlugin();
     _initialized = true;
     // A tap that launched the app fresh from a terminated state never fires
     // onDidReceiveNotificationResponse above, since nothing was listening yet;
@@ -106,8 +97,44 @@ class LocalNotifications {
     return true;
   }
 
+  Future<void> _initializePlugin() async {
+    _buttonLanguage = L10n.current.localeName;
+    // Permission prompts are deferred to [requestPermission] so nothing is
+    // asked of the user until they turn the feature on.
+    final darwin = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+      notificationCategories: [
+        DarwinNotificationCategory(
+          _categoryId,
+          actions: [
+            for (final action in ReminderAction.values)
+              DarwinNotificationAction.plain(action.name, action.label),
+          ],
+        ),
+      ],
+    );
+    await _plugin.initialize(
+      settings: InitializationSettings(
+        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: darwin,
+        macOS: darwin,
+      ),
+      onDidReceiveNotificationResponse: _onResponse,
+      onDidReceiveBackgroundNotificationResponse: onReminderAction,
+    );
+  }
+
   void _onResponse(NotificationResponse response) {
-    final noteId = ScheduledReminder.noteIdFromPayload(response.payload);
+    // macOS answers a button here; phones answer it in the background.
+    if (response.actionId case final action? when action.isNotEmpty) {
+      onReminderAction(response);
+      return;
+    }
+    final noteId = ScheduledReminder.targetFromPayload(
+      response.payload,
+    )?.noteId;
     if (noteId != null) tappedNoteId.value = noteId;
   }
 
@@ -179,9 +206,13 @@ class LocalNotifications {
       channelDescription: L10n.current.remindersChannelHint,
       importance: Importance.max,
       priority: Priority.high,
+      actions: [
+        for (final action in ReminderAction.values)
+          AndroidNotificationAction(action.name, action.label),
+      ],
     ),
-    iOS: DarwinNotificationDetails(),
-    macOS: DarwinNotificationDetails(),
+    iOS: const DarwinNotificationDetails(categoryIdentifier: _categoryId),
+    macOS: const DarwinNotificationDetails(categoryIdentifier: _categoryId),
   );
 
   /// Apply a reconcile plan. Each step is independent: one alarm the OS
@@ -189,6 +220,9 @@ class LocalNotifications {
   /// and retried by the next pass.
   Future<void> apply(ReminderScheduleDiff diff) async {
     if (diff.isEmpty || !await ensureInitialized()) return;
+    if (_buttonLanguage != L10n.current.localeName) {
+      await _initializePlugin();
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       final android = _plugin
           .resolvePlatformSpecificImplementation<

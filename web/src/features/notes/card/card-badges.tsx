@@ -9,7 +9,7 @@ import { LabelIcon } from "@/lib/theme/label-style";
 import { TRANSITION } from "@/lib/theme/motion";
 import { type CardTag } from "./card-tags";
 
-/** The archive's quiet corner glyph naming the card's collection. */
+/** The quiet corner glyph naming the card's collection. */
 export function CollectionMarker({ tag }: { tag: CardTag }) {
   return (
     <Tooltip>

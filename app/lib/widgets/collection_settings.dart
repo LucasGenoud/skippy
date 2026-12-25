@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,6 +11,7 @@ import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
+import '../util/snack.dart';
 import 'confirm_dialog.dart';
 import 'drag_reorder_list.dart';
 import 'form_dialog.dart';
@@ -42,25 +42,82 @@ Map<String, String> get _sortLabels => {
 IconData _collectionIcon(NoteCollection c) =>
     c.icon == null ? Icons.folder_outlined : labelIconFor(c.icon);
 
-/// The editing state both editors share: the standalone dialog, which saves
-/// on Save, and the wide manager's pane, which saves as you go.
+/// The editing state both editors share: the standalone dialog and the wide
+/// manager's pane. Both write only on Save, onto the collection as it is then.
 mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
   NoteCollection? get original;
   String get workspaceId;
 
-  late final name = TextEditingController(text: original?.name ?? '');
-  late String layout = original?.layout ?? _Layout.masonry.wire;
-  late String sort = original?.sort ?? 'custom';
-  late String? icon = original?.icon;
-  late String? color = original?.color;
+  /// The collection as the fields last matched it: when the editor opened,
+  /// or when it last saved. Edits are measured against it.
+  late NoteCollection? baseline = original;
+
+  late final name = TextEditingController(text: baseline?.name ?? '');
+  late String layout = baseline?.layout ?? _Layout.masonry.wire;
+  late String sort = baseline?.sort ?? 'custom';
+  late String? icon = baseline?.icon;
+  late String? color = baseline?.color;
   // Without its '#': the field draws one of its own in front.
   late final hex = TextEditingController(text: _bareHex(color));
 
   static String _bareHex(String? hex) => hex?.replaceFirst('#', '') ?? '';
   String? nameError;
 
-  /// Called after any field changes.
-  void edited() {}
+  /// Whether an existing collection has edits not yet saved.
+  bool get isDirty {
+    final b = baseline;
+    if (b == null) {
+      return false;
+    }
+    return name.text.trim() != b.name ||
+        layout != b.layout ||
+        sort != b.sort ||
+        icon != b.icon ||
+        color != b.color;
+  }
+
+  /// Saves the edits to an existing collection and takes the result as the
+  /// new baseline. False when the collection was deleted meanwhile, which
+  /// writes nothing and says so.
+  bool saveEdits() {
+    final c = collectionFromFields();
+    if (c == null) {
+      return false;
+    }
+
+    final store = context.read<NotesStore>();
+    if (!store.editCollection(baseline!, c)) {
+      showAppSnack(context.l10n.collectionGoneUnsaved, kind: SnackKind.warning);
+      return false;
+    }
+
+    final saved = store.collections.where((x) => x.id == c.id).firstOrNull;
+    setState(() => _rebase(saved ?? c));
+    return true;
+  }
+
+  void _rebase(NoteCollection c) {
+    baseline = c;
+    name.text = c.name;
+    layout = c.layout;
+    sort = c.sort;
+    icon = c.icon;
+    color = c.color;
+    hex.text = _bareHex(c.color);
+  }
+
+  /// True when nothing unsaved would be lost, or the person chose to lose it.
+  Future<bool> confirmLeave() async {
+    if (!isDirty) {
+      return true;
+    }
+    return confirmAction(
+      context,
+      title: context.l10n.discardChangesTitle,
+      body: context.l10n.discardChangesBody(baseline!.name),
+      action: context.l10n.discard,
+    );
+  }
 
   @override
   void dispose() {
@@ -69,10 +126,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
-  void _set(VoidCallback change) {
-    setState(change);
-    edited();
-  }
+  void _set(VoidCallback change) => setState(change);
 
   /// The collection as edited, or null with [nameError] set when the name
   /// is missing.
@@ -321,13 +375,31 @@ class _CollectionSettingsState extends State<CollectionSettings>
   String get workspaceId => widget.workspaceId;
 
   void _save() {
+    if (widget.collection == null) {
+      _create();
+      return;
+    }
+    // A deleted collection still closes the dialog: there is nothing left
+    // to edit, and the toast says why.
+    if (!isDirty) {
+      return;
+    }
+    saveEdits();
+    Navigator.pop(context);
+  }
+
+  /// A new collection opens in the notes view when it is created in the
+  /// workspace on screen.
+  void _create() {
     final c = collectionFromFields();
     if (c == null) {
       return;
     }
     final store = context.read<NotesStore>();
     store.saveCollection(c);
-    store.selectCollection(c.id);
+    if (store.activeWorkspaceId == c.workspaceId) {
+      store.selectCollection(c.id);
+    }
     Navigator.pop(context);
   }
 
@@ -376,7 +448,10 @@ class _CollectionSettingsState extends State<CollectionSettings>
         onPressed: () => Navigator.pop(context),
         child: Text(context.l10n.cancel),
       ),
-      FilledButton(onPressed: _save, child: Text(context.l10n.save)),
+      FilledButton(
+        onPressed: widget.collection == null || isDirty ? _save : null,
+        child: Text(context.l10n.save),
+      ),
     ],
   );
 }

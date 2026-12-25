@@ -24,6 +24,8 @@ Future<bool> ensureLocationReminderGrants() async {
   }
   showAppSnack(
     L10n.current.locationGrantsNeeded,
+    actionLabel: L10n.current.openSystemSettings,
+    onAction: LocationGeofences.openSystemSettings,
     icon: Icons.location_disabled_outlined,
     kind: SnackKind.warning,
   );

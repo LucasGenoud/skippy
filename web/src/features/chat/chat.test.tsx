@@ -10,7 +10,7 @@ import { chipTitle } from "./chat-bubble";
 import { ChatComposer, composerKey } from "./chat-composer";
 import { ChatConversation, type ChatScope } from "./chat-conversation";
 
-const NO_SCOPE: ChatScope = { workspaceId: null, collectionId: null, readOnly: false };
+const NO_SCOPE: ChatScope = { workspaceId: null, collectionId: null, collectionOnly: false, readOnly: false };
 
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
@@ -67,7 +67,7 @@ describe("ChatConversation", () => {
   it("streams an answer and sends completed turns back as history", async () => {
     const api = new FakeApi();
     const { conversation } = conversationWith(api);
-    expect(conversation.send("  hi  ", { workspaceId: "w1", collectionId: null, readOnly: false })).toBe(true);
+    expect(conversation.send("  hi  ", { workspaceId: "w1", collectionId: null, collectionOnly: false, readOnly: false })).toBe(true);
     expect(api.lastChatWorkspaceId).toBe("w1");
     expect(api.lastChatReadOnly).toBe(false);
     expect(conversation.busy).toBe(true);
@@ -87,8 +87,9 @@ describe("ChatConversation", () => {
   it("sends the open collection and the read-only switch with the turn", () => {
     const api = new FakeApi();
     const { conversation } = conversationWith(api);
-    conversation.send("what is due?", { workspaceId: "w1", collectionId: "c2", readOnly: true });
+    conversation.send("what is due?", { workspaceId: "w1", collectionId: "c2", collectionOnly: true, readOnly: true });
     expect(api.lastChatCollectionId).toBe("c2");
+    expect(api.lastChatCollectionOnly).toBe(true);
     expect(api.lastChatReadOnly).toBe(true);
   });
 

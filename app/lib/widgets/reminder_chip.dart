@@ -25,7 +25,8 @@ class ReminderChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final past = at.isBefore(DateTime.now());
+    final waiting = repeat?.isAfterDone ?? false;
+    final past = !waiting && at.isBefore(DateTime.now());
     // select: re-render only when the formatted label itself changes (date
     // or clock format edits), not on every settings notification.
     final when = context.select<SettingsStore, String>(

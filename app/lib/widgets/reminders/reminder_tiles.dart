@@ -147,9 +147,12 @@ class ReminderTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final reminder = this.reminder;
-    final past = reminder.at.isBefore(now);
+    final waiting = reminder.isWaitingForDone(now);
+    // One waiting to be marked done is still to do, however late.
+    final past = !waiting && reminder.at.isBefore(now);
+    final late = waiting && reminder.at.isBefore(dayOf(now));
     final time = context.select<SettingsStore, String>(
-      (s) => timeStyle == ReminderTimeStyle.clock
+      (s) => timeStyle == ReminderTimeStyle.clock && !late
           ? s.formatClock(reminder.at)
           : s.reminderLabel(reminder.at),
     );
@@ -158,13 +161,13 @@ class ReminderTile extends StatelessWidget {
       note: reminder.note,
       builder: (open) => _TileBody(
         onTap: open,
-        leading: item == null
+        leading: item == null && !(reminder.repeat?.isAfterDone ?? false)
             ? _NoteBadge(note: reminder.note, icon: Icons.alarm)
             : _CompleteButton(
                 key: ValueKey(reminder.key),
                 onCompleted: reminder.projected
                     ? null
-                    : () => completeReminderItem(context, reminder),
+                    : () => completeReminder(context, reminder),
               ),
         title: reminder.title,
         muted: past,
@@ -219,8 +222,9 @@ class ReminderTile extends StatelessWidget {
     final store = context.read<NotesStore>();
     return [
       _MenuEntry(Icons.edit_calendar_outlined, L10n.current.editReminder, edit),
-      // Snoozing a repeating reminder would move the whole series.
-      if (reminder.repeat == null)
+      // Snoozing a repeating reminder would move the whole series, unless the
+      // series counts from completion anyway.
+      if (reminder.repeat?.isAfterDone ?? true)
         for (final snooze in ReminderSnooze.values)
           _MenuEntry(
             Icons.snooze,

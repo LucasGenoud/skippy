@@ -1,28 +1,70 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
+import '../state/text_color.dart';
 import '../theme.dart';
+import '../util/motion.dart';
+import 'state_cross_fade.dart';
+
+/// How wide the formatting tray is drawn.
+enum MarkdownToolbarSpan {
+  /// Across the whole width it is given, the buttons sharing it: the floating
+  /// editor, a phone.
+  fill,
+
+  /// Hugging its buttons, centred: the editor filling a wide window, where a
+  /// window-wide band would read as a second bottom bar.
+  hug,
+
+  /// Hugging its buttons at the start, under the quick-add composer.
+  start,
+}
 
 /// Formatting accessory bar for markdown notes: each button inserts the
 /// matching markdown around the current selection (or at the caret), so
 /// headings, bold, lists and links are one tap away instead of remembering
 /// the syntax. Operates directly on the editor's [controller], so the change
 /// flows through the note's normal autosave/undo path.
-class MarkdownToolbar extends StatelessWidget {
+class MarkdownToolbar extends StatefulWidget {
   final TextEditingController controller;
 
   /// Refocused after a button runs so typing continues in the field.
   final FocusNode? focusNode;
 
-  const MarkdownToolbar({super.key, required this.controller, this.focusNode});
+  final MarkdownToolbarSpan span;
 
-  /// A button's hover shape, inside the tray.
+  const MarkdownToolbar({
+    super.key,
+    required this.controller,
+    this.focusNode,
+    this.span = MarkdownToolbarSpan.start,
+  });
+
+  @override
+  State<MarkdownToolbar> createState() => _MarkdownToolbarState();
+}
+
+class _MarkdownToolbarState extends State<MarkdownToolbar> {
+  /// A button's hover shape, inside the tray. It widens to share a tray that
+  /// has room to spare.
   static const double _buttonSize = 36;
+
+  /// How narrow a button may get when that lets the whole row fit.
+  static const double _tightButtonWidth = 32;
 
   /// Space between the tray's edge and the buttons' hover shapes.
   static const double _inset = kSpaceXs;
 
   static const double _dividerHeight = 16;
+  static const double _dividerWidth = 1 + 2 * kSpaceXs;
+
+  /// The colour strip laid over the buttons, when one is open.
+  TintTarget? _picking;
+
+  TextEditingController get controller => widget.controller;
+  FocusNode? get focusNode => widget.focusNode;
 
   ({int start, int end}) _range() {
     final sel = controller.selection;
@@ -110,39 +152,157 @@ class MarkdownToolbar extends StatelessWidget {
     focusNode?.requestFocus();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+  void _pick(TintTarget? target) {
+    setState(() => _picking = target);
+    focusNode?.requestFocus();
+  }
 
-    Widget btn(String tooltip, Widget icon, VoidCallback onTap) => IconButton(
-      tooltip: tooltip,
-      onPressed: onTap,
-      iconSize: kCompactIconSize,
-      color: scheme.onSurfaceVariant,
-      style: IconButton.styleFrom(
-        fixedSize: const Size.square(_buttonSize),
-        minimumSize: const Size.square(_buttonSize),
-        padding: EdgeInsets.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape: const RoundedRectangleBorder(borderRadius: kSmallBorderRadius),
-      ),
-      icon: icon,
+  void _tint(TintTarget target, TextTint? tint) {
+    final (:start, :end) = _range();
+    final edit = tintSelection(
+      controller.text,
+      start,
+      end,
+      target: target,
+      tint: tint,
     );
+    controller.value = TextEditingValue(
+      text: edit.text,
+      selection: TextSelection(baseOffset: edit.start, extentOffset: edit.end),
+    );
+    _pick(null);
+  }
 
-    Widget heading(int level) => btn(
-      context.l10n.mdHeading(level),
-      Text(
+  /// The buttons, in groups: headings, inline marks, colours, blocks, link.
+  List<List<_TrayAction>> _actions(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+
+    _TrayAction heading(int level) => (
+      label: l10n.mdHeading(level),
+      icon: Text(
         'H$level',
         style: theme.textTheme.titleSmall?.copyWith(
           fontWeight: FontWeight.w700,
-          color: scheme.onSurfaceVariant,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-      () => _lines((line) => _heading(level, line)),
+      run: () => _lines((line) => _heading(level, line)),
     );
 
-    // A short hairline between groups: headings, inline, blocks, link.
+    return [
+      [heading(1), heading(2), heading(3)],
+      [
+        (
+          label: l10n.mdBold,
+          icon: const Icon(Icons.format_bold),
+          run: () => _wrap('**', '**'),
+        ),
+        (
+          label: l10n.mdItalic,
+          icon: const Icon(Icons.format_italic),
+          run: () => _wrap('_', '_'),
+        ),
+        (
+          label: l10n.mdStrike,
+          icon: const Icon(Icons.format_strikethrough),
+          run: () => _wrap('~~', '~~'),
+        ),
+        (
+          label: l10n.mdInlineCode,
+          icon: const Icon(Icons.code),
+          run: () => _wrap('`', '`'),
+        ),
+      ],
+      [
+        (
+          label: l10n.mdTextColor,
+          icon: const Icon(Icons.format_color_text),
+          run: () => _pick(TintTarget.text),
+        ),
+        (
+          label: l10n.mdTextBackground,
+          icon: const Icon(Icons.format_color_fill),
+          run: () => _pick(TintTarget.background),
+        ),
+      ],
+      [
+        (
+          label: l10n.mdCodeBlock,
+          icon: const Icon(Icons.data_object),
+          run: () => _wrap('```\n', '\n```'),
+        ),
+        (
+          label: l10n.mdBullets,
+          icon: const Icon(Icons.format_list_bulleted),
+          run: () => _lines((line) => _togglePrefix('- ', line)),
+        ),
+        (
+          label: l10n.mdTask,
+          icon: const Icon(Icons.check_box_outlined),
+          run: () => _lines(_toggleTask),
+        ),
+        (
+          label: l10n.mdNumbered,
+          icon: const Icon(Icons.format_list_numbered),
+          run: () => _lines((line) => _togglePrefix('1. ', line)),
+        ),
+        (
+          label: l10n.mdQuote,
+          icon: const Icon(Icons.format_quote),
+          run: () => _lines((line) => _togglePrefix('> ', line)),
+        ),
+      ],
+      [(label: l10n.mdLink, icon: const Icon(Icons.link), run: _insertLink)],
+    ];
+  }
+
+  /// Back, no colour, then one swatch per colour.
+  List<List<_TrayAction>> _swatches(BuildContext context, TintTarget target) {
+    final l10n = context.l10n;
+    return [
+      [
+        (
+          label: l10n.back,
+          icon: const Icon(Icons.arrow_back),
+          run: () => _pick(null),
+        ),
+      ],
+      [
+        (
+          label: l10n.mdNoColor,
+          icon: const Icon(Icons.format_color_reset_outlined),
+          run: () => _tint(target, null),
+        ),
+        for (final tint in TextTint.values)
+          (
+            label: l10n.colorName(tint.name),
+            icon: _TintSwatch(target: target, tint: tint),
+            run: () => _tint(target, tint),
+          ),
+      ],
+    ];
+  }
+
+  /// The width [groups] take with every button at its usual size.
+  double _naturalWidth(List<List<_TrayAction>> groups) =>
+      groups.expand((g) => g).length * _buttonSize +
+      (groups.length - 1) * _dividerWidth +
+      2 * _inset;
+
+  /// One row of buttons sharing [width], tightening a little to fit it, then
+  /// scrolling sideways. Buttons keep [_inset] from the tray's edges and its corner is theirs
+  /// plus that inset, so their hover shapes sit concentric inside it.
+  Widget _row(List<List<_TrayAction>> groups, double width) {
+    final scheme = Theme.of(context).colorScheme;
+    final spare = width - _naturalWidth(groups);
+    final shared = _buttonSize + spare / groups.expand((g) => g).length;
+    final size = Size(
+      shared < _tightButtonWidth ? _buttonSize : shared,
+      _buttonSize,
+    );
+
+    // A short hairline between groups.
     final divider = Container(
       width: 1,
       height: _dividerHeight,
@@ -150,79 +310,137 @@ class MarkdownToolbar extends StatelessWidget {
       color: hairlineColor(scheme),
     );
 
-    // The tray hugs its buttons and scrolls sideways when they outgrow it.
-    // Buttons keep [_inset] from its edges and its corner is theirs plus that
-    // inset, so their hover shapes sit concentric inside it.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: toolbarTrayColor(scheme),
-          borderRadius: kCardBorderRadius,
-        ),
-        child: ClipRRect(
-          borderRadius: kCardBorderRadius,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(_inset),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                heading(1),
-                heading(2),
-                heading(3),
-                divider,
-                btn(
-                  context.l10n.mdBold,
-                  const Icon(Icons.format_bold),
-                  () => _wrap('**', '**'),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.all(_inset),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, group) in groups.indexed) ...[
+            if (i > 0) divider,
+            for (final action in group)
+              IconButton(
+                tooltip: action.label,
+                onPressed: action.run,
+                iconSize: kCompactIconSize,
+                color: scheme.onSurfaceVariant,
+                style: IconButton.styleFrom(
+                  fixedSize: size,
+                  minimumSize: size,
+                  maximumSize: size,
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: kSmallBorderRadius,
+                  ),
                 ),
-                btn(
-                  context.l10n.mdItalic,
-                  const Icon(Icons.format_italic),
-                  () => _wrap('_', '_'),
-                ),
-                btn(
-                  context.l10n.mdStrike,
-                  const Icon(Icons.format_strikethrough),
-                  () => _wrap('~~', '~~'),
-                ),
-                btn(
-                  context.l10n.mdInlineCode,
-                  const Icon(Icons.code),
-                  () => _wrap('`', '`'),
-                ),
-                divider,
-                btn(
-                  context.l10n.mdCodeBlock,
-                  const Icon(Icons.data_object),
-                  () => _wrap('```\n', '\n```'),
-                ),
-                btn(
-                  context.l10n.mdBullets,
-                  const Icon(Icons.format_list_bulleted),
-                  () => _lines((line) => _togglePrefix('- ', line)),
-                ),
-                btn(
-                  context.l10n.mdTask,
-                  const Icon(Icons.check_box_outlined),
-                  () => _lines(_toggleTask),
-                ),
-                btn(
-                  context.l10n.mdNumbered,
-                  const Icon(Icons.format_list_numbered),
-                  () => _lines((line) => _togglePrefix('1. ', line)),
-                ),
-                btn(
-                  context.l10n.mdQuote,
-                  const Icon(Icons.format_quote),
-                  () => _lines((line) => _togglePrefix('> ', line)),
-                ),
-                divider,
-                btn(context.l10n.mdLink, const Icon(Icons.link), _insertLink),
-              ],
+                icon: action.icon,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = Motion.reduced(context);
+    final actions = _actions(context);
+    final picking = _picking;
+
+    return LayoutBuilder(
+      builder: (context, constraints) => TweenAnimationBuilder<double>(
+        // 1 spans the width given, 0 hugs the buttons.
+        tween: Tween(end: widget.span == MarkdownToolbarSpan.fill ? 1 : 0),
+        duration: reduced ? Duration.zero : Motion.base,
+        curve: Motion.standard,
+        builder: (context, spread, _) {
+          final room = constraints.maxWidth;
+          final hugged = math.min(_naturalWidth(actions), room);
+          final width = hugged + (room - hugged) * spread;
+          return Align(
+            alignment: widget.span == MarkdownToolbarSpan.start
+                ? AlignmentDirectional.centerStart
+                : AlignmentDirectional.center,
+            heightFactor: 1,
+            child: Container(
+              width: width,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: toolbarTrayColor(Theme.of(context).colorScheme),
+                borderRadius: kCardBorderRadius,
+              ),
+              // The strip lies over the buttons rather than in their place, so
+              // the tray keeps its width and its scroll offset.
+              child: Stack(
+                children: [
+                  ExcludeFocus(
+                    excluding: picking != null,
+                    child: ExcludeSemantics(
+                      excluding: picking != null,
+                      child: IgnorePointer(
+                        ignoring: picking != null,
+                        child: AnimatedOpacity(
+                          opacity: picking == null ? 1 : 0,
+                          duration: reduced ? Duration.zero : Motion.fast,
+                          curve: Motion.standard,
+                          child: _row(actions, width),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: picking == null,
+                      child: StateCrossFade(
+                        state: picking,
+                        child: picking == null
+                            ? const SizedBox.shrink()
+                            : _row(_swatches(context, picking), width),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One button of the tray.
+typedef _TrayAction = ({String label, Widget icon, VoidCallback run});
+
+/// A letter wearing the colour the way the note will.
+class _TintSwatch extends StatelessWidget {
+  final TintTarget target;
+  final TextTint tint;
+
+  const _TintSwatch({required this.target, required this.tint});
+
+  static const double _size = 24;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final onText = target == TintTarget.text;
+    return Container(
+      width: _size,
+      height: _size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: onText ? null : tintedFillColor(scheme, tint),
+        borderRadius: kSmallBorderRadius,
+      ),
+      child: Text(
+        'A',
+        style: theme.textTheme.titleMedium?.copyWith(
+          height: 1,
+          fontWeight: FontWeight.w600,
+          color: onText ? tintedTextColor(scheme, tint) : scheme.onSurface,
         ),
       ),
     );

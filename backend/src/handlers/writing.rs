@@ -9,7 +9,12 @@ use std::fmt;
 use std::time::Duration;
 
 use axum::Json;
+use axum::body::{Body, Bytes, to_bytes};
 use axum::extract::{Path, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use futures::StreamExt;
+use futures::future::BoxFuture;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -27,15 +32,26 @@ use super::workspace_ai::{AiFeature, workspace_ai};
 use super::{apply_note_update, require_participant};
 
 /// The most text a rewrite takes in or hands back.
-const MAX_REWRITE_CHARS: usize = 20_000;
+const MAX_REWRITE_CHARS: usize = 60_000;
 
 /// A first reply that cannot be used gets one correction round.
 const REWRITE_ATTEMPTS: usize = 2;
 
-/// The whole rewrite, correction included, finishes inside this or gives up,
-/// so it ends before a proxy's usual 60 second read timeout and long before
-/// the app stops waiting.
-const REWRITE_BUDGET: Duration = Duration::from_secs(50);
+/// The whole rewrite, correction included, finishes inside this or gives up.
+/// A home server writes a long note at a few dozen words a second.
+const REWRITE_BUDGET: Duration = Duration::from_secs(10 * 60);
+
+/// The budget for a client that cannot be kept waiting (see
+/// [`RewriteRequest::keep_alive`]): it ends before a proxy's usual 60 second
+/// read timeout and before that client gives up.
+const SHORT_REWRITE_BUDGET: Duration = Duration::from_secs(50);
+
+/// How long a rewrite may stay silent, before its first byte and between
+/// later ones. Well inside a proxy's usual 60 second read timeout.
+const KEEP_ALIVE_INTERVAL: Duration = Duration::from_secs(15);
+
+/// The largest error body [`keep_alive`] carries inside a started response.
+const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
 /// The longest free-text instruction, the same limit a saved task's prompt has.
 const MAX_INSTRUCTION_CHARS: usize = 4_000;
@@ -48,6 +64,11 @@ pub struct RewriteRequest {
     pub task_id: String,
     #[serde(default)]
     pub instruction: Option<String>,
+    /// The client reads a response that starts before the outcome is known:
+    /// blanks while the model writes, then the note, or `{"error", "status"}`
+    /// under a 200.
+    #[serde(default)]
+    pub keep_alive: bool,
 }
 
 /// Where the instruction came from. A saved task edits in the note's own
@@ -103,6 +124,82 @@ pub async fn rewrite_note(
     AuthUser(user_id): AuthUser,
     Path(id): Path<String>,
     Json(request): Json<RewriteRequest>,
+) -> Response {
+    if !request.keep_alive {
+        return rewrite(state, user_id, id, request, SHORT_REWRITE_BUDGET)
+            .await
+            .into_response();
+    }
+    keep_alive(Box::pin(async move {
+        rewrite(state, user_id, id, request, REWRITE_BUDGET)
+            .await
+            .into_response()
+    }))
+    .await
+}
+
+/// Answers with `work`'s own response when it is quick. Otherwise the response
+/// starts early and a blank goes out every interval, so no proxy takes the
+/// silence for a dead server:
+///
+/// ```text
+/// 200  " " … " " … {"id": …}                       the note
+/// 200  " " … " " … {"error": …, "status": 502}     it failed after all
+/// ```
+///
+/// Dropping the response drops `work`: a client that leaves cancels it.
+async fn keep_alive(mut work: BoxFuture<'static, Response>) -> Response {
+    if let Ok(response) = tokio::time::timeout(KEEP_ALIVE_INTERVAL, &mut work).await {
+        return response;
+    }
+
+    let blank = || Ok::<_, std::io::Error>(Bytes::from_static(b" "));
+    let rest = futures::stream::unfold(Some(work), move |work| async move {
+        let mut work = work?;
+        match tokio::time::timeout(KEEP_ALIVE_INTERVAL, &mut work).await {
+            Ok(response) => Some((Ok(late_body(response).await), None)),
+            Err(_) => Some((blank(), Some(work))),
+        }
+    });
+    let body = futures::stream::iter([blank()]).chain(rest);
+    (
+        [
+            (header::CONTENT_TYPE, "application/json"),
+            // nginx would otherwise hold the blanks back.
+            (header::HeaderName::from_static("x-accel-buffering"), "no"),
+        ],
+        Body::from_stream(body),
+    )
+        .into_response()
+}
+
+/// The body of a response whose 200 has already been sent, with the status it
+/// would have had written into it when that was a failure.
+async fn late_body(response: Response) -> Bytes {
+    let status = response.status();
+    if status.is_success() {
+        return to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap_or_default();
+    }
+
+    let body = to_bytes(response.into_body(), MAX_ERROR_BODY_BYTES)
+        .await
+        .unwrap_or_default();
+    let mut error = serde_json::from_slice::<Map<String, Value>>(&body).unwrap_or_default();
+    error
+        .entry("error")
+        .or_insert_with(|| Value::from(StatusCode::as_str(&status)));
+    error.insert("status".to_string(), Value::from(status.as_u16()));
+    Value::Object(error).to_string().into()
+}
+
+async fn rewrite(
+    state: AppState,
+    user_id: String,
+    id: String,
+    request: RewriteRequest,
+    budget: Duration,
 ) -> ApiResult<Json<NoteView>> {
     let record = require_participant(&state, &id, &user_id).await?;
     if record.trashed {
@@ -139,7 +236,7 @@ pub async fn rewrite_note(
     };
 
     let messages = rewrite_messages(&record, instruction, source, &ai.settings().prompt);
-    let edit = tokio::time::timeout(REWRITE_BUDGET, request_edit(&state, cfg, &record, messages))
+    let edit = tokio::time::timeout(budget, request_edit(&state, cfg, &record, messages))
         .await
         .map_err(|_| ApiError::Upstream("the AI took too long to answer"))??;
     let body = UpdateNote {
@@ -213,7 +310,7 @@ async fn request_edit(
     for attempt in 1..=REWRITE_ATTEMPTS {
         let reply = state
             .llm
-            .complete(cfg, messages.clone())
+            .complete_long(cfg, messages.clone())
             .await
             .map_err(|error| {
                 crate::telemetry::event(
@@ -423,4 +520,50 @@ fn rewrite_messages(
         )),
         ChatMessage::user(note),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn answer_after(wait: Duration, answer: ApiResult<Json<Value>>) -> BoxFuture<'static, Response> {
+        Box::pin(async move {
+            tokio::time::sleep(wait).await;
+            answer.into_response()
+        })
+    }
+
+    async fn text_of(response: Response) -> String {
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        String::from_utf8(body.to_vec()).unwrap()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_quick_answer_keeps_its_own_status() {
+        let failed = Err(ApiError::Upstream("no answer"));
+        let response = keep_alive(answer_after(Duration::from_secs(2), failed)).await;
+
+        assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+        assert_eq!(text_of(response).await, r#"{"error":"no answer"}"#);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_answer_is_preceded_by_blanks() {
+        let note = Ok(Json(serde_json::json!({"id": "n1"})));
+        let response = keep_alive(answer_after(Duration::from_secs(100), note)).await;
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let text = text_of(response).await;
+        assert_eq!(text.trim_start(), r#"{"id":"n1"}"#);
+        assert!(text.starts_with("     "), "{text:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_failure_carries_its_status_in_the_body() {
+        let failed = Err(ApiError::Upstream("no answer"));
+        let response = keep_alive(answer_after(Duration::from_secs(100), failed)).await;
+
+        let body: Value = serde_json::from_str(&text_of(response).await).unwrap();
+        assert_eq!(body, serde_json::json!({"error": "no answer", "status": 502}));
+    }
 }

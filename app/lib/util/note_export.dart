@@ -5,6 +5,7 @@ import '../models/note.dart';
 import '../models/workspace.dart';
 import '../state/inline_images.dart';
 import '../state/note_links.dart';
+import '../state/text_color.dart';
 import '../state/tracker.dart';
 
 /// Serialization targets for a bulk note export.
@@ -145,7 +146,7 @@ String _toMarkdown(
       // text and markdown notes both round-trip as their raw body, less the
       // ids of their note links, which mean nothing outside Skippy.
       buf.writeln(
-        '${plainInlineImages(plainNoteLinks(n.content)).trimRight()}\n',
+        '${plainTints(plainInlineImages(plainNoteLinks(n.content))).trimRight()}\n',
       );
     }
     final labels = _labelNames(n, names);
@@ -176,7 +177,7 @@ String noteToPlainText(Note note, {List<String> labels = const []}) {
     buf.writeln('${Tracker.parse(note.content).summary(DateTime.now())}\n');
   } else if (note.content.trim().isNotEmpty) {
     buf.writeln(
-      '${plainInlineImages(plainNoteLinks(note.content)).trimRight()}\n',
+      '${plainTints(plainInlineImages(plainNoteLinks(note.content))).trimRight()}\n',
     );
   }
   if (labels.isNotEmpty) buf.writeln('Labels: ${labels.join(', ')}\n');

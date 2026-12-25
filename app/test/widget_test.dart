@@ -3971,36 +3971,40 @@ void main() {
       await flushTimers(tester);
     });
 
-    testWidgets(
-      'a conflict offers the saved edit and loads the server version',
-      (tester) async {
-        tester.view.physicalSize = const Size(390, 844);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.reset);
-        api.notes['n1'] = serverNote('n1', title: 'Original');
-        await store.load();
-        final original = api.notes['n1']!;
-        api.notes['n1'] = original.copyWith(
-          title: 'Other device',
-          updatedAt: original.updatedAt.add(const Duration(seconds: 1)),
-        );
-        store.updateNoteContent('n1', title: 'My edit');
-        await tester.pump(const Duration(milliseconds: 500));
-        expect(store.syncIssues.single.isConflict, isTrue);
+    testWidgets('a conflict compares both versions and keeps the chosen one', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      api.notes['n1'] = serverNote('n1', title: 'Original');
+      await store.load();
+      final original = api.notes['n1']!;
+      api.notes['n1'] = original.copyWith(
+        title: 'Other device',
+        updatedAt: original.updatedAt.add(const Duration(seconds: 1)),
+      );
+      store.updateNoteContent('n1', title: 'My edit');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(store.syncIssues.single.isConflict, isTrue);
 
-        await tester.pumpWidget(homeApp(store));
-        await tester.pumpAndSettle();
-        await tester.tap(findAction('Account, 1 change needs attention'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('1 change needs attention'));
-        await tester.pumpAndSettle();
-        expect(find.text('Copy edit'), findsOneWidget);
-        await tester.tap(find.text('Load server version'));
-        await tester.pumpAndSettle();
-        expect(find.text('Other device'), findsOneWidget);
-        await flushTimers(tester);
-      },
-    );
+      await tester.pumpWidget(homeApp(store));
+      await tester.pumpAndSettle();
+      await tester.tap(findAction('Account, 1 change needs attention'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 change needs attention'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy edit'), findsOneWidget);
+      await tester.tap(find.text('Compare and choose'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('My edit'), findsWidgets);
+      expect(find.textContaining('Other device'), findsWidgets);
+      await tester.tap(find.text('Keep the other'));
+      await tester.pumpAndSettle();
+      expect(store.syncIssues, isEmpty);
+      expect(store.noteById('n1')!.title, 'Other device');
+      await flushTimers(tester);
+    });
 
     testWidgets('desktop grid stays still when its notes fit in the viewport', (
       tester,
@@ -5346,10 +5350,27 @@ void main() {
       // Current state sits on top; both past versions are listed with a
       // Restore action each (the current card has none).
       expect(find.text('Current'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Restore'), findsNWidgets(2));
+
+      // Each card shows what it changed: its own line added, the previous
+      // version's removed. The oldest has nothing to compare with.
       expect(find.text('v3 body'), findsOneWidget);
+      expect(find.text('v2 body'), findsNWidgets(2));
+      expect(find.text('v1 body'), findsNWidgets(2));
+      expect(find.text('+'), findsNWidgets(2));
+      expect(find.text('−'), findsNWidgets(2));
+
+      // The oldest version's full text starts on the card's margin.
+      expect(
+        tester.getTopLeft(find.text('v1 body').last).dx,
+        tester.getTopLeft(find.textContaining('14 Jul')).dx,
+      );
+
+      await tester.tap(find.text('Full version'));
+      await tester.pumpAndSettle();
       expect(find.text('v2 body'), findsOneWidget);
       expect(find.text('v1 body'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Restore'), findsNWidgets(2));
+      expect(find.text('+'), findsNothing);
 
       // Restoring the oldest asks for confirmation, then rolls content back.
       await tester.tap(find.widgetWithText(TextButton, 'Restore').last);
@@ -5451,9 +5472,20 @@ void main() {
       await tester.tap(findAction('Search filters'));
       await tester.pumpAndSettle();
 
-      Finder chip(String token) => find.widgetWithText(FilterChip, token);
-      bool selected(String token) =>
-          tester.widget<FilterChip>(chip(token)).selected;
+      Finder chip(String token) => find.widgetWithText(InkWell, token);
+      bool selected(String token) => tester
+          .widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.text(token),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Semantics && w.properties.selected != null,
+                  ),
+                )
+                .first,
+          )
+          .properties
+          .selected!;
 
       await tester.tap(chip('is:pinned'));
       await tester.pumpAndSettle();

@@ -46,6 +46,9 @@ struct ChatRequest {
     /// and the prompts name it; ignored unless it belongs to the workspace.
     #[serde(default)]
     collection_id: Option<String>,
+    /// Read only the open collection's notes rather than the whole workspace.
+    #[serde(default)]
+    collection_only: bool,
     /// The user switched writes off for this turn: a change request is
     /// answered, never planned.
     #[serde(default)]
@@ -171,7 +174,8 @@ struct ChatHistoryEntry {
 ///
 /// ```text
 /// client → server:  {"token":"…","message":"…","history":[{"role","content"},…],
-///                    "workspace_id"?,"collection_id"?,"read_only"?}
+///                    "workspace_id"?,"collection_id"?,
+///                    "collection_only"?,"read_only"?}
 /// server → client:  {"type":"sources","notes":[{"id","title"}, …]}
 ///                   {"type":"created","action":"create"|"append"|"update","note":{"id","title"}}
 ///                                                (0..1, only when the turn
@@ -206,6 +210,8 @@ const TOKEN_TIMEOUT: Duration = Duration::from_secs(120);
 /// index, and a workspace filter drops the other workspaces' hits on top.
 const OVERFETCH_SCOPED: usize = 8;
 const OVERFETCH_UNSCOPED: usize = 2;
+/// A collection may be a sliver of the workspace index it is filtered from.
+const OVERFETCH_COLLECTION: usize = 64;
 
 /// What the server sends during a turn, in the order [`chat_ws`] documents.
 #[derive(Serialize)]
@@ -310,7 +316,7 @@ async fn run_turn(
         return Err("chat is off in this workspace, or its owner has no AI provider".into());
     };
     let llm_settings = ai.settings();
-    let scope = turn_scope(state, &user_id, workspace_id.as_deref()).await?;
+    let mut scope = turn_scope(state, &user_id, workspace_id.as_deref()).await?;
     let taxonomy = Taxonomy::load(state, &user_id).await?;
     let collection_id = workspace_id.as_deref().and_then(|w| {
         let wanted = request.collection_id.as_deref()?;
@@ -318,8 +324,21 @@ async fn run_turn(
             .collection_id(w, wanted)
             .filter(|id| id == wanted.trim())
     });
-    let place = workspace_id.as_deref().map_or(String::new(), |w| {
+    if request.collection_only {
+        // Refused rather than widened: the user was told this turn stays in
+        // one collection.
+        let Some(id) = collection_id.as_deref() else {
+            return Err("that collection is not available".into());
+        };
+        scope.narrow_to(state, id).await?;
+    }
+    let mut place = workspace_id.as_deref().map_or(String::new(), |w| {
         assist::place_text(&taxonomy.place(w, collection_id.as_deref()))
+    });
+    place.push_str(match (&workspace_id, request.collection_only) {
+        (None, _) => assist::EVERY_WORKSPACE_NOTE,
+        (Some(_), true) => assist::COLLECTION_ONLY_NOTE,
+        (Some(_), false) => assist::WORKSPACE_ONLY_NOTE,
     });
 
     let decision = route(state, cfg, &history, message, &llm_settings.prompt, &place).await;
@@ -445,6 +464,23 @@ struct Scope {
     allowed_notes: Option<HashSet<String>>,
     /// The vector collections to search.
     workspaces: Vec<String>,
+    /// Index hits to fetch per note the prompt keeps.
+    overfetch: usize,
+}
+
+impl Scope {
+    async fn narrow_to(&mut self, state: &AppState, collection_id: &str) -> Result<(), TurnError> {
+        let filed = state
+            .repo
+            .note_ids_in_collection(collection_id)
+            .await
+            .map_err(|_| "that collection is not available")?;
+        if let Some(allowed) = &mut self.allowed_notes {
+            allowed.retain(|id| filed.contains(id));
+        }
+        self.overfetch = OVERFETCH_COLLECTION;
+        Ok(())
+    }
 }
 
 async fn turn_scope(
@@ -459,6 +495,7 @@ async fn turn_scope(
         return Ok(Scope {
             allowed_notes: None,
             workspaces,
+            overfetch: OVERFETCH_UNSCOPED,
         });
     };
     let notes = super::workspace_note_ids(state, user_id, id)
@@ -467,6 +504,7 @@ async fn turn_scope(
     Ok(Scope {
         allowed_notes: Some(notes),
         workspaces: vec![id.to_string()],
+        overfetch: OVERFETCH_SCOPED,
     })
 }
 
@@ -503,16 +541,11 @@ async fn retrieve(
     user_id: &str,
     query: &str,
 ) -> Result<Vec<PromptNote>, TurnError> {
-    let overfetch = if scope.allowed_notes.is_some() {
-        OVERFETCH_SCOPED
-    } else {
-        OVERFETCH_UNSCOPED
-    };
     let hits = search
         .search(
             &scope.workspaces,
             query,
-            assist::CHAT_CONTEXT_NOTES * overfetch,
+            assist::CHAT_CONTEXT_NOTES * scope.overfetch,
         )
         .await
         .map_err(|e| {

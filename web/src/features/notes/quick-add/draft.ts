@@ -1,5 +1,6 @@
 import { type PlaceChoice } from "@/components/common/reminder-picker";
-import { type ChecklistItem, type NoteKind, type NotePattern as NotePatternId, type ReminderRepeat } from "@/lib/models/note";
+import { type ChecklistItem, type NoteKind, type NotePattern as NotePatternId } from "@/lib/models/note";
+import { type ReminderRepeat } from "@/lib/models/reminder-repeat";
 
 export interface Draft {
   kind: NoteKind;

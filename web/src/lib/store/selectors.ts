@@ -89,6 +89,10 @@ export function activeLayoutOf(notes: NotesState, ui: UiState): string {
 
 /** A temporary sort for the collection, else its saved sort. */
 export function activeSortOf(notes: NotesState, ui: UiState): SortMode {
+  // Positions only mean something inside one collection.
+  if (ui.destination === "all") {
+    return "edited";
+  }
   const collection = activeCollectionOf(notes, ui);
   if (!collection) {
     return "custom";
@@ -149,16 +153,24 @@ export function displayNotesOf(notes: NotesState): Note[] {
 export function semanticActiveOf(notes: NotesState, ui: UiState, rankingWanted: boolean): boolean {
   const view = viewSelectionOf(notes, ui).view;
   return (
-    rankingWanted && ui.semantic.available && queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" && (view === "notes" || view === "board")
+    rankingWanted &&
+    ui.semantic.available &&
+    queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" &&
+    (view === "notes" || view === "all" || view === "board")
   );
 }
 
 /** The grid's sections for the current navigation state. */
 export function sectionsOf(notes: NotesState, ui: UiState, currentUserId: string | null, rankingWanted: boolean): NoteSections {
-  const selection = viewSelectionOf(notes, ui);
   const workspaceId = ui.activeWorkspaceId;
   const collection = activeCollectionOf(notes, ui);
   const scope = isWorkspaceWide(ui.destination) ? scopeOf(notes, workspaceId) : scopeOf(notes, workspaceId, collection?.id ?? null);
+  return sectionsIn(scope, notes, ui, currentUserId, rankingWanted);
+}
+
+/** What the current view and search select within [scope]. */
+function sectionsIn(scope: WorkspaceScope, notes: NotesState, ui: UiState, currentUserId: string | null, rankingWanted: boolean): NoteSections {
+  const selection = viewSelectionOf(notes, ui);
   const query = effectiveQueryOf(notes, ui);
   const ranked = ui.semantic.ids;
   if (ranked !== null && semanticActiveOf(notes, ui, rankingWanted)) {
@@ -179,6 +191,43 @@ export function sectionsOf(notes: NotesState, ui: UiState, currentUserId: string
     currentUserId,
     scope,
   });
+}
+
+/** One other collection's matches for the current search. */
+export interface ElsewhereGroup {
+  readonly collection: NoteCollection;
+  readonly ids: readonly string[];
+}
+
+/**
+ * What the search also finds outside the open collection, grouped by
+ * collection in sidebar order. Empty unless something is typed, and in the
+ * views that already span the workspace.
+ */
+export function elsewhereOf(notes: NotesState, ui: UiState, currentUserId: string | null, rankingWanted: boolean): ElsewhereGroup[] {
+  const workspace = activeWorkspaceOf(notes, ui);
+  const open = activeCollectionOf(notes, ui);
+  if (!workspace || !open || ui.query.trim() === "" || isWorkspaceWide(ui.destination)) {
+    return [];
+  }
+  const here = scopeOf(notes, workspace.id, open.id);
+  const { pinned, others } = sectionsIn(scopeOf(notes, workspace.id), notes, ui, currentUserId, rankingWanted);
+  const byCollection = new Map<string, string[]>();
+  for (const note of [...pinned, ...others]) {
+    const id = filedCollectionId(note);
+    if (id === null || scopeContains(here, note)) {
+      continue;
+    }
+    byCollection.set(id, [...(byCollection.get(id) ?? []), note.id]);
+  }
+  return workspace.collections.flatMap((collection) => {
+    const ids = byCollection.get(collection.id);
+    return ids ? [{ collection, ids }] : [];
+  });
+}
+
+export function elsewhereEqual(a: readonly ElsewhereGroup[], b: readonly ElsewhereGroup[]): boolean {
+  return a.length === b.length && a.every((group, i) => group.collection === b[i]?.collection && idsEqual(group.ids, b[i]?.ids ?? []));
 }
 
 export function sectionIds(sections: NoteSections): SectionIds {

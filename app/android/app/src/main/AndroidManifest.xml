@@ -140,6 +140,10 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
+        <!-- Done and Snooze on a reminder, answered without opening the app. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
+            android:exported="false"/>
         <!-- Background geofence delivery and restoration after reboot. -->
         <receiver
             android:name="com.chunkytofustudios.native_geofence.receivers.NativeGeofenceBroadcastReceiver"

@@ -1,7 +1,9 @@
 import { CalendarDays } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
-import { formatWhen, REPEAT_LABELS, type ReminderRepeat } from "./reminder-format";
+import { repeatLabel, repeatsAfterDone } from "@/lib/models/reminder-repeat";
+
+import { formatWhen, type ReminderRepeat } from "./reminder-format";
 
 /**
  * The "when" pill for a reminder, shared by the card (a note's reminder) and
@@ -27,7 +29,7 @@ export function ReminderChip({
 }) {
   const past = at.getTime() < (now ?? new Date()).getTime();
   const when = label ?? formatWhen(at, { now });
-  const text = repeat ? `${when} · ${REPEAT_LABELS[repeat]}` : when;
+  const text = repeat ? `${when} · ${repeatLabel(repeat)}` : when;
   const classes = cn(
     "inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-on-surface/8 px-2 py-chip text-2xs font-medium text-on-surface-variant",
     onClick &&
@@ -37,7 +39,7 @@ export function ReminderChip({
   const content = (
     <>
       <CalendarDays aria-hidden className="size-[13px] shrink-0" />
-      <span className={cn("truncate", past && "line-through")}>{text}</span>
+      <span className={cn("truncate", past && !repeatsAfterDone(repeat) && "line-through")}>{text}</span>
     </>
   );
   if (!onClick) {

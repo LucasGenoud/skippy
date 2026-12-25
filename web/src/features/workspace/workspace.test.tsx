@@ -5,6 +5,7 @@ import { SessionProvider } from "@/lib/store/hooks";
 import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { makeWorkspace } from "@/lib/models";
+import { CollectionsDialog } from "@/features/shell/collections-dialog";
 import { CollectionPane } from "./collection-pane";
 import { CollectionSettingsDialog, deleteCollectionMessage } from "./collection-settings-dialog";
 import { deletionMessage } from "./danger-zone";
@@ -112,6 +113,21 @@ describe("CollectionSettingsDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it("saves an edit without opening the collection it edited", async () => {
+    const notes = session.notes;
+    const general = notes.workspaceById("w-default")!.collections[0]!;
+    notes.saveCollection({ ...general, id: "reading", name: "Reading", position: general.position + 1024 });
+    const onOpenChange = vi.fn();
+    render(withSession(<CollectionSettingsDialog workspaceId="w-default" collectionId="reading" open onOpenChange={onOpenChange} />));
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Books" } });
+    await act(async () => fireEvent.click(save));
+    expect(notes.workspaceById("w-default")!.collections.find((c) => c.id === "reading")?.name).toBe("Books");
+    expect(notes.activeCollection?.id).toBe(general.id);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
   it("offers the calendar layout and marks the one picked", async () => {
     render(withSession(<CollectionSettingsDialog workspaceId="w-default" open onOpenChange={() => undefined} />));
     const layouts = within(screen.getByRole("radiogroup", { name: "Layout" }));
@@ -138,18 +154,76 @@ describe("CollectionPane", () => {
     expect(onCreated).toHaveBeenCalledWith(created?.id);
   });
 
-  it("saves an existing collection as it is edited, keeping the last edit on close", () => {
+  it("saves an existing collection only on Save changes", () => {
     const general = session.notes.workspaceById("w-default")!.collections[0]!;
-    const view = render(
+    const onDirtyChange = vi.fn();
+    render(
       withSession(
-        <CollectionPane workspaceId="w-default" collection={general} onCreated={() => undefined} onDeleted={() => undefined} onDone={() => undefined} />,
+        <CollectionPane
+          workspaceId="w-default"
+          collection={general}
+          onCreated={() => undefined}
+          onDeleted={() => undefined}
+          onDone={() => undefined}
+          onDirtyChange={onDirtyChange}
+        />,
       ),
     );
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save.hasAttribute("disabled")).toBe(true);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Everything" } });
     fireEvent.click(screen.getByRole("radio", { name: /List/ }));
-    // Nothing yet: the save waits for the typing to pause.
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     expect(session.notes.workspaceById("w-default")!.collections[0]!.name).toBe(general.name);
-    view.unmount();
+    fireEvent.click(save);
     expect(session.notes.workspaceById("w-default")!.collections[0]).toMatchObject({ name: "Everything", layout: "list" });
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("asks before leaving a collection with unsaved edits in the wide manager", async () => {
+    const matchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} }),
+    });
+    try {
+      const notes = session.notes;
+      const general = notes.workspaceById("w-default")!.collections[0]!;
+      notes.saveCollection({ ...general, id: "reading", name: "Reading", position: general.position + 1024 });
+      render(withSession(<CollectionsDialog open onOpenChange={() => undefined} />));
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Everything" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Reading" }));
+      expect(await screen.findByText("Discard changes?")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Everything");
+
+      fireEvent.click(screen.getByRole("button", { name: "Reading" }));
+      await act(async () => fireEvent.click(await screen.findByRole("button", { name: "Discard" })));
+      expect(await screen.findByDisplayValue("Reading")).toBeTruthy();
+      expect(notes.workspaceById("w-default")!.collections[0]!.name).toBe(general.name);
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: matchMedia });
+    }
+  });
+
+  it("writes nothing when closed with unsaved edits", async () => {
+    vi.useFakeTimers();
+    try {
+      const general = session.notes.workspaceById("w-default")!.collections[0]!;
+      const view = render(
+        withSession(
+          <CollectionPane workspaceId="w-default" collection={general} onCreated={() => undefined} onDeleted={() => undefined} onDone={() => undefined} />,
+        ),
+      );
+      fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Everything" } });
+      view.unmount();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(session.notes.workspaceById("w-default")!.collections[0]!.name).toBe(general.name);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

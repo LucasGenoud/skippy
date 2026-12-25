@@ -116,12 +116,46 @@ class _CollectionsSplitState extends State<_CollectionsSplit> {
   /// Where to go back to when a draft is abandoned.
   String? _beforeDraft;
 
+  /// The open pane's question before leaving it with unsaved edits. A cross
+  /// fade briefly keeps two panes, so the newest one registered wins.
+  Future<bool> Function()? _leaveGuard;
+
+  Future<bool> _mayLeave() async => await _leaveGuard?.call() ?? true;
+
+  void _guard(Future<bool> Function() guard) => _leaveGuard = guard;
+
+  void _unguard(Future<bool> Function() guard) {
+    if (_leaveGuard == guard) {
+      _leaveGuard = null;
+    }
+  }
+
   void _select(String? id) => setState(() => _selectedId = id);
 
-  void _startDraft() => setState(() {
-    _beforeDraft = _selectedId;
-    _selectedId = null;
-  });
+  Future<void> _open(String id) async {
+    if (id == _selectedId || !await _mayLeave() || !mounted) {
+      return;
+    }
+    _select(id);
+  }
+
+  Future<void> _startDraft() async {
+    if (!await _mayLeave() || !mounted) {
+      return;
+    }
+    setState(() {
+      _beforeDraft = _selectedId;
+      _selectedId = null;
+    });
+  }
+
+  /// Escape and the barrier ask too, as Done does.
+  Future<void> _close(bool didPop) async {
+    if (didPop || !await _mayLeave() || !mounted) {
+      return;
+    }
+    Navigator.of(context).pop();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -136,49 +170,55 @@ class _CollectionsSplitState extends State<_CollectionsSplit> {
       MediaQuery.sizeOf(context).height * 0.85,
     );
 
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: _CollectionsSplit._width,
-        height: height,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(
-              width: _CollectionsSplit._indexWidth,
-              child: _CollectionIndex(
-                collections: collections,
-                selectedId: drafting ? null : _selectedId,
-                drafting: drafting,
-                onSelect: _select,
-                onCreate: _startDraft,
-                onReorder: store.moveCollection,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) => _close(didPop),
+      child: Dialog(
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: _CollectionsSplit._width,
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: _CollectionsSplit._indexWidth,
+                child: _CollectionIndex(
+                  collections: collections,
+                  selectedId: drafting ? null : _selectedId,
+                  drafting: drafting,
+                  onSelect: _open,
+                  onCreate: _startDraft,
+                  onReorder: store.moveCollection,
+                ),
               ),
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(
-              child: StateCrossFade(
-                state: drafting ? null : selected.id,
-                child: _CollectionPane(
-                  key: ValueKey(drafting ? null : selected.id),
-                  collection: drafting ? null : selected,
-                  workspaceId: store.activeWorkspaceId!,
-                  onCreated: _select,
-                  onCancelDraft: collections.isEmpty
-                      ? null
-                      : () => _select(
-                          _beforeDraft ?? collections.firstOrNull?.id,
-                        ),
-                  onDeleted: () => _select(
-                    collections
-                        .where((c) => c.id != _selectedId)
-                        .firstOrNull
-                        ?.id,
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: StateCrossFade(
+                  state: drafting ? null : selected.id,
+                  child: _CollectionPane(
+                    key: ValueKey(drafting ? null : selected.id),
+                    onGuard: _guard,
+                    onUnguard: _unguard,
+                    collection: drafting ? null : selected,
+                    workspaceId: store.activeWorkspaceId!,
+                    onCreated: _select,
+                    onCancelDraft: collections.isEmpty
+                        ? null
+                        : () => _select(
+                            _beforeDraft ?? collections.firstOrNull?.id,
+                          ),
+                    onDeleted: () => _select(
+                      collections
+                          .where((c) => c.id != _selectedId)
+                          .firstOrNull
+                          ?.id,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -401,9 +441,8 @@ class _DraftRow extends StatelessWidget {
   }
 }
 
-/// The open collection in the wide manager. An existing one saves as it is
-/// edited, the way the settings pages do; a new one waits for Create, since
-/// it has no name to exist under until then.
+/// The open collection in the wide manager. An existing one saves on Save
+/// changes, like the dialog; a new one waits for Create.
 class _CollectionPane extends StatefulWidget {
   final NoteCollection? collection;
   final String workspaceId;
@@ -411,8 +450,14 @@ class _CollectionPane extends StatefulWidget {
   final VoidCallback? onCancelDraft;
   final VoidCallback onDeleted;
 
+  /// Registers and withdraws the pane's leave question with the manager.
+  final ValueChanged<Future<bool> Function()> onGuard;
+  final ValueChanged<Future<bool> Function()> onUnguard;
+
   const _CollectionPane({
     super.key,
+    required this.onGuard,
+    required this.onUnguard,
     required this.collection,
     required this.workspaceId,
     required this.onCreated,
@@ -426,11 +471,6 @@ class _CollectionPane extends StatefulWidget {
 
 class _CollectionPaneState extends State<_CollectionPane>
     with _CollectionEditing {
-  /// Typing a name saves once the typing pauses, not on every keystroke.
-  static const _nameSaveDelay = Duration(milliseconds: 500);
-
-  Timer? _pendingSave;
-
   @override
   NoteCollection? get original => widget.collection;
 
@@ -440,34 +480,27 @@ class _CollectionPaneState extends State<_CollectionPane>
   bool get _isNew => widget.collection == null;
 
   @override
-  void edited() {
-    if (_isNew) {
-      return;
-    }
-    _pendingSave?.cancel();
-    _pendingSave = Timer(_nameSaveDelay, _save);
+  void initState() {
+    super.initState();
+    widget.onGuard(confirmLeave);
   }
 
   @override
   void dispose() {
-    // Leaving the collection, or closing the dialog, keeps what was typed.
-    if (_pendingSave?.isActive ?? false) {
-      _pendingSave!.cancel();
-      _save();
-    }
+    widget.onUnguard(confirmLeave);
     super.dispose();
   }
 
   void _save() {
-    if (name.text.trim().isEmpty) {
-      return;
+    if (isDirty) {
+      saveEdits();
     }
-    final store = context.read<NotesStore>();
-    // Edits can land after the collection was deleted elsewhere.
-    if (!store.collections.any((c) => c.id == original!.id)) {
-      return;
+  }
+
+  Future<void> _done() async {
+    if (await confirmLeave() && mounted) {
+      Navigator.of(context).pop();
     }
-    store.saveCollection(collectionFromFields()!);
   }
 
   void _create() {
@@ -482,7 +515,6 @@ class _CollectionPaneState extends State<_CollectionPane>
   }
 
   Future<void> _delete() async {
-    _pendingSave?.cancel();
     if (await confirmDelete()) {
       widget.onDeleted();
     }
@@ -560,7 +592,27 @@ class _CollectionPaneState extends State<_CollectionPane>
         Expanded(
           child: SingleChildScrollView(
             padding: modalBodyPadding(hasFooter: true),
-            child: fields(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                fields(context),
+                // Apart from the fields and their Save, as in the dialog.
+                if (!_isNew) ...[
+                  const Divider(height: 40),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: _delete,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(context.l10n.deleteCollection),
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
         const Divider(height: 1),
@@ -579,16 +631,11 @@ class _CollectionPaneState extends State<_CollectionPane>
                   ),
                 ]
               : [
-                  TextButton.icon(
-                    onPressed: _delete,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(context.l10n.deleteCollection),
-                    style: TextButton.styleFrom(foregroundColor: scheme.error),
-                  ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(context.l10n.done),
+                  TextButton(onPressed: _done, child: Text(context.l10n.done)),
+                  const SizedBox(width: kSpaceSm),
+                  FilledButton(
+                    onPressed: isDirty ? _save : null,
+                    child: Text(context.l10n.saveChanges),
                   ),
                 ],
         ),

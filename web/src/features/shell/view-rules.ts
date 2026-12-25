@@ -16,6 +16,8 @@ export function viewTitle(selection: ViewSelection, names: ViewNames, t: Message
     case "notes":
     case "board":
       return names.collection ?? t.collections;
+    case "all":
+      return t.allNotes;
     case "reminders":
       return t.settingsReminders;
     case "archive":
@@ -46,6 +48,7 @@ export function emptyCopy(selection: ViewSelection, searching: boolean, t: Messa
   }
   switch (selection.view) {
     case "notes":
+    case "all":
       return { icon: "notes", message: t.emptyNotes, action: "create", mark: "logo" };
     case "board":
       return { icon: "board", message: t.emptyNotes, action: "create", mark: "icon" };

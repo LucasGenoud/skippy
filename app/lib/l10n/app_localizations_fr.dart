@@ -300,6 +300,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'green': 'Vert',
       'teal': 'Turquoise',
       'blue': 'Bleu',
+      'purple': 'Violet',
+      'pink': 'Rose',
       'gray': 'Gris',
       'other': 'Couleur',
     });
@@ -400,6 +402,24 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get save => 'Enregistrer';
+
+  @override
+  String get saveChanges => 'Enregistrer les modifications';
+
+  @override
+  String get discard => 'Ignorer';
+
+  @override
+  String get discardChangesTitle => 'Ignorer les modifications ?';
+
+  @override
+  String discardChangesBody(String name) {
+    return 'Vos modifications de $name ne sont pas enregistrées.';
+  }
+
+  @override
+  String get collectionGoneUnsaved =>
+      'Cette collection a été supprimée : vos modifications n\'ont pas été enregistrées.';
 
   @override
   String get showPassword => 'Afficher le mot de passe';
@@ -1139,7 +1159,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aussi archiver, déplacer, supprimer et restaurer des notes. Les notes supprimées vont dans la corbeille.';
 
   @override
-  String get tokenChangeScope => 'Modifier ce qu\'il peut faire';
+  String get tokenChangeScope => 'Modifier l\'accès';
 
   @override
   String get tokenUpdated => 'Jeton mis à jour';
@@ -2255,10 +2275,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get untitledNote => 'Note sans titre';
 
   @override
-  String get syncConflictHint =>
-      'Cette note a changé ailleurs. Copiez votre modification avant de charger la version du serveur.';
-
-  @override
   String get editCopied => 'Modification copiée';
 
   @override
@@ -2266,9 +2282,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get retry => 'Réessayer';
-
-  @override
-  String get loadServerVersion => 'Charger la version du serveur';
 
   @override
   String get dismiss => 'Ignorer';
@@ -2822,6 +2835,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'weekly': 'Chaque semaine',
       'monthly': 'Chaque mois',
       'yearly': 'Chaque année',
+      'weekdays': 'Du lundi au vendredi',
       'other': '$repeat',
     });
     return '$_temp0';
@@ -3376,6 +3390,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mdLink => 'Lien';
+
+  @override
+  String get mdTextColor => 'Couleur du texte';
+
+  @override
+  String get mdTextBackground => 'Couleur du fond';
+
+  @override
+  String get mdNoColor => 'Aucune couleur';
 
   @override
   String mdHeading(int level) {
@@ -4107,6 +4130,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Autorisez les notifications et l\'accès à la position « toujours » pour que ce rappel fonctionne quand Skippy est fermé.';
 
   @override
+  String get openSystemSettings => 'Réglages';
+
+  @override
   String get keepTooLarge => 'L\'export doit être un zip de moins de 512 Mo';
 
   @override
@@ -4358,4 +4384,276 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get itemToDoPrefix => 'À faire :';
+
+  @override
+  String get historyChanges => 'Modifications';
+
+  @override
+  String get historyFullVersion => 'Version complète';
+
+  @override
+  String get historyNoTextChanges => 'Aucune modification du texte';
+
+  @override
+  String historyUnchangedLines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lignes inchangées',
+      one: '1 ligne inchangée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyLineAdded => 'Ajouté :';
+
+  @override
+  String get historyLineRemoved => 'Supprimé :';
+
+  @override
+  String chatReads(String place) {
+    return 'Lit : $place';
+  }
+
+  @override
+  String get chatReadsHint => 'Choisir les notes que le chat peut lire';
+
+  @override
+  String get chatReadsTitle => 'Notes que le chat peut lire';
+
+  @override
+  String get chatThisCollection => 'Cette collection';
+
+  @override
+  String get chatThisWorkspace => 'Cet espace de travail';
+
+  @override
+  String get chatAllWorkspacesHint => 'Et les notes partagées avec vous';
+
+  @override
+  String chatNotRead(String names) {
+    return 'Non lus, chat IA désactivé : $names';
+  }
+
+  @override
+  String chatNewNotesIn(String place) {
+    return 'Les nouvelles notes vont dans $place';
+  }
+
+  @override
+  String chatSearched(String place) {
+    return 'Recherche dans : $place';
+  }
+
+  @override
+  String get tokenAllWorkspacesHint =>
+      'Y compris ceux que vous rejoindrez plus tard';
+
+  @override
+  String get tokenPickWorkspace => 'Choisissez au moins un espace de travail.';
+
+  @override
+  String tokenWorkspaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count espaces de travail',
+      one: '1 espace de travail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String repeatEvery(String unit, int count) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'daily': 'Tous les $count jours',
+      'weekly': 'Toutes les $count semaines',
+      'monthly': 'Tous les $count mois',
+      'other': 'Tous les $count ans',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String repeatSpan(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jours',
+      one: '1 jour',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count semaines',
+      one: '1 semaine',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mois',
+      one: '1 mois',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ans',
+      one: '1 an',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatUnit(String unit, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'jours',
+      one: 'jour',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'semaines',
+      one: 'semaine',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'mois',
+      one: 'mois',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ans',
+      one: 'an',
+    );
+    String _temp4 = intl.Intl.selectLogic(unit, {
+      'daily': '$_temp0',
+      'weekly': '$_temp1',
+      'monthly': '$_temp2',
+      'other': '$_temp3',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String repeatAfterDone(String span) {
+    return '$span une fois fait';
+  }
+
+  @override
+  String get repeatCustom => 'Personnalisé…';
+
+  @override
+  String get repeatInterval => 'Intervalle';
+
+  @override
+  String get repeatStartsFrom => 'Le suivant se compte à partir de';
+
+  @override
+  String get repeatFromDate => 'La date';
+
+  @override
+  String get repeatFromDone => 'Quand c\'est fait';
+
+  @override
+  String get repeatFromDateHint =>
+      'Revient à l\'heure prévue, que ce soit fait ou non.';
+
+  @override
+  String repeatFromDoneHint(String span) {
+    return 'Revient $span après que vous l\'avez marqué comme fait.';
+  }
+
+  @override
+  String get intervalDecrease => 'Intervalle plus court';
+
+  @override
+  String get intervalIncrease => 'Intervalle plus long';
+
+  @override
+  String doneNextReminder(String when) {
+    return 'Fait. Prochain rappel : $when';
+  }
+
+  @override
+  String get notifyDone => 'Fait';
+
+  @override
+  String get notifySnoozeHour => 'Dans 1 heure';
+
+  @override
+  String get allNotes => 'Toutes les notes';
+
+  @override
+  String get inOtherCollections => 'Dans les autres collections';
+
+  @override
+  String matchesElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count résultats dans les autres collections',
+      one: '1 résultat dans les autres collections',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get showMatches => 'Afficher';
+
+  @override
+  String get conflictHint =>
+      'Cette note a été modifiée à deux endroits. Choisissez ce que vous gardez.';
+
+  @override
+  String get conflictTitle => 'Quelle version voulez-vous ?';
+
+  @override
+  String get conflictMine => 'Votre version';
+
+  @override
+  String get conflictTheirs => 'L\'autre version';
+
+  @override
+  String get conflictMineHint => 'Modifiée sur cet appareil';
+
+  @override
+  String get conflictReview => 'Comparer et choisir';
+
+  @override
+  String get conflictKeepMine => 'Garder la mienne';
+
+  @override
+  String get conflictKeepTheirs => 'Garder l\'autre';
+
+  @override
+  String get conflictKeepBoth => 'Garder les deux';
+
+  @override
+  String get conflictKeepBothHint =>
+      'Garder les deux enregistre la vôtre comme une note séparée.';
+
+  @override
+  String conflictCopyTitle(String title) {
+    return '$title (ma version)';
+  }
+
+  @override
+  String get conflictUnavailable =>
+      'Impossible de charger l\'autre version. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String noMatchesIn(String collection) {
+    return 'Aucun résultat dans $collection';
+  }
 }

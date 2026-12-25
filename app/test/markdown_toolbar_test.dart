@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/screens/editor_screen.dart';
 import 'package:skippy/state/notes_store.dart';
+import 'package:skippy/theme.dart';
 import 'package:skippy/widgets/editor/compose_bar_reveal.dart';
 import 'package:skippy/widgets/markdown_toolbar.dart';
 
@@ -97,6 +98,81 @@ void main() {
       await flushTimers(tester);
     });
   }
+
+  /// The toolbar alone, [width] wide.
+  Future<TextEditingController> pumpBar(
+    WidgetTester tester,
+    MarkdownToolbarSpan span, {
+    double width = 700,
+    String text = 'a word here',
+    TextSelection selection = const TextSelection(
+      baseOffset: 2,
+      extentOffset: 6,
+    ),
+  }) async {
+    final controller = TextEditingController(text: text)..selection = selection;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: width,
+              child: MarkdownToolbar(controller: controller, span: span),
+            ),
+          ),
+        ),
+      ),
+    );
+    return controller;
+  }
+
+  // The floating editor's tray, a little short of the buttons' usual width,
+  // and one with room to spare.
+  for (final width in [576.0, 700.0]) {
+    testWidgets(
+      'the buttons fill a $width px tray, with no gap at either end',
+      (tester) async {
+        await pumpBar(tester, MarkdownToolbarSpan.fill, width: width);
+        final bar = tester.getRect(find.byType(MarkdownToolbar));
+        expect(
+          tester.getRect(findAction('Heading 1')).left,
+          moreOrLessEquals(bar.left + kSpaceXs),
+        );
+        expect(
+          tester.getRect(findAction('Link')).right,
+          moreOrLessEquals(bar.right - kSpaceXs),
+        );
+      },
+    );
+  }
+
+  testWidgets('a colour goes on the selection from the swatch strip', (
+    tester,
+  ) async {
+    final controller = await pumpBar(tester, MarkdownToolbarSpan.hug);
+
+    await tester.tap(findAction('Text color'));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('Red'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'a [word](color:red) here');
+    expect(controller.selection.textInside(controller.text), 'word');
+
+    // The strip has closed, and the second colour joins the first.
+    expect(findAction('Red'), findsNothing);
+    await tester.tap(findAction('Background color'));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('Yellow'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'a [word](color:red,highlight:yellow) here');
+
+    await tester.tap(findAction('Text color'));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('No color'));
+    await tester.pumpAndSettle();
+    expect(controller.text, 'a [word](highlight:yellow) here');
+  });
 
   testWidgets('under reduced motion the bar comes and goes in one frame', (
     tester,

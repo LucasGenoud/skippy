@@ -27,6 +27,7 @@ import '../widgets/board/move_to_stage_sheet.dart';
 import '../widgets/collection_settings.dart';
 import '../widgets/color_picker.dart';
 import '../widgets/confirm_dialog.dart';
+import '../widgets/elsewhere.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/file_drop.dart';
 import '../widgets/home_fabs.dart';
@@ -65,6 +66,9 @@ part 'home_screen_shortcuts.dart';
 /// handed to the pieces that draw it.
 typedef _HomeView = ({
   NoteSections sections,
+
+  /// Matches in each other collection, while searching one.
+  List<CollectionMatches> elsewhere,
   bool searching,
   bool collectionView,
   bool semanticAvailable,
@@ -399,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
           title: label.name,
           scopeDescription: context.l10n.publicScopeLabel(label.name),
         );
+      case NoteView.all:
       case NoteView.reminders:
       case NoteView.archive:
       case NoteView.trash:
@@ -428,6 +433,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _viewTitle(NotesStore store) => switch (_selection.view) {
     NoteView.notes ||
     NoteView.board => store.activeCollection?.name ?? L10n.current.collections,
+    NoteView.all => L10n.current.allNotes,
     NoteView.reminders => L10n.current.settingsReminders,
     NoteView.archive => L10n.current.archive,
     NoteView.trash => L10n.current.trash,
@@ -513,7 +519,10 @@ class _HomeScreenState extends State<HomeScreen> {
         NoteView.smart =>
           context.read<NotesStore>().savedViewById(selection.savedViewId!) !=
               null,
-        NoteView.reminders || NoteView.archive || NoteView.trash => true,
+        NoteView.all ||
+        NoteView.reminders ||
+        NoteView.archive ||
+        NoteView.trash => true,
       };
 
   /// Each workspace reopens its own last navigation destination. Shared
@@ -567,6 +576,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final viewState = context.select(
       (NotesStore s) => (
         sections: s.notesFor(_selection, _queryFor(s), display: true),
+        elsewhere: _query.trim().isEmpty
+            ? const <Note>[]
+            : s.notesElsewhere(_selection, _queryFor(s)),
         loading: s.loading,
         offline: s.offline,
       ),
@@ -580,11 +592,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
     _listMode = store.activeCollection?.layout == 'list';
-    final collectionView = ![
-      NoteView.archive,
-      NoteView.trash,
-      NoteView.reminders,
-    ].contains(_selection.view);
+    final collectionView = !_selection.view.spansWorkspace;
     // Only offer semantic search when the server supports it and the user
     // hasn't turned it off.
     final semanticAvailable =
@@ -599,15 +607,29 @@ class _HomeScreenState extends State<HomeScreen> {
         _semantic &&
         semanticAvailable &&
         _semanticText.isNotEmpty &&
-        (_selection.view == NoteView.notes ||
-            _selection.view == NoteView.board);
+        const {
+          NoteView.notes,
+          NoteView.all,
+          NoteView.board,
+        }.contains(_selection.view);
     final rankedIds = _semanticIds;
     final canReorder =
         !searching &&
         store.sortMode == SortMode.custom &&
         (_selection.view == NoteView.notes ||
             _selection.view == NoteView.archive);
+    final elsewhere = semanticActive && rankedIds != null && searching
+        ? _rankedElsewhere(store, rankedIds)
+        : viewState.elsewhere;
     final view = (
+      elsewhere: collectionView
+          ? groupByCollection(
+              elsewhere,
+              store.collections.where(
+                (c) => c.id != store.activeCollection?.id,
+              ),
+            )
+          : const <CollectionMatches>[],
       sections: semanticActive && rankedIds != null
           ? _rankedSections(
               store,
@@ -724,6 +746,22 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
+  /// The ranking's matches outside the open collection.
+  List<Note> _rankedElsewhere(NotesStore store, List<String> rankedIds) {
+    if (_selection.view.spansWorkspace) {
+      return const [];
+    }
+    final here = store.collectionScope;
+    return [
+      for (final note in _rankedSections(
+        store,
+        rankedIds,
+        store.workspaceScope,
+      ).others)
+        if (!here.contains(note)) note,
+    ];
+  }
+
   Map<Type, Action<Intent>> _shortcutActions(NotesStore store) => {
     _NewNoteIntent: _HomeAction<_NewNoteIntent>(
       onInvoke: (intent) => _newNote(intent.kind),
@@ -780,6 +818,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? _selectionActions(store, view)
                 : null,
             title: _viewTitle(store),
+            // All notes keeps its own order.
+            sortable: _selection.view != NoteView.all,
           ),
         ),
       ),
@@ -933,21 +973,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// A section's heading, which folds in and out with its section.
   Widget _sectionLabel(String text, _GridMetrics grid, {required bool shown}) {
+    return _folding(
+      grid,
+      shown: shown,
+      child: Padding(
+        key: ValueKey(text),
+        // 8px inset from the card's left edge, matching the view header.
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        child: Text(text, style: sectionLabelStyle(Theme.of(context))),
+      ),
+    );
+  }
+
+  /// [child] lined up with the cards, folding in and out as [shown] flips.
+  Widget _folding(
+    _GridMetrics grid, {
+    required bool shown,
+    required Widget child,
+  }) {
     return _alignedToGrid(
       AnimatedPresence(
         layout: (children) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: children,
         ),
-        children: [
-          if (shown)
-            Padding(
-              key: ValueKey(text),
-              // 8px inset from the card's left edge, matching the view header.
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-              child: Text(text, style: sectionLabelStyle(Theme.of(context))),
-            ),
-        ],
+        children: [if (shown) child],
       ),
       grid,
     );
@@ -965,7 +1015,9 @@ class _HomeScreenState extends State<HomeScreen> {
     Widget tile(Note note) => NoteTile(
       key: ValueKey(note.id),
       note: note,
-      showCollection: _selection.view == NoteView.archive,
+      showCollection:
+          _selection.view == NoteView.archive ||
+          _selection.view == NoteView.all,
       query: query,
       selectionMode: _selectionMode,
       selectionModeListenable: isTouchPrimaryPlatform

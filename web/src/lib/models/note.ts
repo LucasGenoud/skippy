@@ -2,6 +2,7 @@ import { L10n } from "@/lib/i18n";
 import { asArray, asObject, bool, clamp, num, optNum, optStr, parseDate, str, strings, type JsonObject } from "@/lib/util/json";
 
 import { attachmentToJson, isAudioAttachment, parseAttachment, type Attachment } from "./attachment";
+import { reminderAtToWire, reminderRepeatFromWire, type ReminderRepeat } from "./reminder-repeat";
 import { parseUserRef, userRefToJson, type UserRef } from "./user";
 
 export * from "./attachment";
@@ -69,21 +70,6 @@ export function notePatternFromWire(value: unknown): NotePattern {
   return NOTE_PATTERNS.find((p) => p.id === value)?.id ?? "none";
 }
 
-const REPEAT_IDS = ["daily", "weekly", "monthly", "yearly"] as const;
-export type ReminderRepeat = (typeof REPEAT_IDS)[number];
-
-/** Optional cadence for a reminder; null means one-shot. `label` is in the shown language. */
-const REMINDER_REPEATS: readonly { readonly id: ReminderRepeat; readonly label: string }[] = REPEAT_IDS.map((id) => ({
-  id,
-  get label() {
-    return L10n.current.repeatName(id);
-  },
-}));
-
-export function reminderRepeatFromWire(value: unknown): ReminderRepeat | null {
-  return REMINDER_REPEATS.find((r) => r.id === value)?.id ?? null;
-}
-
 /** Deepest a checklist row may be nested (three levels). Mirrors the backend. */
 export const MAX_ITEM_DEPTH = 2;
 
@@ -142,7 +128,7 @@ export function parseItemReminder(json: unknown): ItemReminder | null {
 export function itemReminderToJson(reminder: ItemReminder): JsonObject {
   return {
     item_id: reminder.itemId,
-    reminder_at: reminder.at.toISOString(),
+    reminder_at: reminderAtToWire(reminder.at, reminder.repeat),
     reminder_repeat: reminder.repeat,
   };
 }

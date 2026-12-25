@@ -43,10 +43,13 @@ export const ChatBubble = memo(function ChatBubble({ turn, onUndo }: { turn: Tur
     >
       <Reveal>
         {turn.sources.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 pb-1.5" aria-label={t.chatSources}>
-            {turn.sources.map((source) => (
-              <NoteChip key={source.id} source={source} icon={<StickyNote />} />
-            ))}
+          <div className="pb-1.5">
+            {turn.place ? <p className="pb-1 text-xs text-on-surface-variant">{t.chatSearched(turn.place)}</p> : null}
+            <div className="flex flex-wrap gap-1.5" aria-label={t.chatSources}>
+              {turn.sources.map((source) => (
+                <NoteChip key={source.id} source={source} icon={<StickyNote />} />
+              ))}
+            </div>
           </div>
         ) : null}
       </Reveal>

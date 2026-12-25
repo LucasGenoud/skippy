@@ -8,15 +8,8 @@ import {
   type NoteCollection,
   type SavedView,
 } from "@/lib/models/workspace";
-import {
-  MAX_ITEM_DEPTH,
-  NOTE_KINDS,
-  noteKindFromWire,
-  notePatternFromWire,
-  parseItemReminder,
-  reminderRepeatFromWire,
-  type ItemReminder,
-} from "@/lib/models/note";
+import { MAX_ITEM_DEPTH, NOTE_KINDS, noteKindFromWire, notePatternFromWire, parseItemReminder, type ItemReminder } from "@/lib/models/note";
+import { reminderRepeatFromWire } from "@/lib/models/reminder-repeat";
 import { L10n } from "@/lib/i18n";
 import { asObject } from "../json";
 import { MAX_UPLOAD_BYTES } from "../mime";

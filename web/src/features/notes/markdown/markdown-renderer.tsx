@@ -11,6 +11,7 @@ import type { Attachment } from "@/lib/models/note";
 import { navigate } from "@/lib/router";
 import { attachmentIdFromSrc, INLINE_IMAGE_SCHEME } from "@/lib/state/inline-images";
 import { markdownNoteLinks, NOTE_LINK_SCHEME, noteIdFromHref } from "@/lib/state/note-links";
+import { parseTints, type TextTints } from "@/lib/state/text-color";
 import { useOptionalSession } from "@/lib/store";
 import { safeLinkHref } from "@/lib/util/linkify";
 
@@ -39,9 +40,9 @@ const TaskLine = createContext<number | null>(null);
 
 const REMARK_PLUGINS = [remarkGfm];
 
-/** Note links and the note's own pictures keep their scheme; everything else goes through the safe default. */
+/** Note links, the note's own pictures and coloured text keep their scheme; everything else goes through the safe default. */
 function urlTransform(url: string): string {
-  return url.startsWith(`${NOTE_LINK_SCHEME}:`) || url.startsWith(`${INLINE_IMAGE_SCHEME}:`) ? url : defaultUrlTransform(url);
+  return url.startsWith(`${NOTE_LINK_SCHEME}:`) || url.startsWith(`${INLINE_IMAGE_SCHEME}:`) || parseTints(url) ? url : defaultUrlTransform(url);
 }
 
 interface HastNode {
@@ -213,8 +214,27 @@ function InlineNoteImage({ attachment, url, alt }: { attachment: Attachment; url
   );
 }
 
+/** Coloured text (`state/text_color.dart`): a link in the source, plain words on the page. */
+function TintedText({ tints, children }: { tints: TextTints; children: ReactNode }) {
+  return (
+    <span
+      className={cn(tints.background && "rounded-xs box-decoration-clone px-0.5")}
+      style={{
+        color: tints.text ? `var(--tint-text-${tints.text})` : undefined,
+        backgroundColor: tints.background ? `var(--tint-fill-${tints.background})` : undefined,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
 function MarkdownLink({ href, children }: { href: string; children: ReactNode }) {
   const { variant, canOpenNotes } = useContext(Context);
+  const tints = parseTints(href);
+  if (tints) {
+    return <TintedText tints={tints}>{children}</TintedText>;
+  }
   const noteId = noteIdFromHref(href);
   if (noteId !== null) {
     if (variant === "card" || !canOpenNotes) {

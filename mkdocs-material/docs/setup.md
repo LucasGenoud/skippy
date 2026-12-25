@@ -644,6 +644,16 @@ Only the owner can change these switches. A server can also pin a feature on
 or off for every workspace with `LLM_LABELING`, `LLM_CHAT`, or
 `LLM_WRITING`.
 
+### What chat reads
+
+The line above the message field says which notes the next answer draws on.
+Select it to switch between the open collection, the open workspace, and all
+workspaces. Each answer also names the place it searched.
+
+With **All workspaces**, chat runs on the AI provider of your own default
+workspace, so notes from workspaces shared with you are sent there. It skips
+any workspace whose owner turned off chat.
+
 ## Connect an AI assistant
 
 Skippy includes a Model Context Protocol (MCP) server, so an assistant such
@@ -662,12 +672,13 @@ workspace stay with the workspace's owner, as they do in the app.
 
 1. In Skippy, open Settings, then AI & search, and choose **New token**
    under Assistant access (MCP).
-2. Name the token and choose what it may do.
+2. Name the token, then choose what it may do and which workspaces it
+   reaches.
 3. Copy the token. It is shown once.
 
-To change a token's level later, use **Change what it may do** beside it in
-the same section (on a phone, tap the token). The assistant keeps the same
-token.
+To change a token's level or workspaces later, use **Change access** beside
+it in the same section (on a phone, tap the token). The assistant keeps the
+same token.
 
 For Claude Code, the dialog shows a ready command:
 
@@ -680,11 +691,11 @@ Streamable HTTP with the header `Authorization: Bearer <token>`. Revoke a
 token in the same Settings section; resetting your password revokes all of
 them.
 
-A token reaches every workspace you belong to, or only the one you pick
-under **Where** when you create it, so an assistant for work never sees your
+A token reaches every workspace you belong to, including ones you join
+later, or only those you tick under **Where**, so an assistant for work never sees your
 personal notes. Either way it skips a workspace whose owner turned off
-**Assistant access (MCP)** in its settings. A token limited to a workspace is
-revoked when that workspace is deleted.
+**Assistant access (MCP)** in its settings. A limited token is
+revoked once the last of its workspaces is deleted.
 
 ## Documentation site
 

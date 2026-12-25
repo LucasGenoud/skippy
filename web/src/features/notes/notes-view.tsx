@@ -21,6 +21,7 @@ import {
   useActiveLayout,
   useActiveSort,
   useComposeLabelIds,
+  useElsewhere,
   useHighlightQuery,
   useNotesController,
   useNotesLoading,
@@ -44,6 +45,7 @@ import { MasonryHandoff } from "./masonry/handoff";
 import { CardEnvironmentContext, NoteCard, type CardEnvironment } from "./card/note-card";
 import { PresenceRow } from "@/components/common/motion-kit";
 import { QuickAddBar } from "./quick-add/quick-add-bar";
+import { ElsewhereBar, ElsewhereHeading } from "./elsewhere";
 import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 
 const GRID_SPACING = 8;
@@ -79,6 +81,7 @@ export function NotesView() {
   const layout = useActiveLayout();
   const sort = useActiveSort();
   const collection = useActiveCollection();
+  const elsewhere = useElsewhere();
   const composeLabelIds = useComposeLabelIds();
   const highlight = useHighlightQuery();
   const query = useUi((s) => s.query);
@@ -119,14 +122,15 @@ export function NotesView() {
   const dragEnabled = canReorder || selectionMode || view === "trash";
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
   const visibleIds = useMemo(() => [...pinned, ...others], [pinned, others]);
+  const shownIds = useMemo(() => [...visibleIds, ...elsewhere.flatMap((group) => group.ids)], [visibleIds, elsewhere]);
 
-  const spanKey = useNotesSelector((s) => visibleIds.map((id) => s.notes[id]?.gridSpan ?? 1).join(""), Object.is, [visibleIds]);
-  const spans = useMemo(() => new Map(visibleIds.map((id, i) => [id, Number(spanKey[i] ?? 1)])), [visibleIds, spanKey]);
+  const spanKey = useNotesSelector((s) => shownIds.map((id) => s.notes[id]?.gridSpan ?? 1).join(""), Object.is, [shownIds]);
+  const spans = useMemo(() => new Map(shownIds.map((id, i) => [id, Number(spanKey[i] ?? 1)])), [shownIds, spanKey]);
 
-  const visibleRef = useRef(visibleIds);
+  const visibleRef = useRef(shownIds);
   useEffect(() => {
-    visibleRef.current = visibleIds;
-  }, [visibleIds]);
+    visibleRef.current = shownIds;
+  }, [shownIds]);
   const environment = useMemo<CardEnvironment>(
     () => ({
       query: highlight,
@@ -165,7 +169,7 @@ export function NotesView() {
   const loadingGrid = loading || (semanticActive && semanticBusy);
   const showCards = !loadingGrid && !journal;
 
-  const grid = (ids: readonly string[], section: "pinned" | "others") => (
+  const grid = (ids: readonly string[], section: string) => (
     <Masonry
       ids={ids}
       spans={spans}
@@ -208,6 +212,7 @@ export function NotesView() {
   } else if (journal) {
     body = (
       <div key="journal">
+        <ElsewhereBar />
         <JournalNotes ids={visibleIds} query={query} composer={showQuickAdd ? composer : null} width={width - metrics.pad * 2} />
       </div>
     );
@@ -231,6 +236,22 @@ export function NotesView() {
           ) : null}
         </AnimatePresence>
         {grid(others, "others")}
+        <AnimatePresence initial={false}>
+          {elsewhere.length > 0 ? (
+            <PresenceRow key="elsewhere">
+              {visibleIds.length === 0 && collection ? (
+                <p className="px-2 pt-3 pb-4 text-center text-sm text-on-surface-variant">{t.noMatchesIn(collection.name)}</p>
+              ) : null}
+              <SectionLabel className="block px-2 pt-5 pb-1">{t.inOtherCollections}</SectionLabel>
+              {elsewhere.map((group) => (
+                <section key={group.collection.id} aria-label={group.collection.name}>
+                  <ElsewhereHeading collection={group.collection} />
+                  {grid(group.ids, group.collection.id)}
+                </section>
+              ))}
+            </PresenceRow>
+          ) : null}
+        </AnimatePresence>
       </MasonryHandoff>
     );
   }

@@ -57,7 +57,7 @@ interface CardModel {
   readonly selectionMode: boolean;
   readonly rewriting: boolean;
   readonly labels: readonly CardTag[];
-  /** The archive view marks each card with its collection. */
+  /** Views across the workspace mark each card with its collection. */
   readonly collection: CardTag | null;
   readonly query: string;
 }
@@ -90,7 +90,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
     (n, u) => {
       const note = noteId in n.editingCards ? (n.editingCards[noteId] ?? null) : (n.notes[noteId] ?? null);
       let collection: CardTag | null = null;
-      if (note && u.destination === "archive") {
+      if (note && (u.destination === "archive" || u.destination === "all")) {
         const workspace = n.workspaces.find((w) => w.id === note.workspaceId);
         const target = filedCollectionId(note);
         const found = workspace?.collections.find((c) => c.id === target);

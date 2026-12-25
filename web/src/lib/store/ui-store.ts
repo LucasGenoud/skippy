@@ -76,9 +76,9 @@ export function selectionForDestination(destination: Destination, layout: string
   return { view: "smart", savedViewId: destination.smartView };
 }
 
-/** Whether a destination spans the workspace (archive, trash, reminders) rather than a collection. */
+/** Whether a destination spans the workspace (all notes, archive, trash, reminders) rather than a collection. */
 export function isWorkspaceWide(destination: Destination): boolean {
-  return destination === "archive" || destination === "trash" || destination === "reminders";
+  return destination === "all" || destination === "archive" || destination === "trash" || destination === "reminders";
 }
 
 /** What the ui controller needs from the rest of the session. */
@@ -138,6 +138,12 @@ export class UiController {
       return;
     }
     this.set({ destination, selectedIds: [] });
+  }
+
+  /** Open the whole workspace's notes on [query], from a search that was looking in one collection. */
+  searchAllNotes(query: string): void {
+    this.selectDestination("all");
+    this.setQuery(query);
   }
 
   setQuery(query: string): void {

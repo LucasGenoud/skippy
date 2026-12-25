@@ -228,6 +228,15 @@ pub fn place_text(place: &ChatPlace) -> String {
     text
 }
 
+/// What a turn may read, so the model can say so when asked or when a search
+/// comes back empty.
+pub const WORKSPACE_ONLY_NOTE: &str = "\nYou can only look up notes in this \
+    workspace. If nothing fits, say the search covered this workspace only.";
+pub const COLLECTION_ONLY_NOTE: &str = "\nYou can only look up notes in the \
+    open collection. If nothing fits, say the search covered that collection only.";
+pub const EVERY_WORKSPACE_NOTE: &str = "\n\nYou can look up notes in every \
+    workspace the user belongs to that allows chat, and notes shared with them.";
+
 /// Appended to the answer prompt when the user turned chat read-only.
 pub const READ_ONLY_NOTE: &str = "\n\nRead-only mode is on: you cannot \
     change notes this turn. If the user asks for a change, say that read-only \

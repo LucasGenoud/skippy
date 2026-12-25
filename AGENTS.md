@@ -71,13 +71,18 @@ Format touched Dart files with `dart format`. Format touched Rust files with `ca
 - `state/checklist_suggestions.dart`: ranking of checklist typing suggestions, including near matches a letter or two off.
 - `state/checklist_tree.dart`: the pure rules for nested checklists (which rows form a subtree, what a check cascades to, what may be indented).
 - `state/inline_images.dart`: the `![alt](attachment:id)` syntax that places a markdown note's own pictures in its text, and which pictures stay in the mosaic.
+- `state/text_color.dart`: the `[text](color:red)` syntax that colours text in a markdown note (web: `lib/state/text-color.ts`).
 - `state/note_links.dart`: the `[[id|Title]]` note-link syntax, backlinks, link candidates, and the rules that make a link move and delete as one unit in the editor.
 - `state/pending_operation.dart`: persisted optimistic operation types and JSON encoding.
 - `state/sparse_position.dart`: the sparse `position` arithmetic every drag-reorder shares (cards, columns, labels, collections, smart views).
+- `state/collection_edit.dart`: lands a collection editor's changed fields on the collection as it is at save time (web: `lib/state/collection-edit.ts`).
 - `state/starter_notes.dart`: the notes a just-created account opens on; `NotesStore` adds them after its first successful load.
 - `state/bulk_import.dart`: the awaited server writes behind backup restore and Keep import; `NotesStore` only decides when one may run.
+- `models/reminder_repeat.dart`: a reminder's repeat rule and its wire text (web: `lib/models/reminder-repeat.ts`; server: `repeat.rs`).
 - `state/drawing.dart`, `state/tracker.dart`, `state/bookmark.dart`: drawing strokes, the counter/habit log, and when a note reads as a bookmark. Their widgets live in `widgets/drawing/` and `widgets/tracker/`; the bookmark card is in `widgets/link_preview.dart`.
 - `state/snapshot_reuse.dart`: keeps the previous instance of each record a refetch returned unchanged, so identity-based selectors skip what did not change.
+- `state/version_diff.dart`: what changed between two versions of a note, by line and then by word (web: `lib/state/version-diff.ts`). Drawings and trackers are never diffed.
+- `state/chat_reach.dart`: which notes a chat turn may read, and where it files new ones.
 - `state/notes_cache_doc.dart`: encoding of the offline snapshot (notes, taxonomy, queue, sync issues); `state/sync_issue.dart`: a write the server refused for good.
 
 The WebSocket is a change nudge, not a stream of note patches. Multiple notifications are debounced and lead to a refetch. Last-write-wins remains the collaboration model.
@@ -100,6 +105,8 @@ axum route -> feature handler -> SqliteRepository/FileStore/service -> response
 Keep slow or optional work off the response latency path when the existing behavior does so. Content-changing note operations can schedule versioning, semantic indexing, automatic labeling, and collaborator notifications. Pure organization changes should not accidentally invoke all content pipelines.
 
 Notes chat uses one WebSocket connection per turn. The assistant router can answer directly, search notes, or plan a write. Create/append actions should reuse the same post-write pipelines as ordinary note edits instead of implementing a second consistency path.
+
+A turn reads one of three places, picked on the chat screen (`state/chat_reach.dart`, web `features/chat/chat-reach.ts`): the open collection (`collection_only`), the open workspace (the default), or every workspace (no `workspace_id`). Reading every workspace runs on the AI of the asker's own default workspace, files new notes there, and skips workspaces whose owner turned chat off. A collection the server cannot use is refused, never widened to its workspace.
 
 ## Repository map
 
@@ -162,7 +169,9 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `backend/src/notify.rs`: reminder scheduler (notes and checklist items) and
   the ntfy/Telegram connectors; SMTP is in `notify/email.rs`, the due-reminder sweeps in `notify/reminders.rs`.
 - `backend/src/unfurl.rs`: outbound URL validation, SSRF protections and fetching; `unfurl/html.rs` parses the metadata, `unfurl/images.rs` handles preview pictures.
+- `backend/src/repeat.rs`: parses a reminder's repeat rule and works out its next date.
 - `backend/src/inline_images.rs`: reads `![alt](attachment:id)`, to keep it out of search and the LLM and to remap ids in workspace copies.
+- `backend/src/text_color.rs`: reads coloured text, to keep its syntax out of search, the LLM and assistants.
 - `backend/src/note_links.rs`: reads `[[id|Title]]` links, to show them as titles to search and the LLM and to remap them in workspace copies.
 - `backend/src/ws.rs`: per-user event fan-out hub.
 - `backend/tests/api/main.rs`: modular API integration test entry point.
@@ -203,10 +212,10 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/screens/reset_password_screen.dart`: the form behind an emailed reset link; runs outside the signed-in app like the public share page.
 - `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`, searching in `home_screen_search.dart`, and the page under the top bar in `home_screen_body.dart`.
 - `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_content` (the fields), `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.
-- `app/lib/screens/history_screen.dart`: version display and restore.
+- `app/lib/screens/history_screen.dart`: version display and restore; `widgets/version_changes.dart` draws what each version added and removed, in `diffColors` from `theme.dart`.
 - `app/lib/screens/settings_screen.dart`: the account settings index. A phone opens one page at a time; a wide window keeps the index beside the open page.
 - `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows.
-- `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI.
+- `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI. `widgets/chat_reach_button.dart` shows and changes which notes it reads.
 - `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder; each tile's motion is in `masonry_tiles.dart`.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
 - `app/lib/widgets/journal/`: the calendar layout, with notes grouped by creation date in a month browser or an all-dates timeline. Its rules live in `state/journal.dart`; the month grid it shares with Reminders is `widgets/month_calendar.dart`.
@@ -218,6 +227,9 @@ Notes chat uses one WebSocket connection per turn. The assistant router can answ
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
+- `app/lib/widgets/repeat_field.dart`: the repeat choice in the reminder picker (web: `components/common/repeat-field.tsx`).
+- `app/lib/widgets/elsewhere.dart`: search matches in the workspace's other collections (web: `features/notes/elsewhere.tsx`).
+- `app/lib/widgets/conflict_dialog.dart`: compares two colliding edits and keeps one or both (web: `features/shell/conflict-dialog.tsx`).
 - `app/lib/widgets/reminder_chip.dart`: the shared "when" pill, used by the card
   for a note's reminder and by the checklist editor for a row's.
 - `app/lib/widgets/swipe_to_archive.dart`: the touch-only swipe that archives a card from the grid.
@@ -329,6 +341,12 @@ On the client, item reminders live on `Note.itemReminders`, never on `ChecklistI
 
 Client-generated UUIDs allow offline creation. Empty drafts remain local until meaningful text or a file exists. The server rejects reused note ids with 409 Conflict, so preserve the serial queue's create-before-update ordering.
 
+### Repeats and notification buttons
+
+A repeat is `weekdays` or `<daily|weekly|monthly|yearly>[:<2..99>][:done]`. `done` counts from completion, so the server never advances it; it is allowed on a note's reminder, not on a checklist item's.
+
+Done and Snooze on a device notification (`util/reminder_actions.dart` holds the rules) run in a background isolate, `util/reminder_action_handler.dart`, usually with the app closed. It saves the press in `state/reminder_action_queue.dart`, arms the new alarm, then tries the server. Only the app removes a saved press, in `ReminderScheduler`, and applying one twice changes nothing. Snoozing a reminder that repeats on schedule adds an alarm on that device alone (`skippy-snooze:` payload), which a reconcile keeps. The handler reads the note from the offline cache, so arming alarms also saves the snapshot. Settings that were never read from the server must not cancel alarms (`SettingsStore.fetched`).
+
 ### Note links
 
 A note links to another by writing `[[id|Title]]` into its text or markdown body. The id is what the link follows; the title is only what shows where the live title is unknown (the editor source, exports, a note the reader cannot reach). The syntax belongs to the client (`state/note_links.dart`); the server only reads it (`note_links.rs`). Backlinks are computed on the client from notes it already holds, so they are participant-scoped for free and need no table. Anything that gives notes new ids must remap links between them: workspace duplication does it on the server, backup restore on the client. Readable exports drop the ids; JSON and backups keep them.
@@ -336,6 +354,10 @@ A note links to another by writing `[[id|Title]]` into its text or markdown body
 ### Inline images
 
 A markdown note places one of its own image attachments in its text as `![alt](attachment:id)`; the picture then renders there and leaves the mosaic. The attachment stays an ordinary attachment, so upload, signing, OCR and cleanup are unchanged. The syntax belongs to the client (`state/inline_images.dart`); the server only reads it (`inline_images.rs`). Like note links, anything that gives attachments new ids must remap the references: workspace duplication on the server, backup restore on the client (backups carry each attachment's old id for this). A note converted away from markdown shows every picture in the mosaic again.
+
+### Coloured text
+
+A markdown note colours text as a link whose target names the colours: `[text](color:red)`, `[text](highlight:yellow)`, or both, comma separated. The tint names are stored in notes and never renamed; what each looks like is `tintedTextColor`/`tintedFillColor` in `theme.dart` and `--tint-*` in the web's `globals.css`, kept in step. Readable exports drop the syntax.
 
 ### Single sign-on
 
@@ -345,13 +367,15 @@ Accounts are tied to `(issuer, subject)` in `user_identities`, not to email. A f
 
 ### MCP and personal access tokens
 
-`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read`, `write` or `manage`, each adding to the one before (`TokenScope::allows`): write adds `create_note`, `append_to_note` and `update_note`; manage adds `archive_note`, `trash_note`, `restore_note`, `list_trash` and `move_note`. Every write goes through `create_note_for_user` or `apply_note_update`, so it gets the same versioning, indexing, labeling, notification and owner-only lifecycle rules as any other edit. The owner can change a token's scope later (`PATCH /api/tokens/{id}`) without a new secret. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. A token may also be limited to one workspace (`api_tokens.workspace_id`, revoked with it); `mcp_tools::Reach` carries that limit, and every tool goes through `visible_notes` or `open_to_assistants` so none can step outside it. There is one endpoint rather than one per workspace: the token, not the URL, is the boundary. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions`, `needed_scope` and `call` and covering it in `tests/api/mcp.rs`. Deleting means the trash; permanent deletion, emptying the trash and sharing stay out.
+`/api/mcp` accepts only personal access tokens, and every other route accepts only sessions; `TokenUser` and `AuthUser` are the two extractors that keep it that way. A token is `read`, `write` or `manage`, each adding to the one before (`TokenScope::allows`): write adds `create_note`, `append_to_note` and `update_note`; manage adds `archive_note`, `trash_note`, `restore_note`, `list_trash` and `move_note`. Every write goes through `create_note_for_user` or `apply_note_update`, so it gets the same versioning, indexing, labeling, notification and owner-only lifecycle rules as any other edit. The owner can change a token's scope and its workspaces later (`PATCH /api/tokens/{id}`) without a new secret. Reads go through participant-scoped repository queries, and the vector index only nominates candidates. A token belongs to a person, but a workspace's owner decides whether any token reaches its notes: `assistant_access` off hides the workspace from every tool, reads and writes alike. A token may also be limited to chosen workspaces (`api_tokens.limited` plus rows in `api_token_workspaces`). The flag keeps a limited token from widening when its rows go: losing the last workspace revokes it, through the `api_token_unreachable` trigger. The wire field is `workspace_ids`, null for all of them; `workspace_id` repeats the first for older clients. `mcp_tools::Reach` carries the limit, and every tool goes through `visible_notes` or `open_to_assistants` so none can step outside it. There is one endpoint rather than one per workspace: the token, not the URL, is the boundary. Tokens are stored as SHA-256 digests like sessions, shown once, and revoked by a password reset. Add a tool by extending `mcp_tools::definitions`, `needed_scope` and `call` and covering it in `tests/api/mcp.rs`. Deleting means the trash; permanent deletion, emptying the trash and sharing stay out.
 
 ### Workspace AI
 
 Every AI feature acting on a workspace's notes (labeling, link summaries, rewrites, chat) runs on the workspace owner's provider, whoever triggered it, and only while the workspace's switches allow it. `handlers::workspace_ai` is the single place that resolves this; a new AI feature goes through it rather than reading the acting user's settings. The provider, key, custom instructions, behavior choices and rewrite task prompts stay in the owner's settings document. Members' clients see only `WorkspaceView.ai`: the switches in effect, `provider_ready`, and rewrite task ids and names. Saving settings that change either nudges the members of the owner's workspaces.
 
 The switches (`ai_enabled`, `ai_labeling`, `ai_chat`, `ai_writing`, `assistant_access` on `workspaces`) default on, only the owner changes them, and `enabled` gates the three features without overwriting them. A server-pinned `LLM_LABELING`/`LLM_CHAT`/`LLM_WRITING` overrides the matching switch in every workspace. The one-time upgrade seeded each existing workspace from its owner's old personal `llm_*` toggles: a feature the owner had turned off stays off. On the client, `NotesStore.aiIn(workspaceId)` answers for a note or the open workspace; a note reached through a direct share, from a workspace the user is not in, gets no AI. Backups carry the switches.
+
+A rewrite of a long note can outlast a proxy's idle limit. A client that sends `keep_alive: true` gets a 200 whose body is blanks until the note is ready; a failure after that arrives in the body as `{"error", "status"}`, which both clients turn back into an API error. Without the flag a rewrite keeps the short budget.
 
 ### Profile pictures
 

@@ -1774,7 +1774,7 @@ void main() {
       expect(s.cacheFailure, contains('offline storage full'));
 
       cache.fail = false;
-      s.retryCacheWrite();
+      s.saveSnapshot();
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(s.cacheFailure, isNull);
       s.dispose();
@@ -2046,6 +2046,81 @@ void main() {
       expect(s.syncIssues, hasLength(1));
       expect(s.syncIssues.single.copyText, contains('My later edit'));
       s.dispose();
+    });
+
+    group('settling a conflict', () {
+      late NotesStore s;
+
+      setUp(() async {
+        final original = serverNote(
+          'n1',
+          title: 'Original',
+          content: 'milk',
+          workspaceId: 'w-default',
+        );
+        api.notes['n1'] = original;
+        s = testStore(api);
+        await s.load();
+        api.notes['n1'] = original.copyWith(
+          title: 'Other device',
+          content: 'bread',
+          updatedAt: original.updatedAt.add(const Duration(seconds: 1)),
+        );
+        s.updateNoteContent('n1', content: 'eggs');
+        await settle();
+        expect(s.syncIssues.single.isConflict, isTrue);
+      });
+
+      Future<void> choose(ConflictChoice choice) async {
+        final issue = s.syncIssues.single;
+        final theirs = await s.conflictingNote(issue);
+        s.resolveConflict(issue, theirs!, choice);
+        await settle();
+        expect(s.syncIssues, isEmpty);
+      }
+
+      test('keeping mine replaces the whole other version', () async {
+        await choose(ConflictChoice.mine);
+        expect(api.notes['n1']!.title, 'Original');
+        expect(api.notes['n1']!.content, 'eggs');
+        expect(s.noteById('n1')!.content, 'eggs');
+        s.dispose();
+      });
+
+      test('keeping the other drops my edit', () async {
+        await choose(ConflictChoice.theirs);
+        expect(s.noteById('n1')!.content, 'bread');
+        expect(api.notes['n1']!.content, 'bread');
+        // The next edit is made on top of what was just accepted.
+        s.updateNoteContent('n1', content: 'bread and jam');
+        await settle();
+        expect(s.syncIssues, isEmpty);
+        expect(api.notes['n1']!.content, 'bread and jam');
+        s.dispose();
+      });
+
+      test('keeping both files mine as a note of its own', () async {
+        await choose(ConflictChoice.both);
+        expect(api.notes['n1']!.content, 'bread');
+        final copy = api.notes.values.singleWhere((n) => n.id != 'n1');
+        expect(copy.title, 'Original (my version)');
+        expect(copy.content, 'eggs');
+        s.dispose();
+      });
+
+      test('a version newer than the one compared is a new conflict', () async {
+        final issue = s.syncIssues.single;
+        final theirs = (await s.conflictingNote(issue))!;
+        api.notes['n1'] = theirs.copyWith(
+          content: 'cheese',
+          updatedAt: theirs.updatedAt.add(const Duration(seconds: 1)),
+        );
+        s.resolveConflict(issue, theirs, ConflictChoice.mine);
+        await settle();
+        expect(api.notes['n1']!.content, 'cheese');
+        expect(s.syncIssues.single.isConflict, isTrue);
+        s.dispose();
+      });
     });
 
     test(

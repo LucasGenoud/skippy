@@ -1,21 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Folder, Trash2 } from "@/lib/theme/material-icons";
 import { Reveal } from "@/components/common/reveal";
+import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import type { NoteCollection } from "@/lib/models";
 import { useNotesController, useWorkspace } from "@/lib/store";
 import { GlyphBadge } from "@/components/common/form-bits";
-import { CollectionFields, collectionFrom, DeleteCollectionConfirm, fieldsOf, type CollectionFieldValues } from "./collection-settings-dialog";
+import {
+  CollectionFields,
+  collectionFrom,
+  DeleteCollectionConfirm,
+  fieldsOf,
+  isCollectionDirty,
+  type CollectionFieldValues,
+} from "./collection-settings-dialog";
 
 // The right half of the wide collections manager (`_CollectionPane`): the open
-// collection, edited in place. An existing collection saves as it is edited,
-// a beat after the last change; a new one waits for Create.
+// collection, edited in place. An existing collection saves on Save changes,
+// like the dialog; a new one waits for Create.
 
-/** Typing saves once it pauses, not on every keystroke. */
-const SAVE_DELAY_MS = 500;
 const MAX_COLLECTION_NAME = 60;
 
 export function CollectionPane({
@@ -25,6 +31,7 @@ export function CollectionPane({
   onCancelDraft,
   onDeleted,
   onDone,
+  onDirtyChange,
 }: {
   workspaceId: string;
   /** Null while a new collection is drafted. */
@@ -34,48 +41,45 @@ export function CollectionPane({
   onCancelDraft?: () => void;
   onDeleted(): void;
   onDone(): void;
+  /** Told whether an existing collection has unsaved edits, so leaving can ask first. */
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
   const notes = useNotesController();
   const workspace = useWorkspace(workspaceId);
+  // The collection as the fields last matched it: when opened, or when last saved.
+  const [baseline, setBaseline] = useState(collection);
   const [name, setName] = useState(collection?.name ?? "");
   const [fields, setFields] = useState<CollectionFieldValues>(() => fieldsOf(collection));
   const [nameError, setNameError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const isNew = collection === null;
-  const pending = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null);
+  const dirty = baseline !== null && isCollectionDirty(baseline, name, fields);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const build = (n: string, f: CollectionFieldValues): NoteCollection =>
-    collectionFrom({ original: collection, workspaceId, count: workspace?.collections.length ?? 0, name: n.trim(), fields: f });
+    collectionFrom({ original: baseline, workspaceId, count: workspace?.collections.length ?? 0, name: n.trim(), fields: f });
 
-  // Leaving the collection, or closing the manager, keeps what was typed.
-  useEffect(
-    () => () => {
-      const last = pending.current;
-      if (last) {
-        clearTimeout(last.timer);
-        last.save();
-      }
-    },
-    [],
-  );
-
-  function edited(nextName: string, nextFields: CollectionFieldValues) {
-    if (isNew) {
+  function save() {
+    if (baseline === null || !dirty) {
       return;
     }
-    if (pending.current) {
-      clearTimeout(pending.current.timer);
+    if (name.trim() === "") {
+      setNameError(t.enterCollectionName);
+      return;
     }
-    const save = () => {
-      pending.current = null;
-      // An emptied name keeps the last one; edits can land after a delete elsewhere.
-      if (nextName.trim() === "" || !notes.workspaceById(workspaceId)?.collections.some((c) => c.id === collection?.id)) {
-        return;
-      }
-      notes.saveCollection(build(nextName, nextFields));
-    };
-    pending.current = { timer: setTimeout(save, SAVE_DELAY_MS), save };
+    if (!notes.editCollection(baseline, build(name, fields))) {
+      showAppSnack(t.collectionGoneUnsaved, { kind: "warning" });
+      return;
+    }
+    // Fields match what was saved, including what others changed meanwhile.
+    const saved = notes.workspaceById(workspaceId)?.collections.find((c) => c.id === baseline.id) ?? null;
+    setBaseline(saved);
+    setName(saved?.name ?? name);
+    setFields(fieldsOf(saved));
   }
 
   function create() {
@@ -109,12 +113,15 @@ export function CollectionPane({
             onChange={(e) => {
               setName(e.target.value);
               setNameError(null);
-              edited(e.target.value, fields);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && isNew) {
+              if (e.key === "Enter") {
                 e.preventDefault();
-                create();
+                if (isNew) {
+                  create();
+                } else {
+                  save();
+                }
               }
             }}
           />
@@ -128,13 +135,16 @@ export function CollectionPane({
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pt-3 pb-5">
-        <CollectionFields
-          fields={fields}
-          onChange={(next) => {
-            setFields(next);
-            edited(name, next);
-          }}
-        />
+        <CollectionFields fields={fields} onChange={setFields} />
+        {/* Apart from the fields and their Save, as in the dialog. */}
+        {isNew ? null : (
+          <div className="border-t border-hairline pt-4">
+            <Button variant="ghost" className="text-error hover:text-error" onClick={() => setConfirmOpen(true)}>
+              <Trash2 aria-hidden />
+              {t.deleteCollection}
+            </Button>
+          </div>
+        )}
       </div>
       <div className="flex items-center gap-2 border-t border-hairline px-4 py-3">
         {isNew ? (
@@ -149,30 +159,17 @@ export function CollectionPane({
           </>
         ) : (
           <>
-            <Button variant="ghost" className="text-error hover:text-error" onClick={() => setConfirmOpen(true)}>
-              <Trash2 aria-hidden />
-              {t.deleteCollection}
-            </Button>
             <span className="flex-1" />
             <Button variant="ghost" onClick={onDone}>
               {t.done}
             </Button>
+            <Button disabled={!dirty} onClick={save}>
+              {t.saveChanges}
+            </Button>
           </>
         )}
       </div>
-      <DeleteCollectionConfirm
-        workspaceId={workspaceId}
-        collection={collection}
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        onDeleted={() => {
-          if (pending.current) {
-            clearTimeout(pending.current.timer);
-            pending.current = null;
-          }
-          onDeleted();
-        }}
-      />
+      <DeleteCollectionConfirm workspaceId={workspaceId} collection={collection} open={confirmOpen} onOpenChange={setConfirmOpen} onDeleted={onDeleted} />
     </div>
   );
 }

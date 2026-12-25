@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, CalendarDays, Clock, LooksOne, MapPin, Repeat, Smartphone, Trash2 } from "@/lib/theme/material-icons";
+import { ArrowLeft, CalendarDays, Check, Clock, LooksOne, MapPin, Repeat, Smartphone, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,14 @@ import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Segmented } from "@/components/common/segmented";
 import { useT } from "@/lib/i18n";
 import { LOCATION_TRIGGERS, type LocationReminder, type LocationTrigger, type SavedLocation } from "@/lib/models";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
-import { formatMediumWhen, REPEAT_LABELS, reminderPresets, type ReminderRepeat, type ReminderValue } from "./reminder-format";
+import { firstRepeat, nextAfterDone, repeatsAfterDone } from "@/lib/models/reminder-repeat";
+import { formatMediumWhen, reminderPresets, type ReminderRepeat, type ReminderValue } from "./reminder-format";
+import { RepeatField, type ReminderSubject } from "./repeat-field";
 import { AutoHeight } from "./auto-height";
 
 export type { ReminderRepeat, ReminderValue } from "./reminder-format";
@@ -42,7 +43,7 @@ export interface PlaceOptions {
   readonly onPlace: (choice: PlaceChoice) => void;
 }
 
-const NO_REPEAT = "none";
+const WEEKEND = { dayOfWeek: [0, 6] };
 const MAX_YEARS_AHEAD = 5;
 const pad = (n: number): string => String(n).padStart(2, "0");
 
@@ -67,6 +68,7 @@ export function ReminderPicker({
   places = [],
   place = null,
   onPlace,
+  subject = "note",
 }: {
   value: ReminderValue | null;
   /** A time, or null for "Remove reminder", which removes a place reminder too. */
@@ -80,6 +82,7 @@ export function ReminderPicker({
   /** The note's place reminder, if it has one. */
   place?: LocationReminder | null;
   onPlace?: (choice: PlaceChoice) => void;
+  subject?: ReminderSubject;
 }) {
   const t = useT();
   const reduced = useReducedMotion();
@@ -96,7 +99,10 @@ export function ReminderPicker({
   const [repeat, setRepeat] = useState<ReminderRepeat | undefined>(value?.repeat);
   const [custom, setCustom] = useState<Date>(() => (value && value.at.getTime() > now.getTime() ? value.at : now));
 
-  const choose = (at: Date): void => onChange(repeat ? { at, repeat } : { at });
+  // A weekday reminder starts on a weekday, whichever day was picked.
+  const choose = (at: Date): void => onChange(repeat ? { at: firstRepeat(at, repeat), repeat } : { at });
+  // A new cadence alone can be saved on the time the reminder already has.
+  const keepsTime = value !== null && value.at.getTime() > now.getTime() && value.repeat !== repeat;
   const swap = transitionFor(TRANSITION.fast, reduced);
   const lastDay = new Date(now.getFullYear() + MAX_YEARS_AHEAD, now.getMonth(), now.getDate());
 
@@ -112,7 +118,7 @@ export function ReminderPicker({
             className="flex flex-col items-start gap-0.5 rounded-md border border-outline-variant bg-surface px-3 py-2.5 text-left transition-colors duration-150 ease-standard outline-none hover:bg-hover active:bg-pressed focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <span className="text-sm text-on-surface">{preset.label}</span>
-            <span className="text-xs text-on-surface-variant">{formatMediumWhen(preset.at, use24h)}</span>
+            <span className="text-xs text-on-surface-variant">{formatMediumWhen(firstRepeat(preset.at, repeat), use24h)}</span>
           </button>
         ))}
       </div>
@@ -120,6 +126,7 @@ export function ReminderPicker({
         <CalendarDays />
         {t.customDateTime}
       </Button>
+      {keepsTime ? <Button onClick={() => choose(value.at)}>{t.saveReminder}</Button> : null}
     </div>
   );
 
@@ -152,7 +159,7 @@ export function ReminderPicker({
         selected={custom}
         defaultMonth={custom}
         required
-        disabled={{ before: startOfDay(now), after: lastDay }}
+        disabled={[{ before: startOfDay(now), after: lastDay }, ...(repeat === "weekdays" ? [WEEKEND] : [])]}
         onSelect={(date: Date | undefined) => {
           if (date) {
             setCustom(new Date(date.getFullYear(), date.getMonth(), date.getDate(), custom.getHours(), custom.getMinutes()));
@@ -230,22 +237,7 @@ export function ReminderPicker({
 
   const timePane = (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label className="text-xs text-on-surface-variant">{t.repeat}</Label>
-        <Select value={repeat ?? NO_REPEAT} onValueChange={(next) => setRepeat(next === NO_REPEAT ? undefined : (next as ReminderRepeat))}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position="popper">
-            <SelectItem value={NO_REPEAT}>{t.doesNotRepeat}</SelectItem>
-            {(Object.keys(REPEAT_LABELS) as ReminderRepeat[]).map((key) => (
-              <SelectItem key={key} value={key}>
-                {REPEAT_LABELS[key]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      <RepeatField value={repeat} onChange={setRepeat} subject={subject} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={view} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={swap}>
           {view === "quick" ? quick : customView}
@@ -280,6 +272,12 @@ export function ReminderPicker({
           </motion.div>
         </AnimatePresence>
       </AutoHeight>
+      {value?.repeat && repeatsAfterDone(value.repeat) ? (
+        <Button variant="outline" onClick={() => onChange({ at: nextAfterDone(value.at, value.repeat!, now), repeat: value.repeat })}>
+          <Check />
+          {t.markDone}
+        </Button>
+      ) : null}
       {value || place ? (
         <Button variant="ghost" className="self-start text-error hover:text-error" onClick={() => onChange(null)}>
           <Trash2 />

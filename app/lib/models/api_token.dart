@@ -24,6 +24,9 @@ enum TokenScope {
   );
 }
 
+/// What a token may do, and the workspaces it reaches (null for all of them).
+typedef TokenAccess = ({TokenScope scope, List<String>? workspaceIds});
+
 /// A token as its owner sees it listed. The secret is never part of it.
 class ApiToken {
   final String id;
@@ -32,8 +35,8 @@ class ApiToken {
   final DateTime createdAt;
   final DateTime? lastUsedAt;
 
-  /// The one workspace the token reaches; null for every workspace.
-  final String? workspaceId;
+  /// The workspaces the token reaches; null for every workspace.
+  final List<String>? workspaceIds;
 
   const ApiToken({
     required this.id,
@@ -41,7 +44,7 @@ class ApiToken {
     required this.scope,
     required this.createdAt,
     this.lastUsedAt,
-    this.workspaceId,
+    this.workspaceIds,
   });
 
   factory ApiToken.fromJson(Map<String, dynamic> json) => ApiToken(
@@ -52,7 +55,12 @@ class ApiToken {
         DateTime.tryParse(json['created_at'] as String? ?? '') ??
         DateTime.now(),
     lastUsedAt: DateTime.tryParse(json['last_used_at'] as String? ?? ''),
-    workspaceId: json['workspace_id'] as String?,
+    workspaceIds: switch (json) {
+      {'workspace_ids': final List ids} => ids.cast<String>(),
+      // A server from before a token could reach several names just the one.
+      {'workspace_id': final String id} => [id],
+      _ => null,
+    },
   );
 }
 

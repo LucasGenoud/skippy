@@ -15,6 +15,7 @@ import { layoutLabel } from "@/features/workspace/collection-labels";
 import { CollectionPane } from "@/features/workspace/collection-pane";
 import { cn } from "cn";
 import { GlyphBadge, ManageRow } from "@/components/common/form-bits";
+import { ConfirmDialog } from "./confirm-dialog";
 import { Grip } from "./labels-dialog";
 import { useShellDialogs } from "./shell-dialogs";
 import { SortableRows } from "./sortable-rows";
@@ -93,13 +94,20 @@ function CollectionsSplit({ open, onOpenChange }: { open: boolean; onOpenChange(
   // A collection deleted elsewhere leaves a draft rather than an empty pane.
   const drafting = selected === null;
 
-  const startDraft = () => {
-    setBeforeDraft(selectedId);
-    setSelectedId(null);
-  };
+  // Unsaved edits in the open pane, and what to do once the person agrees to drop them.
+  const [dirty, setDirty] = useState(false);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  const leave = (action: () => void) => (dirty ? setPendingLeave(() => action) : action());
+
+  const startDraft = () =>
+    leave(() => {
+      setBeforeDraft(selectedId);
+      setSelectedId(null);
+    });
+  const close = () => leave(() => onOpenChange(false));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent
         className="flex h-[min(620px,85dvh)] w-[820px] max-w-[calc(100vw-2rem)] flex-row gap-0 overflow-hidden p-0 sm:max-w-[calc(100vw-2rem)]"
         showCloseButton={false}
@@ -130,7 +138,7 @@ function CollectionsSplit({ open, onOpenChange }: { open: boolean; onOpenChange(
                     <button
                       type="button"
                       aria-current={on || undefined}
-                      onClick={() => setSelectedId(collection.id)}
+                      onClick={() => (collection.id === selectedId ? undefined : leave(() => setSelectedId(collection.id)))}
                       className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-1.5 pr-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     >
                       <GlyphBadge icon={collection.icon} color={collection.color} fallback={Folder} />
@@ -168,12 +176,27 @@ function CollectionsSplit({ open, onOpenChange }: { open: boolean; onOpenChange(
                   onCreated={setSelectedId}
                   onCancelDraft={collections.length === 0 ? undefined : () => setSelectedId(beforeDraft ?? collections[0]?.id ?? null)}
                   onDeleted={() => setSelectedId(collections.find((c) => c.id !== selectedId)?.id ?? null)}
-                  onDone={() => onOpenChange(false)}
+                  onDone={close}
+                  onDirtyChange={setDirty}
                 />
               </motion.div>
             </AnimatePresence>
           ) : null}
         </div>
+        <ConfirmDialog
+          open={pendingLeave !== null}
+          onOpenChange={(next) => (next ? undefined : setPendingLeave(null))}
+          title={t.discardChangesTitle}
+          description={t.discardChangesBody(selected?.name ?? "")}
+          confirmLabel={t.discard}
+          tone="destructive"
+          onConfirm={() => {
+            const action = pendingLeave;
+            setPendingLeave(null);
+            setDirty(false);
+            action?.();
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

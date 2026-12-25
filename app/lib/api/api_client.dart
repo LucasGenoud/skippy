@@ -35,10 +35,10 @@ class ApiClient extends _ApiTransport implements Api {
   /// Longest wait for one attachment's bytes, as a backup reads every file.
   static const _attachmentTimeout = Duration(seconds: 60);
 
-  /// Ceiling on a request a model answers: a rewrite or a page summary. A
-  /// model on a home server can take most of a minute, and the server gives
-  /// up on a rewrite at 50 seconds, so the app waits longer than that rather
-  /// than calling a rewrite failed while the server goes on to apply it.
+  /// Ceiling on a request a model answers starting to arrive: a rewrite or a
+  /// page summary. A model on a home server can take most of a minute. A long
+  /// rewrite takes longer still, but its response starts within seconds and
+  /// is kept alive until the note is written, which this does not bound.
   static const aiRequestTimeout = Duration(seconds: 90);
 
   /// Resolution order: --dart-define=API_BASE (compile-time), then the URL the
@@ -371,7 +371,7 @@ class ApiClient extends _ApiTransport implements Api {
       'position': note.position,
       'grid_span': note.gridSpan,
       if (note.reminderAt != null)
-        'reminder_at': note.reminderAt!.toUtc().toIso8601String(),
+        'reminder_at': reminderAtToWire(note.reminderAt!, note.reminderRepeat),
       if (note.reminderRepeat != null)
         'reminder_repeat': note.reminderRepeat!.wire,
       // A checklist composed offline arrives with its item alarms in the
@@ -408,17 +408,18 @@ class ApiClient extends _ApiTransport implements Api {
     ReminderRepeat? repeat,
   }) async {
     await _put('/notes/$noteId/item-reminders/${Uri.encodeComponent(itemId)}', {
-      'reminder_at': at?.toUtc().toIso8601String(),
+      'reminder_at': at == null ? null : reminderAtToWire(at, repeat),
       'reminder_repeat': at == null ? null : repeat?.wire,
     });
   }
 
   @override
   Future<Note> rewriteNote(String id, NoteRewriteTask task) async {
-    final data = await _postToAi(
-      '/notes/$id/rewrite',
-      task.isFreeText ? {'instruction': task.prompt} : {'task_id': task.id},
-    );
+    final data = await _postToAi('/notes/$id/rewrite', {
+      if (task.isFreeText) 'instruction': task.prompt else 'task_id': task.id,
+      'keep_alive': true,
+    });
+    _ApiTransport._throwLateError(data);
     return Note.fromJson(data as Map<String, dynamic>);
   }
 
@@ -507,20 +508,25 @@ class ApiClient extends _ApiTransport implements Api {
   @override
   Future<CreatedApiToken> createApiToken(
     String name,
-    TokenScope scope, {
-    String? workspaceId,
-  }) async {
+    TokenAccess access,
+  ) async {
     final data = await _post('/tokens', {
       'name': name,
-      'scope': scope.wire,
-      'workspace_id': ?workspaceId,
+      'scope': access.scope.wire,
+      'workspace_ids': ?access.workspaceIds,
+      // A server from before several could be chosen reads only this one, and
+      // must not take its absence for "every workspace".
+      'workspace_id': ?access.workspaceIds?.firstOrNull,
     });
     return CreatedApiToken.fromJson(data as Map<String, dynamic>);
   }
 
   @override
-  Future<ApiToken> updateApiTokenScope(String id, TokenScope scope) async {
-    final data = await _patch('/tokens/$id', {'scope': scope.wire});
+  Future<ApiToken> updateApiToken(String id, TokenAccess access) async {
+    final data = await _patch('/tokens/$id', {
+      'scope': access.scope.wire,
+      'workspace_ids': access.workspaceIds,
+    });
     return ApiToken.fromJson(data as Map<String, dynamic>);
   }
 
@@ -996,6 +1002,7 @@ class ApiClient extends _ApiTransport implements Api {
     List<ChatMessage> history, {
     String? workspaceId,
     String? collectionId,
+    bool collectionOnly = false,
     bool readOnly = false,
   }) {
     // One WebSocket per turn: the server answers a single request per
@@ -1057,6 +1064,7 @@ class ApiClient extends _ApiTransport implements Api {
               'workspace_id': workspaceId,
             if (collectionId != null && collectionId.isNotEmpty)
               'collection_id': collectionId,
+            if (collectionOnly) 'collection_only': true,
             if (readOnly) 'read_only': true,
           }),
         );

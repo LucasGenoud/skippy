@@ -10,6 +10,7 @@ import '../../util/location_geofences.dart';
 import '../../util/location_reminder_grants.dart';
 import '../../util/snack.dart';
 import '../reminder_picker.dart';
+import '../repeat_field.dart';
 
 /// Most location reminders one account may hold at once; the settings store
 /// refuses the next one.
@@ -99,6 +100,7 @@ Future<bool> editItemReminder(
     context,
     current: current?.at,
     currentRepeat: current?.repeat,
+    subject: ReminderSubject.item,
     use24hTime: context.read<SettingsStore>().use24hTime,
   );
   if (!context.mounted || selection == null) {
@@ -135,9 +137,33 @@ void removeReminder(BuildContext context, ReminderOccurrence reminder) {
   );
 }
 
+/// Marks [reminder] done: ticks its checklist row, or moves one counted from
+/// completion to its next turn.
+void completeReminder(BuildContext context, ReminderOccurrence reminder) {
+  final repeat = reminder.repeat;
+  if (reminder.item != null) {
+    _completeReminderItem(context, reminder);
+    return;
+  }
+  if (repeat == null) {
+    return;
+  }
+  final store = context.read<NotesStore>();
+  final next = repeat.nextAfterDone(reminder.at, DateTime.now());
+  rescheduleReminder(store, reminder, next);
+  showAppSnack(
+    L10n.current.doneNextReminder(
+      context.read<SettingsStore>().reminderLabel(next),
+    ),
+    icon: Icons.check_circle_outline,
+    actionLabel: L10n.current.undo,
+    onAction: () => rescheduleReminder(store, reminder, reminder.at),
+  );
+}
+
 /// Ticks off the checklist row [reminder] belongs to. The server drops a
 /// checked row's reminder, so undoing restores both.
-void completeReminderItem(BuildContext context, ReminderOccurrence reminder) {
+void _completeReminderItem(BuildContext context, ReminderOccurrence reminder) {
   final item = reminder.item;
   if (item == null) {
     return;

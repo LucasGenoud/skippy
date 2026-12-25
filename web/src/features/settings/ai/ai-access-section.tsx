@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Bot, Copy, Eye, KeyRound, LoaderCircle, NotebookPen, Plus, RefreshCw, Shield, SlidersHorizontal, type LucideIcon } from "@/lib/theme/material-icons";
 import { IconButton } from "@/components/common/icon-button";
-import { CrossFade } from "@/components/common/reveal";
+import { CrossFade, Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import {
   AlertDialog,
@@ -18,22 +18,23 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { L10n, useT } from "@/lib/i18n";
 import { claudeCodeCommand, mcpUrl, TOKEN_SCOPES, type ApiToken, type CreatedApiToken, type TokenScope, type Workspace } from "@/lib/models";
+import type { TokenAccess } from "@/lib/api/client";
 import { formatDate, useApi, useSettings, useWorkspaces } from "@/lib/store";
 import { copyText } from "@/lib/browser/files";
 import { Field, FormDialog, FormSectionLabel } from "@/components/common/form-dialog";
 import { SettingsRow } from "@/components/common/settings-rows";
 import { Segmented } from "@/components/common/segmented";
 import { useDialog } from "@/hooks/use-dialog";
+import { CheckRow } from "../kit/check-row";
 import { useRemote } from "../kit/use-remote";
 import { DenseRow, RevocableList } from "../sharing/revocable-list";
 
 const MAX_TOKEN_NAME_LENGTH = 80;
 
-/** The select value for "every workspace" (a Radix item cannot be empty). */
-const EVERY_WORKSPACE = "*";
+/** Past this many, a reach is counted rather than spelled out. */
+const MAX_NAMED_WORKSPACES = 2;
 
 const SCOPE_ICONS: Record<TokenScope, LucideIcon> = { read: Eye, write: NotebookPen, manage: Shield };
 
@@ -50,14 +51,20 @@ function scopeHint(scope: TokenScope, where: string): string {
   }
 }
 
+/** "Home, Work", or "4 workspaces" ([nameOf] resolves an id). */
+export function reachLabel(ids: readonly string[], nameOf: (id: string) => string | null): string {
+  const t = L10n.current;
+  return ids.length > MAX_NAMED_WORKSPACES ? t.tokenWorkspaceCount(ids.length) : ids.map((id) => nameOf(id) ?? t.tokenOneWorkspace).join(", ");
+}
+
 /**
- * "Read only · last used 3 Jul 2026", with "Only Home · " between them for a
- * token limited to one workspace ([workspaceName] resolves its id).
+ * "Read only · last used 3 Jul 2026", with "Only Home, Work · " between them
+ * for a token limited to some workspaces ([workspaceName] resolves their ids).
  */
 export function tokenMeta(token: ApiToken, format: (d: Date) => string, workspaceName: (id: string) => string | null = () => null): string {
   const t = L10n.current;
   const scope = TOKEN_SCOPES.find((s) => s.id === token.scope)?.label ?? token.scope;
-  const reach = token.workspaceId ? `${t.tokenOnly(workspaceName(token.workspaceId) ?? t.tokenOneWorkspace)} · ` : "";
+  const reach = token.workspaceIds ? `${t.tokenOnly(reachLabel(token.workspaceIds, workspaceName))} · ` : "";
   return `${scope} · ${reach}${token.lastUsedAt === null ? t.tokenNeverUsed : t.tokenLastUsed(format(token.lastUsedAt))}`;
 }
 
@@ -82,11 +89,11 @@ export function AiAccessSection() {
   const [scoping, setScoping] = useState<ApiToken | null>(null);
   const workspaceName = (id: string) => workspaces.find((w) => w.id === id)?.name ?? null;
 
-  async function create(name: string, scope: TokenScope, workspaceId: string | null) {
+  async function create(name: string, scope: TokenScope, workspaceIds: readonly string[] | null) {
     let result: CreatedApiToken;
     setCreating(true);
     try {
-      result = await api.createApiToken(name, scope, workspaceId ? { workspaceId } : {});
+      result = await api.createApiToken(name, scope, workspaceIds);
     } catch {
       showAppSnack(t.tokenCreateFailed, { kind: "danger" });
       return;
@@ -98,10 +105,10 @@ export function AiAccessSection() {
     setCreatedOpen(true);
   }
 
-  async function changeScope(token: ApiToken, scope: TokenScope) {
+  async function changeAccess(token: ApiToken, access: TokenAccess) {
     setRevokingId(token.id);
     try {
-      const updated = await api.updateApiTokenScope(token.id, scope);
+      const updated = await api.updateApiToken(token.id, access);
       update((tokens) => tokens.map((other) => (other.id === updated.id ? updated : other)));
       showAppSnack(t.tokenUpdated, { icon: KeyRound });
     } catch {
@@ -194,16 +201,16 @@ export function AiAccessSection() {
         workspaces={workspaces}
         open={creator.open}
         onOpenChange={creator.onOpenChange}
-        onCreate={(name, scope, workspaceId) => void create(name, scope, workspaceId)}
+        onCreate={(name, access) => void create(name, access.scope, access.workspaceIds)}
       />
       {scoping ? (
-        <ScopeDialog
+        <AccessDialog
           key={scoper.key}
           token={scoping}
-          where={scoping.workspaceId ? (workspaceName(scoping.workspaceId) ?? t.tokenOneWorkspace) : t.tokenEveryWorkspace}
+          workspaces={workspaces}
           open={scoper.open}
           onOpenChange={scoper.onOpenChange}
-          onSave={(scope) => void changeScope(scoping, scope)}
+          onSave={(access) => void changeAccess(scoping, access)}
         />
       ) : null}
       {created ? <TokenCreatedDialog created={created} baseUrl={api.baseUrl} open={createdOpen} onOpenChange={setCreatedOpen} /> : null}
@@ -233,22 +240,19 @@ function NewTokenDialog({
   workspaces: readonly Workspace[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (name: string, scope: TokenScope, workspaceId: string | null) => void;
+  onCreate: (name: string, access: TokenAccess) => void;
 }) {
   const t = useT();
   const [name, setName] = useState("");
-  const [scope, setScope] = useState<TokenScope>("read");
-  // The one workspace it reaches; null for all of them.
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const ready = name.trim() !== "";
-  const where = workspaces.find((w) => w.id === workspaceId)?.name ?? t.tokenEveryWorkspace;
+  const [access, setAccess] = useState<TokenAccess>({ scope: "read", workspaceIds: null });
+  const ready = name.trim() !== "" && reachesSomething(access);
 
   function submit() {
     if (!ready) {
       return;
     }
     onOpenChange(false);
-    onCreate(name.trim(), scope, workspaceId);
+    onCreate(name.trim(), access);
   }
 
   return (
@@ -279,71 +283,104 @@ function NewTokenDialog({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <ScopePicker scope={scope} onChange={setScope} />
-        {/* One workspace leaves nothing to choose. */}
-        {workspaces.length > 1 ? (
-          <Field label={t.tokenWhere} htmlFor="token-workspace">
-            <Select value={workspaceId ?? EVERY_WORKSPACE} onValueChange={(v) => setWorkspaceId(v === EVERY_WORKSPACE ? null : v)}>
-              <SelectTrigger id="token-workspace" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EVERY_WORKSPACE}>{t.allWorkspaces}</SelectItem>
-                {workspaces.map((w) => (
-                  <SelectItem key={w.id} value={w.id}>
-                    {w.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        ) : null}
-        <p className="-mt-2 text-xs text-on-surface-variant">{scopeHint(scope, where)}</p>
+        <AccessFields access={access} workspaces={workspaces} onChange={setAccess} />
       </div>
     </FormDialog>
   );
 }
 
-function ScopePicker({ scope, onChange }: { scope: TokenScope; onChange: (scope: TokenScope) => void }) {
+/** A token limited to no workspace at all would be no use. */
+const reachesSomething = (access: TokenAccess): boolean => access.workspaceIds === null || access.workspaceIds.length > 0;
+
+/** What a token may do, and where. */
+function AccessFields({ access, workspaces, onChange }: { access: TokenAccess; workspaces: readonly Workspace[]; onChange: (access: TokenAccess) => void }) {
+  const t = useT();
+  const { scope, workspaceIds } = access;
+  const nameOf = (id: string) => workspaces.find((w) => w.id === id)?.name ?? null;
+  const where = workspaceIds === null ? t.tokenEveryWorkspace : reachLabel(workspaceIds, nameOf);
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <FormSectionLabel>{t.tokenWhatItMayDo}</FormSectionLabel>
+        <Segmented
+          label={t.tokenWhatItMayDo}
+          value={scope}
+          onChange={(next) => onChange({ ...access, scope: next })}
+          options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))}
+          className="w-full"
+        />
+      </div>
+      {/* One workspace leaves nothing to choose, unless the token is already limited. */}
+      {workspaces.length > 1 || workspaceIds !== null ? (
+        <WorkspaceChecks chosen={workspaceIds} workspaces={workspaces} onChange={(next) => onChange({ ...access, workspaceIds: next })} />
+      ) : null}
+      <p className="-mt-2 text-xs text-on-surface-variant">{reachesSomething(access) ? scopeHint(scope, where) : t.tokenPickWorkspace}</p>
+    </>
+  );
+}
+
+/** "All workspaces", or any number of them picked one by one. */
+function WorkspaceChecks({
+  chosen,
+  workspaces,
+  onChange,
+}: {
+  /** Null for every workspace. */
+  chosen: readonly string[] | null;
+  workspaces: readonly Workspace[];
+  onChange: (chosen: readonly string[] | null) => void;
+}) {
   const t = useT();
   return (
-    <div className="flex flex-col gap-2">
-      <FormSectionLabel>{t.tokenWhatItMayDo}</FormSectionLabel>
-      <Segmented
-        label={t.tokenWhatItMayDo}
-        value={scope}
-        onChange={onChange}
-        options={TOKEN_SCOPES.map((s) => ({ value: s.id, label: s.label }))}
-        className="w-full"
-      />
+    <div role="group" aria-label={t.tokenWhere} className="flex flex-col gap-1">
+      <FormSectionLabel>{t.tokenWhere}</FormSectionLabel>
+      <CheckRow title={t.allWorkspaces} subtitle={t.tokenAllWorkspacesHint} checked={chosen === null} onCheckedChange={(all) => onChange(all ? null : [])} />
+      <Reveal>
+        {chosen ? (
+          <div className="flex flex-col gap-1">
+            {workspaces.map((w) => (
+              <CheckRow
+                key={w.id}
+                title={w.name}
+                checked={chosen.includes(w.id)}
+                onCheckedChange={(on) => onChange(on ? [...chosen, w.id] : chosen.filter((id) => id !== w.id))}
+              />
+            ))}
+          </div>
+        ) : null}
+      </Reveal>
     </div>
   );
 }
 
-/** Changes what an existing token may do. Its secret and reach stay. */
-function ScopeDialog({
+/** Changes what an existing token may do and where. Its secret stays. */
+function AccessDialog({
   token,
-  where,
+  workspaces,
   open,
   onOpenChange,
   onSave,
 }: {
   token: ApiToken;
-  where: string;
+  workspaces: readonly Workspace[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (scope: TokenScope) => void;
+  onSave: (access: TokenAccess) => void;
 }) {
   const t = useT();
-  const [scope, setScope] = useState<TokenScope>(token.scope);
-  const changed = scope !== token.scope;
+  const [access, setAccess] = useState<TokenAccess>(() => ({
+    scope: token.scope,
+    // A workspace the account has since left cannot be granted again.
+    workspaceIds: token.workspaceIds?.filter((id) => workspaces.some((w) => w.id === id)) ?? null,
+  }));
+  const ready = reachesSomething(access) && !sameAccess(access, token);
 
   function submit() {
-    if (!changed) {
+    if (!ready) {
       return;
     }
     onOpenChange(false);
-    onSave(scope);
+    onSave(access);
   }
 
   return (
@@ -357,18 +394,22 @@ function ScopeDialog({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             {t.cancel}
           </Button>
-          <Button onClick={submit} disabled={!changed}>
+          <Button onClick={submit} disabled={!ready}>
             {t.save}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
-        <ScopePicker scope={scope} onChange={setScope} />
-        <p className="-mt-2 text-xs text-on-surface-variant">{scopeHint(scope, where)}</p>
+        <AccessFields access={access} workspaces={workspaces} onChange={setAccess} />
       </div>
     </FormDialog>
   );
+}
+
+function sameAccess(a: TokenAccess, b: TokenAccess): boolean {
+  const key = (ids: readonly string[] | null) => (ids === null ? null : [...ids].sort().join(" "));
+  return a.scope === b.scope && key(a.workspaceIds) === key(b.workspaceIds);
 }
 
 /** The secret, shown this once, with what to paste where. Only Done closes it. */

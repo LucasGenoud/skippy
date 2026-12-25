@@ -288,8 +288,17 @@ export interface ApiToken {
   readonly scope: TokenScope;
   readonly createdAt: Date;
   readonly lastUsedAt: Date | null;
-  /** The one workspace the token reaches; null (or absent) for every workspace. */
-  readonly workspaceId?: string | null;
+  /** The workspaces the token reaches; null for every workspace. */
+  readonly workspaceIds: readonly string[] | null;
+}
+
+function parseTokenReach(map: Readonly<Record<string, unknown>>): readonly string[] | null {
+  if (Array.isArray(map.workspace_ids)) {
+    return map.workspace_ids.map((id) => str(id));
+  }
+  // A server from before a token could reach several names just the one.
+  const only = optStr(map.workspace_id);
+  return only === null ? null : [only];
 }
 
 export function parseApiToken(json: unknown): ApiToken {
@@ -301,7 +310,7 @@ export function parseApiToken(json: unknown): ApiToken {
     scope: TOKEN_SCOPES.find((s) => s.id === map.scope)?.id ?? "read",
     createdAt: parseDate(map.created_at) ?? new Date(),
     lastUsedAt: parseDate(map.last_used_at),
-    workspaceId: optStr(map.workspace_id),
+    workspaceIds: parseTokenReach(map),
   };
 }
 

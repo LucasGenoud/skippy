@@ -91,6 +91,9 @@ extension _EditorContent on _EditorScreenState {
                     child: MarkdownToolbar(
                       controller: _contentController,
                       focusNode: _contentFocus,
+                      span: _EditorExpansion.of(context)?.value ?? false
+                          ? MarkdownToolbarSpan.hug
+                          : MarkdownToolbarSpan.fill,
                     ),
                   ),
                 ),
@@ -224,6 +227,7 @@ extension _EditorContent on _EditorScreenState {
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),
         builders: noteMarkdownBuilders(CodeBlockMode.interactive),
+        inlineSyntaxes: noteInlineSyntaxes,
         imageBuilder: inlineImageBuilder(
           attachments: _note?.attachments ?? const [],
           urlFor: _store.fileUrl,

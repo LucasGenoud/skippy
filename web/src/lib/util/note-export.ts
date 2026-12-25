@@ -3,6 +3,7 @@ import type { Workspace } from "@/lib/models/workspace";
 import { L10n } from "@/lib/i18n";
 import { plainInlineImages } from "@/lib/state/inline-images";
 import { plainNoteLinks } from "@/lib/state/note-links";
+import { plainTints } from "@/lib/state/text-color";
 import { Tracker } from "@/lib/state/tracker";
 
 // Bulk note export to JSON, Markdown or plain text, and the one-note plain
@@ -126,7 +127,7 @@ function toMarkdown(notes: readonly Note[], names: ReadonlyMap<string, string>, 
     } else if (n.kind === "tracker") {
       buf += `_${Tracker.parse(n.content).summary(new Date())}_\n\n`;
     } else if (n.content.trim()) {
-      buf += `${plainInlineImages(plainNoteLinks(n.content)).trimEnd()}\n\n`;
+      buf += `${plainTints(plainInlineImages(plainNoteLinks(n.content))).trimEnd()}\n\n`;
     }
     const labels = labelNames(n, names);
     if (labels.length > 0) {
@@ -153,7 +154,7 @@ export function noteToPlainText(note: Note, labels: readonly string[] = []): str
   } else if (note.kind === "tracker") {
     buf += `${Tracker.parse(note.content).summary(new Date())}\n\n`;
   } else if (note.content.trim()) {
-    buf += `${plainInlineImages(plainNoteLinks(note.content)).trimEnd()}\n\n`;
+    buf += `${plainTints(plainInlineImages(plainNoteLinks(note.content))).trimEnd()}\n\n`;
   }
   if (labels.length > 0) {
     buf += `Labels: ${labels.join(", ")}\n\n`;

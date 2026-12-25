@@ -52,6 +52,21 @@ describe("occurrencesBetween", () => {
     expect(feb.map((o) => o.at.getDate())).toEqual([28]);
   });
 
+  it("projects weekdays without the weekend, and nothing past an unfinished turn", () => {
+    const weekdays = scheduledReminders([note("w", { reminderAt: new Date(2026, 11, 17, 9), reminderRepeat: "weekdays" })]);
+    const found = occurrencesBetween(weekdays, new Date(2026, 11, 17), new Date(2026, 11, 23));
+    expect(found.map((o) => o.at.getDate())).toEqual([17, 18, 21, 22]);
+
+    const afterDone = scheduledReminders([note("d", { reminderAt: new Date(2026, 11, 17, 9), reminderRepeat: "daily:done" })]);
+    expect(occurrencesBetween(afterDone, new Date(2026, 11, 17), new Date(2026, 11, 23))).toHaveLength(1);
+  });
+
+  it("projects an interval far ahead on its own rhythm", () => {
+    const scheduled = scheduledReminders([note("w", { reminderAt: new Date(2026, 0, 5, 9), reminderRepeat: "weekly:2" })]);
+    const found = occurrencesBetween(scheduled, new Date(2026, 5, 1), new Date(2026, 6, 1));
+    expect(found.map((o) => o.at.getDate())).toEqual([8, 22]);
+  });
+
   it("groups by local day", () => {
     const scheduled = scheduledReminders([note("a", { reminderAt: new Date(2026, 2, 3, 9) }), note("b", { reminderAt: new Date(2026, 2, 3, 18) })]);
     const days = remindersByDay(scheduled, new Date(2026, 2, 1), new Date(2026, 3, 1));
@@ -72,6 +87,14 @@ describe("agenda", () => {
     expect(agenda.earlier.map((o) => o.note.id)).toEqual(["past"]);
     expect(agenda.days.map((d) => d.reminders.map((o) => o.note.id))).toEqual([["today", "today2"], ["next"]]);
     expect(agenda.days[0]?.day.getTime()).toBe(dayOf(now).getTime());
+  });
+
+  it("keeps a late reminder that waits to be marked done on today's list", () => {
+    const now = new Date(2026, 4, 10, 12);
+    const scheduled = scheduledReminders([note("plants", { reminderAt: new Date(2026, 4, 2, 9), reminderRepeat: "daily:3:done" })]);
+    const agenda = agendaFor(scheduled, now);
+    expect(agenda.earlier).toEqual([]);
+    expect(agenda.days.map((d) => [d.day, d.reminders.length])).toEqual([[dayOf(now), 1]]);
   });
 
   it("snoozes from now and moves to a day keeping the time", () => {

@@ -1,6 +1,19 @@
 "use client";
 
-import { Archive, Bell, Bookmark, FilledBookmark, FilledFolder, FilledTag, Folder, Pencil, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
+import {
+  Archive,
+  Bell,
+  Bookmark,
+  FilledBookmark,
+  FilledFolder,
+  FilledTag,
+  Folder,
+  Layers,
+  Pencil,
+  Tag,
+  Trash2,
+  type LucideIcon,
+} from "@/lib/theme/material-icons";
 import { Separator } from "@/components/ui/separator";
 import { useT, type Messages } from "@/lib/i18n";
 import {
@@ -37,8 +50,22 @@ export function Collections({ compact, destination, done, after }: SectionProps)
 
   const scoped = !isWorkspaceWide(destination);
   return (
-    <WashSection selected={active && scoped ? active.id : null} rows={collections.map((c) => c.id).join(",")}>
+    <WashSection selected={destination === "all" ? "all" : active && scoped ? active.id : null} rows={["all", ...collections.map((c) => c.id)].join(",")}>
       <SectionHeader label={t.collections} compact={compact} />
+      {/* With a single collection it would only repeat that collection. */}
+      {collections.length > 1 || destination === "all" ? (
+        <SidebarRow
+          rowKey="all"
+          icon={Layers}
+          label={t.allNotes}
+          compact={compact}
+          selected={destination === "all"}
+          onClick={() => {
+            open("all");
+            done();
+          }}
+        />
+      ) : null}
       {collections.map((c) => (
         <SidebarRow
           key={c.id}
@@ -191,7 +218,7 @@ export function LibraryRows({ compact, destination, done }: SectionProps) {
     ui.clearSelection();
   };
   return (
-    <WashSection selected={typeof destination === "string" && destination !== "notes" ? destination : null} rows="library">
+    <WashSection selected={LIBRARY.find((entry) => entry.destination === destination)?.destination ?? null} rows="library">
       <SectionHeader label={t.library} compact={compact} />
       {LIBRARY.map((entry) => (
         <SidebarRow

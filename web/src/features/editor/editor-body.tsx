@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { Reveal } from "@/components/common/reveal";
 import { showAppSnack } from "@/components/common/snack";
 import type { PlaceOptions, ReminderValue } from "@/components/common/reminder-picker";
-import { REPEAT_LABELS } from "@/components/common/reminder-format";
+import { repeatLabel } from "@/lib/models/reminder-repeat";
 import { useT } from "@/lib/i18n";
 import {
   audioClip,
@@ -38,6 +38,7 @@ import { inlineImageToken, looseAttachments, placeAsParagraph } from "@/lib/stat
 import { Tracker } from "@/lib/state/tracker";
 import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
 import { findNoteLinks, noteLinkTitle } from "@/lib/state/note-links";
+import { tintSelection, type TextTint, type TintTarget } from "@/lib/state/text-color";
 import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
 import { DURATION } from "@/lib/theme/motion";
 import { LinkSummaryIndicator } from "@/features/notes/link-summary-indicator";
@@ -54,7 +55,7 @@ import { useEditorUploads } from "./hooks/use-editor-uploads";
 import { useFindInNote } from "./hooks/use-find-in-note";
 import { useLinkSummaries } from "./hooks/use-link-summaries";
 import { useNoteLinkPicker } from "./hooks/use-note-link-picker";
-import { applyMarkdownAction, changedSpan, setTaskLine, type MarkdownAction } from "./lib/markdown-format";
+import { applyMarkdownAction, changedSpan, setTaskLine, type MarkdownAction, type TextSelectionEdit } from "./lib/markdown-format";
 import { AudioContent } from "./parts/audio-content";
 import { AttachmentTiles } from "./parts/attachments";
 import { BodyField, type BodyFieldHandle } from "./parts/body-field";
@@ -294,17 +295,20 @@ export function EditorBody({
 
   // -- markdown ---------------------------------------------------------------------
 
-  const formatMarkdown = (action: MarkdownAction): void => {
+  const editSelection = (change: (edit: TextSelectionEdit) => TextSelectionEdit): void => {
     const field = body.current;
     if (!field) {
       return;
     }
     const sel = field.selection();
     const text = field.getText();
-    const edit = applyMarkdownAction({ text, start: sel.start, end: sel.end }, action);
+    const edit = change({ text, start: sel.start, end: sel.end });
     const span = changedSpan(text, edit.text);
     field.replaceRange(span.start, span.end, span.insert, { start: edit.start, end: edit.end });
   };
+
+  const formatMarkdown = (action: MarkdownAction): void => editSelection((edit) => applyMarkdownAction(edit, action));
+  const tintText = (target: TintTarget, tint: TextTint | null): void => editSelection((edit) => tintSelection(edit, target, tint));
 
   const setMarkdownPreview = (next: boolean): void => {
     setPreview(next);
@@ -398,7 +402,7 @@ export function EditorBody({
   const urls = linkPreviewUrls(noteLinkText(note));
   const reminder: ReminderValue | null = note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null;
   const reminderText = note.reminderAt
-    ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${REPEAT_LABELS[note.reminderRepeat]}` : ""}`
+    ? `${reminderLabel(note.reminderAt, settingsStore.state)}${note.reminderRepeat ? ` · ${repeatLabel(note.reminderRepeat)}` : ""}`
     : "";
   const formatBar = kind === "markdown" && bodyFocused && !preview && !find.finding && !trashed;
   const findQueryLive = find.finding ? find.query : "";
@@ -683,7 +687,7 @@ export function EditorBody({
         ) : null}
       </Reveal>
       {/* The formatting tray rises out of the bottom bar while markdown source has the caret. */}
-      <Reveal>{formatBar ? <MarkdownToolbar onAction={formatMarkdown} /> : null}</Reveal>
+      <Reveal>{formatBar ? <MarkdownToolbar span={fullScreen === true ? "hug" : "fill"} onAction={formatMarkdown} onTint={tintText} /> : null}</Reveal>
       <UploadProgress visible={uploads.busy} />
       <div className={cn("[opacity:var(--editor-chrome-opacity,1)]", !wide && "border-t border-hairline")}>
         <BottomBar

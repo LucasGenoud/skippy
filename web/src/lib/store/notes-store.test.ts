@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { makeWorkspace, noteToJson, type ChecklistItem, type Note } from "@/lib/models";
 import { MemoryKeyValueStore, type KeyValueStore } from "@/lib/state/local-cache";
-import { isConflictIssue, syncIssueCopyText } from "@/lib/state/sync-issue";
+import { isConflictIssue, syncIssueCopyText, type ConflictChoice, type SyncIssue } from "@/lib/state/sync-issue";
 import type { JsonObject } from "@/lib/util/json";
 import { FakeApi, Gate } from "@/tests/fake-api";
 import { flushMicrotasks, settle, TEST_OFFLINE_GRACE_MS, testStore } from "@/tests/helpers";
@@ -492,6 +492,56 @@ describe("offline queue", () => {
     await settle();
     expect(store.state.syncIssues).toHaveLength(1);
     expect(syncIssueCopyText(store.state.syncIssues[0] as never)).toContain("My later edit");
+  });
+
+  describe("settling a conflict", () => {
+    beforeEach(async () => {
+      api.seedNote({ id: "n1", title: "Original", content: "milk" });
+      await store.load();
+      const original = api.notes.get("n1") as Note;
+      api.notes.set("n1", { ...original, title: "Other device", content: "bread", updatedAt: new Date(original.updatedAt.getTime() + 1000) });
+      store.updateNoteContent("n1", { content: "eggs" });
+      await settle();
+    });
+
+    async function choose(choice: ConflictChoice): Promise<void> {
+      const issue = store.state.syncIssues[0] as SyncIssue;
+      store.resolveConflict(issue, (await store.conflictingNote(issue)) as Note, choice);
+      await settle();
+      expect(store.state.syncIssues).toEqual([]);
+    }
+
+    it("keeps the whole of my version", async () => {
+      await choose("mine");
+      expect(api.notes.get("n1")).toMatchObject({ title: "Original", content: "eggs" });
+      expect(store.noteById("n1")?.content).toBe("eggs");
+    });
+
+    it("keeps the other version, and edits go on from there", async () => {
+      await choose("theirs");
+      expect(store.noteById("n1")?.content).toBe("bread");
+      store.updateNoteContent("n1", { content: "bread and jam" });
+      await settle();
+      expect(store.state.syncIssues).toEqual([]);
+      expect(api.notes.get("n1")?.content).toBe("bread and jam");
+    });
+
+    it("keeps both, mine as a note of its own", async () => {
+      await choose("both");
+      expect(api.notes.get("n1")?.content).toBe("bread");
+      const copy = [...api.notes.values()].find((n) => n.id !== "n1");
+      expect(copy).toMatchObject({ title: "Original (my version)", content: "eggs" });
+    });
+
+    it("asks again when the note moved on since the comparison", async () => {
+      const issue = store.state.syncIssues[0] as SyncIssue;
+      const theirs = (await store.conflictingNote(issue)) as Note;
+      api.notes.set("n1", { ...theirs, content: "cheese", updatedAt: new Date(theirs.updatedAt.getTime() + 1000) });
+      store.resolveConflict(issue, theirs, "mine");
+      await settle();
+      expect(api.notes.get("n1")?.content).toBe("cheese");
+      expect(store.state.syncIssues).toHaveLength(1);
+    });
   });
 
   it("retries a refused change once its cause is fixed", async () => {

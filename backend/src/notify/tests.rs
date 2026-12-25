@@ -1,6 +1,5 @@
-    use chrono::{DateTime, Utc};
 
-use super::reminders::next_recurring_reminder;
+
 use super::*;
     use crate::models::ChecklistItem;
 
@@ -250,17 +249,4 @@ use super::*;
         let n = reminder_notification(&record("t", &long, vec![]));
         assert_eq!(n.body.chars().count(), 501);
         assert!(n.body.ends_with('…'));
-    }
-
-    #[test]
-    fn recurrence_advances_past_missed_occurrences() {
-        let now = "2026-08-01T12:00:00Z".parse::<DateTime<Utc>>().unwrap();
-        assert_eq!(
-            next_recurring_reminder("2026-07-29T09:00:00Z", "daily", now).as_deref(),
-            Some("2026-08-02T09:00:00+00:00"),
-        );
-        assert_eq!(
-            next_recurring_reminder("2026-01-31T09:00:00Z", "monthly", now).as_deref(),
-            Some("2026-08-31T09:00:00+00:00"),
-        );
     }

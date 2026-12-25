@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'state/text_color.dart';
 import 'util/page_slide.dart';
 
 // Note colors live in SettingsStore (user-customizable palette); this file
@@ -229,6 +230,39 @@ Color excludedFilterColor(ColorScheme scheme) => Color.alphaBlend(
   scheme.surface,
 );
 
+/// Added and removed lines in a note's history: the row's tint, the stronger
+/// [mark] behind its reworded words, and its [sign]. Fixed per brightness
+/// rather than taken from the accent, since green and red carry the meaning;
+/// the sign repeats it for anyone who cannot tell them apart.
+typedef DiffColors = ({Color tint, Color mark, Color sign});
+
+({DiffColors added, DiffColors removed}) diffColors(ColorScheme scheme) =>
+    scheme.brightness == Brightness.light
+    ? (
+        added: (
+          tint: const Color(0xFFE1F4E6),
+          mark: const Color(0xFFABE0BA),
+          sign: const Color(0xFF0E5A2B),
+        ),
+        removed: (
+          tint: const Color(0xFFFCE6E4),
+          mark: const Color(0xFFF3BAB4),
+          sign: const Color(0xFFA3211B),
+        ),
+      )
+    : (
+        added: (
+          tint: const Color(0xFF14281B),
+          mark: const Color(0xFF27603A),
+          sign: const Color(0xFF9BE0AE),
+        ),
+        removed: (
+          tint: const Color(0xFF341A18),
+          mark: const Color(0xFF73302B),
+          sign: const Color(0xFFFFB4AB),
+        ),
+      );
+
 /// How far a card rises off whatever it sits on.
 enum CardLift { resting, raised }
 
@@ -316,6 +350,40 @@ codeSyntaxColors(ColorScheme scheme) {
     type: light ? const Color(0xFF0B6E99) : const Color(0xFF7FCBEB),
     call: light ? const Color(0xFF3A55B5) : const Color(0xFFA6B8F5),
   );
+}
+
+/// Coloured text in a markdown note, legible on a card in either brightness.
+Color tintedTextColor(ColorScheme scheme, TextTint tint) {
+  final light = scheme.brightness == Brightness.light;
+  return switch (tint) {
+    TextTint.red => light ? const Color(0xFFC62828) : const Color(0xFFF2908A),
+    TextTint.orange =>
+      light ? const Color(0xFFA85400) : const Color(0xFFF2B572),
+    TextTint.yellow =>
+      light ? const Color(0xFF7D6300) : const Color(0xFFE8CF6B),
+    TextTint.green => light ? const Color(0xFF2F7D32) : const Color(0xFF9CD69A),
+    TextTint.blue => light ? const Color(0xFF1F62B8) : const Color(0xFF8FBFF5),
+    TextTint.purple =>
+      light ? const Color(0xFF8E3FB5) : const Color(0xFFD7A2F0),
+    TextTint.pink => light ? const Color(0xFFB8327A) : const Color(0xFFF29BC4),
+  };
+}
+
+/// The background behind coloured text, soft enough for ordinary text on it.
+Color tintedFillColor(ColorScheme scheme, TextTint tint) {
+  final light = scheme.brightness == Brightness.light;
+  return switch (tint) {
+    TextTint.red => light ? const Color(0xFFFAD4D1) : const Color(0xFF6B2F2C),
+    TextTint.orange =>
+      light ? const Color(0xFFFBDDBB) : const Color(0xFF6A4420),
+    TextTint.yellow =>
+      light ? const Color(0xFFFBEFA6) : const Color(0xFF5F5318),
+    TextTint.green => light ? const Color(0xFFCDEBCD) : const Color(0xFF2C5731),
+    TextTint.blue => light ? const Color(0xFFCFE3FA) : const Color(0xFF264D78),
+    TextTint.purple =>
+      light ? const Color(0xFFEAD6F5) : const Color(0xFF573169),
+    TextTint.pink => light ? const Color(0xFFF9D3E4) : const Color(0xFF692F4C),
+  };
 }
 
 /// The fill behind a board column: the trough of the depth model at the top of

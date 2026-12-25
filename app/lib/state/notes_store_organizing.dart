@@ -52,7 +52,7 @@ extension NotesStoreOrganizing on NotesStore {
       id,
       note.copyWith(reminderAt: at, reminderRepeat: at == null ? null : repeat),
       {
-        'reminder_at': at?.toUtc().toIso8601String(),
+        'reminder_at': at == null ? null : reminderAtToWire(at, repeat),
         'reminder_repeat': at == null ? null : repeat?.wire,
       },
     );
@@ -209,13 +209,18 @@ extension NotesStoreOrganizing on NotesStore {
   Note? duplicate(String id) {
     final source = noteById(id);
     if (source == null) return null;
+    return _addCopy(source, copyTitle(source.title));
+  }
+
+  /// Files [source]'s content as a new note called [title], beside it.
+  Note _addCopy(Note source, String title) {
     final now = DateTime.now();
     final copy = Note(
       id: NotesStore._uuid.v4(),
       workspaceId: source.workspaceId,
       collectionId: source.collectionId,
       kind: source.kind,
-      title: copyTitle(source.title),
+      title: title,
       content: source.content,
       items: [
         for (final item in source.items)
@@ -223,6 +228,7 @@ extension NotesStoreOrganizing on NotesStore {
             id: NotesStore._uuid.v4(),
             text: item.text,
             done: item.done,
+            depth: item.depth,
           ),
       ],
       color: source.color,

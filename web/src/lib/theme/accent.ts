@@ -301,6 +301,17 @@ const SNACK = {
   warningFg: { light: "#7A5300", dark: "#F3C778" },
 } as const;
 
+// Added and removed lines in a note's history (`diffColors`): the row's tint,
+// the stronger one behind its reworded words, and its sign.
+const DIFF = {
+  addedBg: { light: "#E1F4E6", dark: "#14281B" },
+  addedMark: { light: "#ABE0BA", dark: "#27603A" },
+  addedSign: { light: "#0E5A2B", dark: "#9BE0AE" },
+  removedBg: { light: "#FCE6E4", dark: "#341A18" },
+  removedMark: { light: "#F3BAB4", dark: "#73302B" },
+  removedSign: { light: "#A3211B", dark: "#FFB4AB" },
+} as const;
+
 function kebab(name: string): string {
   return name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 }
@@ -322,6 +333,9 @@ export function themeVariables(accentHex: string, brightness: Brightness): Recor
   }
   for (const [name, value] of Object.entries(SNACK)) {
     vars[`--snack-${kebab(name)}`] = value[brightness];
+  }
+  for (const [name, value] of Object.entries(DIFF)) {
+    vars[`--diff-${kebab(name)}`] = value[brightness];
   }
   return vars;
 }

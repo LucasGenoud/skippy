@@ -41,15 +41,36 @@ pub(super) async fn migrate_grid_span(pool: &SqlitePool) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub(super) async fn migrate_token_workspace(pool: &SqlitePool) -> anyhow::Result<()> {
+/// Tokens went from one optional workspace to any number of them. A token
+/// limited through the old `workspace_id` column keeps exactly that reach; the
+/// column is then cleared, since its cascade would still revoke the token.
+pub(super) async fn migrate_token_workspaces(pool: &SqlitePool) -> anyhow::Result<()> {
+    const MOVE_REACH: &str = r"
+        INSERT OR IGNORE INTO api_token_workspaces (token_id, workspace_id)
+            SELECT id, workspace_id FROM api_tokens WHERE workspace_id IS NOT NULL;
+        UPDATE api_tokens SET limited = 1, workspace_id = NULL WHERE workspace_id IS NOT NULL;
+    ";
+    // Created here rather than in SCHEMA because an older `api_tokens` has no
+    // `limited` column until this runs.
+    const REVOKE_UNREACHABLE: &str = r"
+        CREATE TRIGGER IF NOT EXISTS api_token_unreachable
+        AFTER DELETE ON api_token_workspaces
+        WHEN NOT EXISTS (SELECT 1 FROM api_token_workspaces WHERE token_id = OLD.token_id) BEGIN
+            DELETE FROM api_tokens WHERE id = OLD.token_id AND limited = 1;
+        END;
+    ";
     let mut tx = pool.begin().await?;
-    if !table_has_column(&mut tx, "api_tokens", "workspace_id").await? {
+    if !table_has_column(&mut tx, "api_tokens", "limited").await? {
         sqlx::query(
-            "ALTER TABLE api_tokens ADD COLUMN workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE",
+            "ALTER TABLE api_tokens ADD COLUMN limited INTEGER NOT NULL DEFAULT 0 CHECK (limited IN (0, 1))",
         )
         .execute(&mut *tx)
         .await?;
     }
+    if table_has_column(&mut tx, "api_tokens", "workspace_id").await? {
+        sqlx::raw_sql(MOVE_REACH).execute(&mut *tx).await?;
+    }
+    sqlx::raw_sql(REVOKE_UNREACHABLE).execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -143,17 +164,38 @@ pub(super) async fn migrate_collection_sorts(pool: &SqlitePool) -> anyhow::Resul
     widen_checks(pool, &["collections"], "sort IN (", COLLECTION_SORTS).await
 }
 
+/// Repeats outgrew a fixed list: `weekly:2` and `weekly:done` are cadences too.
+pub(super) async fn migrate_reminder_repeats(pool: &SqlitePool) -> anyhow::Result<()> {
+    const OPEN: &str = "reminder_repeat IN (";
+    rewrite_checks(pool, &["notes", "note_item_reminders"], |sql| {
+        let start = sql.find(OPEN)?;
+        let end = start + sql[start..].find(')')? + 1;
+        Some(format!("{}reminder_repeat <> ''{}", &sql[..start], &sql[end..]))
+    })
+    .await
+}
+
 /// Replaces the `{open}...)` list in each of `tables` with `allowed`.
-///
-/// SQLite cannot alter a CHECK, so this rewrites the stored table definition,
-/// the procedure SQLite documents for loosening a constraint: every existing
-/// row already satisfies the wider list, so nothing on disk changes, and the
-/// table's triggers, indexes and foreign keys stay as they are.
 pub(super) async fn widen_checks(
     pool: &SqlitePool,
     tables: &[&str],
     open: &str,
     allowed: &str,
+) -> anyhow::Result<()> {
+    rewrite_checks(pool, tables, |sql| widen_in_list(sql, open, allowed)).await
+}
+
+/// Loosens a CHECK in each of `tables`; `rewrite` answers the new definition,
+/// or `None` for a table that needs none.
+///
+/// SQLite cannot alter a CHECK, so this rewrites the stored table definition,
+/// the procedure SQLite documents for loosening a constraint: every existing
+/// row already satisfies the wider check, so nothing on disk changes, and the
+/// table's triggers, indexes and foreign keys stay as they are.
+async fn rewrite_checks(
+    pool: &SqlitePool,
+    tables: &[&str],
+    rewrite: impl Fn(&str) -> Option<String>,
 ) -> anyhow::Result<()> {
     let mut tx = pool.begin().await?;
     let mut widened = Vec::new();
@@ -163,7 +205,7 @@ pub(super) async fn widen_checks(
                 .bind(table)
                 .fetch_one(&mut *tx)
                 .await?;
-        if let Some(sql) = widen_in_list(&sql, open, allowed) {
+        if let Some(sql) = rewrite(&sql) {
             widened.push((table, sql));
         }
     }
@@ -197,7 +239,7 @@ pub(super) async fn widen_checks(
     let check: String = sqlx::query_scalar("PRAGMA quick_check")
         .fetch_one(&mut *tx)
         .await?;
-    anyhow::ensure!(check == "ok", "widening {open}) left {check}");
+    anyhow::ensure!(check == "ok", "widening checks on {tables:?} left {check}");
     tx.commit().await?;
     Ok(())
 }
