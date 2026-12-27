@@ -551,7 +551,13 @@ impl SearchService {
     /// the note's images (see [`crate::ocr`]), so a photo of a receipt is
     /// findable by the words printed on it. A note holding nothing but such a
     /// picture is text as far as the embedder is concerned.
+    ///
+    /// A template has no text here, which keeps it out of the index and away
+    /// from automatic labeling.
     pub fn note_text_with_ocr(record: &NoteRecord, ocr_texts: &[String]) -> String {
+        if record.is_template {
+            return String::new();
+        }
         let own = Self::note_text(record);
         let recognized = ocr_texts
             .iter()

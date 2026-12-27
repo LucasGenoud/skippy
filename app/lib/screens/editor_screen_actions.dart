@@ -70,11 +70,38 @@ extension _EditorNoteActions on _EditorScreenState {
     if (note == null || note.isEmpty) return;
     final copy = _store.duplicate(note.id);
     if (copy == null) return;
+    _continueIn(copy, leaving: note.id);
+    showAppSnack(
+      L10n.current.duplicatedEditing(copy.title),
+      icon: Icons.copy_all_outlined,
+    );
+  }
+
+  /// Starts a note from the open template and carries on in it, so what is
+  /// typed next lands in the note rather than in the template.
+  void _useTemplate() {
+    final template = _note;
+    if (template == null) {
+      return;
+    }
+    final started = _store.startFromTemplate(template.id);
+    if (started == null) {
+      return;
+    }
+    _continueIn(started, leaving: template.id);
+    showAppSnack(
+      L10n.current.startedFromTemplate,
+      icon: Icons.dashboard_customize_outlined,
+    );
+  }
+
+  /// Switches this editor from note [leaving] to [copy], just made from it.
+  void _continueIn(Note copy, {required String leaving}) {
     // The original is left behind by this editor, so give it the same ending
     // it would get from closing: a still-unsaved draft has to be materialized
     // here, nothing else will come back for it.
-    _store.finalizeNote(note.id, retainEmpty: true);
-    _store.endEditing(note.id);
+    _store.finalizeNote(leaving, retainEmpty: true);
+    _store.endEditing(leaving);
     _restoring = true;
     _noteId = copy.id;
     _store.beginEditing(copy.id, newNote: true);
@@ -85,10 +112,6 @@ extension _EditorNoteActions on _EditorScreenState {
     // so an undo can't reach back into the original's edits.
     _history = EditorHistory(_currentSnapshot());
     _rebuild(() {});
-    showAppSnack(
-      L10n.current.duplicatedEditing(copy.title),
-      icon: Icons.copy_all_outlined,
-    );
   }
 
   Future<void> _copyNoteToClipboard() async {

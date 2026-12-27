@@ -138,15 +138,24 @@ function Pill({ visible }: { visible: readonly string[] }) {
 
   // The rarer actions; one alone is shown inline rather than behind a menu.
   const more: MenuAction[] = [{ key: "copy", icon: <Copy />, label: t.copyToClipboard, caption: t.copy, run: model.copy }];
-  if (!inTrash) {
+  if (offer.asNotes) {
     more.push(
       { key: "share", icon: <UserPlus />, label: t.share, caption: t.share, run: model.share, panel: "share" },
       ...(model.assign
         ? [{ key: "assign", icon: <UserCircle />, label: t.assign, caption: t.assign, run: model.assign, panel: "assign" } satisfies MenuAction]
         : []),
       { key: "collection", icon: <FolderInput />, label: t.moveToCollection, caption: t.moveToCollection, run: model.moveToCollection, panel: "collection" },
-      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, caption: t.moveToWorkspace, run: model.moveToWorkspace, panel: "workspace" },
     );
+  }
+  if (!inTrash) {
+    more.push({
+      key: "workspace",
+      icon: <ArrowRightLeft />,
+      label: t.moveToWorkspace,
+      caption: t.moveToWorkspace,
+      run: model.moveToWorkspace,
+      panel: "workspace",
+    });
   }
   const [onlyMore] = more;
 

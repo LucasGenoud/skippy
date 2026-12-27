@@ -2053,7 +2053,7 @@
   "duplicateFailed": "Could not duplicate workspace. Check your connection and try again.",
   "include": "Include",
   "structureOnly": "Structure only",
-  "structureOnlyHint": "Collections, layouts, columns, labels and smart views.",
+  "structureOnlyHint": "Collections, layouts, columns, labels, smart views and templates.",
   "structureAndNotes": "Structure and notes",
   "structureAndNotesHint": "Also includes archived notes and attachments.",
   "copyReminders": "Copy reminders",
@@ -2817,5 +2817,14 @@
       }
     }
   },
-  "noAssignee": "No one"
+  "noAssignee": "No one",
+  "templates": "Templates",
+  "template": "Template",
+  "newTemplate": "New template",
+  "saveAsTemplate": "Save as template",
+  "savedAsTemplate": "Saved to Templates",
+  "useTemplate": "Use template",
+  "newFromTemplate": "New from template",
+  "startedFromTemplate": "New note started from the template",
+  "emptyTemplates": "Save a note as a template to start new notes from it"
 }

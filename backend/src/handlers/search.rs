@@ -16,6 +16,9 @@ use crate::models::{NoteView, prose};
 /// whitespace (or only wordless attachments) is never embedded.
 fn has_embeddable_text(view: &NoteView) -> bool {
     let note = &view.note;
+    if note.is_template {
+        return false;
+    }
     !note.title.trim().is_empty()
         || !prose(&note.kind, &note.content).trim().is_empty()
         || note.items.iter().any(|i| !i.text.trim().is_empty())
@@ -83,7 +86,7 @@ pub async fn semantic_search(
         let Some(record) = state.repo.note_record_for_user(&note_id, &user_id).await? else {
             continue;
         };
-        if record.trashed {
+        if !record.is_live() {
             continue;
         }
         hits.push(serde_json::json!({"note_id": note_id, "score": score}));

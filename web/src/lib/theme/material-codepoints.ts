@@ -155,6 +155,7 @@ export const MATERIAL_CODEPOINTS = {
   currency_exchange: 0xf04dc,
   dark_mode: 0xe1b0,
   dark_mode_outlined: 0xef9f,
+  dashboard_customize_outlined: 0xefa0,
   dashboard_outlined: 0xefa1,
   data_object: 0xf04e6,
   delete_outline: 0xe1bb,

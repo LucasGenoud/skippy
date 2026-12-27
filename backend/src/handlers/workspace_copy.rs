@@ -161,15 +161,16 @@ async fn copy_contents(
             .put_smart_view(user_id, &target.id, &view)
             .await?;
     }
-    if matches!(body.content, CopyContent::Structure) {
-        return Ok(());
-    }
+    // Templates are part of how a workspace is set up, so a copy of its
+    // structure brings them along without its notes.
+    let templates_only = matches!(body.content, CopyContent::Structure);
     let sources = state
         .repo
         .notes_for_user(user_id)
         .await?
         .into_iter()
         .filter(|n| n.note.workspace_id == source.id && !n.note.trashed)
+        .filter(|n| n.note.is_template || !templates_only)
         .collect::<Vec<_>>();
     // Every copy gets its id up front, so a link between two copied notes
     // can point at the other copy whichever is written first.

@@ -288,6 +288,9 @@ export class HttpApi implements Api {
     if (note.assignee) {
       body.assignee_id = note.assignee.id;
     }
+    if (note.isTemplate) {
+      body.is_template = true;
+    }
     if (options?.preserveTimestamps) {
       body.archived = note.archived;
       body.trashed = note.trashed;

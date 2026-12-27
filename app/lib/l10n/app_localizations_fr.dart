@@ -3449,7 +3449,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get structureOnlyHint =>
-      'Collections, dispositions, colonnes, étiquettes et vues intelligentes.';
+      'Collections, dispositions, colonnes, étiquettes, vues intelligentes et modèles.';
 
   @override
   String get structureAndNotes => 'Structure et notes';
@@ -4673,4 +4673,32 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get noAssignee => 'Personne';
+
+  @override
+  String get templates => 'Modèles';
+
+  @override
+  String get template => 'Modèle';
+
+  @override
+  String get newTemplate => 'Nouveau modèle';
+
+  @override
+  String get saveAsTemplate => 'Enregistrer comme modèle';
+
+  @override
+  String get savedAsTemplate => 'Enregistrée dans les modèles';
+
+  @override
+  String get useTemplate => 'Utiliser le modèle';
+
+  @override
+  String get newFromTemplate => 'Nouvelle note depuis un modèle';
+
+  @override
+  String get startedFromTemplate => 'Nouvelle note créée à partir du modèle';
+
+  @override
+  String get emptyTemplates =>
+      'Enregistrez une note comme modèle pour créer de nouvelles notes à partir d\'elle';
 }

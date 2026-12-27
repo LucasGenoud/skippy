@@ -93,6 +93,8 @@ tick **Fill with demo items** when you create it.
 - Workspaces, collections, labels, boards, reminders, search, and backups.
 - Notes you can assign to someone in a shared workspace. They are notified, and
   `assignee:me` finds what is yours.
+- Templates: keep a note as a template and start new ones from it. They have
+  their own page, shared with the workspace, and stay out of search and boards.
 - Import from Google Keep: in Settings, open Backup & import, choose Import
   from Google Keep, and pick the Keep zip from
   [Google Takeout](https://takeout.google.com).

@@ -1,5 +1,5 @@
 import { L10n } from "@/lib/i18n";
-import { noteProse, type Note } from "@/lib/models/note";
+import { noteProse, type Note, isLiveNote } from "@/lib/models/note";
 import { noteDisplayTitle } from "./display-title";
 
 // Links between notes, written into a note's text as `[[id|Title]]`. The id
@@ -99,7 +99,7 @@ export function backlinksTo(noteId: string, notes: Iterable<Note>): Note[] {
   const needle = `[[${noteId}|`;
   const out: Note[] = [];
   for (const note of notes) {
-    if (!note.trashed && note.id !== noteId && note.content.includes(needle)) {
+    if (isLiveNote(note) && note.id !== noteId && note.content.includes(needle)) {
       out.push(note);
     }
   }
@@ -111,7 +111,7 @@ export function linkCandidates(notes: Iterable<Note>, query: string, excludeId?:
   const needle = query.trim().toLowerCase();
   const matches: Note[] = [];
   for (const note of notes) {
-    if (note.trashed || note.id === excludeId) {
+    if (!isLiveNote(note) || note.id === excludeId) {
       continue;
     }
     if (!needle || note.title.toLowerCase().includes(needle) || noteProse(note).toLowerCase().includes(needle)) {

@@ -178,6 +178,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `backend/tests/api/helpers.rs`: real-router harness and deterministic fake services.
 - `backend/tests/api/*.rs`: behavior grouped by API feature.
 - `backend/tests/api/stages.rs`: board columns, including the rules that keep them independent of labels.
+- `backend/tests/api/templates.rs`: where templates stay out of, and what they refuse.
 - `backend/tests/api/mcp.rs`: token lifecycle, the MCP handshake, scope enforcement, and that tools see only what the account sees.
 - `backend/tests/api/sso.rs`: single sign-on against a fake OpenID Connect provider on loopback.
 - `backend/tests/api/workspace_ai.rs`: owner-provider AI for members, per-workspace switches, and what members learn about the owner's setup.
@@ -225,6 +226,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/image_mosaic.dart`: the animated grid a note's pictures sit in, on the card (up to four, the last counting the rest) and in the editor (all of them). `widgets/editor/image_viewer.dart` steps through them full size.
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
 - `app/lib/widgets/assignee.dart`: the face of the person a note is assigned to, and the sheet that picks them (web: `features/notes/assignee.tsx`).
+- `app/lib/widgets/template_picker.dart`: the sheet of templates a note is started from (web: `features/notes/template-picker.tsx`).
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
@@ -308,6 +310,12 @@ startup recovery delete them through durable cleanup. It is not a job scheduler.
 ### Assignee
 
 A note has at most one assignee (`notes.assignee_id`), always someone who can already open it: assigning never grants access. Anyone who can edit the note may change it. It clears in the same transaction that takes the person's access away (`prune_assignees_tx` on a roster change, an unshare, a move to another workspace), and account deletion sets it to NULL. It is organization, not content: no version, reindex or labeling. The new assignee is told through their own notification channels, except when they assigned themselves. `NoteView.assignee` carries the person, so a direct collaborator outside the workspace sees the name too. `assignee:me` in a search means whoever is looking, which is what lets a shared smart view use it. Workspace copies and backups drop assignees, as they carry no memberships. The clients work out who can be offered in `NotesStore.peopleOn` and `web/src/lib/state/assignees.ts`; the picker is `widgets/assignee.dart` and `features/notes/assignee.tsx`.
+
+### Templates
+
+A template is a note with `notes.is_template` set, so it keeps its kind, checklist, color and labels, is shared with its workspace, and is edited in the ordinary editor. The flag is fixed at creation: saving a note as a template and starting a note from one are both client-side copies (`NotesStore._addCopy`, web `addCopy`), which work offline, untick every row and empty a tracker's log. The new note lands in the open collection and drops labels not offered there.
+
+A template appears on the Templates page and in Trash, nowhere else. `is_live()` on the server and `Note.isLive`/`isLiveNote` on the clients mean "neither trashed nor a template"; use them, not `!trashed`, wherever only real notes belong (search, chat, assistants, public links, stats, exports, widgets, note links). Templates take no reminder, assignee, files, share, archive or column (`NoteAvailability.canUseAsNote`); the server refuses reminders and ignores an assignee. Deleting a collection moves its templates to another one, and only trashes them when it was the last. Structure-only workspace copies and backups carry them.
 
 ### Smart views and ownership boundaries
 

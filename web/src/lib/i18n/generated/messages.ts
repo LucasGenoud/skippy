@@ -1804,7 +1804,7 @@ export interface Messages {
   readonly include: string;
   /** Structure only */
   readonly structureOnly: string;
-  /** Collections, layouts, columns, labels and smart views. */
+  /** Collections, layouts, columns, labels, smart views and templates. */
   readonly structureOnlyHint: string;
   /** Structure and notes */
   readonly structureAndNotes: string;
@@ -2418,4 +2418,22 @@ export interface Messages {
   readonly assignedTo: (name: string) => string;
   /** No one */
   readonly noAssignee: string;
+  /** Templates */
+  readonly templates: string;
+  /** Template */
+  readonly template: string;
+  /** New template */
+  readonly newTemplate: string;
+  /** Save as template */
+  readonly saveAsTemplate: string;
+  /** Saved to Templates */
+  readonly savedAsTemplate: string;
+  /** Use template */
+  readonly useTemplate: string;
+  /** New from template */
+  readonly newFromTemplate: string;
+  /** New note started from the template */
+  readonly startedFromTemplate: string;
+  /** Save a note as a template to start new notes from it */
+  readonly emptyTemplates: string;
 }

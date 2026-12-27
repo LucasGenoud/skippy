@@ -385,6 +385,7 @@ class ApiClient extends _ApiTransport implements Api {
       if (note.stageId != null) 'stage_id': note.stageId,
       'stage_position': note.stagePosition,
       if (note.assignee != null) 'assignee_id': note.assignee!.id,
+      if (note.isTemplate) 'is_template': true,
       if (preserveTimestamps) ...{
         'archived': note.archived,
         'trashed': note.trashed,

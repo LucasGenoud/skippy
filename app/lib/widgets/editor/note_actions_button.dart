@@ -53,6 +53,7 @@ class NoteActionsButton extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onDelete;
   final VoidCallback? onDuplicate;
+  final VoidCallback? onSaveAsTemplate;
 
   /// Where this note can be moved, in tab order; [onMove] opens the picker on
   /// the one given.
@@ -92,6 +93,7 @@ class NoteActionsButton extends StatelessWidget {
     this.onShare,
     this.onDelete,
     this.onDuplicate,
+    this.onSaveAsTemplate,
     this.moveTargets = const [],
     this.onMove,
     this.onHistory,
@@ -222,6 +224,12 @@ class NoteActionsButton extends StatelessWidget {
         icon: Icons.copy_all_outlined,
         label: L10n.current.duplicate,
       ),
+    if (onSaveAsTemplate != null)
+      _NoteAction(
+        value: 'template',
+        icon: Icons.dashboard_customize_outlined,
+        label: L10n.current.saveAsTemplate,
+      ),
     // Only where the device has a home screen to put it on.
     if (onAddToHomeScreen != null)
       _NoteAction(
@@ -244,6 +252,7 @@ class NoteActionsButton extends StatelessWidget {
     if (value == 'share') onShare?.call();
     if (value == 'delete') onDelete?.call();
     if (value == 'duplicate') onDuplicate?.call();
+    if (value == 'template') onSaveAsTemplate?.call();
     if (value == 'history') onHistory?.call();
     if (value == 'homescreen') onAddToHomeScreen?.call();
     if (value == 'transcribe') onTranscribe?.call();

@@ -1,5 +1,17 @@
 part of 'notes_store.dart';
 
+/// What [NotesStoreOrganizing._addCopy] makes of its source.
+enum _CopyAs {
+  /// A second note like it, beside it.
+  duplicate,
+
+  /// A template holding its content, nothing ticked or counted.
+  template,
+
+  /// A fresh note in the open collection, started from a template.
+  note,
+}
+
 /// Organizing notes: color, reminders, archive, trash, labels and order.
 extension NotesStoreOrganizing on NotesStore {
   void togglePin(String id) {
@@ -250,22 +262,68 @@ extension NotesStoreOrganizing on NotesStore {
     return _addCopy(source, copyTitle(source.title));
   }
 
-  /// Files [source]'s content as a new note called [title], beside it.
-  Note _addCopy(Note source, String title) {
+  /// The open workspace's templates, pinned ones first, as their page has them.
+  List<Note> get templates {
+    final scope = workspaceScope;
+    final all = [
+      for (final note in _notes)
+        if (note.isTemplate && !note.trashed && scope.contains(note)) note,
+    ];
+    return [
+      ...all.where((note) => note.pinned),
+      ...all.where((note) => !note.pinned),
+    ];
+  }
+
+  /// Keeps a copy of note [id] as a template; the note itself stays.
+  Note? saveAsTemplate(String id) {
+    final source = noteById(id);
+    if (source == null) {
+      return null;
+    }
+    return _addCopy(source, source.title, as: _CopyAs.template);
+  }
+
+  /// Starts a note from template [id] in the open collection, with
+  /// [labelIds] on top of the template's own.
+  Note? startFromTemplate(String id, {Set<String> labelIds = const {}}) {
+    final source = noteById(id);
+    if (source == null) {
+      return null;
+    }
+    return _addCopy(
+      source.copyWith(labelIds: {...source.labelIds, ...labelIds}),
+      source.title,
+      as: _CopyAs.note,
+    );
+  }
+
+  /// Files [source]'s content as a new note called [title].
+  Note _addCopy(Note source, String title, {_CopyAs as = _CopyAs.duplicate}) {
     final now = DateTime.now();
+    final fresh = as != _CopyAs.duplicate;
+    // A template is used where the user is, not where it was made.
+    final collectionId = as == _CopyAs.note
+        ? activeCollection?.id ?? source.collectionId
+        : source.collectionId;
     final copy = Note(
       id: NotesStore._uuid.v4(),
       workspaceId: source.workspaceId,
-      collectionId: source.collectionId,
+      collectionId: collectionId,
       kind: source.kind,
+      isTemplate:
+          as == _CopyAs.template ||
+          (as == _CopyAs.duplicate && source.isTemplate),
       title: title,
-      content: source.content,
+      content: fresh && source.isTracker
+          ? Tracker(style: Tracker.parse(source.content).style).encode()
+          : source.content,
       items: [
         for (final item in source.items)
           ChecklistItem(
             id: NotesStore._uuid.v4(),
             text: item.text,
-            done: item.done,
+            done: !fresh && item.done,
             depth: item.depth,
           ),
       ],
@@ -275,7 +333,9 @@ extension NotesStoreOrganizing on NotesStore {
       gridSpan: source.gridSpan,
       createdAt: now,
       updatedAt: now,
-      labelIds: Set<String>.from(source.labelIds),
+      labelIds: collectionId == null
+          ? Set<String>.from(source.labelIds)
+          : _labelsKeptIn(source, source.workspaceId, collectionId),
       owner: source.owner,
     );
     _notes.insert(0, copy);

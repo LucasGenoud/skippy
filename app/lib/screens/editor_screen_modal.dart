@@ -44,6 +44,7 @@ Future<void> openNoteEditor(
   Set<String> labelIds = const {},
   String? stageId,
   bool openedFromBoard = false,
+  NotePurpose purpose = NotePurpose.note,
   MorphSource? source,
 }) {
   // Drop focus from whatever field held it (search bar, quick-add, chat
@@ -102,6 +103,7 @@ Future<void> openNoteEditor(
             labelIds: labelIds,
             stageId: stageId,
             openedFromBoard: openedFromBoard,
+            purpose: purpose,
           ),
         ),
       );

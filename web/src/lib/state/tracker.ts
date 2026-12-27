@@ -54,6 +54,11 @@ export class Tracker {
     return this.add(day, count > 0 ? -count : 1);
   }
 
+  /** The same tracker with nothing logged. */
+  cleared(): Tracker {
+    return new Tracker(this.style);
+  }
+
   withStyle(style: TrackerStyle): Tracker {
     return new Tracker(style, this.log);
   }

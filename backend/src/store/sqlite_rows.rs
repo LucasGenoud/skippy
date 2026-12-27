@@ -39,6 +39,7 @@ pub(super) fn note_from_row(row: &SqliteRow) -> NoteRecord {
             .get::<Option<f64>, _>("stage_position")
             .unwrap_or(position),
         assignee_id: row.get("assignee_id"),
+        is_template: row.get::<i64, _>("is_template") != 0,
     }
 }
 

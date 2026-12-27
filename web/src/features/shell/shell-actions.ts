@@ -8,6 +8,7 @@ import { destinationsEqual } from "@/lib/state/notes-cache-doc";
 import { chatAvailability } from "@/features/chat/chat-availability";
 import {
   composeLabelIdsOf,
+  composePurposeOf,
   offersKind,
   useAiIn,
   useNotesController,
@@ -83,7 +84,7 @@ export function useNewNote(): (requested: NoteKind | null, source?: HTMLElement)
       }
       return;
     }
-    const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state) });
+    const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state), purpose: composePurposeOf(ui.state) });
     notes.beginEditing(draft.id, "new");
     if (source) {
       openNote(draft.id, source);

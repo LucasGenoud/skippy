@@ -355,22 +355,22 @@ export class FakeApi implements Api {
         const newId = `${targetId}-${stage.id}`;
         this.stages.set(newId, { ...stage, id: newId, workspaceId: targetId, collectionId: `${targetId}-${stage.collectionId ?? `${id}-general`}` });
       }
-      if (content === "notes") {
-        for (const n of [...this.notes.values()].filter((n) => this.workspaceOf(n) === id && !n.trashed)) {
-          const newId = `${targetId}-${n.id}`;
-          this.notes.set(newId, {
-            ...n,
-            id: newId,
-            workspaceId: targetId,
-            collectionId: `${targetId}-${n.collectionId ?? `${id}-general`}`,
-            stageId: n.stageId === null ? null : `${targetId}-${n.stageId}`,
-            labelIds: n.labelIds.map((l) => labelMap.get(l)).filter((l): l is string => l !== undefined),
-            owner: { id: this.account.id, name: this.account.name },
-            collaborators: [],
-            ...(options?.reminders ? {} : { reminderAt: null, reminderRepeat: null, itemReminders: {} }),
-            attachments: n.attachments.map((a) => ({ ...a, id: `${targetId}-${a.id}`, url: null })),
-          });
-        }
+      // A copy of the structure brings the templates without the notes.
+      const copied = [...this.notes.values()].filter((n) => this.workspaceOf(n) === id && !n.trashed && (n.isTemplate || content === "notes"));
+      for (const n of copied) {
+        const newId = `${targetId}-${n.id}`;
+        this.notes.set(newId, {
+          ...n,
+          id: newId,
+          workspaceId: targetId,
+          collectionId: `${targetId}-${n.collectionId ?? `${id}-general`}`,
+          stageId: n.stageId === null ? null : `${targetId}-${n.stageId}`,
+          labelIds: n.labelIds.map((l) => labelMap.get(l)).filter((l): l is string => l !== undefined),
+          owner: { id: this.account.id, name: this.account.name },
+          collaborators: [],
+          ...(options?.reminders ? {} : { reminderAt: null, reminderRepeat: null, itemReminders: {} }),
+          attachments: n.attachments.map((a) => ({ ...a, id: `${targetId}-${a.id}`, url: null })),
+        });
       }
       this.workspaces.set(targetId, target);
       return target;
@@ -397,7 +397,10 @@ export class FakeApi implements Api {
         }
       }
       for (const n of [...this.notes.values()]) {
-        if (n.collectionId === id) {
+        const heir = this.workspaces.get(workspaceId)?.collections[0]?.id;
+        if (n.collectionId === id && n.isTemplate && !n.trashed && heir !== undefined) {
+          this.notes.set(n.id, { ...n, collectionId: heir });
+        } else if (n.collectionId === id) {
           this.notes.set(n.id, { ...n, trashed: true, stageId: null, labelIds: n.labelIds.filter((l) => this.labels.has(l)) });
         }
       }

@@ -100,7 +100,7 @@ export function encodeNotesCacheDoc(doc: NotesCacheDoc): string {
  * Where a navigation destination points. Persisted per workspace so each
  * workspace reopens its own last view.
  */
-export type Destination = "notes" | "all" | "archive" | "trash" | "reminders" | { readonly label: string } | { readonly smartView: string };
+export type Destination = "notes" | "all" | "archive" | "trash" | "reminders" | "templates" | { readonly label: string } | { readonly smartView: string };
 
 export function destinationsEqual(a: Destination, b: Destination): boolean {
   if (typeof a === "string" || typeof b === "string") {
@@ -135,6 +135,7 @@ function destinationFromJson(value: unknown): Destination | null {
     case "archive":
     case "trash":
     case "reminders":
+    case "templates":
       return map.view;
     case "label":
       return typeof map.label_id === "string" && map.label_id ? { label: map.label_id } : null;

@@ -86,13 +86,17 @@ function Bar({ visible }: { visible: readonly string[] }) {
   }
   overflow.push({ key: "copy", icon: <Copy />, label: t.copyToClipboard, run: model.copy });
   if (!inTrash) {
+    if (offer.asNotes) {
+      overflow.push({ key: "share", icon: <UserPlus />, label: t.share, run: model.share });
+    }
     overflow.push(
-      { key: "share", icon: <UserPlus />, label: t.share, run: model.share },
       { key: "pin", icon: pins ? <Pin /> : <PinOff />, label: pins ? t.pinNotes : t.unpinNotes, run: model.setPinned },
       { key: "color", icon: <Palette />, label: t.changeColor, run: model.color },
-      { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: model.moveToCollection },
-      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: model.moveToWorkspace },
     );
+    if (offer.asNotes) {
+      overflow.push({ key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: model.moveToCollection });
+    }
+    overflow.push({ key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: model.moveToWorkspace });
   }
   if (model.assign) {
     overflow.splice(overflow.findIndex((a) => a.key === "share") + 1, 0, { key: "assign", icon: <UserCircle />, label: t.assign, run: model.assign });

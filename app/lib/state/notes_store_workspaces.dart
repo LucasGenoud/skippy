@@ -187,9 +187,14 @@ extension NotesStoreWorkspaces on NotesStore {
         if (l.collectionId == id) l.id,
     };
     _labels.removeWhere((l) => gone.contains(l.id));
+    // Templates serve the whole workspace, so they move to another collection
+    // rather than to Trash, while there is one.
+    final heir = workspaceById(workspaceId)?.collections.firstOrNull?.id;
     _notes = [
       for (final n in _notes)
-        if (n.collectionId == id)
+        if (n.collectionId == id && n.isTemplate && !n.trashed && heir != null)
+          n.copyWith(collectionId: heir, labelIds: n.labelIds.difference(gone))
+        else if (n.collectionId == id)
           n.copyWith(
             trashed: true,
             stageId: null,

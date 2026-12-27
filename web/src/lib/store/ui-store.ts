@@ -76,9 +76,9 @@ export function selectionForDestination(destination: Destination, layout: string
   return { view: "smart", savedViewId: destination.smartView };
 }
 
-/** Whether a destination spans the workspace (all notes, archive, trash, reminders) rather than a collection. */
+/** Whether a destination spans the workspace (all notes, templates, archive, trash, reminders) rather than a collection. */
 export function isWorkspaceWide(destination: Destination): boolean {
-  return destination === "all" || destination === "archive" || destination === "trash" || destination === "reminders";
+  return destination === "all" || destination === "templates" || destination === "archive" || destination === "trash" || destination === "reminders";
 }
 
 /** What the ui controller needs from the rest of the session. */

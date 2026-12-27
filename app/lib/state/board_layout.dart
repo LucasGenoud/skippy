@@ -213,7 +213,7 @@ bool _sameOrder(List<String> a, List<String> b) {
 
 /// The board shows live notes only. Archived and trashed ones have left the
 /// workflow, and a board that accumulates them stops being a board.
-bool _isOnBoard(Note note) => !note.archived && !note.trashed;
+bool _isOnBoard(Note note) => !note.archived && note.isLive;
 
 /// Pinned cards ride at the top of their column; each group follows the active
 /// sort. Custom order remains the board's sparse stage positions.

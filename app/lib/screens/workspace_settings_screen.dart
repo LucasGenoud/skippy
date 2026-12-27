@@ -399,7 +399,7 @@ class _DangerZone extends StatelessWidget {
   Future<void> _confirmDelete(BuildContext context, NotesStore store) async {
     final noteCount = store
         .notesInWorkspace(workspace.id)
-        .where((note) => !note.trashed)
+        .where((note) => note.isLive)
         .length;
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(

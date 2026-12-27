@@ -206,6 +206,7 @@ export const Type = materialIcon("text_fields");
 export const Undo2 = materialIcon("undo");
 export const Unlink = materialIcon("link_off");
 export const User = materialIcon("person_outline");
+export const LayoutTemplate = materialIcon("dashboard_customize_outlined");
 export const UserCircle = materialIcon("account_circle_outlined");
 export const UserOff = materialIcon("person_off_outlined");
 export const UserPlus = materialIcon("person_add_alt_outlined");

@@ -100,6 +100,20 @@ pub(super) async fn migrate_note_assignee(pool: &SqlitePool) -> anyhow::Result<(
     Ok(())
 }
 
+/// Notes gained templates, which are notes under a flag.
+pub(super) async fn migrate_note_templates(pool: &SqlitePool) -> anyhow::Result<()> {
+    const ADD_TEMPLATE: &str = r"
+        ALTER TABLE notes ADD COLUMN is_template INTEGER NOT NULL DEFAULT 0
+            CHECK (is_template IN (0, 1))
+    ";
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "notes", "is_template").await? {
+        sqlx::query(ADD_TEMPLATE).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// AI switches moved from each user's settings onto their workspaces. An
 /// upgraded workspace starts from its owner's old choices: a feature they had
 /// turned off stays off, and everything else starts on.

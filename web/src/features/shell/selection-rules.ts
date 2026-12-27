@@ -11,14 +11,18 @@ export interface SelectionOffer {
   readonly archive: "archive" | "unarchive" | null;
   readonly restore: boolean;
   readonly trash: boolean;
+  /** Share, assign and move: what a template, or a note in Trash, does not take. */
+  readonly asNotes: boolean;
 }
 
 export function selectionOffer(destination: Destination): SelectionOffer {
   const inTrash = destination === "trash";
+  const asNotes = !inTrash && destination !== "templates";
   return {
-    archive: inTrash ? null : destination === "archive" ? "unarchive" : "archive",
+    archive: !asNotes ? null : destination === "archive" ? "unarchive" : "archive",
     restore: inTrash,
     trash: !inTrash,
+    asNotes,
   };
 }
 

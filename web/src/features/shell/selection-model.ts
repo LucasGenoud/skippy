@@ -58,7 +58,7 @@ export function useSelectionModel(): SelectionModel {
   const ids = useSelectedIds();
   const destination = useUi((s) => s.destination);
   const board = useBoardOpen();
-  const assignable = useAssignablePeople(ids).length > 1 && destination !== "trash";
+  const assignable = useAssignablePeople(ids).length > 1 && selectionOffer(destination).asNotes;
   const selected = useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
   const done = (): void => ui.clearSelection();
   const noteIds = [...ids];

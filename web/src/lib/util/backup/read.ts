@@ -344,6 +344,7 @@ function parseWorkspaceContents(m: Record<string, unknown>, entries: Entries, us
       pinned: note.pinned === true,
       archived: note.archived === true,
       trashed: note.trashed === true,
+      isTemplate: note.is_template === true,
       position: number(note.position, 0),
       gridSpan: Math.min(Math.max(Math.trunc(number(note.grid_span, 1)), 1), 3),
       stageId: stageId !== null && stageIds.has(stageId) ? stageId : null,

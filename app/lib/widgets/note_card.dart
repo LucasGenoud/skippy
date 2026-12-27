@@ -52,6 +52,7 @@ import 'roll_switcher.dart';
 import 'screen_width.dart';
 import 'state_cross_fade.dart';
 import 'swipe_to_archive.dart';
+import 'template_picker.dart';
 import 'tracker/tracker_card.dart';
 import 'transcribing_indicator.dart';
 import 'workspace_menu.dart';
@@ -543,7 +544,7 @@ class _NoteTileState extends State<NoteTile> {
       enabled:
           widget.swipeToArchive &&
           isTouchPrimaryPlatform &&
-          !note.trashed &&
+          note.isLive &&
           !widget.selectionMode,
       archived: note.archived,
       onArchive: _archive,

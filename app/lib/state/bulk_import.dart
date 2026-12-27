@@ -364,6 +364,7 @@ class BulkImporter {
       pinned: backupNote.pinned,
       archived: backupNote.archived,
       trashed: backupNote.trashed,
+      isTemplate: backupNote.isTemplate,
       position: backupNote.position,
       gridSpan: backupNote.gridSpan,
       stageId: backupNote.stageId == null

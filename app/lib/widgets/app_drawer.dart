@@ -204,6 +204,11 @@ class _AppSidebarState extends State<AppSidebar> {
         Icons.notifications_outlined,
         context.l10n.settingsReminders,
       ),
+      (
+        ViewSelection.templates,
+        Icons.dashboard_customize_outlined,
+        context.l10n.templates,
+      ),
       (ViewSelection.archive, Icons.archive_outlined, context.l10n.archive),
       (ViewSelection.trash, Icons.delete_outline, context.l10n.trash),
     ];
@@ -305,8 +310,11 @@ class _AppSidebarState extends State<AppSidebar> {
                           ),
                           onAcceptNote: (id) {
                             for (final noteId in draggedIds(id)) {
-                              if (store.noteById(noteId)?.workspaceId ==
-                                  c.workspaceId) {
+                              final note = store.noteById(noteId);
+                              // A template serves every collection, so it is
+                              // filed in none by hand.
+                              if (note?.workspaceId == c.workspaceId &&
+                                  !note!.isTemplate) {
                                 store.restoreToCollection(noteId, c.id);
                               }
                             }
@@ -435,11 +443,14 @@ class _AppSidebarState extends State<AppSidebar> {
                             id,
                             (noteId) =>
                                 !(store.noteById(noteId)?.trashed ?? true) &&
-                                (entry.$1 == ViewSelection.archive ||
+                                ((entry.$1 == ViewSelection.archive &&
+                                        !store.noteById(noteId)!.isTemplate) ||
                                     (entry.$1 == ViewSelection.trash &&
                                         store.canTrash(noteId))),
                           ),
-                          onAcceptNote: entry.$1 == ViewSelection.reminders
+                          onAcceptNote:
+                              entry.$1 == ViewSelection.reminders ||
+                                  entry.$1 == ViewSelection.templates
                               ? null
                               : (id) {
                                   for (final noteId in draggedIds(id)) {
@@ -448,7 +459,9 @@ class _AppSidebarState extends State<AppSidebar> {
                                       continue;
                                     }
                                     if (entry.$1 == ViewSelection.archive) {
-                                      store.setArchived(noteId, true);
+                                      if (!store.noteById(noteId)!.isTemplate) {
+                                        store.setArchived(noteId, true);
+                                      }
                                     } else if (store.canTrash(noteId)) {
                                       store.moveToTrash(noteId);
                                     }

@@ -153,6 +153,7 @@ class BackupNote {
   final bool pinned;
   final bool archived;
   final bool trashed;
+  final bool isTemplate;
   final double position;
   final int gridSpan;
   final String? stageId;
@@ -182,6 +183,7 @@ class BackupNote {
     required this.pinned,
     required this.archived,
     this.trashed = false,
+    this.isTemplate = false,
     this.position = 0,
     this.gridSpan = 1,
     this.stageId,
@@ -316,6 +318,7 @@ Future<Uint8List> createBackupArchive({
         'pinned': note.pinned,
         'archived': note.archived,
         'trashed': note.trashed,
+        if (note.isTemplate) 'is_template': true,
         'position': note.position,
         'grid_span': note.gridSpan,
         'stage_id': note.stageId,
@@ -692,6 +695,7 @@ BackupWorkspace _parseWorkspaceContents(
         pinned: note['pinned'] == true,
         archived: note['archived'] == true,
         trashed: note['trashed'] == true,
+        isTemplate: note['is_template'] == true,
         position: _number(note['position'], 0),
         gridSpan: _number(note['grid_span'], 1).toInt().clamp(1, 3),
         stageId: stageId != null && stageIds.contains(stageId) ? stageId : null,

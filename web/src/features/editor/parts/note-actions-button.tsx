@@ -22,6 +22,7 @@ import {
   UserPlus,
   WandSparkles,
   X,
+  LayoutTemplate,
 } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 
@@ -94,6 +95,7 @@ export interface NoteActionsProps {
   moveRows: "combined" | "each";
   onHistory: (() => void) | null;
   onDuplicate: (() => void) | null;
+  onSaveAsTemplate: (() => void) | null;
   onConvert: ((kind: NoteKind) => void) | null;
   onRewrite: ((task: NoteRewriteTask) => void) | null;
   /** "Custom…": the caller asks for the instruction. */
@@ -131,6 +133,7 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   moveRows: "combined",
   onHistory: null,
   onDuplicate: null,
+  onSaveAsTemplate: null,
   onConvert: null,
   onRewrite: null,
   onCustomRewrite: null,
@@ -325,6 +328,9 @@ function NoteActionsBody({
   }
   if (props.onDuplicate) {
     rows.push({ key: "duplicate", icon: <CopyPlus />, label: t.duplicate, run: pick(props.onDuplicate) });
+  }
+  if (props.onSaveAsTemplate) {
+    rows.push({ key: "template", icon: <LayoutTemplate />, label: t.saveAsTemplate, run: pick(props.onSaveAsTemplate) });
   }
 
   const restoreTo = props.restoreTo ?? [];

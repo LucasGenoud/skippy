@@ -901,7 +901,7 @@
   "duplicateFailed": "Impossible de dupliquer l'espace de travail. Vérifiez votre connexion et réessayez.",
   "include": "Inclure",
   "structureOnly": "Structure seule",
-  "structureOnlyHint": "Collections, dispositions, colonnes, étiquettes et vues intelligentes.",
+  "structureOnlyHint": "Collections, dispositions, colonnes, étiquettes, vues intelligentes et modèles.",
   "structureAndNotes": "Structure et notes",
   "structureAndNotesHint": "Inclut aussi les notes archivées et les pièces jointes.",
   "copyReminders": "Copier les rappels",
@@ -1207,5 +1207,14 @@
   "assign": "Attribuer",
   "assignTo": "Attribuer à",
   "assignedTo": "Attribuée à {name}",
-  "noAssignee": "Personne"
+  "noAssignee": "Personne",
+  "templates": "Modèles",
+  "template": "Modèle",
+  "newTemplate": "Nouveau modèle",
+  "saveAsTemplate": "Enregistrer comme modèle",
+  "savedAsTemplate": "Enregistrée dans les modèles",
+  "useTemplate": "Utiliser le modèle",
+  "newFromTemplate": "Nouvelle note depuis un modèle",
+  "startedFromTemplate": "Nouvelle note créée à partir du modèle",
+  "emptyTemplates": "Enregistrez une note comme modèle pour créer de nouvelles notes à partir d'elle"
 }

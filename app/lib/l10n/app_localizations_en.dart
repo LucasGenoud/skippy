@@ -3395,7 +3395,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get structureOnlyHint =>
-      'Collections, layouts, columns, labels and smart views.';
+      'Collections, layouts, columns, labels, smart views and templates.';
 
   @override
   String get structureAndNotes => 'Structure and notes';
@@ -4602,4 +4602,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noAssignee => 'No one';
+
+  @override
+  String get templates => 'Templates';
+
+  @override
+  String get template => 'Template';
+
+  @override
+  String get newTemplate => 'New template';
+
+  @override
+  String get saveAsTemplate => 'Save as template';
+
+  @override
+  String get savedAsTemplate => 'Saved to Templates';
+
+  @override
+  String get useTemplate => 'Use template';
+
+  @override
+  String get newFromTemplate => 'New from template';
+
+  @override
+  String get startedFromTemplate => 'New note started from the template';
+
+  @override
+  String get emptyTemplates =>
+      'Save a note as a template to start new notes from it';
 }

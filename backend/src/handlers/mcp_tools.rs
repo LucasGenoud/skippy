@@ -395,6 +395,7 @@ async fn get_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Outcome {
         .note_view(id, user_id)
         .await
         .map_err(|e| message(e.into()))?
+        .filter(|view| !view.note.is_template)
         .ok_or_else(|| message(ApiError::NotFound))?;
     if !open_to_assistants(state, reach, &view.note.workspace_id).await? {
         return Err(message(ApiError::NotFound));
@@ -589,6 +590,7 @@ async fn append_to_note(state: &AppState, reach: Reach<'_>, args: &Value) -> Out
         .note_record_for_user(id, user_id)
         .await
         .map_err(|e| message(e.into()))?
+        .filter(|record| !record.is_template)
         .ok_or_else(|| message(ApiError::NotFound))?;
     if !open_to_assistants(state, reach, &record.workspace_id).await? {
         return Err(message(ApiError::NotFound));
@@ -784,6 +786,7 @@ async fn reachable_record(
         .note_record_for_user(id, reach.user)
         .await
         .map_err(|e| message(e.into()))?
+        .filter(|record| !record.is_template)
         .ok_or_else(|| message(ApiError::NotFound))?;
     if !open_to_assistants(state, reach, &record.workspace_id).await? {
         return Err(message(ApiError::NotFound));
@@ -901,8 +904,8 @@ async fn visible_notes(state: &AppState, reach: Reach<'_>) -> Result<Vec<NoteVie
         .collect())
 }
 
-/// Everything the account can read, trash included, less the workspaces
-/// closed to assistants or out of the token's reach.
+/// Everything the account can read, trash included, less templates and the
+/// workspaces closed to assistants or out of the token's reach.
 async fn reachable_notes(state: &AppState, reach: Reach<'_>) -> Result<Vec<NoteView>, String> {
     let notes: Vec<NoteView> = state
         .repo
@@ -917,7 +920,7 @@ async fn reachable_notes(state: &AppState, reach: Reach<'_>) -> Result<Vec<NoteV
     }
     Ok(notes
         .into_iter()
-        .filter(|v| open[&v.note.workspace_id])
+        .filter(|v| !v.note.is_template && open[&v.note.workspace_id])
         .collect())
 }
 

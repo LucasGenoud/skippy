@@ -211,6 +211,7 @@ use super::*;
             stage_id: None,
             stage_position: 0.0,
             assignee_id: None,
+            is_template: false,
         }
     }
 

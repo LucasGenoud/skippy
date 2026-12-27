@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState } from "react";
-import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, ImagePlus, Palette, Tag } from "@/lib/theme/material-icons";
+import { Archive, ArchiveArrowUp, BellPlus, BellRing, CircleAlert, FilePlus2, ImagePlus, Palette, Tag } from "@/lib/theme/material-icons";
 
 import { BackgroundPicker } from "@/components/common/color-picker";
 import { IconButton } from "@/components/common/icon-button";
@@ -11,12 +11,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
 import { useT } from "@/lib/i18n";
-import { hasReminder, type Note } from "@/lib/models/note";
+import { hasReminder, isNoteEmpty, type Note } from "@/lib/models/note";
 import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
 import { useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import type { NotePatternId } from "@/lib/theme/patterns";
 
-import { filesWithinLimit, toggleArchive, uploadFiles } from "../note-actions";
+import { filesWithinLimit, openFromTemplate, toggleArchive, uploadFiles } from "../note-actions";
 import { NoteActionsMenu } from "../menu/note-actions-menu";
 import { pickFiles } from "@/lib/browser/files";
 import { useBrightness } from "@/lib/theme/use-brightness";
@@ -95,37 +95,43 @@ export const CardActions = memo(function CardActions({
         <NoteLabelPicker noteIds={[note.id]}>
           <IconButton label={t.addLabel} size="sm" icon={<Tag />} />
         </NoteLabelPicker>
-        <Popover open={reminderOpen} onOpenChange={overlay(setReminderOpen)}>
-          <PopoverTrigger asChild>
-            <IconButton label={reminder ? t.editReminder : t.addReminder} size="sm" icon={reminder ? <BellRing /> : <BellPlus />} />
-          </PopoverTrigger>
-          <PopoverContent className={REMINDER_POPOVER_CLASS} onClick={stop}>
-            <ReminderPicker
-              title={t.setReminder}
-              value={note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null}
-              use24h={use24h}
-              places={places}
-              place={place}
-              onChange={(value) => {
-                setNoteTimeReminder(notes, settings, note.id, value);
-                overlay(setReminderOpen)(false);
-              }}
-              onPlace={(choice) => {
-                setNotePlaceReminder(notes, settings, note.id, choice);
-                overlay(setReminderOpen)(false);
-              }}
+        {note.isTemplate ? (
+          <IconButton label={t.useTemplate} size="sm" icon={<FilePlus2 />} disabled={isNoteEmpty(note)} onClick={() => openFromTemplate(notes, note.id)} />
+        ) : (
+          <>
+            <Popover open={reminderOpen} onOpenChange={overlay(setReminderOpen)}>
+              <PopoverTrigger asChild>
+                <IconButton label={reminder ? t.editReminder : t.addReminder} size="sm" icon={reminder ? <BellRing /> : <BellPlus />} />
+              </PopoverTrigger>
+              <PopoverContent className={REMINDER_POPOVER_CLASS} onClick={stop}>
+                <ReminderPicker
+                  title={t.setReminder}
+                  value={note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null}
+                  use24h={use24h}
+                  places={places}
+                  place={place}
+                  onChange={(value) => {
+                    setNoteTimeReminder(notes, settings, note.id, value);
+                    overlay(setReminderOpen)(false);
+                  }}
+                  onPlace={(choice) => {
+                    setNotePlaceReminder(notes, settings, note.id, choice);
+                    overlay(setReminderOpen)(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+            <IconButton label={t.addImage} size="sm" icon={<ImagePlus />} onClick={() => void addImage()} />
+            {/* Compose on the left; archive, then the menu, manage. */}
+            <span aria-hidden className="h-4 w-px bg-outline-variant" />
+            <IconButton
+              label={note.archived ? t.unarchiveNote : t.archiveNote}
+              size="sm"
+              icon={note.archived ? <ArchiveArrowUp /> : <Archive />}
+              onClick={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
             />
-          </PopoverContent>
-        </Popover>
-        <IconButton label={t.addImage} size="sm" icon={<ImagePlus />} onClick={() => void addImage()} />
-        {/* Compose on the left; archive, then the menu, manage. */}
-        <span aria-hidden className="h-4 w-px bg-outline-variant" />
-        <IconButton
-          label={note.archived ? t.unarchiveNote : t.archiveNote}
-          size="sm"
-          icon={note.archived ? <ArchiveArrowUp /> : <Archive />}
-          onClick={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
-        />
+          </>
+        )}
         <NoteActionsMenu noteId={note.id} placement={placement} onOpenChange={onOverlayChange} />
       </div>
     </TooltipProvider>

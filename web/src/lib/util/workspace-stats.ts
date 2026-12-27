@@ -86,6 +86,9 @@ export function computeWorkspaceStats(input: { notes: Iterable<Note>; labels: It
   }
 
   for (const note of input.notes) {
+    if (note.isTemplate) {
+      continue;
+    }
     if (note.trashed) {
       trashed++;
       continue;

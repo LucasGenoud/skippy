@@ -29,6 +29,7 @@ mod share_links;
 mod sharing;
 mod sso;
 mod stages;
+mod templates;
 mod unfurl;
 mod versions;
 mod workspace_ai;

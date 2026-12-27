@@ -324,6 +324,9 @@ class Attachment {
   };
 }
 
+/// What a note being written is for.
+enum NotePurpose { note, template }
+
 class Note {
   final String id;
 
@@ -340,6 +343,10 @@ class Note {
   final bool pinned;
   final bool archived;
   final bool trashed;
+
+  /// A template: something to start notes from. It lives on the Templates page
+  /// and nowhere a note does. Fixed at creation; both ways are a copy.
+  final bool isTemplate;
   final double position;
   final int gridSpan;
 
@@ -391,6 +398,7 @@ class Note {
     this.pinned = false,
     this.archived = false,
     this.trashed = false,
+    this.isTemplate = false,
     this.position = 0,
     this.gridSpan = 1,
     this.stageId,
@@ -408,6 +416,9 @@ class Note {
     this.collaborators = const [],
     this.attachments = const [],
   });
+
+  /// Whether this is a note someone still has: not in Trash, not a template.
+  bool get isLive => !trashed && !isTemplate;
 
   bool get isChecklist => kind == NoteKind.checklist;
   bool get isAudio => kind == NoteKind.audio;
@@ -494,6 +505,7 @@ class Note {
       pinned: pinned ?? this.pinned,
       archived: archived ?? this.archived,
       trashed: trashed ?? this.trashed,
+      isTemplate: isTemplate,
       position: position ?? this.position,
       gridSpan: gridSpan ?? this.gridSpan,
       stageId: stageId == _unset ? this.stageId : stageId as String?,
@@ -533,6 +545,7 @@ class Note {
       pinned: json['pinned'] as bool? ?? false,
       archived: json['archived'] as bool? ?? false,
       trashed: json['trashed'] as bool? ?? false,
+      isTemplate: json['is_template'] as bool? ?? false,
       position: (json['position'] as num?)?.toDouble() ?? 0,
       gridSpan: ((json['grid_span'] as num?)?.toInt() ?? 1).clamp(1, 3),
       stageId: json['stage_id'] as String?,
@@ -590,6 +603,7 @@ class Note {
     'pinned': pinned,
     'archived': archived,
     'trashed': trashed,
+    if (isTemplate) 'is_template': true,
     'position': position,
     'grid_span': gridSpan,
     'stage_id': stageId,

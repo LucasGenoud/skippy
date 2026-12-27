@@ -31,6 +31,7 @@ import {
   labelsOf,
   listIdentityEqual,
   occurrencesEqual,
+  templatesOf,
   reminderNotesOf,
   remindersOf,
   sectionIds,
@@ -320,6 +321,16 @@ export function useSemanticActive(): boolean {
 /** Labels a note composed now should carry (the open label view's), else none. */
 export function useComposeLabelIds(): readonly string[] {
   return useUi(composeLabelIdsOf, idsEqual);
+}
+
+/** The open workspace's templates, as their page orders them. */
+export function useTemplates(): readonly Note[] {
+  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId), listIdentityEqual);
+}
+
+/** Whether there is a template to start a note from. */
+export function useHasTemplates(): boolean {
+  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId).length > 0);
 }
 
 /** Everything a workspace holds, counted (the stats screen). Recomputed as notes change. */

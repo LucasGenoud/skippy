@@ -314,6 +314,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ? {_selection.labelId!}
       : const {};
 
+  /// The Templates page writes templates.
+  NotePurpose get _composePurpose => _selection.view == NoteView.templates
+      ? NotePurpose.template
+      : NotePurpose.note;
+
   // Keyboard shortcut callbacks. The bindings are [_homeShortcuts];
   // widgets/shortcut_help.dart and the README document the full set.
   /// [kind] null is the user's default kind.
@@ -321,6 +326,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final settings = context.read<SettingsStore>();
     final kind = requested ?? settings.defaultNoteKind;
     if (!settings.offersKind(kind)) {
+      return;
+    }
+    if (kind == NoteKind.audio && _composePurpose == NotePurpose.template) {
       return;
     }
     if (context.read<NotesStore>().activeCollection == null) {
@@ -331,9 +339,14 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       kind: kind,
       labelIds: _composeLabelIds,
+      purpose: _composePurpose,
       openFullscreen: () => Navigator.of(context).push(
         NoteZoomRoute(
-          builder: (_) => EditorScreen(kind: kind, labelIds: _composeLabelIds),
+          builder: (_) => EditorScreen(
+            kind: kind,
+            labelIds: _composeLabelIds,
+            purpose: _composePurpose,
+          ),
         ),
       ),
     );
@@ -361,8 +374,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// What publishing "this view" would put on the internet, or null when the
   /// open view is not publishable.
   ///
-  /// Archive, trash, reminders and smart views are all deliberately excluded.
-  /// The first three are private housekeeping, and a smart view is a query
+  /// Archive, trash, reminders, templates and smart views are all deliberately excluded.
+  /// The first four are private housekeeping, and a smart view is a query
   /// this account holds, not a thing the server can resolve for a stranger.
   /// Workspaces the user only belongs to are excluded too: publishing a whole
   /// view exposes every member's notes, so it stays the owner's call, which
@@ -406,6 +419,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       case NoteView.all:
       case NoteView.reminders:
+      case NoteView.templates:
       case NoteView.archive:
       case NoteView.trash:
       case NoteView.smart:
@@ -436,6 +450,7 @@ class _HomeScreenState extends State<HomeScreen> {
     NoteView.board => store.activeCollection?.name ?? L10n.current.collections,
     NoteView.all => L10n.current.allNotes,
     NoteView.reminders => L10n.current.settingsReminders,
+    NoteView.templates => L10n.current.templates,
     NoteView.archive => L10n.current.archive,
     NoteView.trash => L10n.current.trash,
     NoteView.label => store.labelById(_selection.labelId!)?.name ?? '',
@@ -522,6 +537,7 @@ class _HomeScreenState extends State<HomeScreen> {
               null,
         NoteView.all ||
         NoteView.reminders ||
+        NoteView.templates ||
         NoteView.archive ||
         NoteView.trash => true,
       };
@@ -618,6 +634,7 @@ class _HomeScreenState extends State<HomeScreen> {
         !searching &&
         store.sortMode == SortMode.custom &&
         (_selection.view == NoteView.notes ||
+            _selection.view == NoteView.templates ||
             _selection.view == NoteView.archive);
     final elsewhere = semanticActive && rankedIds != null && searching
         ? _rankedElsewhere(store, rankedIds)
@@ -830,6 +847,9 @@ class _HomeScreenState extends State<HomeScreen> {
   SelectionActions _selectionActions(NotesStore store, _HomeView view) {
     final selected = _selectedNotes(store);
     final visibleNotes = [...view.sections.pinned, ...view.sections.others];
+    final actsOnNotes =
+        _selection.view != NoteView.trash &&
+        _selection.view != NoteView.templates;
     return SelectionActions(
       count: _selectedNoteIds.length,
       total: visibleNotes.length,
@@ -839,16 +859,16 @@ class _HomeScreenState extends State<HomeScreen> {
       pinSelected:
           selected.isNotEmpty && !selected.every((note) => note.pinned),
       archiveSelected: _selection.view != NoteView.archive,
-      canArchive: _selection.view != NoteView.trash,
+      canArchive: actsOnNotes,
+      canShare: actsOnNotes,
       canRestore: _selection.view == NoteView.trash,
       canTrash: _selection.view != NoteView.trash,
       canMoveToStage: _selection.view == NoteView.board,
-      canMoveToCollection: _selection.view != NoteView.trash,
+      canMoveToCollection: actsOnNotes,
       canMoveToWorkspace:
           _selection.view != NoteView.trash && store.workspaces.length > 1,
       canAssign:
-          _selection.view != NoteView.trash &&
-          AssigneeSheet.peopleOnAll(store, selected).length > 1,
+          actsOnNotes && AssigneeSheet.peopleOnAll(store, selected).length > 1,
       onCancel: _cancelSelection,
       onToggleSelectAll: () => _toggleSelectAll(visibleNotes),
       onArchive: () =>
@@ -890,7 +910,10 @@ class _HomeScreenState extends State<HomeScreen> {
               scale: hidden ? _hiddenFabScale : 1,
               duration: Motion.fast,
               curve: Motion.standard,
-              child: NewNoteFabs(labelIds: _composeLabelIds),
+              child: NewNoteFabs(
+                labelIds: _composeLabelIds,
+                purpose: _composePurpose,
+              ),
             ),
           ),
         ),

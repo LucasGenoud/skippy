@@ -79,6 +79,7 @@ class SelectionActions {
 
   /// Bulk-file the selection into a board column. Only offered on the board,
   /// where columns are the thing on screen.
+  final bool canShare;
   final bool canMoveToStage;
 
   /// Refile the selection in another collection, or workspace. Neither is
@@ -114,6 +115,7 @@ class SelectionActions {
     required this.canArchive,
     required this.canRestore,
     required this.canTrash,
+    required this.canShare,
     required this.canMoveToStage,
     required this.canMoveToCollection,
     required this.canMoveToWorkspace,
@@ -689,13 +691,14 @@ class HomeTopBar extends StatelessWidget {
                 label: context.l10n.assign,
               ),
             ),
-          PopupMenuItem(
-            value: _SelectionAction.share,
-            child: MenuRow(
-              icon: Icons.person_add_alt_outlined,
-              label: context.l10n.share,
+          if (selection.canShare)
+            PopupMenuItem(
+              value: _SelectionAction.share,
+              child: MenuRow(
+                icon: Icons.person_add_alt_outlined,
+                label: context.l10n.share,
+              ),
             ),
-          ),
           PopupMenuItem(
             value: _SelectionAction.copy,
             child: MenuRow(

@@ -182,6 +182,19 @@ impl SqliteRepository {
         if result.rows_affected() == 0 {
             return Ok(None);
         }
+        // A template serves the whole workspace, so it moves to another
+        // collection rather than to the trash, while there is one.
+        sqlx::query(
+            "UPDATE notes SET collection_id = heir.id FROM (
+                 SELECT id FROM collections WHERE workspace_id = ? AND deleted = 0
+                 ORDER BY position, id LIMIT 1
+             ) AS heir
+             WHERE notes.collection_id = ? AND notes.is_template = 1 AND notes.trashed = 0",
+        )
+        .bind(workspace_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
         let ids = sqlx::query_scalar::<_, String>("SELECT id FROM notes WHERE collection_id=?")
             .bind(id)
             .fetch_all(&mut *tx)
@@ -601,10 +614,10 @@ impl SqliteRepository {
             "INSERT OR IGNORE INTO notes
              (id, workspace_id, created_by, kind, title, content, items, color, pinned, archived,
               trashed, position, grid_span, reminder_at, reminder_repeat, reminder_fired_at, created_at, updated_at, trashed_at,
-              stage_id, stage_position, collection_id, transcript_status, pattern, assignee_id)
+              stage_id, stage_position, collection_id, transcript_status, pattern, assignee_id, is_template)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                      CASE WHEN ? THEN ? ELSE NULL END, ?, ?, ?, ?, ?,
-                     (SELECT id FROM users WHERE id = ?))",
+                     (SELECT id FROM users WHERE id = ?), ?)",
         )
         .bind(&note.id)
         .bind(&note.workspace_id)
@@ -632,6 +645,7 @@ impl SqliteRepository {
         .bind(&note.transcript_status)
         .bind(&note.pattern)
         .bind(&note.assignee_id)
+        .bind(note.is_template as i64)
         .execute(&mut *tx)
         .await?;
         if result.rows_affected() == 0 {

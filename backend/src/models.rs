@@ -474,6 +474,17 @@ pub struct NoteRecord {
     /// Who has to act on the note, or `None`. Always someone who can open it:
     /// the storage layer clears it when that stops being true.
     pub assignee_id: Option<String>,
+    /// A template: something to start notes from, not a note to read. Fixed at
+    /// creation. See [`NoteRecord::is_live`] for what that keeps it out of.
+    pub is_template: bool,
+}
+
+impl NoteRecord {
+    /// Whether searches, chat, assistants and public pages may show this:
+    /// not in the trash, and not a template.
+    pub fn is_live(&self) -> bool {
+        !self.trashed && !self.is_template
+    }
 }
 
 /// A note as served to a specific user: the labels they can see, plus the
@@ -523,6 +534,14 @@ pub struct NoteFields {
     pub updated_at: String,
     pub stage_id: Option<String>,
     pub stage_position: f64,
+    pub is_template: bool,
+}
+
+impl NoteFields {
+    /// See [`NoteRecord::is_live`].
+    pub fn is_live(&self) -> bool {
+        !self.trashed && !self.is_template
+    }
 }
 
 impl NoteRecord {
@@ -549,6 +568,7 @@ impl NoteRecord {
             updated_at: self.updated_at.clone(),
             stage_id: self.stage_id.clone(),
             stage_position: self.stage_position,
+            is_template: self.is_template,
         }
     }
 }
@@ -910,6 +930,10 @@ pub struct CreateNote {
     /// Dropped when that person cannot open the note.
     #[serde(default)]
     pub assignee_id: Option<String>,
+    /// Creates a template. There is no way to turn a note into one later, or
+    /// back: both directions are a copy.
+    #[serde(default)]
+    pub is_template: bool,
     #[serde(default)]
     pub created_at: Option<String>,
     #[serde(default)]

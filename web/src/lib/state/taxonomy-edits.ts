@@ -37,9 +37,20 @@ export function notesWithoutStage(notes: Notes, stageId: string): Notes {
   return mapNotes(notes, (note) => (note.stageId === stageId ? { ...note, stageId: null } : note));
 }
 
-/** A deleted collection sends its notes to trash, off their column and its own labels. */
-export function notesOfDeletedCollection(notes: Notes, collectionId: string, goneLabelIds: ReadonlySet<string>): Notes {
-  return mapNotes(notes, (note) =>
-    note.collectionId === collectionId ? { ...note, trashed: true, stageId: null, labelIds: note.labelIds.filter((l) => !goneLabelIds.has(l)) } : note,
-  );
+/**
+ * A deleted collection sends its notes to trash, off their column and its own
+ * labels. Templates serve the whole workspace, so they move to [heirId],
+ * another collection, while there is one.
+ */
+export function notesOfDeletedCollection(notes: Notes, collectionId: string, goneLabelIds: ReadonlySet<string>, heirId: string | null): Notes {
+  return mapNotes(notes, (note) => {
+    if (note.collectionId !== collectionId) {
+      return note;
+    }
+    const labelIds = note.labelIds.filter((l) => !goneLabelIds.has(l));
+    if (note.isTemplate && !note.trashed && heirId !== null) {
+      return { ...note, collectionId: heirId, labelIds };
+    }
+    return { ...note, trashed: true, stageId: null, labelIds };
+  });
 }

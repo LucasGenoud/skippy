@@ -5507,7 +5507,7 @@ abstract class AppLocalizations {
   /// No description provided for @structureOnlyHint.
   ///
   /// In en, this message translates to:
-  /// **'Collections, layouts, columns, labels and smart views.'**
+  /// **'Collections, layouts, columns, labels, smart views and templates.'**
   String get structureOnlyHint;
 
   /// No description provided for @structureAndNotes.
@@ -7345,6 +7345,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No one'**
   String get noAssignee;
+
+  /// No description provided for @templates.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get templates;
+
+  /// No description provided for @template.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get template;
+
+  /// No description provided for @newTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get newTemplate;
+
+  /// No description provided for @saveAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template'**
+  String get saveAsTemplate;
+
+  /// No description provided for @savedAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Templates'**
+  String get savedAsTemplate;
+
+  /// No description provided for @useTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use template'**
+  String get useTemplate;
+
+  /// No description provided for @newFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New from template'**
+  String get newFromTemplate;
+
+  /// No description provided for @startedFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New note started from the template'**
+  String get startedFromTemplate;
+
+  /// No description provided for @emptyTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a note as a template to start new notes from it'**
+  String get emptyTemplates;
 }
 
 class _AppLocalizationsDelegate

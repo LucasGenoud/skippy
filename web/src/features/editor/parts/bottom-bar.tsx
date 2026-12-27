@@ -12,7 +12,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { MenuLabel } from "@/components/common/menu-label";
 import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceOptions, type ReminderValue } from "@/components/common/reminder-picker";
 import { useT } from "@/lib/i18n";
-import type { NotePattern } from "@/lib/models/note";
+import type { NotePattern, NotePurpose } from "@/lib/models/note";
 import type { Brightness } from "@/lib/theme/accent";
 import type { PaletteEntry } from "@/lib/theme/palette";
 import { useAfterFrames } from "../lib/deferred";
@@ -28,6 +28,8 @@ import { NoteLabelPicker } from "../label-picker";
 interface BottomBarProps {
   noteId: string;
   trashed: boolean;
+  /** A template offers no reminder and no files, so it shows neither. */
+  purpose: NotePurpose;
   wide: boolean;
   editedStamp: string;
   color: string;
@@ -91,49 +93,53 @@ function Bar(props: BottomBarProps) {
         ) : (
           <IconButton label={t.labels} icon={<Tag />} side="top" disabled />
         )}
-        <Popover open={reminderOpen} onOpenChange={setReminderOpen}>
-          <PopoverTrigger asChild>
-            <IconButton label={t.remindMe} icon={<BellPlus />} side="top" disabled={!live} />
-          </PopoverTrigger>
-          <PopoverContent side="top" align="start" className={REMINDER_POPOVER_CLASS}>
-            <ReminderPicker
-              title={t.setReminder}
-              value={props.reminder}
-              use24h={props.use24h}
-              {...props.placeOptions}
-              onChange={(value) => {
-                props.onReminder(value);
-                setReminderOpen(false);
-              }}
-              onPlace={(choice) => {
-                props.placeOptions.onPlace(choice);
-                setReminderOpen(false);
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-        {veryNarrow ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton label={t.addToNote} icon={<CirclePlus />} side="top" disabled={!props.onImage && !props.onAttach} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start">
-              <DropdownMenuItem disabled={!props.onImage} onSelect={() => props.onImage?.()}>
-                <ImageIcon />
-                <MenuLabel label={t.addImage} />
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!props.onAttach} onSelect={() => props.onAttach?.()}>
-                <Paperclip />
-                <MenuLabel label={t.attachFile} />
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : (
+        {props.purpose === "note" ? (
           <>
-            <IconButton label={t.addImage} icon={<ImageIcon />} side="top" disabled={!props.onImage} onClick={() => props.onImage?.()} />
-            <IconButton label={t.attachFile} icon={<Paperclip />} side="top" disabled={!props.onAttach} onClick={() => props.onAttach?.()} />
+            <Popover open={reminderOpen} onOpenChange={setReminderOpen}>
+              <PopoverTrigger asChild>
+                <IconButton label={t.remindMe} icon={<BellPlus />} side="top" disabled={!live} />
+              </PopoverTrigger>
+              <PopoverContent side="top" align="start" className={REMINDER_POPOVER_CLASS}>
+                <ReminderPicker
+                  title={t.setReminder}
+                  value={props.reminder}
+                  use24h={props.use24h}
+                  {...props.placeOptions}
+                  onChange={(value) => {
+                    props.onReminder(value);
+                    setReminderOpen(false);
+                  }}
+                  onPlace={(choice) => {
+                    props.placeOptions.onPlace(choice);
+                    setReminderOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+            {veryNarrow ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label={t.addToNote} icon={<CirclePlus />} side="top" disabled={!props.onImage && !props.onAttach} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start">
+                  <DropdownMenuItem disabled={!props.onImage} onSelect={() => props.onImage?.()}>
+                    <ImageIcon />
+                    <MenuLabel label={t.addImage} />
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={!props.onAttach} onSelect={() => props.onAttach?.()}>
+                    <Paperclip />
+                    <MenuLabel label={t.attachFile} />
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <>
+                <IconButton label={t.addImage} icon={<ImageIcon />} side="top" disabled={!props.onImage} onClick={() => props.onImage?.()} />
+                <IconButton label={t.attachFile} icon={<Paperclip />} side="top" disabled={!props.onAttach} onClick={() => props.onAttach?.()} />
+              </>
+            )}
           </>
-        )}
+        ) : null}
         {/* The whole middle band, so the stamp is not cut down to "Edit…". */}
         <div className="flex min-w-0 flex-1 items-center justify-center px-2">
           {props.wide ? <span className="min-w-0 truncate text-xs text-on-surface-variant">{props.editedStamp}</span> : null}

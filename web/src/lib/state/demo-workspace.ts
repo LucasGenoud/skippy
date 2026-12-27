@@ -159,6 +159,7 @@ class DemoBuilder {
       pinned: spec.pinned ?? false,
       archived: spec.archived ?? false,
       trashed: spec.trashed ?? false,
+      isTemplate: false,
       position: spec.at * POSITION_GAP,
       gridSpan: spec.gridSpan ?? 1,
       stageId: spec.stage ?? null,

@@ -63,36 +63,36 @@ class FakeApi implements Api {
         'collection_id': '$targetId-${stage.collectionId ?? '$id-general'}',
       });
     }
-    if (content == WorkspaceCopyContent.notes) {
-      for (final n
-          in notes.values
-              .where((n) => _workspaceOf(n) == id && !n.trashed)
-              .toList()) {
-        final newId = '$targetId-${n.id}';
-        notes[newId] = Note.fromJson({
-          ...n.toJson(),
-          'id': newId,
-          'workspace_id': targetId,
-          'collection_id': '$targetId-${n.collectionId ?? '$id-general'}',
-          'stage_id': n.stageId == null ? null : '$targetId-${n.stageId}',
-          'label_ids': [
-            for (final label in n.labelIds)
-              if (labelMap[label] != null) labelMap[label],
-          ],
-          'owner': {'id': account.id, 'name': account.name},
-          'collaborators': [],
-          'assignee': null,
-          if (!reminders) ...{
-            'reminder_at': null,
-            'reminder_repeat': null,
-            'item_reminders': [],
-          },
-          'attachments': [
-            for (final a in n.attachments)
-              {...a.toJson(), 'id': '$targetId-${a.id}', 'url': null},
-          ],
-        });
-      }
+    // A copy of the structure brings the templates without the notes.
+    for (final n
+        in notes.values
+            .where((n) => _workspaceOf(n) == id && !n.trashed)
+            .where((n) => n.isTemplate || content == WorkspaceCopyContent.notes)
+            .toList()) {
+      final newId = '$targetId-${n.id}';
+      notes[newId] = Note.fromJson({
+        ...n.toJson(),
+        'id': newId,
+        'workspace_id': targetId,
+        'collection_id': '$targetId-${n.collectionId ?? '$id-general'}',
+        'stage_id': n.stageId == null ? null : '$targetId-${n.stageId}',
+        'label_ids': [
+          for (final label in n.labelIds)
+            if (labelMap[label] != null) labelMap[label],
+        ],
+        'owner': {'id': account.id, 'name': account.name},
+        'collaborators': [],
+        'assignee': null,
+        if (!reminders) ...{
+          'reminder_at': null,
+          'reminder_repeat': null,
+          'item_reminders': [],
+        },
+        'attachments': [
+          for (final a in n.attachments)
+            {...a.toJson(), 'id': '$targetId-${a.id}', 'url': null},
+        ],
+      });
     }
     workspaces[targetId] = target;
     return target;
@@ -118,6 +118,11 @@ class FakeApi implements Api {
         labels.removeWhere((_, label) => label.collectionId == id);
         for (final n in notes.values.toList()) {
           if (n.collectionId == id) {
+            final heir = workspaces[workspaceId]!.collections.firstOrNull?.id;
+            if (n.isTemplate && !n.trashed && heir != null) {
+              notes[n.id] = n.copyWith(collectionId: heir);
+              continue;
+            }
             notes[n.id] = n.copyWith(
               trashed: true,
               stageId: null,

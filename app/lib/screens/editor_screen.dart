@@ -68,6 +68,7 @@ import '../widgets/pin_icon.dart';
 import '../widgets/reminders/reminder_editing.dart';
 import '../widgets/screen_width.dart';
 import '../widgets/state_cross_fade.dart';
+import '../widgets/template_picker.dart';
 import '../widgets/tracker/tracker_editor.dart';
 import '../widgets/transcribing_indicator.dart';
 import 'history_screen.dart';
@@ -119,6 +120,9 @@ class EditorScreen extends StatefulWidget {
   /// takes no text input on either platform, so the item is written here.
   final bool addChecklistItem;
 
+  /// What a note composed here becomes. Ignored when [noteId] is given.
+  final NotePurpose purpose;
+
   const EditorScreen({
     super.key,
     this.noteId,
@@ -128,6 +132,7 @@ class EditorScreen extends StatefulWidget {
     this.stageId,
     this.openedFromBoard = false,
     this.addChecklistItem = false,
+    this.purpose = NotePurpose.note,
   });
 
   @override
@@ -302,6 +307,9 @@ class _EditorScreenState extends State<EditorScreen> {
 
   NoteKind get _kind => _note?.kind ?? widget.kind;
 
+  /// What the open note, or the draft still to be made, may do.
+  NoteAvailability get _can => NoteAvailability(_store, _note, widget.purpose);
+
   void _ensureNote() {
     if (_noteId != null) return;
     _noteId = _store
@@ -309,6 +317,7 @@ class _EditorScreenState extends State<EditorScreen> {
           kind: widget.kind,
           labelIds: widget.labelIds,
           stageId: widget.stageId,
+          purpose: widget.purpose,
         )
         .id;
     _store.beginEditing(_noteId!, newNote: true);
@@ -534,7 +543,7 @@ class _EditorScreenState extends State<EditorScreen> {
     final trashed = note?.trashed ?? false;
     final pinned = note?.pinned ?? false;
     final scheme = Theme.of(context).colorScheme;
-    final can = NoteAvailability(_store, note);
+    final can = _can;
     return AppBar(
       backgroundColor: Colors.transparent,
       // Full-screen editors are the phone presentation. A quiet rule keeps
@@ -661,9 +670,12 @@ class _EditorScreenState extends State<EditorScreen> {
                             ? _archiveAndClose
                             : null,
                         archived: note?.archived ?? false,
-                        onShare: can.canEdit ? _openShare : null,
+                        onShare: can.canUseAsNote ? _openShare : null,
                         onDelete: can.canTrash ? _deleteAndClose : null,
                         onDuplicate: can.canDuplicate ? _duplicateNote : null,
+                        onSaveAsTemplate: can.canSaveAsTemplate
+                            ? () => saveNoteAsTemplate(_store, note!.id)
+                            : null,
                         moveTargets: _moveTargets(can),
                         onMove: _moveNote,
                         onLabels: note != null && can.canEdit
@@ -680,7 +692,8 @@ class _EditorScreenState extends State<EditorScreen> {
                             : null,
                         // A trashed note must not be pinnable: the widget would
                         // outlive the note itself.
-                        onAddToHomeScreen: HomeWidgets.supported && can.canEdit
+                        onAddToHomeScreen:
+                            HomeWidgets.supported && can.canUseAsNote
                             ? _addToHomeScreen
                             : null,
                         onTranscribe: _canTranscribe(note, can)
@@ -774,7 +787,7 @@ class _EditorScreenState extends State<EditorScreen> {
         if (didPop) dismissKeyboard();
       },
       child: PasteFileArea(
-        enabled: !trashed,
+        enabled: _can.canUseAsNote,
         onFiles: _addPastedFiles,
         child: FileDropArea(
           hint: context.l10n.dropFilesAttach,
@@ -941,6 +954,7 @@ class _EditorScreenState extends State<EditorScreen> {
       shrinkWrap: _hugsContent,
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
       children: [
+        AnimatedReveal(child: _can.isTemplate ? _templateBanner() : null),
         _titleField(trashed: trashed),
         // Turning a note into a checklist (or back) cross-fades the body.
         // Text and markdown share one field, so they are one state.

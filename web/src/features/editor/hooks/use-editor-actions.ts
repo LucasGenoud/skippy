@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyPlus, Trash2 } from "@/lib/theme/material-icons";
+import { CopyPlus, LayoutTemplate, Trash2 } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
 import { copyNotesText, rewriteWithAi, toggleArchive, trashNote } from "@/features/notes/note-actions";
 import { useT } from "@/lib/i18n";
@@ -17,6 +17,8 @@ interface EditorActions {
   moveToTrash(): void;
   copyText(): void;
   duplicate(): void;
+  /** Starts a note from the open template and carries on in it. */
+  startNote(): void;
   convert(target: NoteKind): void;
   rewrite(task: NoteRewriteTask): void;
   /** Where the note may move from here: its column, collection, or workspace. */
@@ -70,6 +72,13 @@ export function useEditorActions(
     history.record("discrete");
   };
 
+  // The copy is what you keep editing (`_continueIn`): the original is left
+  // behind with the ending a close gives it, and the copy opens in place.
+  const continueIn = (copy: Note): void => {
+    notes.finalizeNote(noteId, "keepEmpty");
+    navigate({ name: "note", noteId: copy.id }, { replace: true });
+  };
+
   return {
     moveTargets,
     archive: () => {
@@ -98,16 +107,19 @@ export function useEditorActions(
         void copyNotesText([current]);
       }
     },
-    // The copy is what you keep editing (`_duplicateNote`): the original is
-    // left behind with the ending a close gives it, and the copy opens in place.
     duplicate: () => {
       const copy = notes.duplicate(noteId);
-      if (!copy) {
-        return;
+      if (copy) {
+        continueIn(copy);
+        showAppSnack(t.duplicatedEditing(copy.title), { icon: CopyPlus });
       }
-      notes.finalizeNote(noteId, "keepEmpty");
-      navigate({ name: "note", noteId: copy.id }, { replace: true });
-      showAppSnack(t.duplicatedEditing(copy.title), { icon: CopyPlus });
+    },
+    startNote: () => {
+      const started = notes.startFromTemplate(noteId);
+      if (started) {
+        continueIn(started);
+        showAppSnack(t.startedFromTemplate, { icon: LayoutTemplate });
+      }
     },
     convert: (target) => {
       notes.convertKind(noteId, target);

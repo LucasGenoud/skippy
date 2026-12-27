@@ -64,10 +64,17 @@ fn validate_reminder_repeat(value: Option<&str>) -> ApiResult<()> {
     Ok(())
 }
 
+fn no_template_reminder() -> ApiError {
+    ApiError::BadRequest("a template cannot carry a reminder".to_string())
+}
+
 /// Check one item reminder against the note it is meant for. An unchecked item
 /// of that note must exist to carry it: the reminder's whole meaning is "this
 /// row, still to do".
 fn validate_item_reminder(record: &NoteRecord, reminder: &ItemReminder) -> ApiResult<()> {
+    if record.is_template {
+        return Err(no_template_reminder());
+    }
     validate_reminder(Some(&reminder.reminder_at))?;
     validate_reminder_repeat(reminder.reminder_repeat.as_deref())?;
     // Ticking a row removes its reminder, so there is no "done" to count from.
@@ -117,6 +124,9 @@ fn validate_update(record: &NoteRecord, is_owner: bool, body: &UpdateNote) -> Ap
     }
     if let Some(span) = body.grid_span {
         validate_grid_span(span)?;
+    }
+    if record.is_template && matches!(body.reminder_at, Some(Some(_))) {
+        return Err(no_template_reminder());
     }
     if let Some(reminder) = &body.reminder_at {
         validate_reminder(reminder.as_deref())?;
@@ -240,6 +250,9 @@ pub async fn create_note_for_user(
             "reminder_repeat requires reminder_at".to_string(),
         ));
     }
+    if body.is_template && body.reminder_at.is_some() {
+        return Err(no_template_reminder());
+    }
     let workspace_id = resolve_workspace(state, user_id, body.workspace_id.as_deref()).await?;
     let collection_id = super::collections::resolve_collection(
         state,
@@ -316,7 +329,8 @@ pub async fn create_note_for_user(
         // Board order starts out matching grid order, so a note is in the same
         // relative place however you look at it.
         stage_position: body.stage_position.unwrap_or(position),
-        assignee_id: body.assignee_id,
+        assignee_id: body.assignee_id.filter(|_| !body.is_template),
+        is_template: body.is_template,
     };
     state.repo.insert_note(&record).await?;
     // A stage from another workspace is dropped rather than honoured, the same
@@ -447,6 +461,9 @@ async fn apply_note_update_inner(
     };
     resolve_filing(state, user_id, &record, moving_to.as_deref(), &mut body).await?;
 
+    if record.is_template {
+        body.assignee_id = None;
+    }
     let content_changed = changes_content(&body, &record);
     // Read before `apply_to` consumes the body. Present-but-null is a real
     // change (back to unassigned), so this asks whether the key was sent.

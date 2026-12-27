@@ -24,7 +24,7 @@ import { NoteActionsAtPoint, NoteActionsButton, NO_NOTE_ACTIONS, type NoteAction
 import { RewriteInstructionDialog } from "@/features/editor/parts/rewrite-instruction-dialog";
 import { useSelectionModel } from "@/features/shell/selection-model";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
-import { copyNoteText, duplicateNote, rewriteWithAi, toggleArchive, trashNote } from "../note-actions";
+import { copyNoteText, duplicateNote, rewriteWithAi, saveNoteAsTemplate, toggleArchive, trashNote } from "../note-actions";
 import { AssigneeSurface } from "../assignee";
 import { useNoteHints } from "./note-hints";
 
@@ -109,11 +109,12 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
       onManageLabels: shell ? () => shell.open({ type: "labels" }) : null,
       assigneeHint: note.assignee?.name ?? null,
       onAssign: can.canAssign ? () => setDialog("assign") : null,
-      onShare: can.canEdit ? share : null,
+      onShare: can.canUseAsNote ? share : null,
       onArchive: can.canArchive ? () => toggleArchive(notes, notes.noteById(note.id) ?? note) : null,
       onDelete: can.canTrash ? () => trashNote(notes, note.id) : null,
       onMove: moveTargets.length > 0 ? setMoveTab : null,
       onDuplicate: can.canDuplicate ? () => void duplicateNote(notes, note.id) : null,
+      onSaveAsTemplate: can.canSaveAsTemplate ? () => saveNoteAsTemplate(notes, note.id) : null,
       onConvert: can.canEdit ? (kind) => notes.convertKind(note.id, kind) : null,
       onRewrite: can.canRewrite ? (task) => void rewriteWithAi(notes, note.id, task) : null,
       onCustomRewrite: can.canRewrite ? () => setDialog("rewrite") : null,
@@ -210,7 +211,13 @@ function SelectionPointMenu({ at, onClose }: { at: { x: number; y: number } | nu
   const model = useSelectionModel();
   const { ids, offer, inTrash, board } = model;
   const archiving = offer.archive === "archive";
-  const moveTargets: NoteMoveTarget[] = inTrash ? [] : board ? ["stage", "collection", "workspace"] : ["collection", "workspace"];
+  const moveTargets: NoteMoveTarget[] = !offer.asNotes
+    ? inTrash
+      ? []
+      : ["workspace"]
+    : board
+      ? ["stage", "collection", "workspace"]
+      : ["collection", "workspace"];
   const moves: Record<NoteMoveTarget, () => void> = { stage: model.moveToStage, collection: model.moveToCollection, workspace: model.moveToWorkspace };
   const props: NoteActionsProps = {
     ...NO_NOTE_ACTIONS,

@@ -30,6 +30,7 @@ import 'sparse_position.dart';
 import 'starter_notes.dart';
 import 'sync_issue.dart';
 import 'sync_retry_policy.dart';
+import 'tracker.dart';
 import 'workspace_reconciliation.dart';
 
 export 'note_collection.dart'
@@ -455,12 +456,12 @@ class NotesStore extends ChangeNotifier {
   /// also owns the ordering and the caps.
   List<Note> get notesForWidgets => List.unmodifiable(_notes);
 
-  /// Non-trashed notes in every owned workspace, in workspace/grid order.
+  /// Live notes in every owned workspace, in workspace/grid order.
   List<Note> get notesForExport {
     final owned = _ownedWorkspaceIds;
     return [
       for (final note in _notes)
-        if (!note.trashed && owned.contains(_effectiveWorkspaceId(note))) note,
+        if (note.isLive && owned.contains(_effectiveWorkspaceId(note))) note,
     ]..sort((a, b) {
       final byWorkspace = _effectiveWorkspaceId(
         a,
@@ -1203,6 +1204,7 @@ class NotesStore extends ChangeNotifier {
     NoteKind kind = NoteKind.text,
     Set<String> labelIds = const {},
     String? stageId,
+    NotePurpose purpose = NotePurpose.note,
   }) {
     final now = DateTime.now();
     final workspaceId = _activeWorkspaceId ?? '';
@@ -1221,6 +1223,7 @@ class NotesStore extends ChangeNotifier {
       workspaceId: workspaceId,
       collectionId: activeCollection?.id,
       kind: kind,
+      isTemplate: purpose == NotePurpose.template,
       position: _frontPosition(),
       labelIds: labelIds,
       // A note composed inside a board column belongs to it from birth, the

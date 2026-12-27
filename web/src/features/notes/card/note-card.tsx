@@ -6,7 +6,7 @@ import { cn } from "cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { filedCollectionId } from "@/lib/models/workspace";
-import type { Note } from "@/lib/models/note";
+import { isLiveNote, type Note } from "@/lib/models/note";
 import { openNote } from "@/features/editor/lib/morph";
 import { highlightQueryOf, useNav, useNotesController, useSettings, useUiController } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
@@ -183,7 +183,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
       notes.togglePin(note.id);
       return true;
     }
-    if (key === CARD_KEYS.archive) {
+    if (key === CARD_KEYS.archive && !note.isTemplate) {
       focusAfterLeaving(card);
       toggleArchive(notes, notes.noteById(note.id) ?? note);
       return true;
@@ -209,7 +209,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
   return (
     <SwipeToArchive
       available={touch && variant !== "board"}
-      enabled={!note.trashed && !selectionMode}
+      enabled={isLiveNote(note) && !selectionMode}
       archived={note.archived}
       onArchive={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
       onActive={(active) => env?.onSwipeActive?.(note.id, active)}

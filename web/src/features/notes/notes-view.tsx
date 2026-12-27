@@ -117,7 +117,7 @@ export function NotesView() {
   const listLayout = layout === "list";
   const metrics = gridMetrics(width || WIDE_MIN_WIDTH, density, gridWidth.maxWidth, listLayout ? "list" : "masonry");
   const selectionMode = selectedIds.length > 0;
-  const canReorder = !searching && sort === "custom" && (view === "notes" || view === "archive");
+  const canReorder = !searching && sort === "custom" && (view === "notes" || view === "templates" || view === "archive");
   // Trash never reorders, but a card can still be dragged out of it onto a collection.
   const dragEnabled = canReorder || selectionMode || view === "trash";
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);

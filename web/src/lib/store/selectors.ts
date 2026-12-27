@@ -1,5 +1,5 @@
 import { filedCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
-import { labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
+import { isLiveNote, labelFits, type Label, type Note, type NotePurpose, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
 import {
   filterNotes,
@@ -261,7 +261,22 @@ export function reminderNotesOf(notes: NotesState, ui: UiState, currentUserId: s
   const scope = scopeOf(notes, ui.activeWorkspaceId);
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
   const context = searchContext(collectionLabelsOf(notes, ui), currentUserId);
-  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
+  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && isLiveNote(n) && queryMatches(query, n, context));
+}
+
+/** The open workspace's templates, pinned ones first, as their page has them. */
+export function templatesOf(notes: NotesState, workspaceId: string | null): Note[] {
+  const scope = scopeOf(notes, workspaceId);
+  const all = notes.order.flatMap((id) => {
+    const note = notes.notes[id];
+    return note?.isTemplate && !note.trashed && scopeContains(scope, note) ? [note] : [];
+  });
+  return [...all.filter((n) => n.pinned), ...all.filter((n) => !n.pinned)];
+}
+
+/** What a note composed right now is for: the Templates page writes templates. */
+export function composePurposeOf(ui: UiState): NotePurpose {
+  return ui.destination === "templates" ? "template" : "note";
 }
 
 /** Labels a note composed right now starts with: the label being viewed, so it stays in view. */

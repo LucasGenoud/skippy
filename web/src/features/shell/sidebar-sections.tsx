@@ -9,6 +9,7 @@ import {
   FilledTag,
   Folder,
   Layers,
+  LayoutTemplate,
   Pencil,
   Tag,
   Trash2,
@@ -79,7 +80,9 @@ export function Collections({ compact, destination, done, after }: SectionProps)
           selected={active?.id === c.id && scoped}
           onNoteDrop={(ids) => {
             for (const id of ids) {
-              if (notes.noteById(id)?.workspaceId === c.workspaceId) {
+              const note = notes.noteById(id);
+              // A template serves every collection, so it is filed in none by hand.
+              if (note?.workspaceId === c.workspaceId && !note.isTemplate) {
                 notes.restoreToCollection(id, c.id);
               }
             }
@@ -192,8 +195,9 @@ export function SmartViews({ compact, destination, done, after }: SectionProps) 
   );
 }
 
-const LIBRARY: readonly { destination: "reminders" | "archive" | "trash"; icon: LucideIcon; label: (t: Messages) => string }[] = [
+const LIBRARY: readonly { destination: "reminders" | "templates" | "archive" | "trash"; icon: LucideIcon; label: (t: Messages) => string }[] = [
   { destination: "reminders", icon: Bell, label: (t) => t.settingsReminders },
+  { destination: "templates", icon: LayoutTemplate, label: (t) => t.templates },
   { destination: "archive", icon: Archive, label: (t) => t.archive },
   { destination: "trash", icon: Trash2, label: (t) => t.trash },
 ];
@@ -203,14 +207,17 @@ export function LibraryRows({ compact, destination, done }: SectionProps) {
   const open = useOpenDestination();
   const notes = useNotesController();
   const ui = useUiController();
-  // Filing into Archive or Trash, as the Flutter drawer does; Reminders takes no drops.
+  // Filing into Archive or Trash, as the Flutter drawer does; Reminders and Templates take no drops.
   const fileInto = (target: "archive" | "trash", ids: readonly string[]): void => {
     for (const id of ids) {
-      if (notes.noteById(id)?.trashed ?? true) {
+      const note = notes.noteById(id);
+      if (!note || note.trashed) {
         continue;
       }
       if (target === "archive") {
-        notes.setArchived(id, true);
+        if (!note.isTemplate) {
+          notes.setArchived(id, true);
+        }
       } else if (notes.canTrash(id)) {
         notes.moveToTrash(id);
       }
@@ -228,7 +235,9 @@ export function LibraryRows({ compact, destination, done }: SectionProps) {
           label={entry.label(t)}
           compact={compact}
           selected={destination === entry.destination}
-          onNoteDrop={entry.destination === "reminders" ? undefined : (ids) => fileInto(entry.destination as "archive" | "trash", ids)}
+          onNoteDrop={
+            entry.destination === "archive" || entry.destination === "trash" ? (ids) => fileInto(entry.destination as "archive" | "trash", ids) : undefined
+          }
           dropTone={entry.destination === "trash" ? "danger" : "default"}
           onClick={() => {
             open(entry.destination);

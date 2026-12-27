@@ -1,5 +1,5 @@
 import { L10n } from "@/lib/i18n";
-import type { Label, Note, Stage } from "@/lib/models/note";
+import { isLiveNote, type Label, type Note, type Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
 import { ALL_SCOPE, compareByReminder, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
 import { byPosition, positionBetween, positionsAfterMove } from "./sparse-position";
@@ -57,7 +57,7 @@ export function buildBoard(input: BuildBoardInput): Board {
   const unassigned: Note[] = [];
   const buckets = new Map<string, Note[]>(ordered.map((s) => [s.id, []]));
   for (const note of input.notes) {
-    if (note.archived || note.trashed || !scopeContains(scope, note)) {
+    if (note.archived || !isLiveNote(note) || !scopeContains(scope, note)) {
       continue;
     }
     if (rankedIds !== null && !rankedIds.has(note.id)) {

@@ -570,7 +570,7 @@ async fn retrieve(
         let Ok(Some(record)) = state.repo.note_record_for_user(&note_id, user_id).await else {
             continue;
         };
-        if record.trashed {
+        if !record.is_live() {
             continue;
         }
         let label_ids = match state.repo.note_view(&note_id, user_id).await {

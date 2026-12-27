@@ -334,7 +334,7 @@ impl AppState {
                 return LinkedNote::Stop;
             }
         };
-        let takes_summary = !record.trashed
+        let takes_summary = record.is_live()
             && matches!(record.kind.as_str(), KIND_TEXT | KIND_MARKDOWN)
             && crate::unfurl::urls_in(&format!("{}\n{}", record.title, record.content))
                 .contains(url);
