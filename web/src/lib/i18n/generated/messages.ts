@@ -2408,4 +2408,14 @@ export interface Messages {
   readonly conflictUnavailable: string;
   /** No matches in {collection} */
   readonly noMatchesIn: (collection: string) => string;
+  /** Assignee */
+  readonly assignee: string;
+  /** Assign */
+  readonly assign: string;
+  /** Assign to */
+  readonly assignTo: string;
+  /** Assigned to {name} */
+  readonly assignedTo: (name: string) => string;
+  /** No one */
+  readonly noAssignee: string;
 }

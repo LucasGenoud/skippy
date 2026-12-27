@@ -64,6 +64,7 @@ import { EditorDropZone, UploadProgress } from "./parts/editor-overlays";
 import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
 import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
+import { AssigneeButton } from "./parts/assignee-button";
 import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
 import { NO_NOTE_ACTIONS, NoteActionsButton } from "./parts/note-actions-button";
 import { useNoteHints } from "@/features/notes/menu/note-hints";
@@ -597,6 +598,7 @@ export function EditorBody({
           onDeleteForever={actions.deleteForever}
           fullScreen={fullScreen}
           onToggleFullScreen={onToggleFullScreen}
+          assignee={can.canAssign ? <AssigneeButton noteId={noteId} person={note.assignee} /> : null}
           actions={actionsMenu}
         />
       </div>

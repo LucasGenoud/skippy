@@ -30,6 +30,44 @@ extension NotesStoreOrganizing on NotesStore {
     _patch(id, note.copyWith(pattern: pattern), {'pattern': pattern.wire});
   }
 
+  /// Everyone who can open [note], the signed-in user first and the rest by
+  /// name: the people it can be assigned to. Assigning never grants access.
+  List<UserRef> peopleOn(Note note) =>
+      _peopleIn(note, workspaceById(note.workspaceId));
+
+  List<UserRef> _peopleIn(Note note, Workspace? workspace) {
+    final byId = <String, UserRef>{
+      for (final person in [
+        ?(workspace?.owner ?? note.owner),
+        ...?workspace?.members,
+        ...note.collaborators,
+        // Someone in a workspace this user is not in, known only from here.
+        if (workspace == null) ?note.assignee,
+      ])
+        person.id: person,
+    };
+    final me = byId.remove(currentUserId);
+    final others = byId.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    return [?me, ...others];
+  }
+
+  /// [note]'s assignee once it is filed in [workspaceId]: nobody when they
+  /// could no longer open it there, as on the server.
+  UserRef? _assigneeKeptIn(Note note, String workspaceId) {
+    final kept = _peopleIn(note, workspaceById(workspaceId));
+    return kept.any((p) => p.id == note.assignee?.id) ? note.assignee : null;
+  }
+
+  /// Gives the note to [person], or to nobody.
+  void assignNote(String id, UserRef? person) {
+    final note = noteById(id);
+    if (note == null || note.assignee?.id == person?.id) {
+      return;
+    }
+    _patch(id, note.copyWith(assignee: person), {'assignee_id': person?.id});
+  }
+
   void setGridSpan(String id, int span) {
     final note = noteById(id);
     if (note == null || span == note.gridSpan || span < 1 || span > 3) return;

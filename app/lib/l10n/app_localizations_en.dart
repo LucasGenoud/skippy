@@ -4585,4 +4585,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String noMatchesIn(String collection) {
     return 'No matches in $collection';
   }
+
+  @override
+  String get assignee => 'Assignee';
+
+  @override
+  String get assign => 'Assign';
+
+  @override
+  String get assignTo => 'Assign to';
+
+  @override
+  String assignedTo(String name) {
+    return 'Assigned to $name';
+  }
+
+  @override
+  String get noAssignee => 'No one';
 }

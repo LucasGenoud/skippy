@@ -42,8 +42,8 @@ impl SqliteRepository {
     }
 
     /// `target`'s picture, if `viewer` is shown that person anywhere: it is
-    /// themselves, someone in a workspace they share, or the owner or a
-    /// collaborator of a note the viewer can see. Anyone else gets nothing,
+    /// themselves, someone in a workspace they share, or the owner, a
+    /// collaborator or the assignee of a note the viewer can see. Anyone else gets nothing,
     /// so a picture never confirms that an account exists.
     pub async fn avatar_for(&self, viewer: &str, target: &str) -> RepoResult<Option<Avatar>> {
         let row = sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -57,6 +57,7 @@ impl SqliteRepository {
                      SELECT 1 FROM notes n JOIN workspaces w ON w.id = n.workspace_id
                      WHERE {visible}
                        AND (w.owner_id = ?1
+                            OR n.assignee_id = ?1
                             OR n.id IN (SELECT note_id FROM note_shares WHERE user_id = ?1))
                  )
              )",

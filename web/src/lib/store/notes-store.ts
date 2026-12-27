@@ -22,6 +22,7 @@ import {
   type NoteVersion,
   type ReminderRepeat,
   type Stage,
+  type UserRef,
 } from "@/lib/models";
 import { reminderAtToWire } from "@/lib/models/reminder-repeat";
 import {
@@ -42,6 +43,7 @@ import {
   type WorkspaceCopyContent,
 } from "@/lib/models/workspace";
 import { L10n } from "@/lib/i18n";
+import { assigneeKeptIn } from "@/lib/state/assignees";
 import { BulkImporter } from "@/lib/state/bulk-import";
 import { demoWorkspace, loadDemoPhotos } from "@/lib/state/demo-workspace";
 import { mergeCollectionEdit } from "@/lib/state/collection-edit";
@@ -1334,6 +1336,20 @@ export class NotesStore {
     }
   }
 
+  /** Give the note to [person], or to nobody. */
+  assignNote(id: string, person: UserRef | null): void {
+    const note = this.noteById(id);
+    if (note && note.assignee?.id !== person?.id) {
+      this.patchNote(id, { ...note, assignee: person }, { assignee_id: person?.id ?? null });
+    }
+  }
+
+  /** [note] with its assignee let go if they could no longer open it. */
+  private withAssigneeKept(note: Note): Note {
+    const assignee = assigneeKeptIn(note, this.workspaceById(note.workspaceId), this.currentUserId);
+    return assignee === note.assignee ? note : { ...note, assignee };
+  }
+
   /** Card width in grid columns, 1..3. */
   setGridSpan(id: string, span: number): void {
     const note = this.noteById(id);
@@ -1586,7 +1602,8 @@ export class NotesStore {
       this.removeNotes(new Set([noteId]));
       this.notify();
     } else {
-      this.replace({ ...note, collaborators: note.collaborators.filter((c) => c.id !== userId) });
+      const left = { ...note, collaborators: note.collaborators.filter((c) => c.id !== userId) };
+      this.replace(note.assignee?.id === userId ? this.withAssigneeKept(left) : left);
     }
     this.enqueue(pendingOp("removeCollaborator", noteId, { userId }));
   }
@@ -2128,6 +2145,7 @@ export class NotesStore {
     if (!this.replaceWorkspace(workspaceId, (w) => ({ ...w, members: w.members.filter((m) => m.id !== userId) }))) {
       return;
     }
+    this.setNotesList(this.notesList().map((n) => (n.workspaceId === workspaceId && n.assignee?.id === userId ? this.withAssigneeKept(n) : n)));
     this.notify();
     this.enqueue(pendingOp("leaveWorkspace", workspaceId, { userId }));
   }
@@ -2144,11 +2162,11 @@ export class NotesStore {
       return;
     }
     const kept = this.labelsKeptIn(note, workspaceId, collectionId);
-    this.patchNote(
-      noteId,
-      { ...note, workspaceId, collectionId, labelIds: kept, stageId: null },
-      { workspace_id: workspaceId, collection_id: collectionId, stage_id: null },
-    );
+    this.patchNote(noteId, this.withAssigneeKept({ ...note, workspaceId, collectionId, labelIds: kept, stageId: null }), {
+      workspace_id: workspaceId,
+      collection_id: collectionId,
+      stage_id: null,
+    });
   }
 
   // ---------------------------------------------------------------------------

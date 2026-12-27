@@ -235,7 +235,7 @@ export function sectionIds(sections: NoteSections): SectionIds {
 }
 
 /** The active collection's board for the current query (and ranking). */
-export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, showAllUnassigned: boolean): Board {
+export function boardOf(notes: NotesState, ui: UiState, currentUserId: string | null, rankingWanted: boolean, showAllUnassigned: boolean): Board {
   const collection = activeCollectionOf(notes, ui);
   const ranked = semanticActiveOf(notes, ui, rankingWanted) ? ui.semantic.ids : null;
   return buildBoard({
@@ -244,6 +244,7 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
     scope: scopeOf(notes, ui.activeWorkspaceId, collection?.id ?? null),
     query: effectiveQueryOf(notes, ui),
     labels: collectionLabelsOf(notes, ui),
+    currentUserId,
     sortMode: activeSortOf(notes, ui),
     showAllUnassigned,
     rankedIds: ranked === null ? null : new Set(ranked),
@@ -251,15 +252,15 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
 }
 
 /** Stored reminders of the open workspace matching the search, soonest first. */
-export function remindersOf(notes: NotesState, ui: UiState): ReminderOccurrence[] {
-  return scheduledReminders(reminderNotesOf(notes, ui));
+export function remindersOf(notes: NotesState, ui: UiState, currentUserId: string | null): ReminderOccurrence[] {
+  return scheduledReminders(reminderNotesOf(notes, ui, currentUserId));
 }
 
 /** The notes the Reminders view draws from: the open workspace's, live, matching the search. */
-export function reminderNotesOf(notes: NotesState, ui: UiState): Note[] {
+export function reminderNotesOf(notes: NotesState, ui: UiState, currentUserId: string | null): Note[] {
   const scope = scopeOf(notes, ui.activeWorkspaceId);
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
-  const context = searchContext(collectionLabelsOf(notes, ui));
+  const context = searchContext(collectionLabelsOf(notes, ui), currentUserId);
   return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
 }
 

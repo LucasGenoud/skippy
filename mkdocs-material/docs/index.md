@@ -91,6 +91,8 @@ tick **Fill with demo items** when you create it.
 - Links between notes: type `[[` in a note to link another, and each note
   lists the notes linking to it.
 - Workspaces, collections, labels, boards, reminders, search, and backups.
+- Notes you can assign to someone in a shared workspace. They are notified, and
+  `assignee:me` finds what is yours.
 - Import from Google Keep: in Settings, open Backup & import, choose Import
   from Google Keep, and pick the Keep zip from
   [Google Takeout](https://takeout.google.com).

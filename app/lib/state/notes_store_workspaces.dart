@@ -528,6 +528,13 @@ extension NotesStoreWorkspaces on NotesStore {
     _workspaces[i] = _workspaces[i].copyWith(
       members: _workspaces[i].members.where((m) => m.id != userId).toList(),
     );
+    _notes = [
+      for (final n in _notes)
+        if (n.workspaceId == workspaceId && n.assignee?.id == userId)
+          n.copyWith(assignee: _assigneeKeptIn(n, workspaceId))
+        else
+          n,
+    ];
     notifyListeners();
     _enqueue(
       PendingOp(
@@ -562,6 +569,7 @@ extension NotesStoreWorkspaces on NotesStore {
         collectionId: collectionId,
         labelIds: kept,
         stageId: null,
+        assignee: _assigneeKeptIn(note, workspaceId),
       ),
       {
         'workspace_id': workspaceId,

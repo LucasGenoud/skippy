@@ -224,6 +224,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.
 - `app/lib/widgets/image_mosaic.dart`: the animated grid a note's pictures sit in, on the card (up to four, the last counting the rest) and in the editor (all of them). `widgets/editor/image_viewer.dart` steps through them full size.
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
+- `app/lib/widgets/assignee.dart`: the face of the person a note is assigned to, and the sheet that picks them (web: `features/notes/assignee.tsx`).
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
@@ -248,7 +249,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/util/linkify.dart`, `highlight.dart`, `mime.dart`, `note_image.dart`: pure display/content helpers.
 - `app/lib/util/network_error.dart`: plain-language wording for requests that never reached the server. Paired with `ApiException.serverMessage`/`statusSummary`, these guarantee every failure the UI shows carries text, including empty bodies and proxy error pages.
 - `app/lib/util/motion.dart`, `snack.dart`, `label_style.dart`: shared UI conventions.
-- `app/lib/util/skippy_icons.dart`: icons Material lacks (the Markdown mark), from `assets/icons/SkippyIcons.ttf`, which `scripts/build-icon-font.py` builds. The web client draws the same outlines in `web/src/lib/theme/material-icons.ts`; change both together.
+- `app/lib/util/skippy_icons.dart`: icons Material lacks (the Markdown mark), from `assets/icons/SkippyIcons.ttf`, which `scripts/build-icon-font.py` builds. The web client draws the same outlines in `web/src/lib/theme/material-icons.ts`; change both together. The web's Material Icons font is a subset: a new icon also needs its codepoint in `material-codepoints.ts` and its glyph in `web/public/fonts/MaterialIcons/MaterialIcons.woff`, or it draws nothing.
 - `app/lib/util/app_fonts.dart`: the selectable typefaces and their on-demand loader. The fonts are plain assets, not pubspec `fonts:`, because the web engine downloads every declared font before its first frame.
 - `app/test/fake_api.dart`: in-memory implementation of the full `Api` seam.
 - `app/test/notes_store_test.dart`, `settings_store_test.dart`: state and synchronization coverage.
@@ -303,6 +304,10 @@ Workspace duplication copies structure or structure plus non-trashed notes,
 including attachments, without memberships, shares, links or history. Reminders
 are opt-in. `workspace_copies` marks hidden incomplete destinations; errors and
 startup recovery delete them through durable cleanup. It is not a job scheduler.
+
+### Assignee
+
+A note has at most one assignee (`notes.assignee_id`), always someone who can already open it: assigning never grants access. Anyone who can edit the note may change it. It clears in the same transaction that takes the person's access away (`prune_assignees_tx` on a roster change, an unshare, a move to another workspace), and account deletion sets it to NULL. It is organization, not content: no version, reindex or labeling. The new assignee is told through their own notification channels, except when they assigned themselves. `NoteView.assignee` carries the person, so a direct collaborator outside the workspace sees the name too. `assignee:me` in a search means whoever is looking, which is what lets a shared smart view use it. Workspace copies and backups drop assignees, as they carry no memberships. The clients work out who can be offered in `NotesStore.peopleOn` and `web/src/lib/state/assignees.ts`; the picker is `widgets/assignee.dart` and `features/notes/assignee.tsx`.
 
 ### Smart views and ownership boundaries
 

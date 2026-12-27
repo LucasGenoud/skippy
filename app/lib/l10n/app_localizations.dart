@@ -7315,6 +7315,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matches in {collection}'**
   String noMatchesIn(String collection);
+
+  /// No description provided for @assignee.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignee'**
+  String get assignee;
+
+  /// No description provided for @assign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign'**
+  String get assign;
+
+  /// No description provided for @assignTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to'**
+  String get assignTo;
+
+  /// No description provided for @assignedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to {name}'**
+  String assignedTo(String name);
+
+  /// No description provided for @noAssignee.
+  ///
+  /// In en, this message translates to:
+  /// **'No one'**
+  String get noAssignee;
 }
 
 class _AppLocalizationsDelegate

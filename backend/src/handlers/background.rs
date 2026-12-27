@@ -46,6 +46,30 @@ impl AppState {
             .notify(std::slice::from_ref(&user_id.to_string()), CHANGED_MSG);
     }
 
+    /// Tell a note's assignee, through their own channels, that `actor_id`
+    /// just gave it to them. Assigning yourself sends nothing.
+    pub(super) fn announce_assignee_later(&self, view: &NoteView, actor_id: &str) {
+        let Some(assignee) = view.assignee.as_ref().filter(|person| person.id != actor_id) else {
+            return;
+        };
+        let state = self.clone();
+        let assignee_id = assignee.id.clone();
+        let actor_id = actor_id.to_string();
+        let note_title = view.note.title.clone();
+        tokio::spawn(async move {
+            let actor = match state.repo.user_by_id(&actor_id).await {
+                Ok(Some(actor)) => actor,
+                Ok(None) => return,
+                Err(error) => {
+                    state.report_background_failure("assignee_lookup", &format!("{error:?}"));
+                    return;
+                }
+            };
+            let notification = crate::notify::assigned_notification(&actor.name, &note_title);
+            crate::notify::deliver_to_user(&state, &assignee_id, &notification).await;
+        });
+    }
+
     /// Stamp each attachment with a signed, time-limited fetch URL. Applied to
     /// every note view and upload response we serve, so clients load images and
     /// audio with a plain URL while [`serve_file`] stays behind the signature.

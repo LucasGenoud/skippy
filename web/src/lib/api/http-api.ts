@@ -285,6 +285,9 @@ export class HttpApi implements Api {
     if (note.stageId !== null) {
       body.stage_id = note.stageId;
     }
+    if (note.assignee) {
+      body.assignee_id = note.assignee.id;
+    }
     if (options?.preserveTimestamps) {
       body.archived = note.archived;
       body.trashed = note.trashed;

@@ -199,6 +199,8 @@ async fn copy_contents(
         note.workspace_id = target.id.clone();
         note.created_by = Some(user_id.into());
         note.last_editor_id = None;
+        // The copy starts without the source's members.
+        note.assignee_id = None;
         note.collection_id = note
             .collection_id
             .as_ref()

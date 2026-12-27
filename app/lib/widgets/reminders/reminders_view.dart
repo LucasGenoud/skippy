@@ -87,7 +87,11 @@ class _RemindersViewState extends State<RemindersView> {
 
   List<Note> _matching(List<Note> notes) {
     final query = parseSearchQuery(widget.query);
-    final search = SearchContext(context.read<NotesStore>().labels);
+    final store = context.read<NotesStore>();
+    final search = SearchContext(
+      store.labels,
+      currentUserId: store.currentUserId,
+    );
     return [
       for (final note in notes)
         if (!note.trashed && query.matches(note, search)) note,

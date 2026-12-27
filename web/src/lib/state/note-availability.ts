@@ -1,4 +1,5 @@
 import { aiAllows, type WorkspaceAi } from "@/lib/models/workspace";
+import { peopleOn } from "@/lib/state/assignees";
 import { holdsData, isNoteEmpty, isNoteOwnedBy, type Note, type NoteRewriteTask, type Stage, type Workspace } from "@/lib/models";
 
 // Which actions a note offers right now, so the card's menu and the editor's
@@ -22,6 +23,8 @@ export interface NoteAvailability {
   readonly canEdit: boolean;
   readonly canArchive: boolean;
   readonly canTrash: boolean;
+  /** There has to be someone else to give it to. */
+  readonly canAssign: boolean;
   readonly canCopy: boolean;
   readonly canDuplicate: boolean;
   readonly canShowHistory: boolean;
@@ -52,6 +55,7 @@ export function noteAvailability(source: AvailabilitySource, note: Note | null):
     canEdit: live,
     canArchive: live && !discardable,
     canTrash: live && isOwner && !discardable,
+    canAssign: live && note !== null && peopleOn(note, source.workspaceById(note.workspaceId), source.currentUserId).length > 1,
     canCopy: hasContent,
     canDuplicate: live && hasContent,
     canShowHistory: hasContent,

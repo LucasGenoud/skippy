@@ -384,6 +384,7 @@ class ApiClient extends _ApiTransport implements Api {
       // Same for one composed inside a board column.
       if (note.stageId != null) 'stage_id': note.stageId,
       'stage_position': note.stagePosition,
+      if (note.assignee != null) 'assignee_id': note.assignee!.id,
       if (preserveTimestamps) ...{
         'archived': note.archived,
         'trashed': note.trashed,

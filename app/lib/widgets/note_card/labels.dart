@@ -57,7 +57,7 @@ class _NoteFooterLabels extends StatelessWidget {
         .tags;
     return Positioned(
       left: 16,
-      right: 16,
+      right: 16 + (note.assignee == null ? 0 : _kAssigneeSlot),
       bottom: 8 + bottomInset,
       height: 40,
       child: AnimatedOpacity(

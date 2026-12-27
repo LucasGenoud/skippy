@@ -25,6 +25,7 @@ import { RewriteInstructionDialog } from "@/features/editor/parts/rewrite-instru
 import { useSelectionModel } from "@/features/shell/selection-model";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 import { copyNoteText, duplicateNote, rewriteWithAi, toggleArchive, trashNote } from "../note-actions";
+import { AssigneeSurface } from "../assignee";
 import { useNoteHints } from "./note-hints";
 
 // A card's note menu: the editor's menu (`NoteActionsButton`), wired to the
@@ -32,7 +33,7 @@ import { useNoteHints } from "./note-hints";
 // both open it, so the card, its context menu and the editor offer the same
 // actions in the same places (`note_card/actions.dart`, `note_availability`).
 
-type Dialog = "share" | "deleteForever" | "rewrite" | null;
+type Dialog = "share" | "deleteForever" | "rewrite" | "assign" | null;
 type Placement = "board" | "collection";
 
 /** The props for [noteId]'s menu, and the dialogs its actions open. */
@@ -106,6 +107,8 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
       placeHint: hints.place,
       labelsNoteIds: can.canEdit ? [note.id] : null,
       onManageLabels: shell ? () => shell.open({ type: "labels" }) : null,
+      assigneeHint: note.assignee?.name ?? null,
+      onAssign: can.canAssign ? () => setDialog("assign") : null,
       onShare: can.canEdit ? share : null,
       onArchive: can.canArchive ? () => toggleArchive(notes, notes.noteById(note.id) ?? note) : null,
       onDelete: can.canTrash ? () => trashNote(notes, note.id) : null,
@@ -126,6 +129,7 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
         onRewrite={(task) => void rewriteWithAi(notes, note.id, task)}
       />
       {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
+      <AssigneeSurface noteIds={[note.id]} open={dialog === "assign"} onOpenChange={(open) => !open && setDialog(null)} />
       <MoveNoteDialog noteId={note.id} targets={moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
       <DeleteForeverDialog open={dialog === "deleteForever"} onClose={() => setDialog(null)} onConfirm={() => notes.deleteForever(note.id)} />
     </>
@@ -221,6 +225,7 @@ function SelectionPointMenu({ at, onClose }: { at: { x: number; y: number } | nu
     moveRows: "each",
     labelsNoteIds: inTrash ? null : ids,
     onCopy: model.copy,
+    onAssign: model.assign,
     onShare: inTrash ? null : model.share,
     onArchive: offer.archive ? () => model.setArchived(archiving) : null,
     onDelete: offer.trash ? model.trash : null,

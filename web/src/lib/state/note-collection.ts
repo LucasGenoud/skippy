@@ -109,7 +109,7 @@ interface FilterNotesInput {
 /** Which notes belong in [selection] under [query], in arrival order. */
 export function filterNotes(input: FilterNotesInput): Note[] {
   const scope = input.scope ?? ALL_SCOPE;
-  const context = searchContext(input.labels);
+  const context = searchContext(input.labels, input.currentUserId);
   // An explicit `is:archived`/`is:trashed` replaces the view's state filter.
   const override = stateOverride(input.query);
   const out: Note[] = [];

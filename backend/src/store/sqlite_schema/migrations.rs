@@ -86,6 +86,20 @@ pub(super) async fn migrate_note_pattern(pool: &SqlitePool) -> anyhow::Result<()
     Ok(())
 }
 
+/// Notes gained one person to act on them.
+pub(super) async fn migrate_note_assignee(pool: &SqlitePool) -> anyhow::Result<()> {
+    const ADD_ASSIGNEE: &str = r"
+        ALTER TABLE notes ADD COLUMN assignee_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+        CREATE INDEX idx_notes_assignee ON notes(assignee_id) WHERE assignee_id IS NOT NULL;
+    ";
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "notes", "assignee_id").await? {
+        sqlx::raw_sql(ADD_ASSIGNEE).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// AI switches moved from each user's settings onto their workspaces. An
 /// upgraded workspace starts from its owner's old choices: a feature they had
 /// turned off stays off, and everything else starts on.

@@ -185,6 +185,8 @@ export interface Note {
   readonly labelIds: readonly string[];
   readonly owner: UserRef | null;
   readonly collaborators: readonly UserRef[];
+  /** Who the note is given to, or null. Always someone who can open it. */
+  readonly assignee: UserRef | null;
   readonly attachments: readonly Attachment[];
 }
 
@@ -219,6 +221,7 @@ export function makeNote(fields: Partial<Note> & { id: string }): Note {
     labelIds: [],
     owner: null,
     collaborators: [],
+    assignee: null,
     attachments: [],
     ...fields,
   };
@@ -266,6 +269,7 @@ export function parseNote(json: unknown): Note {
     labelIds: [...new Set(strings(map.label_ids))],
     owner: map.owner == null ? null : parseUserRef(map.owner),
     collaborators: asArray(map.collaborators).map(parseUserRef),
+    assignee: map.assignee == null ? null : parseUserRef(map.assignee),
     attachments: asArray(map.attachments).map(parseAttachment),
   };
   if (updatedRaw && parseDate(updatedRaw)) {
@@ -302,6 +306,7 @@ export function noteToJson(note: Note): JsonObject {
     label_ids: [...note.labelIds],
     owner: note.owner ? userRefToJson(note.owner) : null,
     collaborators: note.collaborators.map(userRefToJson),
+    assignee: note.assignee ? userRefToJson(note.assignee) : null,
     attachments: note.attachments.map(attachmentToJson),
   };
 }

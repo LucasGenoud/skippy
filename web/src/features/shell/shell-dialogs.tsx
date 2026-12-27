@@ -5,6 +5,7 @@ import { DURATION } from "@/lib/theme/motion";
 import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 import { DuplicateWorkspaceDialog } from "@/features/workspace/duplicate-workspace-dialog";
 import { CreateWorkspaceDialog, RenameWorkspaceDialog } from "@/features/workspace/workspace-dialogs";
+import { AssigneeSurface } from "@/features/notes/assignee";
 import { MoveToStageDialog } from "@/features/board/move-to-stage-dialog";
 import { LabelsDialog, LabelEditorDialog } from "./labels-dialog";
 import { CollectionsDialog } from "./collections-dialog";
@@ -37,6 +38,7 @@ export type ShellDialog =
   | { readonly type: "recording"; readonly labelIds: readonly string[] }
   | { readonly type: "bulkColor"; readonly noteIds: readonly string[] }
   | { readonly type: "bulkShare"; readonly noteIds: readonly string[] }
+  | { readonly type: "assign"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToCollection"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToWorkspace"; readonly noteIds: readonly string[] }
   | { readonly type: "moveToStage"; readonly noteIds: readonly string[] }
@@ -139,6 +141,8 @@ function DialogFor({ dialog, open, onOpenChange }: { dialog: ShellDialog; open: 
       return <BulkColorSurface {...props} noteIds={dialog.noteIds} />;
     case "bulkShare":
       return <BulkShareSurface {...props} noteIds={dialog.noteIds} />;
+    case "assign":
+      return <AssigneeSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToCollection":
       return <MoveToCollectionSurface {...props} noteIds={dialog.noteIds} />;
     case "moveToWorkspace":

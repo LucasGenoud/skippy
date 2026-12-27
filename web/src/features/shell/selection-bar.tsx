@@ -18,6 +18,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  UserCircle,
   UserPlus,
   X,
 } from "@/lib/theme/material-icons";
@@ -92,6 +93,9 @@ function Bar({ visible }: { visible: readonly string[] }) {
       { key: "collection", icon: <FolderInput />, label: t.moveToCollection, run: model.moveToCollection },
       { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, run: model.moveToWorkspace },
     );
+  }
+  if (model.assign) {
+    overflow.splice(overflow.findIndex((a) => a.key === "share") + 1, 0, { key: "assign", icon: <UserCircle />, label: t.assign, run: model.assign });
   }
   if (offer.archive) {
     const archiving = offer.archive === "archive";

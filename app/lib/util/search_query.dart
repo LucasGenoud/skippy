@@ -20,13 +20,15 @@ import 'linkify.dart';
 /// `-has:link`. The two forms parse to the same filter, so a query can mix
 /// them freely and a chip toggles whichever one is already there. The `not`
 /// goes where English puts it, after `has`/`is` and before a noun:
-/// `hasnot:`, `isnot:`, `notlabel:`, `notcolor:`, `notkind:`.
+/// `hasnot:`, `isnot:`, `notlabel:`, `notcolor:`, `notkind:`,
+/// `notassignee:`.
 enum FilterField {
   label(['label', 'tag'], ['notlabel', 'nottag']),
   state(['is'], ['isnot']),
   has(['has'], ['hasnot']),
   color(['color', 'colour'], ['notcolor', 'notcolour']),
-  kind(['kind', 'type'], ['notkind', 'nottype']);
+  kind(['kind', 'type'], ['notkind', 'nottype']),
+  assignee(['assignee'], ['notassignee']);
 
   /// Every spelling that addresses this field, first one canonical.
   final List<String> keywords;
@@ -192,7 +194,9 @@ class SearchQuery {
           FilterField.state => !kStateValues.contains(f.value),
           FilterField.has => !kHasValues.contains(f.value),
           FilterField.kind => NoteKind.values.every((k) => k.wire != f.value),
-          FilterField.label || FilterField.color => false,
+          FilterField.label ||
+          FilterField.color ||
+          FilterField.assignee => false,
         },
       )
       .toList();
@@ -218,16 +222,24 @@ class SearchContext {
   /// workspace scope do the narrowing.
   final Map<String, Set<String>> labelIdsByName;
 
-  const SearchContext._(this.labelsById, this.labelIdsByName);
+  /// Who `assignee:me` stands for: whoever is looking, so a smart view shared
+  /// by a workspace shows each member their own notes.
+  final String? currentUserId;
 
-  factory SearchContext(Iterable<Label> labels) {
+  const SearchContext._(
+    this.labelsById,
+    this.labelIdsByName,
+    this.currentUserId,
+  );
+
+  factory SearchContext(Iterable<Label> labels, {String? currentUserId}) {
     final byId = <String, Label>{};
     final byName = <String, Set<String>>{};
     for (final label in labels) {
       byId[label.id] = label;
       byName.putIfAbsent(label.name.toLowerCase(), () => {}).add(label.id);
     }
-    return SearchContext._(byId, byName);
+    return SearchContext._(byId, byName, currentUserId);
   }
 
   static final empty = SearchContext(const []);
@@ -455,7 +467,18 @@ bool _matchesFilter(Note note, SearchFilter filter, SearchContext context) =>
       FilterField.has => _matchesHas(note, filter.value),
       FilterField.color => note.color.toLowerCase() == filter.value,
       FilterField.kind => note.kind.wire == filter.value,
+      FilterField.assignee => _matchesAssignee(note, filter.value, context),
     };
+
+bool _matchesAssignee(Note note, String value, SearchContext context) {
+  final assignee = note.assignee;
+  return switch (value) {
+    'none' => assignee == null,
+    'any' => assignee != null,
+    'me' => assignee != null && assignee.id == context.currentUserId,
+    _ => assignee?.name.toLowerCase() == value,
+  };
+}
 
 bool _matchesLabel(Note note, String value, SearchContext context) {
   if (value == 'none') return note.labelIds.isEmpty;

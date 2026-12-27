@@ -5,6 +5,7 @@
 mod collections;
 mod helpers;
 
+mod assignees;
 mod attachments;
 mod avatars;
 mod audio;

@@ -21,12 +21,13 @@ extension NotesStoreSharing on NotesStore {
       _notes.removeWhere((n) => n.id == noteId);
       notifyListeners();
     } else {
+      final left = note.copyWith(
+        collaborators: note.collaborators.where((c) => c.id != userId).toList(),
+      );
       _replace(
-        note.copyWith(
-          collaborators: note.collaborators
-              .where((c) => c.id != userId)
-              .toList(),
-        ),
+        note.assignee?.id == userId
+            ? left.copyWith(assignee: _assigneeKeptIn(left, note.workspaceId))
+            : left,
       );
     }
     _enqueue(

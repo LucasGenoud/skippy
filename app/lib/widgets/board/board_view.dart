@@ -159,6 +159,7 @@ class _BoardViewState extends State<BoardView> {
       scope: store.collectionScope,
       query: widget.query,
       labels: store.labels,
+      currentUserId: store.currentUserId,
       sortMode: store.sortMode,
       showAllUnassigned: _showAllUnassigned,
       rankedIds: widget.rankedIds,

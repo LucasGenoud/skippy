@@ -36,6 +36,8 @@ interface BuildBoardInput {
   readonly query?: string;
   /** Only to resolve `label:` terms in [query]. */
   readonly labels?: Iterable<Label>;
+  /** Only to resolve `assignee:me` in [query]. */
+  readonly currentUserId?: string | null;
   readonly sortMode?: SortMode;
   readonly showAllUnassigned?: boolean;
   /** Semantic ranking narrows the board; filters still apply. */
@@ -48,7 +50,7 @@ export function buildBoard(input: BuildBoardInput): Board {
   const rankedIds = input.rankedIds ?? null;
   const all = parseSearchQuery(input.query ?? "");
   const parsed = rankedIds === null ? all : filtersOnly(all);
-  const context = searchContext(input.labels ?? []);
+  const context = searchContext(input.labels ?? [], input.currentUserId);
   const ordered = [...input.stages].sort(byPosition);
   const known = new Set(ordered.map((s) => s.id));
 

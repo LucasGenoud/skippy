@@ -32,6 +32,7 @@ workspace: tick **Fill with demo items** when creating an account to get one.
 - Links between notes: type `[[` to link one, and see what links back
 - Workspaces, collections, masonry, list, Kanban board, and calendar (journal) layouts
 - Shared smart views, live sync, collaboration, version history, archive, and trash
+- Notes assigned to a person, shown by their picture and found with `assignee:me`
 - Offline edits with automatic synchronization when the connection returns, and a side-by-side choice when two edits collide
 - Search across every collection, and an All notes view of the whole workspace
 - Reminders that repeat every few days, weeks, months or years, or start over when you are done; Done and Snooze on the notification itself on phones

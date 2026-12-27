@@ -471,6 +471,9 @@ pub struct NoteRecord {
     /// Order within the note's stage. Separate from `position` so arranging a
     /// board never reshuffles the grid's custom order, and vice versa.
     pub stage_position: f64,
+    /// Who has to act on the note, or `None`. Always someone who can open it:
+    /// the storage layer clears it when that stops being true.
+    pub assignee_id: Option<String>,
 }
 
 /// A note as served to a specific user: the labels they can see, plus the
@@ -485,6 +488,9 @@ pub struct NoteView {
     pub label_ids: Vec<String>,
     pub owner: UserPublic,
     pub collaborators: Vec<UserPublic>,
+    /// Sent whole rather than as an id: someone who reached the note through
+    /// a direct share has no workspace roster to look the person up in.
+    pub assignee: Option<UserPublic>,
     pub attachments: Vec<Attachment>,
     /// Reminders on individual checklist items, in item order. Read-only
     /// here: they are written one at a time through their own sub-resource so
@@ -901,6 +907,9 @@ pub struct CreateNote {
     /// the board as it is in the grid.
     #[serde(default)]
     pub stage_position: Option<f64>,
+    /// Dropped when that person cannot open the note.
+    #[serde(default)]
+    pub assignee_id: Option<String>,
     #[serde(default)]
     pub created_at: Option<String>,
     #[serde(default)]
@@ -944,6 +953,9 @@ pub struct UpdateNote {
     #[serde(default, with = "double_option")]
     pub stage_id: Option<Option<String>>,
     pub stage_position: Option<f64>,
+    /// `null` leaves the note with nobody; an absent key keeps the assignee.
+    #[serde(default, with = "double_option")]
+    pub assignee_id: Option<Option<String>>,
 }
 
 impl UpdateNote {
@@ -972,6 +984,7 @@ impl UpdateNote {
             label_ids: _,
             stage_id,
             stage_position,
+            assignee_id,
         } = self;
         if let Some(v) = collection_id {
             record.collection_id = Some(v);
@@ -1029,6 +1042,9 @@ impl UpdateNote {
         }
         if let Some(v) = stage_position {
             record.stage_position = v;
+        }
+        if let Some(v) = assignee_id {
+            record.assignee_id = v;
         }
     }
 }

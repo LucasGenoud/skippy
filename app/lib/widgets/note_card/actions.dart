@@ -178,6 +178,15 @@ class _NoteActions extends StatelessWidget {
                 ),
                 child: Text(context.l10n.share),
               ),
+              if (can.canAssign)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.account_circle_outlined),
+                  onPressed: () => _afterMenu(
+                    context,
+                    () => AssigneeSheet.show(context, [note.id]),
+                  ),
+                  child: Text(context.l10n.assign),
+                ),
               // Both live in the menu rather than the action row: six
               // controls already share a card's width.
               MenuItemButton(

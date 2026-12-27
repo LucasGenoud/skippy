@@ -4656,4 +4656,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String noMatchesIn(String collection) {
     return 'Aucun résultat dans $collection';
   }
+
+  @override
+  String get assignee => 'Responsable';
+
+  @override
+  String get assign => 'Attribuer';
+
+  @override
+  String get assignTo => 'Attribuer à';
+
+  @override
+  String assignedTo(String name) {
+    return 'Attribuée à $name';
+  }
+
+  @override
+  String get noAssignee => 'Personne';
 }

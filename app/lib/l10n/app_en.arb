@@ -2805,5 +2805,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "assignee": "Assignee",
+  "assign": "Assign",
+  "assignTo": "Assign to",
+  "assignedTo": "Assigned to {name}",
+  "@assignedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAssignee": "No one"
 }

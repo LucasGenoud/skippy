@@ -34,6 +34,7 @@ import '../util/widget_payload.dart';
 import '../widgets/animated_presence.dart';
 import '../widgets/animated_reveal.dart';
 import '../widgets/app_icon_button.dart';
+import '../widgets/assignee.dart';
 import '../widgets/audio_player.dart';
 import '../widgets/checklist/animated_checklist.dart';
 import '../widgets/chip_row.dart';
@@ -606,6 +607,21 @@ class _EditorScreenState extends State<EditorScreen> {
                               : context.l10n.pin,
                           onPressed: _togglePin,
                         ),
+                        if (can.canAssign)
+                          AppIconButton(
+                            key: const ValueKey('editor-assignee'),
+                            icon: AssigneeAvatar(
+                              person: note?.assignee,
+                              empty: const Icon(Icons.account_circle_outlined),
+                            ),
+                            tooltip: switch (note?.assignee) {
+                              final person? => context.l10n.assignedTo(
+                                person.name,
+                              ),
+                              null => context.l10n.assign,
+                            },
+                            onPressed: _assign,
+                          ),
                       ] else ...[
                         AppIconButton(
                           icon: const Icon(Icons.restore_from_trash_outlined),

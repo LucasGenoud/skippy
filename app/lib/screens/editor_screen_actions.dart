@@ -24,6 +24,11 @@ extension _EditorNoteActions on _EditorScreenState {
     await LabelsSheet.show(context, _noteId!);
   }
 
+  Future<void> _assign() async {
+    _ensureNote();
+    await AssigneeSheet.show(context, [_noteId!]);
+  }
+
   void _archiveAndClose() {
     final note = _note;
     if (note == null || !NoteAvailability(_store, note).canArchive) return;

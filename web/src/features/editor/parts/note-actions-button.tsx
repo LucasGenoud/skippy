@@ -18,6 +18,7 @@ import {
   Search,
   Tag,
   Trash2,
+  UserCircle,
   UserPlus,
   WandSparkles,
   X,
@@ -74,6 +75,9 @@ export interface NoteActionsProps {
   /** The notes the Labels row opens on; null leaves the row out. */
   labelsNoteIds: readonly string[] | null;
   onManageLabels: (() => void) | null;
+  /** Who has the note, shown beside the Assign row. */
+  assigneeHint: string | null;
+  onAssign: (() => void) | null;
   onFind: (() => void) | null;
   onCopy: (() => void) | null;
   onShare: (() => void) | null;
@@ -111,6 +115,8 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   placeHint: null,
   labelsNoteIds: null,
   onManageLabels: null,
+  assigneeHint: null,
+  onAssign: null,
   onFind: null,
   onCopy: null,
   onShare: null,
@@ -282,6 +288,16 @@ function NoteActionsBody({
   if (props.labelsNoteIds) {
     organize.push({ key: "labels", icon: <Tag />, label: t.labels, hint: props.labelsHint ?? undefined, chevron: true, run: () => onView("labels") });
   }
+  if (props.onAssign) {
+    organize.push({
+      key: "assign",
+      icon: <UserCircle />,
+      label: t.assign,
+      hint: props.assigneeHint ?? undefined,
+      chevron: true,
+      run: pick(props.onAssign),
+    });
+  }
   const onMove = props.onMove;
   const [onlyTarget] = props.moveTargets;
   if (onMove && props.moveRows === "each") {
@@ -451,6 +467,7 @@ function isEmpty(props: NoteActionsProps, wide: boolean): boolean {
     props.onHistory,
     props.onDuplicate,
     props.labelsNoteIds,
+    props.onAssign,
   ].some((a) => a !== null);
   return !anyAction && props.moveTargets.length === 0 && !offer.convertible && !offer.offersRewrite && !offer.offersGridSpan;
 }

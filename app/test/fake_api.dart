@@ -81,6 +81,7 @@ class FakeApi implements Api {
           ],
           'owner': {'id': account.id, 'name': account.name},
           'collaborators': [],
+          'assignee': null,
           if (!reminders) ...{
             'reminder_at': null,
             'reminder_repeat': null,
@@ -598,6 +599,9 @@ class FakeApi implements Api {
             ? _resolveStage(fields['stage_id'] as String?)
             : existing.stageId,
         stagePosition: (fields['stage_position'] as num?)?.toDouble(),
+        assignee: fields.containsKey('assignee_id')
+            ? _person(fields['assignee_id'] as String?)
+            : existing.assignee,
         updatedAt: DateTime.now(),
       );
       // Like the server, a note keeps only the labels offered where it is
@@ -614,6 +618,18 @@ class FakeApi implements Api {
       );
       return notes[id]!;
     });
+  }
+
+  /// The account behind [id], as the server resolves an assignee.
+  UserRef? _person(String? id) {
+    for (final w in workspaces.values) {
+      for (final person in [?w.owner, ...w.members]) {
+        if (person.id == id) {
+          return person;
+        }
+      }
+    }
+    return null;
   }
 
   /// Item reminders survive only for items that still exist and are unchecked.

@@ -1202,5 +1202,10 @@
   "conflictKeepBothHint": "Garder les deux enregistre la vôtre comme une note séparée.",
   "conflictCopyTitle": "{title} (ma version)",
   "conflictUnavailable": "Impossible de charger l'autre version. Vérifiez votre connexion et réessayez.",
-  "noMatchesIn": "Aucun résultat dans {collection}"
+  "noMatchesIn": "Aucun résultat dans {collection}",
+  "assignee": "Responsable",
+  "assign": "Attribuer",
+  "assignTo": "Attribuer à",
+  "assignedTo": "Attribuée à {name}",
+  "noAssignee": "Personne"
 }

@@ -268,6 +268,10 @@ class UserRef {
     'name': name,
     if (avatar != null) 'avatar': avatar,
   };
+
+  /// What stands in for the picture of someone who has none.
+  String get initial =>
+      name.isEmpty ? '?' : String.fromCharCode(name.runes.first).toUpperCase();
 }
 
 class Attachment {
@@ -347,6 +351,10 @@ class Note {
   /// Order within [stageId]'s column. Separate from [position] so arranging
   /// the board never reshuffles the grid, and vice versa.
   final double stagePosition;
+
+  /// Who has to act on the note, or null for nobody. Always someone who can
+  /// open it; the server clears it when they no longer can.
+  final UserRef? assignee;
   final DateTime? reminderAt;
 
   /// Null is a one-shot reminder; a cadence advances to the next occurrence
@@ -387,6 +395,7 @@ class Note {
     this.gridSpan = 1,
     this.stageId,
     this.stagePosition = 0,
+    this.assignee,
     this.reminderAt,
     this.reminderRepeat,
     this.itemReminders = const {},
@@ -461,6 +470,7 @@ class Note {
     int? gridSpan,
     Object? stageId = _unset,
     double? stagePosition,
+    Object? assignee = _unset,
     Object? reminderAt = _unset,
     Object? reminderRepeat = _unset,
     Map<String, ItemReminder>? itemReminders,
@@ -488,6 +498,7 @@ class Note {
       gridSpan: gridSpan ?? this.gridSpan,
       stageId: stageId == _unset ? this.stageId : stageId as String?,
       stagePosition: stagePosition ?? this.stagePosition,
+      assignee: assignee == _unset ? this.assignee : assignee as UserRef?,
       reminderAt: reminderAt == _unset
           ? this.reminderAt
           : reminderAt as DateTime?,
@@ -531,6 +542,9 @@ class Note {
           (json['stage_position'] as num?)?.toDouble() ??
           (json['position'] as num?)?.toDouble() ??
           0,
+      assignee: json['assignee'] == null
+          ? null
+          : UserRef.fromJson(json['assignee'] as Map<String, dynamic>),
       reminderAt: json['reminder_at'] == null
           ? null
           : DateTime.tryParse(json['reminder_at'] as String)?.toLocal(),
@@ -580,6 +594,7 @@ class Note {
     'grid_span': gridSpan,
     'stage_id': stageId,
     'stage_position': stagePosition,
+    'assignee': assignee?.toJson(),
     'reminder_at': reminderAt?.toUtc().toIso8601String(),
     'reminder_repeat': reminderRepeat?.wire,
     'item_reminders': itemRemindersToJson(itemReminders),

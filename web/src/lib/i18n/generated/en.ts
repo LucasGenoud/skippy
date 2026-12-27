@@ -1207,4 +1207,9 @@ export const en: Messages = {
   conflictCopyTitle: (title) => String(title) + " (my version)",
   conflictUnavailable: "Couldn't load the other version. Check your connection and try again.",
   noMatchesIn: (collection) => "No matches in " + String(collection),
+  assignee: "Assignee",
+  assign: "Assign",
+  assignTo: "Assign to",
+  assignedTo: (name) => "Assigned to " + String(name),
+  noAssignee: "No one",
 };

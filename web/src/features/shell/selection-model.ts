@@ -2,6 +2,7 @@
 
 import { Trash2 } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
+import { useAssignablePeople } from "@/features/notes/assignee";
 import { copyNotesText } from "@/features/notes/note-actions";
 import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
@@ -35,6 +36,8 @@ interface SelectionModel {
   copy(): void;
   share(): void;
   color(): void;
+  /** Null when the selected notes have nobody in common to give them to. */
+  readonly assign: (() => void) | null;
   moveToStage(): void;
   moveToCollection(): void;
   moveToWorkspace(): void;
@@ -55,6 +58,7 @@ export function useSelectionModel(): SelectionModel {
   const ids = useSelectedIds();
   const destination = useUi((s) => s.destination);
   const board = useBoardOpen();
+  const assignable = useAssignablePeople(ids).length > 1 && destination !== "trash";
   const selected = useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
   const done = (): void => ui.clearSelection();
   const noteIds = [...ids];
@@ -129,6 +133,7 @@ export function useSelectionModel(): SelectionModel {
     copy: () => void copyNotesText(selected),
     share: () => dialogs.open({ type: "bulkShare", noteIds }),
     color: () => dialogs.open({ type: "bulkColor", noteIds }),
+    assign: assignable ? () => dialogs.open({ type: "assign", noteIds }) : null,
     moveToStage: () => openThenClear(() => dialogs.open({ type: "moveToStage", noteIds })),
     moveToCollection: () => openThenClear(() => dialogs.open({ type: "moveToCollection", noteIds })),
     moveToWorkspace: () => openThenClear(() => dialogs.open({ type: "moveToWorkspace", noteIds })),

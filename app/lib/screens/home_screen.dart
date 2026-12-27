@@ -22,6 +22,7 @@ import '../util/search_query.dart';
 import '../util/snack.dart';
 import '../widgets/animated_presence.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/assignee.dart';
 import '../widgets/board/board_view.dart';
 import '../widgets/board/move_to_stage_sheet.dart';
 import '../widgets/collection_settings.dart';
@@ -845,6 +846,9 @@ class _HomeScreenState extends State<HomeScreen> {
       canMoveToCollection: _selection.view != NoteView.trash,
       canMoveToWorkspace:
           _selection.view != NoteView.trash && store.workspaces.length > 1,
+      canAssign:
+          _selection.view != NoteView.trash &&
+          AssigneeSheet.peopleOnAll(store, selected).length > 1,
       onCancel: _cancelSelection,
       onToggleSelectAll: () => _toggleSelectAll(visibleNotes),
       onArchive: () =>
@@ -857,6 +861,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _moveSelected(store, NoteMoveTarget.collection, anchor),
       onMoveToWorkspace: (anchor) =>
           _moveSelected(store, NoteMoveTarget.workspace, anchor),
+      onAssign: (anchor) => _assignSelected(store, anchor),
       onSetColor: (anchor) => _setColorForSelected(store, anchor),
       onPin: () => _setPinnedForSelected(
         store,

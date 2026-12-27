@@ -158,18 +158,21 @@ export function useElsewhere(): readonly ElsewhereGroup[] {
 
 /** The active collection's board for the current search. */
 export function useBoard(showAllUnassigned = false): Board {
+  const { userId } = useSession();
   const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
-  return useNav((notes, ui) => boardOf(notes, ui, ranking, showAllUnassigned), boardsEqual, [ranking, showAllUnassigned]);
+  return useNav((notes, ui) => boardOf(notes, ui, userId, ranking, showAllUnassigned), boardsEqual, [ranking, showAllUnassigned]);
 }
 
 /** Stored reminders in the open workspace matching the search, soonest first. */
 export function useReminderOccurrences(): ReminderOccurrence[] {
-  return useNav(remindersOf, occurrencesEqual);
+  const { userId } = useSession();
+  return useNav((notes, ui) => remindersOf(notes, ui, userId), occurrencesEqual);
 }
 
 /** Notes reminded at a saved place, among those the Reminders view draws from. */
 export function usePlaceReminders(): PlaceReminder[] {
-  const visible = useNav(reminderNotesOf, listIdentityEqual);
+  const { userId } = useSession();
+  const visible = useNav((notes, ui) => reminderNotesOf(notes, ui, userId), listIdentityEqual);
   const reminders = useSettings((s) => s.locationReminders);
   const places = useSettings((s) => s.savedLocations);
   return useMemo(() => placeReminders(visible, reminders, places), [visible, reminders, places]);

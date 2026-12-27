@@ -861,3 +861,46 @@ async fn the_probe_sends_through_the_managed_mail_server() {
         "{transcript}"
     );
 }
+
+#[tokio::test]
+async fn an_assignee_is_told_once_and_only_by_someone_else() {
+    let (state, log) = state_with_notifiers().await;
+    let app = build_app(state);
+    let (ada, ada_id) = register(&app, "ada").await;
+    let (bob, bob_id) = register(&app, "bob").await;
+    put_settings(&app, &ada, json!({"ntfy_url": "https://ntfy.sh/ada"})).await;
+    put_settings(&app, &bob, json!({"ntfy_url": "https://ntfy.sh/bob"})).await;
+    let note = create_note(&app, &ada, json!({"title": "Groceries"})).await;
+    let path = format!("/api/notes/{}", note["id"].as_str().unwrap());
+    let (status, _) = send(
+        &app,
+        "POST",
+        &format!("{path}/collaborators"),
+        Some(&ada),
+        Some(json!({"email": test_email("bob")})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // To herself, to bob, to bob again, and an edit that leaves him there.
+    for body in [
+        json!({"assignee_id": ada_id}),
+        json!({"assignee_id": bob_id}),
+        json!({"assignee_id": bob_id}),
+        json!({"color": "teal"}),
+    ] {
+        let (status, _) = send(&app, "PATCH", &path, Some(&ada), Some(body)).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    settle_labeling().await;
+    assert_eq!(
+        *log.lock().unwrap(),
+        vec![(
+            "ntfy".to_string(),
+            "https://ntfy.sh/bob".to_string(),
+            "ada assigned you a note".to_string(),
+            "Groceries".to_string()
+        )]
+    );
+}

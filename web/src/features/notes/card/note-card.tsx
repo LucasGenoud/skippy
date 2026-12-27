@@ -12,6 +12,7 @@ import { highlightQueryOf, useNav, useNotesController, useSettings, useUiControl
 import { TRANSITION } from "@/lib/theme/motion";
 import { noteColor } from "@/lib/theme/palette";
 import type { NotePatternId } from "@/lib/theme/patterns";
+import { AssigneeAvatar } from "../assignee";
 import { CardActions } from "./card-actions";
 import { cardClickIntent, type CardClick } from "./card-rules";
 import { CARD_FOCUS_ATTR, focusAfterLeaving } from "./card-focus";
@@ -336,7 +337,21 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
               </div>
             ) : null}
 
-            {actionsSlot && labels.length > 0 ? <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} /> : null}
+            {actionsSlot && labels.length > 0 ? (
+              <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} end={note.assignee ? "assignee" : "free"} />
+            ) : null}
+
+            {actionsSlot ? (
+              <div
+                className={cn(
+                  "pointer-events-none absolute right-4 flex items-center transition-opacity duration-150 ease-standard",
+                  desktopActions && actionsVisible ? "opacity-0" : "opacity-100",
+                )}
+                style={{ bottom: 8 + previewInset, height: FOOTER_HEIGHT }}
+              >
+                <AssigneeAvatar person={note.assignee} />
+              </div>
+            ) : null}
           </article>
 
           {!touch ? (

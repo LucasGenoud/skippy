@@ -46,6 +46,7 @@ enum _SelectionAction {
   stage,
   collection,
   workspace,
+  assign,
   label,
   share,
   copy,
@@ -84,6 +85,9 @@ class SelectionActions {
   /// offered in the trash; a workspace needs a second one to go to.
   final bool canMoveToCollection;
   final bool canMoveToWorkspace;
+
+  /// Someone other than the user can open every selected note.
+  final bool canAssign;
   final VoidCallback onCancel;
   final VoidCallback onToggleSelectAll;
   final VoidCallback onArchive;
@@ -93,6 +97,7 @@ class SelectionActions {
   final AnchoredAction onMoveToStage;
   final AnchoredAction onMoveToCollection;
   final AnchoredAction onMoveToWorkspace;
+  final AnchoredAction onAssign;
   final AnchoredAction onSetColor;
   final VoidCallback onPin;
   final AnchoredAction onShare;
@@ -112,6 +117,7 @@ class SelectionActions {
     required this.canMoveToStage,
     required this.canMoveToCollection,
     required this.canMoveToWorkspace,
+    required this.canAssign,
     required this.onCancel,
     required this.onToggleSelectAll,
     required this.onArchive,
@@ -121,6 +127,7 @@ class SelectionActions {
     required this.onMoveToStage,
     required this.onMoveToCollection,
     required this.onMoveToWorkspace,
+    required this.onAssign,
     required this.onSetColor,
     required this.onPin,
     required this.onShare,
@@ -630,6 +637,8 @@ class HomeTopBar extends StatelessWidget {
               selection.onMoveToCollection(null);
             case _SelectionAction.workspace:
               selection.onMoveToWorkspace(null);
+            case _SelectionAction.assign:
+              selection.onAssign(null);
             case _SelectionAction.share:
               selection.onShare(null);
             case _SelectionAction.copy:
@@ -672,6 +681,14 @@ class HomeTopBar extends StatelessWidget {
               label: context.l10n.addLabel,
             ),
           ),
+          if (selection.canAssign)
+            PopupMenuItem(
+              value: _SelectionAction.assign,
+              child: MenuRow(
+                icon: Icons.account_circle_outlined,
+                label: context.l10n.assign,
+              ),
+            ),
           PopupMenuItem(
             value: _SelectionAction.share,
             child: MenuRow(

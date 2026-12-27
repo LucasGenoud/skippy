@@ -39,6 +39,7 @@ import {
   useNav,
   useNotesController,
   useSelectedIds,
+  useSession,
   useSettings,
   useUiController,
 } from "@/lib/store";
@@ -103,8 +104,9 @@ const MOUSE_DISTANCE_PX = 6;
 
 /** Columns as ids, so a card's change re-renders the card, not the board. */
 function useBoardColumns(showAll: boolean): ColumnIds[] {
+  const { userId } = useSession();
   const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
-  return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
+  return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, userId, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
 }
 
 export function BoardView() {

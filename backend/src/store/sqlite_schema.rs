@@ -349,6 +349,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_collection_sorts(pool).await?;
     migrations::migrate_reminder_repeats(pool).await?;
     migrations::migrate_label_collections(pool).await?;
+    migrations::migrate_note_assignee(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     migrations::import_personal_views(pool).await?;
     Ok(())

@@ -203,7 +203,7 @@ List<Note> filterNotes({
   required String? currentUserId,
   WorkspaceScope scope = const WorkspaceScope.all(),
 }) {
-  final context = SearchContext(labels);
+  final context = SearchContext(labels, currentUserId: currentUserId);
   // An explicit `is:archived` / `is:trashed` is more specific than the view's
   // own state filter, so it replaces it: searching for archived notes from the
   // notes view finds them instead of matching nothing.

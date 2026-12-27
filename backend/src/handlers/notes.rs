@@ -265,6 +265,7 @@ pub async fn create_note_for_user(
         }
         _ => None,
     };
+    let restoring = body.created_at.is_some();
     let restored_created = validate_restore_timestamp(body.created_at.as_deref())?;
     let restored_updated = validate_restore_timestamp(body.updated_at.as_deref())?;
     let id = match body.id {
@@ -315,6 +316,7 @@ pub async fn create_note_for_user(
         // Board order starts out matching grid order, so a note is in the same
         // relative place however you look at it.
         stage_position: body.stage_position.unwrap_or(position),
+        assignee_id: body.assignee_id,
     };
     state.repo.insert_note(&record).await?;
     // A stage from another workspace is dropped rather than honoured, the same
@@ -358,6 +360,11 @@ pub async fn create_note_for_user(
         .note_view(&id, user_id)
         .await?
         .ok_or(ApiError::NotFound)?;
+    // A backup restore repeats old assignments, which are not news.
+    if view.assignee.is_some() && !restoring {
+        state.notify_note(&id).await;
+        state.announce_assignee_later(&view, user_id);
+    }
     state.sign_view(&mut view);
     Ok(view)
 }
@@ -429,6 +436,7 @@ async fn apply_note_update_inner(
     let expected_updated_at = unmodified_since(&body, &record)?;
     let urls_before = note_urls(&record);
     let old_items = record.items.clone();
+    let assignee_before = record.assignee_id.clone();
     authorize_update(state, user_id, &record, &body).await?;
     let moving_to = move_target(state, user_id, &record, &body).await?;
     // A move takes the note out of one roster and into another, so the people
@@ -530,6 +538,9 @@ async fn apply_note_update_inner(
         .note_view(id, user_id)
         .await?
         .ok_or(ApiError::NotFound)?;
+    if view.assignee.as_ref().map(|person| &person.id) != assignee_before.as_ref() {
+        state.announce_assignee_later(&view, user_id);
+    }
     state.sign_view(&mut view);
     Ok(view)
 }

@@ -27,6 +27,7 @@ import '../util/note_routes.dart';
 import '../util/platform.dart';
 import '../util/snack.dart';
 import 'animated_reveal.dart';
+import 'assignee.dart';
 import 'board/move_to_stage_sheet.dart';
 import 'checklist/check_mark.dart';
 import 'collection_settings.dart';
@@ -56,6 +57,7 @@ import 'transcribing_indicator.dart';
 import 'workspace_menu.dart';
 
 part 'note_card/actions.dart';
+part 'note_card/assignee.dart';
 part 'note_card/content.dart';
 part 'note_card/labels.dart';
 
@@ -204,6 +206,14 @@ class _NoteTileState extends State<NoteTile> {
             ),
             if (actionsSlot && note.labelIds.isNotEmpty)
               _NoteFooterLabels(
+                note: note,
+                visible: true,
+                bottomInset:
+                    _NoteCardContent._linkPreviewUrls(note).length *
+                    (kLinkPreviewStripHeight + 1),
+              ),
+            if (actionsSlot)
+              _FooterAssignee(
                 note: note,
                 visible: true,
                 bottomInset:
@@ -421,6 +431,12 @@ class _NoteTileState extends State<NoteTile> {
           // slot shows the labels for good instead of only at rest.
           if (actionsSlot && note.labelIds.isNotEmpty)
             _NoteFooterLabels(
+              note: note,
+              visible: !(desktopActions && actionsVisible),
+              bottomInset: actionsBottomInset,
+            ),
+          if (actionsSlot)
+            _FooterAssignee(
               note: note,
               visible: !(desktopActions && actionsVisible),
               bottomInset: actionsBottomInset,

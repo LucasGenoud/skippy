@@ -37,6 +37,12 @@ class NoteAvailability {
 
   bool get canTrash => _live && isOwner && !_discardable;
 
+  /// There has to be someone else to give it to, or someone holding it.
+  bool get canAssign => switch (_note) {
+    final note? => _live && _store.peopleOn(note).length > 1,
+    null => _live && (_store.activeWorkspace?.isShared ?? false),
+  };
+
   bool get canCopy => _hasContent;
 
   bool get canDuplicate => _live && _hasContent;

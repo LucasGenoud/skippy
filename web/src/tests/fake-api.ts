@@ -49,6 +49,7 @@ import {
   type UrlSummaryLength,
   type Workspace,
   type WorkspaceCopyContent,
+  type UserRef,
 } from "@/lib/models";
 import { generalCollection } from "@/lib/models/workspace";
 import type { JsonObject } from "@/lib/util/json";
@@ -507,6 +508,7 @@ export class FakeApi implements Api {
         labelIds: has("label_ids") && Array.isArray(fields.label_ids) ? [...new Set(fields.label_ids.map(String))] : existing.labelIds,
         // Present-but-null means unassigned; an unknown stage is dropped.
         stageId: has("stage_id") ? (typeof fields.stage_id === "string" && this.stages.has(fields.stage_id) ? fields.stage_id : null) : existing.stageId,
+        assignee: has("assignee_id") ? this.personById(fields.assignee_id) : existing.assignee,
         stagePosition: typeof fields.stage_position === "number" ? fields.stage_position : existing.stagePosition,
         updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
       };
@@ -520,6 +522,11 @@ export class FakeApi implements Api {
       this.notes.set(id, next);
       return next;
     });
+  }
+
+  private personById(id: unknown): UserRef | null {
+    const people = [...this.workspaces.values()].flatMap((w) => [w.owner, ...w.members]);
+    return people.find((p) => p?.id === id) ?? null;
   }
 
   private static collectionOf(note: Note): string {
