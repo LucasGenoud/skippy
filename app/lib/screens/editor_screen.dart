@@ -684,6 +684,8 @@ class _EditorScreenState extends State<EditorScreen> {
                         labelsHint: note == null
                             ? null
                             : noteLabelsHint(_store, note),
+                        onAssign: !trashed && can.canAssign ? _assign : null,
+                        assigneeHint: note?.assignee?.name,
                         placeHint: note == null
                             ? null
                             : notePlaceHint(_store, note, _moveTargets(can)),

@@ -17,6 +17,11 @@ class AssigneeAvatar extends StatelessWidget {
   /// The avatar's share of its circle that a lone initial takes.
   static const double _initialScale = 0.95;
 
+  /// Opaque by 60% of the way in. Clamped, as [Motion.pop] runs past 1.
+  static final Animatable<double> _fade = Animatable.fromCallback(
+    (t) => (t / 0.6).clamp(0.0, 1.0),
+  );
+
   final UserRef? person;
   final double radius;
   final Widget empty;
@@ -36,7 +41,7 @@ class AssigneeAvatar extends StatelessWidget {
       switchInCurve: Motion.pop,
       switchOutCurve: Motion.standard,
       transitionBuilder: (child, animation) => FadeTransition(
-        opacity: animation.drive(CurveTween(curve: const Interval(0, 0.6))),
+        opacity: animation.drive(_fade),
         child: ScaleTransition(scale: animation, child: child),
       ),
       child: person == null

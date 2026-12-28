@@ -25,7 +25,8 @@ import '../note_actions.dart' show askRewriteInstruction;
 ///
 ///   [Copy] [Find] [Share] [Archive] [Delete]   one tap, same place every time
 ///   Labels            Work, Ideas  >           organize: each row shows where
-///   Move to...        General      >           the note is now
+///   Assign            Bob          >           the note is now
+///   Move to...        General      >
 ///   Version history · Duplicate · Home Screen
 ///   Type    [Text | Checklist | Markdown]      the current one is on
 ///   Card width   (wide windows)
@@ -66,6 +67,10 @@ class NoteActionsButton extends StatelessWidget {
   final VoidCallback? onLabels;
   final String? labelsHint;
 
+  /// Opens the people picker; [assigneeHint] names who has the note now.
+  final VoidCallback? onAssign;
+  final String? assigneeHint;
+
   /// Where the note is filed now, shown beside the Move row.
   final String? placeHint;
 
@@ -100,6 +105,8 @@ class NoteActionsButton extends StatelessWidget {
     this.onAddToHomeScreen,
     this.onLabels,
     this.labelsHint,
+    this.onAssign,
+    this.assigneeHint,
     this.placeHint,
     this.onTranscribe,
     this.onConvert,
@@ -179,7 +186,8 @@ class NoteActionsButton extends StatelessWidget {
       ),
   ];
 
-  /// The rows that say where the note is now: its labels and its place.
+  /// The rows that say where the note is now: its labels, who has it and its
+  /// place.
   List<_NoteAction> get _organize => [
     if (onLabels != null)
       _NoteAction(
@@ -187,6 +195,13 @@ class NoteActionsButton extends StatelessWidget {
         icon: Icons.label_outline,
         label: L10n.current.labels,
         hint: labelsHint,
+      ),
+    if (onAssign != null)
+      _NoteAction(
+        value: 'assign',
+        icon: Icons.account_circle_outlined,
+        label: L10n.current.assign,
+        hint: assigneeHint,
       ),
     if (_offersMove)
       moveTargets.length == 1
@@ -257,6 +272,9 @@ class NoteActionsButton extends StatelessWidget {
     if (value == 'homescreen') onAddToHomeScreen?.call();
     if (value == 'transcribe') onTranscribe?.call();
     if (value == 'labels') onLabels?.call();
+    if (value == 'assign') {
+      onAssign?.call();
+    }
     for (final target in NoteMoveTarget.values) {
       if (value == 'move:${target.name}') onMove?.call(target);
     }

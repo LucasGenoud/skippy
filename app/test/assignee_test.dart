@@ -9,6 +9,7 @@ import 'package:skippy/util/search_query.dart';
 import 'package:skippy/widgets/assignee.dart';
 
 import 'fake_api.dart';
+import 'finders.dart';
 import 'notes_store_test.dart' show serverNote;
 import 'widget_test.dart' show homeApp;
 
@@ -137,5 +138,34 @@ void main() {
     expect(store.noteById('n1')!.assignee?.id, 'u-bob');
     expect(find.byType(PersonAvatar), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('the open note\'s menu assigns, and names who has it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('note-action-assign'));
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(store.noteById('n1')!.assignee?.id, 'u-bob');
+
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text('Bob')),
+      findsOneWidget,
+    );
   });
 }

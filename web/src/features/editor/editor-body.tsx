@@ -67,6 +67,7 @@ import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
 import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
 import { AssigneeButton } from "./parts/assignee-button";
+import { AssigneeSurface } from "@/features/notes/assignee";
 import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
 import { NO_NOTE_ACTIONS, NoteActionsButton } from "./parts/note-actions-button";
 import { useNoteHints } from "@/features/notes/menu/note-hints";
@@ -209,6 +210,7 @@ export function EditorBody({
   const [shareMounted, setShareMounted] = useState(false);
   const [moveTab, setMoveTab] = useState<NoteMoveTarget | null>(null);
   const [customRewrite, setCustomRewrite] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [dropping, setDropping] = useState(false);
   // The open morph has finished: what the first frame left out is built now.
   const [settled, settle] = useSettled();
@@ -537,6 +539,8 @@ export function EditorBody({
       labelsHint={hints.labels}
       placeHint={hints.place}
       labelsNoteIds={can.canEdit ? [noteId] : null}
+      assigneeHint={note.assignee?.name ?? null}
+      onAssign={can.canAssign ? () => setAssigning(true) : null}
       onManageLabels={dialogs ? () => dialogs.open({ type: "labels" }) : null}
       onFind={dataKind ? null : find.open}
       onCopy={can.canCopy ? actions.copyText : null}
@@ -743,6 +747,7 @@ export function EditorBody({
 
       {shareMounted ? <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
       <MoveNoteDialog noteId={noteId} targets={actions.moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
+      <AssigneeSurface noteIds={[noteId]} open={assigning} onOpenChange={setAssigning} />
       <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={actions.rewrite} />
     </div>
   );

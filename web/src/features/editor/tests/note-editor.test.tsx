@@ -78,6 +78,27 @@ function type(element: HTMLElement, value: string): void {
 }
 
 describe("NoteEditor", () => {
+  it("assigns from the note's menu, and names who has it there", async () => {
+    const home = [...api.workspaces.values()].find((w) => w.isDefault)!;
+    api.workspaces.set(home.id, { ...home, members: [{ id: "u-bob", name: "Bob" }] });
+    await session.notes.refresh();
+    open("t");
+    const openMenu = async (): Promise<void> => {
+      await act(() => vi.advanceTimersByTimeAsync(500));
+      fireEvent.click(screen.getByRole("button", { name: "Note actions" }));
+    };
+
+    await openMenu();
+    // By its text: the top bar's person icon only has a label.
+    fireEvent.click(screen.getByText("Assign"));
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    fireEvent.click(screen.getByRole("option", { name: /Bob/ }));
+    expect(session.notes.noteById("t")?.assignee?.id).toBe("u-bob");
+
+    await openMenu();
+    expect(screen.getByText("Assign").closest("button")?.textContent).toContain("Bob");
+  });
+
   it("offers transcript retry only when the server can transcribe the clip", async () => {
     api.seedNote({
       id: "audio",
