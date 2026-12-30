@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skippy · Settings walkthrough</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f3;color:#21352e;font:15px/1.45 system-ui,sans-serif}
+header,footer,section,.line,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer,main{max-width:1060px;margin:auto;padding:16px}
+header strong{font-size:19px;letter-spacing:-.7px}
+small,footer,p{color:#526962;font-size:14px}
+main{display:grid;grid-template-columns:290px 1fr;padding:0;overflow:hidden;background:white;border:1px solid #dce3df;border-radius:20px}
+aside,article{height:calc(100dvh - 140px);min-height:460px;overflow:auto}
+aside{background:#fbfcfb;border-right:1px solid #dce3df;padding:18px}
+article{padding:clamp(22px,4vw,58px)}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:23px}
+h2{font-size:29px;letter-spacing:-1px;margin-top:5px}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #d0dad4;border-radius:10px;padding:9px 13px;max-width:100%}
+button,select{cursor:pointer}
+button:hover,button[aria-current=true]{background:#dfefe8;color:#105943}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:#11654c;color:white}
+:focus-visible{outline:3px solid #47947e;outline-offset:2px}
+input[type=search],nav button{width:100%;text-align:left}
+nav button{display:block;background:none;border:none;padding:7px 10px;font-size:14px}
+section{margin:22px 0 6px;color:#17664c;font-size:13px;font-weight:650}
+section select{padding:5px;max-width:55%}
+.line{border-bottom:1px solid #e3eae6;padding:18px 0;flex-wrap:wrap}
+.line small{display:block;margin-top:4px}
+.bar{justify-content:flex-end;flex-wrap:wrap;margin-top:26px}
+#choices{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:12px 0}
+#choices button{padding:10px 4px;font-size:14px}
+svg{display:block;margin:6px auto 12px;fill:currentColor;width:56px;height:42px}
+dialog{border:none;border-radius:18px;padding:26px;color:inherit;max-width:94vw}
+dialog::backdrop{background:#0a241e66}
+#back{display:none}
+@media(max-width:720px){
+main{display:block;border-radius:0}
+aside,article{height:auto;min-height:70vh}
+main.detail aside,main:not(.detail) article{display:none}
+#back{display:block;margin-bottom:22px}
+#choices{grid-template-columns:repeat(2,1fr)}
+footer{flex-wrap:wrap}
+}
+</style>
+<header><strong>Skippy</strong><small>Settings walkthrough · Sample data</small></header>
+<main>
+<aside>
+<h1>Settings</h1>
+<input type="search" placeholder="Search settings" aria-label="Search settings">
+<nav aria-label="Settings"></nav>
+</aside>
+<article>
+<button id="back">‹ Settings</button>
+<div id="content"></div>
+</article>
+</main>
+<footer><span>Try “layout”, “invite” or “AI”. Switch to Home to try owner controls.</span><span>Reload to reset.</span></footer>
+<dialog>
+<strong>Save changes before leaving?</strong>
+<form method="dialog" class="bar">
+<button value="stay" autofocus>Stay</button><button value="discard">Discard</button><button class="primary" value="save">Save changes</button>
+</form>
+</dialog>
+<script>
+const $ = s => document.querySelector(s);
+const workspaces = [
+  {name:'Studio', owner:'Morgan', ai:true, selected:0, collections:[
+    {name:'Roadmap', layout:'Board', sort:'Newest'}, {name:'Research', layout:'List', sort:'Oldest'}]},
+  {name:'Home', owner:'Alex', ai:false, selected:0, collections:[
+    {name:'Roadmap', layout:'Masonry', sort:'Custom'}, {name:'Trips', layout:'Calendar', sort:'Newest'}]}
+];
+const pages = [
+  ['Account','Picture, name, email, password and language'],
+  ['Appearance','Grid density, width, theme, font, color and date formats','layout'],
+  ['New notes','Starting note type and available types'],
+  ['Reminders','Notification channels and saved places'],
+  ['AI & search','Provider, rewrite tasks, semantic search and transcription'],
+  ['Public links & tokens','Published links and assistant tokens','AI sharing'],
+  ['Backup & import','Owned workspaces, export, restore and Google Keep'],
+  ['About','Versions, services and keyboard shortcuts'],
+  ['Overview','Workspace name, statistics, duplicate and membership'],
+  ['People','Workspace members','invite sharing'],
+  ['Collections','Create, reorder and edit collections'],
+  ['Labels & smart views','Shared definitions and label availability'],
+  ['AI & assistant access','Labeling, chat, writing and assistant policy'],
+  ['Name & icon','Collection name, icon and color'],
+  ['Layout & sorting','Layout, default sort and board columns']
+];
+let ws = workspaces[0], page = 14, density = 'Comfortable', draft;
+const current = () => ws.collections[ws.selected];
+const scope = i => i < 8 ? 0 : i < 13 ? 1 : 2;
+const dirty = () => page === 14 && (draft.layout !== current().layout || draft.sort !== current().sort);
+const save = () => Object.assign(current(),draft);
+function leave(next){
+  if (!dirty()) return next();
+  const dialog = $('dialog');
+  dialog.returnValue = 'stay';
+  dialog.onclose = () => {
+    if (dialog.returnValue === 'stay') return;
+    if (dialog.returnValue === 'save') save();
+    next();
+  };
+  dialog.showModal();
+}
+function openPage(i, change = () => {}){
+  leave(() => {
+    change();
+    page = i;
+    draft = {...current()};
+    $('main').classList.add('detail');
+    index();
+    detail();
+    $('h2').focus();
+  });
+}
+function select(label,values,selected,change){
+  const el = document.createElement('select');
+  el.setAttribute('aria-label',label);
+  values.forEach(v => el.add(new Option(v,v,false,v===selected)));
+  el.onchange = () => {
+    const value = el.value;
+    el.value = selected;
+    change(value);
+  };
+  return el;
+}
+function action(text,fn){
+  const el = document.createElement('button');
+  el.textContent = text;
+  el.onclick = fn;
+  return el;
+}
+function index(){
+  const nav = $('nav');
+  nav.replaceChildren();
+  const q = $('input').value.trim().toLowerCase();
+  let count = 0;
+  ['Your account · Alex','Workspace','Collection'].forEach((title,n) => {
+    const heading = document.createElement('section');
+    heading.textContent = title;
+    nav.append(heading);
+    if (n === 1) heading.append(select('Workspace',workspaces.map(w=>w.name),ws.name,
+      name=>openPage(8,()=>ws=workspaces.find(w=>w.name===name))));
+    if (n === 2) heading.append(select('Collection',ws.collections.map(c=>c.name),current().name,
+      name=>openPage(13,()=>ws.selected=ws.collections.findIndex(c=>c.name===name))));
+    pages.forEach((entry,i) => {
+      if (scope(i)!==n || !entry.join(' ').toLowerCase().includes(q)) return;
+      const button = action(entry[0],()=>openPage(i));
+      button.setAttribute('aria-current',String(page===i));
+      nav.append(button);
+      count++;
+    });
+  });
+  if (!count) nav.append(action('No matches · Clear search',()=>{ $('input').value=''; index(); }));
+}
+const shapes = [
+  [[0,0,25,12],[0,16,25,26],[29,0,25,24],[29,28,25,14]],
+  [0,15,30].map(y=>[0,y,54,11]),
+  [0,19,38].map((x,i)=>[x,0,16,42-i*9]),
+  Array.from({length:12},(_,i)=>[i%4*14,Math.floor(i/4)*15,11,12])
+];
+function detail(message=''){
+  const area = $('#content');
+  const target = ['Your account · Alex','Workspace · '+ws.name,ws.name+' / '+current().name][scope(page)];
+  const owner = ws.owner==='Alex';
+  area.innerHTML = '<small>'+target+'</small><h2 tabindex="-1">'+pages[page][0]+'</h2>';
+  function row(title,description,control){
+    const line = document.createElement('div');
+    line.className = 'line';
+    const label = document.createElement('div');
+    label.textContent = title;
+    const sub = document.createElement('small');
+    sub.textContent = description;
+    label.append(sub);
+    line.append(label);
+    if (control) line.append(control);
+    area.append(line);
+  }
+  const link = i => action(pages[i][0]+' ›',()=>openPage(i));
+  if (page===14){
+    area.insertAdjacentHTML('beforeend','<p>Changes apply to everyone using '+current().name+'.</p><br>Layout<div id="choices"></div>');
+    ['Masonry','List','Board','Calendar'].forEach((name,i)=>{
+      const button = action(name,()=>{draft.layout=name;detail();$('#choices button[aria-current=true]').focus();});
+      const rects = shapes[i].map(([x,y,w,h])=>'<rect rx="2" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>').join('');
+      button.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 54 42">'+rects+'</svg>');
+      button.setAttribute('aria-current',String(draft.layout===name));
+      $('#choices').append(button);
+    });
+    row('Default sort','A temporary sort takes priority.',select('Default sort',['Custom','Edited','Newest','Oldest','Reminder'],draft.sort,v=>{
+      draft.sort=v; detail(); $('article select').focus();
+    }));
+    if (draft.layout==='Board') row('Board columns','Shared within '+current().name);
+    row('Grid density for you',density,link(1));
+    const bar = document.createElement('div');
+    bar.className='bar';
+    const commit=action('Save changes',()=>{save();detail('Saved to this sample collection.');});
+    commit.className='primary';
+    commit.disabled=!dirty();
+    bar.append(action('Cancel',()=>{draft={...current()};detail();}),commit);
+    area.append(bar);
+  } else if (page===1){
+    row('Grid density','Only affects your view.',select('Grid density',['Compact','Comfortable','Spacious'],density,v=>{density=v;detail('Personal preference updated.');}));
+    row(current().name,'Shared layout',link(14));
+  } else if (page===9){
+    row('Morgan',owner?'Member':'Owner');
+    row('Alex',owner?'Owner':'Member');
+    row('Invite people',owner?'You can invite people to all collections.':'Only Morgan can invite people.');
+  } else if (page===12){
+    row('Workspace AI',owner?'Applies to everyone in Home.':'Only Morgan can change workspace AI.',
+      owner?action(ws.ai?'Turn off':'Turn on',()=>{ws.ai=!ws.ai;detail();}):'On');
+    row('Provider',ws.owner+' owns this setup.',owner?link(4):null);
+    row('Assistant access','Managed separately from workspace AI.');
+  } else if (page===10){
+    ws.collections.forEach((c,i)=>row(c.name,c.layout,action('Edit layout',()=>openPage(14,()=>ws.selected=i))));
+  } else {
+    row('Section preview',pages[page][1]);
+    if (page===4) row('Your provider','Used by workspaces you own.',link(12));
+    if (page===5) row('Membership',ws.name,link(9));
+    if (page===8) row(ws.name,owner?'You own this workspace.':'You are a member.',link(9));
+    if (page===13) row(current().name,current().layout,link(14));
+  }
+  const status=document.createElement('p');
+  status.setAttribute('role','status');
+  area.append(status);
+  status.textContent=message;
+}
+$('#back').onclick=()=>leave(()=>{
+  draft={...current()};
+  $('main').classList.remove('detail');
+  $('input').focus();
+  detail();
+});
+$('input').oninput=index;
+draft={...current()};
+index();
+detail();
+</script>
+</html>
