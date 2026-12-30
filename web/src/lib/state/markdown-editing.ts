@@ -24,9 +24,6 @@ const LIST_LINE = /^((?:\s*>)*\s*)(?:([-*+])|(\d{1,9})([.)]))\s(\[[ xX]\]\s)?(.*
 /** A quote line that is not a list item: "> text". */
 const QUOTE_LINE = /^(\s*(?:>\s?)+)(.*)$/;
 
-/** A task item's box, wherever the parser would find one. */
-const TASK_LINE = /^((?:\s*>)*\s*(?:[-*+]|\d{1,9}[.)])\s\[)([ xX])\]/;
-
 const FENCE = /^\s*(```|~~~)/;
 
 /** The characters that wrap a selection when typed over it. */
@@ -119,39 +116,4 @@ export function wrapMarkdownSelection(previous: TextValue, next: TextValue): Tex
     selectionStart: start + 1,
     selectionEnd: start + 1 + selected.length,
   };
-}
-
-/** Offsets of each task's box character (the space or x), skipping fenced code. */
-function taskOffsets(source: string): number[] {
-  const offsets: number[] = [];
-  let fenced = false;
-  let lineStart = 0;
-  for (const line of source.split("\n")) {
-    if (FENCE.test(line)) {
-      fenced = !fenced;
-    } else if (!fenced) {
-      const task = TASK_LINE.exec(line);
-      if (task) {
-        offsets.push(lineStart + (task[1] ?? "").length);
-      }
-    }
-    lineStart += line.length + 1;
-  }
-  return offsets;
-}
-
-/** How many task items [source] holds, in the order a preview draws them. */
-export function taskCount(source: string): number {
-  return taskOffsets(source).length;
-}
-
-/** Ticks or unticks the [index]th task in [source]. Out of range leaves it unchanged. */
-export function toggleTask(source: string, index: number): string {
-  const offsets = taskOffsets(source);
-  const at = offsets[index];
-  if (index < 0 || at === undefined) {
-    return source;
-  }
-  const checked = source[at] !== " ";
-  return source.slice(0, at) + (checked ? " " : "x") + source.slice(at + 1);
 }

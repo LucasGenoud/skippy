@@ -35,6 +35,7 @@ import {
   useVisibleNoteIds,
 } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
+import { listEqual } from "@/lib/util/list";
 
 import { moveCardFocus } from "./card/card-focus";
 import { rangeSelection } from "./card/card-rules";
@@ -49,9 +50,6 @@ import { ElsewhereBar, ElsewhereHeading } from "./elsewhere";
 import { CollectionSettingsDialog } from "@/features/workspace/collection-settings-dialog";
 
 const GRID_SPACING = 8;
-
-/** Two id lists hold the same notes in the same order. */
-const sameNotes = (a: readonly Note[], b: readonly Note[]): boolean => a.length === b.length && a.every((n, i) => n === b[i]);
 
 /**
  * The notes of the current destination (`home_screen.dart` `_notesGrid`):
@@ -295,7 +293,7 @@ const EMPTY_SET: ReadonlySet<string> = new Set();
 function JournalNotes({ ids, query, composer, width }: { ids: readonly string[]; query: string; composer: React.ReactNode | null; width: number }) {
   const notes = useNotesSelector(
     (s) => ids.map((id) => (id in s.editingCards ? s.editingCards[id] : s.notes[id])).filter((n): n is Note => n !== undefined && n !== null),
-    sameNotes,
+    listEqual,
     [ids],
   );
   return <JournalView notes={notes} query={query} composer={composer} width={width} />;

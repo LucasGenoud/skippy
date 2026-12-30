@@ -10,6 +10,7 @@ import { availabilityEqual, noteAvailability, type NoteAvailability } from "@/li
 import type { SortMode, ViewSelection } from "@/lib/state/note-collection";
 import { placeReminders, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import type { SyncIssue } from "@/lib/state/sync-issue";
+import { listEqual } from "@/lib/util/list";
 import { computeWorkspaceStats, type WorkspaceStats } from "@/lib/util/workspace-stats";
 import type { AuthState, AuthStore } from "./auth-store";
 import type { LinkPreviewCache } from "./link-preview-cache";
@@ -27,9 +28,7 @@ import {
   elsewhereEqual,
   elsewhereOf,
   highlightQueryOf,
-  idsEqual,
   labelsOf,
-  listIdentityEqual,
   occurrencesEqual,
   templatesOf,
   reminderNotesOf,
@@ -137,6 +136,11 @@ export function useNote(id: string | null | undefined): Note | null {
   return useNotesSelector((s) => (id ? (s.notes[id] ?? null) : null), Object.is, [id]);
 }
 
+/** The stored notes with [ids], in that order; ids that vanished are skipped. */
+export function useNotesByIds(ids: readonly string[]): Note[] {
+  return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), listEqual, [ids.join("|")]);
+}
+
 /** Whether the open workspace is searched by meaning, for someone who left that on. */
 export function useSemanticSearch(): boolean {
   const ai = useAiIn(useUi((s) => s.activeWorkspaceId));
@@ -185,7 +189,7 @@ export function useReminderOccurrences(): ReminderOccurrence[] {
 /** Notes reminded at a saved place, among those the Reminders view draws from. */
 export function usePlaceReminders(): PlaceReminder[] {
   const { userId } = useSession();
-  const visible = useNav((notes, ui) => reminderNotesOf(notes, ui, userId), listIdentityEqual);
+  const visible = useNav((notes, ui) => reminderNotesOf(notes, ui, userId), listEqual);
   const reminders = useSettings((s) => s.locationReminders);
   const places = useSettings((s) => s.savedLocations);
   return useMemo(() => placeReminders(visible, reminders, places), [visible, reminders, places]);
@@ -210,7 +214,7 @@ export function useIsRewriting(id: string): boolean {
 /** Ids of notes linking to [id], most recently edited first. */
 export function useBacklinkIds(id: string): readonly string[] {
   const notes = useNotesController();
-  return useNotesSelector(() => notes.backlinks(id).map((n) => n.id), idsEqual, [id]);
+  return useNotesSelector(() => notes.backlinks(id).map((n) => n.id), listEqual, [id]);
 }
 
 /** Which actions [id] offers; a null id is the editor's unsaved draft. */
@@ -247,7 +251,7 @@ export function useCollections(): readonly NoteCollection[] {
  * whatever collection it is limited to (label management).
  */
 export function useLabels(workspaceId?: string | null): readonly Label[] {
-  return useNav((notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)), listIdentityEqual, [workspaceId]);
+  return useNav((notes, ui) => (workspaceId === undefined ? collectionLabelsOf(notes, ui) : labelsOf(notes, workspaceId)), listEqual, [workspaceId]);
 }
 
 /** Labels note [id] may carry where it is filed (the label picker). */
@@ -258,7 +262,7 @@ export function useLabelsForNote(id: string | null): readonly Label[] {
       const note = id === null ? null : notes.noteById(id);
       return note ? notes.labelsForNote(note) : EMPTY;
     },
-    listIdentityEqual,
+    listEqual,
     [id],
   );
 }
@@ -269,13 +273,13 @@ export function useLabel(id: string | null | undefined): Label | null {
 
 /** Columns of the active collection, left to right. */
 export function useStages(): readonly Stage[] {
-  return useNav((notes, ui) => stagesOfCollection(notes, ui.activeWorkspaceId, activeCollectionOf(notes, ui)?.id ?? null), listIdentityEqual);
+  return useNav((notes, ui) => stagesOfCollection(notes, ui.activeWorkspaceId, activeCollectionOf(notes, ui)?.id ?? null), listEqual);
 }
 
 /** Column choices for one note (its own collection's columns). */
 export function useStagesForNote(id: string | null): readonly Stage[] {
   const notes = useNotesController();
-  return useNotesSelector(() => notes.stagesForNote(id === null ? null : notes.noteById(id)), listIdentityEqual, [id]);
+  return useNotesSelector(() => notes.stagesForNote(id === null ? null : notes.noteById(id)), listEqual, [id]);
 }
 
 export function useSavedViews(): readonly SavedView[] {
@@ -332,12 +336,12 @@ export function useSemanticActive(): boolean {
 
 /** Labels a note composed now should carry (the open label view's), else none. */
 export function useComposeLabelIds(): readonly string[] {
-  return useUi(composeLabelIdsOf, idsEqual);
+  return useUi(composeLabelIdsOf, listEqual);
 }
 
 /** The open workspace's templates, as their page orders them. */
 export function useTemplates(): readonly Note[] {
-  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId), listIdentityEqual);
+  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId), listEqual);
 }
 
 /** Whether there is a template to start a note from. */

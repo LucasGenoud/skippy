@@ -1,6 +1,7 @@
 import { L10n } from "@/lib/i18n";
 import { isLiveNote, type Label, type Note, type Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
+import { listEqual } from "@/lib/util/list";
 import { ALL_SCOPE, compareByReminder, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
 import { byPosition, positionBetween, positionsAfterMove } from "./sparse-position";
 
@@ -15,8 +16,6 @@ interface BoardColumn {
   readonly totalCount: number;
 }
 
-const isUnassignedColumn = (c: BoardColumn): boolean => c.stage === null;
-export const hiddenCount = (c: BoardColumn): number => c.totalCount - c.notes.length;
 /** A column's heading: its stage's name, or "Unassigned". */
 export const columnTitle = (c: { readonly stage: Stage | null }): string => c.stage?.name ?? L10n.current.unassigned;
 
@@ -24,8 +23,6 @@ export interface Board {
   readonly columns: readonly BoardColumn[];
 }
 
-/** True when the collection has no stages at all. */
-export const boardHasNoStages = (b: Board): boolean => b.columns.every(isUnassignedColumn);
 /** How many unassigned cards show before collapsing the rest behind a count. */
 export const UNASSIGNED_PREVIEW_LIMIT = 20;
 
@@ -100,7 +97,7 @@ export function boardPositionsForReorder(moved: Note, before: Iterable<Note>, af
   const beforeIds = beforePeers.map((n) => n.id);
   const afterIds = afterPeers.map((n) => n.id);
   const beforeSet = new Set(beforeIds);
-  if (beforeIds.length !== afterIds.length || !afterIds.every((id) => beforeSet.has(id)) || sameOrder(beforeIds, afterIds)) {
+  if (beforeIds.length !== afterIds.length || !afterIds.every((id) => beforeSet.has(id)) || listEqual(beforeIds, afterIds)) {
     return null;
   }
   return positionsOf(moved, afterPeers);
@@ -140,10 +137,6 @@ function positionsOf(moved: Note, peers: readonly Note[]): Map<string, number> |
     }
   });
   return writes;
-}
-
-function sameOrder(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
 /** Pinned cards ride at the top of their column; each group follows the sort. */

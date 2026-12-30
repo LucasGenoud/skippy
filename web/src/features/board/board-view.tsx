@@ -32,7 +32,6 @@ import { useT } from "@/lib/i18n";
 import {
   boardOf,
   boardExitsFor,
-  listIdentityEqual,
   useRankByMeaning,
   useActiveCollection,
   useActiveSort,
@@ -45,6 +44,7 @@ import {
 } from "@/lib/store";
 import type { BoardExit } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, cssEase } from "@/lib/theme/motion";
+import { listEqual } from "@/lib/util/list";
 import { BoardColumnView, COLUMN_WIDTH } from "./board-column";
 import {
   canDropOnExit,
@@ -129,7 +129,7 @@ function BoardBody({ collectionId }: { collectionId: string | null }) {
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const columns = useBoardColumns(showAll);
-  const exits = useSettings((s) => boardExitsFor(s, collectionId), listIdentityEqual);
+  const exits = useSettings((s) => boardExitsFor(s, collectionId), listEqual);
   const wide = useMinWidth(WIDE_MIN_WIDTH);
   const notes = useNotesController();
 

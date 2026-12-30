@@ -19,7 +19,7 @@ import { FINE_POINTER_QUERY, useMediaQuery, useMinWidth } from "@/hooks/use-medi
 import { useT } from "@/lib/i18n";
 import { agendaFor, dayOf, occurrenceKey, occurrencesBetween, type PlaceReminder, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { formatDate, useEffectiveQuery, useNotesController, usePlaceReminders, useReminderOccurrences, useSettings } from "@/lib/store";
-import { TRANSITION, transitionFor, type RollDirection } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor, type RollDirection } from "@/lib/theme/motion";
 
 import { ReminderCalendar } from "./reminder-calendar";
 import { clearReminders, moveReminderToDay } from "./reminder-editing";
@@ -228,13 +228,7 @@ function ScrollingList({ panes, children }: { panes: "one" | "two"; children: Re
 function Section({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   return (
-    <motion.section
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={transitionFor(TRANSITION.base, reduced)}
-      className="overflow-hidden"
-    >
+    <motion.section {...FOLD} transition={transitionFor(TRANSITION.base, reduced)} className="overflow-hidden">
       {children}
     </motion.section>
   );

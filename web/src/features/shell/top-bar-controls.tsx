@@ -55,7 +55,7 @@ import {
   type SyncStatus,
   type ThemeMode,
 } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { isWorkspaceOwnedBy } from "@/lib/models/workspace";
 import { useShellDialogs } from "./shell-dialogs";
 import { accountLabel, syncMenuLabel } from "./sync-rules";
@@ -178,14 +178,7 @@ export function ShareViewButton() {
     <>
       <AnimatePresence initial={false}>
         {share ? (
-          <motion.span
-            key="share-view"
-            className="inline-flex"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.6 }}
-            transition={transitionFor(TRANSITION.fast, reduced)}
-          >
+          <motion.span key="share-view" className="inline-flex" {...POP} transition={transitionFor(TRANSITION.fast, reduced)}>
             <IconButton label={t.shareThisView} icon={<Share />} onClick={share} />
           </motion.span>
         ) : null}

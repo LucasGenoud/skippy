@@ -6,9 +6,9 @@ import { cn } from "cn";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { AdaptiveSurface } from "@/features/shell/adaptive-surface";
 import { useT } from "@/lib/i18n";
-import type { Note, UserRef } from "@/lib/models/note";
+import type { UserRef } from "@/lib/models/note";
 import { peopleOnAll } from "@/lib/state/assignees";
-import { useAvatarUrl, useNotesController, useNotesSelector } from "@/lib/store";
+import { useAvatarUrl, useNotesByIds, useNotesController, useNotesSelector } from "@/lib/store";
 import { Check, UserOff } from "@/lib/theme/material-icons";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
@@ -20,7 +20,7 @@ export const ASSIGNEE_PX = 24;
 const ROW_AVATAR_PX = 28;
 
 /** Someone's picture, or their initial. */
-export function PersonAvatar({ person, size }: { person: UserRef; size: number }) {
+function PersonAvatar({ person, size }: { person: UserRef; size: number }) {
   const src = useAvatarUrl(person.id, person.avatar);
   return <UserAvatar name={person.name} src={src} size={size} tone="wash" />;
 }
@@ -51,16 +51,10 @@ export function AssigneeAvatar({ person, empty = null }: { person: UserRef | nul
   );
 }
 
-const listEqual = <T,>(a: readonly T[], b: readonly T[]): boolean => a.length === b.length && a.every((v, i) => v === b[i]);
-
-function useNotesById(ids: readonly string[]): Note[] {
-  return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), listEqual, [ids.join("|")]);
-}
-
 /** The people all of [noteIds] can be given to; more than one means assigning makes sense. */
 export function useAssignablePeople(noteIds: readonly string[]): UserRef[] {
   const store = useNotesController();
-  const notes = useNotesById(noteIds);
+  const notes = useNotesByIds(noteIds);
   // Rosters change with the workspaces, not with the notes.
   useNotesSelector((s) => s.workspaces);
   return peopleOnAll(notes, (note) => store.workspaceById(note.workspaceId), store.currentUserId);
@@ -71,7 +65,7 @@ export function AssigneeChoices({ noteIds, onDone }: { noteIds: readonly string[
   const t = useT();
   const store = useNotesController();
   const people = useAssignablePeople(noteIds);
-  const holders = new Set(useNotesById(noteIds).map((n) => n.assignee?.id ?? null));
+  const holders = new Set(useNotesByIds(noteIds).map((n) => n.assignee?.id ?? null));
   const holds = (id: string | null): boolean => holders.size === 1 && holders.has(id);
 
   // Closes first: under an `assignee:` filter the note can leave the view behind it.

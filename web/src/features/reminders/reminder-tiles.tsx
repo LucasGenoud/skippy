@@ -53,7 +53,7 @@ import {
   useSettings,
   useSettingsController,
 } from "@/lib/store";
-import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { DURATION, FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { displayFill } from "@/lib/theme/palette";
 
 import { completeReminder, removePlaceReminder, removeReminder, rescheduleReminder, setNotePlaceReminder, setNoteTimeReminder } from "./reminder-editing";
@@ -183,13 +183,7 @@ function TileShell({
   const open = (element: HTMLElement): void => openNote(noteId, element);
 
   return (
-    <motion.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={transitionFor(TRANSITION.base, reduced)}
-      className="overflow-hidden"
-    >
+    <motion.div {...FOLD} transition={transitionFor(TRANSITION.base, reduced)} className="overflow-hidden">
       <div
         ref={drag?.setNodeRef}
         {...drag?.attributes}

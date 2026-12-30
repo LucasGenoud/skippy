@@ -1,3 +1,5 @@
+import { listEqual } from "@/lib/util/list";
+
 // The pure half of the animated masonry: packing cards into columns, and
 // reading a drag pointer back into a new order. Ported from `AnimatedMasonry`
 // in `widgets/masonry.dart`.
@@ -121,13 +123,7 @@ export function orderAtPoint(target: DragTarget, point: { x: number; y: number }
 
 /** Whether two orders hold the same ids in the same places. */
 export function sameOrder(a: readonly string[] | null, b: readonly string[] | null): boolean {
-  if (a === b) {
-    return true;
-  }
-  if (!a || !b || a.length !== b.length) {
-    return false;
-  }
-  return a.every((id, i) => id === b[i]);
+  return a === null || b === null ? a === b : listEqual(a, b);
 }
 
 /** Whether two orders hold the same ids, in any order. */

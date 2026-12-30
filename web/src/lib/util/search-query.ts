@@ -295,11 +295,6 @@ function rewriteFilter(query: string, target: SearchFilter | null, replacement: 
   return kept.join(" ");
 }
 
-/** Add [token] to [query], or take it out when already there. */
-export function toggleSearchFilter(query: string, token: string): string {
-  return rewriteFilter(query, filterOf(token), searchQueryHas(query, token) ? null : token);
-}
-
 /** The same filter with its meaning flipped, keeping the value as written. */
 export function negateSearchFilter(token: string): string {
   let rest = token;

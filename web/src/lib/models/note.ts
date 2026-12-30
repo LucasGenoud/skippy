@@ -58,7 +58,7 @@ const PATTERN_IDS = [
 export type NotePattern = (typeof PATTERN_IDS)[number];
 
 /** The texture drawn under a note, chosen beside its colour. `label` is in the shown language. */
-export const NOTE_PATTERNS: readonly { readonly id: NotePattern; readonly label: string }[] = PATTERN_IDS.map((id) => ({
+const NOTE_PATTERNS: readonly { readonly id: NotePattern; readonly label: string }[] = PATTERN_IDS.map((id) => ({
   id,
   get label() {
     return L10n.current.patternName(id);

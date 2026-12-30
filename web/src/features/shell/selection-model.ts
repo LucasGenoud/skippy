@@ -6,13 +6,9 @@ import { useAssignablePeople } from "@/features/notes/assignee";
 import { copyNotesText } from "@/features/notes/note-actions";
 import { useT } from "@/lib/i18n";
 import type { Note } from "@/lib/models/note";
-import { useActiveLayout, useNotesController, useNotesSelector, useSelectedIds, useUi, useUiController } from "@/lib/store";
+import { useActiveLayout, useNotesByIds, useNotesController, useSelectedIds, useUi, useUiController } from "@/lib/store";
 import { pinsSelection, selectionOffer, trashMessage, trashPlan, type SelectionOffer } from "./selection-rules";
 import { useShellDialogs } from "./shell-dialogs";
-
-function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
-  return a.length === b.length && a.every((n, i) => n === b[i]);
-}
 
 /**
  * What can be done to the selected notes, shared by the phone's selection bar,
@@ -59,7 +55,7 @@ export function useSelectionModel(): SelectionModel {
   const destination = useUi((s) => s.destination);
   const board = useBoardOpen();
   const assignable = useAssignablePeople(ids).length > 1 && selectionOffer(destination).asNotes;
-  const selected = useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
+  const selected = useNotesByIds(ids);
   const done = (): void => ui.clearSelection();
   const noteIds = [...ids];
   const openThenClear = (open: () => void): void => {

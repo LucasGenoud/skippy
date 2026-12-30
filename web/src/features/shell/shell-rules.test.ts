@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeNote, type Label } from "@/lib/models/note";
 import { DragDepth, clipboardHandles, dragHasFiles, toDroppedFiles } from "@/lib/browser/data-transfer";
 import { chipState, chipText, filterGroups, querySegments, quotedToken } from "./search-rules";
-import { allSelected, commonValue, labelsDroppedByMove, pinsSelection, selectionLabel, selectionOffer, trashMessage, trashPlan } from "./selection-rules";
+import { allSelected, commonValue, labelsDroppedByMove, pinsSelection, selectionOffer, trashMessage, trashPlan } from "./selection-rules";
 import { isEditableTarget, modifierName, shortcutFor, type ShortcutKey } from "./shortcuts";
 import { DEFAULT_SETTINGS } from "@/lib/store/settings-state";
 import { fabKinds } from "./home-fabs";
@@ -123,11 +123,6 @@ describe("selection rules", () => {
     };
     const note = makeNote({ id: "n", labelIds: ["l1", "l2", "gone"] });
     expect(labelsDroppedByMove(note, "w2", (id) => labels[id] ?? null)).toBe(2);
-  });
-
-  it("labels the count", () => {
-    expect(selectionLabel(0)).toBe("Select notes");
-    expect(selectionLabel(3)).toBe("3 selected");
   });
 });
 

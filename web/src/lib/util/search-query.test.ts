@@ -11,7 +11,6 @@ import {
   searchContext,
   searchQueryHas,
   tokenizeSearchQuery,
-  toggleSearchFilter,
   unknownFilters,
 } from "./search-query";
 
@@ -103,21 +102,16 @@ describe("tokens and toggling", () => {
     }
   });
 
-  it("toggling adds a filter, then takes the same one back out", () => {
-    let query = toggleSearchFilter("", "is:pinned");
-    expect(query).toBe("is:pinned");
-    query = toggleSearchFilter(query, "has:reminder");
-    expect(query).toBe("is:pinned has:reminder");
-    expect(searchQueryHas(query, "is:pinned")).toBe(true);
-    expect(searchQueryHas(query, "is:open")).toBe(false);
-    expect(toggleSearchFilter(query, "is:pinned")).toBe("has:reminder");
+  it("finds the filters a query carries", () => {
+    expect(searchQueryHas("is:pinned has:reminder", "is:pinned")).toBe(true);
+    expect(searchQueryHas("is:pinned has:reminder", "is:open")).toBe(false);
   });
 
-  it("toggling leaves typed words exactly as typed", () => {
+  it("cycling leaves typed words exactly as typed", () => {
     const typed = 'Sourdough "Rye Bread" -Milk';
-    const added = toggleSearchFilter(typed, "is:pinned");
+    const added = cycleSearchFilter(typed, "is:pinned");
     expect(added).toBe('Sourdough "Rye Bread" -Milk is:pinned');
-    expect(toggleSearchFilter(added, "is:pinned")).toBe(typed);
+    expect(cycleSearchFilter(cycleSearchFilter(added, "is:pinned"), "is:pinned")).toBe(typed);
   });
 
   it("negating rewrites the field, not the value", () => {
@@ -138,7 +132,7 @@ describe("tokens and toggling", () => {
     expect(cycleSearchFilter(query, "has:link")).toBe("milk");
     expect(cycleSearchFilter("is:pinned has:link kind:text", "has:link")).toBe("is:pinned hasnot:link kind:text");
     expect(cycleSearchFilter("-has:link", "has:link")).toBe("");
-    expect(toggleSearchFilter("tag:work", "label:work")).toBe("");
+    expect(cycleSearchFilter("nottag:work", "label:work")).toBe("");
   });
 });
 

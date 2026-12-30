@@ -108,6 +108,23 @@ export const TRANSITION = {
 } as const satisfies Record<string, Transition>;
 
 /**
+ * A row that folds open and shut, so what sits below glides. Spread onto a
+ * `motion` element inside AnimatePresence, with its own `transition`.
+ */
+export const FOLD = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: "auto" },
+  exit: { opacity: 0, height: 0 },
+} as const;
+
+/** A small control that scales in and out where it stands. Used like FOLD. */
+export const POP = {
+  initial: { opacity: 0, scale: 0.6 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.6 },
+} as const;
+
+/**
  * Overlays open with BASE/emphasized and close over FAST on `standard` played
  * backwards (`Motion.menu`'s reverseCurve), as Flutter reverses them.
  */

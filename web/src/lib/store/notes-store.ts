@@ -1180,10 +1180,7 @@ export class NotesStore {
       this.materializeIfNeeded(id);
       return;
     }
-    const pending = this.saveDebounce.get(id);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-    }
+    this.cancelSave(id);
     this.saveDebounce.set(
       id,
       setTimeout(() => {
@@ -1205,9 +1202,20 @@ export class NotesStore {
   }
 
   private flushDebouncedSaves(): void {
-    for (const [id, timer] of [...this.saveDebounce]) {
-      clearTimeout(timer);
-      this.saveDebounce.delete(id);
+    for (const id of [...this.saveDebounce.keys()]) {
+      this.flushSave(id);
+    }
+  }
+
+  /** Drop the save [id] is waiting on. True when there was one. */
+  private cancelSave(id: string): boolean {
+    clearTimeout(this.saveDebounce.get(id));
+    return this.saveDebounce.delete(id);
+  }
+
+  /** Queue the save [id] is waiting on now, if there is one. */
+  private flushSave(id: string): void {
+    if (this.cancelSave(id)) {
       this.enqueueContentPatch(id);
     }
   }
@@ -1425,12 +1433,7 @@ export class NotesStore {
       return;
     }
     // The server judges against the saved row, so a pending edit goes first.
-    const pending = this.saveDebounce.get(noteId);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      this.saveDebounce.delete(noteId);
-      this.enqueueContentPatch(noteId);
-    }
+    this.flushSave(noteId);
     this.enqueue(pendingOp("itemReminder", noteId, { itemId, at: at?.toISOString() ?? null, repeat: at === null ? null : repeat }));
   }
 
@@ -1455,24 +1458,25 @@ export class NotesStore {
   }
 
   deleteForever(id: string): void {
-    const pending = this.saveDebounce.get(id);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      this.saveDebounce.delete(id);
-    }
-    this.removeNotes(new Set([id]));
-    const wasDraft = this.setDraft(id, false);
+    this.deleteNotes([id]);
+  }
+
+  private deleteNotes(ids: readonly string[]): void {
+    this.removeNotes(new Set(ids));
+    const saved = ids.filter((id) => {
+      this.cancelSave(id);
+      return !this.setDraft(id, false);
+    });
     this.notify();
-    if (!wasDraft) {
+    for (const id of saved) {
       this.enqueue(pendingOp("delete", id));
     }
   }
 
   /** Permanently delete every trashed note this user owns. */
   emptyTrash(): void {
-    for (const note of this.notesList().filter((n) => n.trashed && isNoteOwnedBy(n, this.currentUserId))) {
-      this.deleteForever(note.id);
-    }
+    const trashed = this.notesList().filter((n) => n.trashed && isNoteOwnedBy(n, this.currentUserId));
+    this.deleteNotes(trashed.map((n) => n.id));
   }
 
   toggleLabelOnNote(noteId: string, labelId: string): void {
@@ -1590,12 +1594,7 @@ export class NotesStore {
       }
       return false;
     }
-    const pending = this.saveDebounce.get(id);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      this.saveDebounce.delete(id);
-      this.enqueueContentPatch(id);
-    }
+    this.flushSave(id);
     return false;
   }
 
@@ -1636,14 +1635,10 @@ export class NotesStore {
 
   /** Make sure the server has this note and every pending edit to it. */
   private async pushPending(noteId: string): Promise<void> {
-    const pending = this.saveDebounce.get(noteId);
-    if (pending !== undefined) {
-      clearTimeout(pending);
-      this.saveDebounce.delete(noteId);
-    }
+    const pending = this.cancelSave(noteId);
     if (this.isDraftInternal(noteId)) {
       this.materializeIfNeeded(noteId);
-    } else if (pending !== undefined) {
+    } else if (pending) {
       this.enqueueContentPatch(noteId);
     }
     await this.sync.drain();
@@ -2113,11 +2108,7 @@ export class NotesStore {
         .map((n) => n.id),
     );
     for (const noteId of doomed) {
-      const pending = this.saveDebounce.get(noteId);
-      if (pending !== undefined) {
-        clearTimeout(pending);
-        this.saveDebounce.delete(noteId);
-      }
+      this.cancelSave(noteId);
       this.setDraft(noteId, false);
     }
     this.removeNotes(doomed);

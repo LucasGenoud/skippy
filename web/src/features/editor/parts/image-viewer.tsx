@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { ChevronLeft, ChevronRight, CircleAlert, Copy, Download, ImageOff, X } from "@/lib/theme/material-icons";
+import { ChevronLeft, ChevronRight, Copy, Download, ImageOff, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";
-import { showAppSnack } from "@/components/common/snack";
 import { useT } from "@/lib/i18n";
 import type { Attachment } from "@/lib/models/note";
 import { DURATION, EASE } from "@/lib/theme/motion";
-import { canCopyImages, copyImageUrl, isSvg } from "../lib/image-clipboard";
+import { canCopyImages, copyImage, isSvg } from "../lib/image-clipboard";
 import { downloadUrl } from "@/lib/browser/files";
 
 // A note's pictures full size (`image_viewer.dart`): black, the picture fitted,
@@ -89,11 +88,6 @@ function Pages({ images, initial, urlOf }: { images: readonly Attachment[]; init
     gone: (d: number) => ({ x: reduced || d === 0 ? 0 : `${-d * 100}%`, opacity: reduced ? 0 : 1 }),
   };
 
-  const copy = async (): Promise<void> => {
-    const copied = await copyImageUrl(url);
-    showAppSnack(copied ? t.imageCopied : t.imageCopyFailed, { icon: copied ? Copy : CircleAlert, kind: copied ? "normal" : "danger" });
-  };
-
   return (
     <>
       <DialogPrimitive.Title className="sr-only">{name}</DialogPrimitive.Title>
@@ -105,7 +99,7 @@ function Pages({ images, initial, urlOf }: { images: readonly Attachment[]; init
         ) : null}
         <span className="flex-1" />
         {canCopyImages() && !isSvg(current.mime, current.filename) ? (
-          <IconButton label={t.copyImage} icon={<Copy />} className={ON_DARK} onClick={() => void copy()} />
+          <IconButton label={t.copyImage} icon={<Copy />} className={ON_DARK} onClick={() => void copyImage(url)} />
         ) : null}
         <IconButton label={t.downloadImage} icon={<Download />} className={ON_DARK} onClick={() => void downloadUrl(url, name)} />
         <DialogPrimitive.Close asChild>

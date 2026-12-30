@@ -92,7 +92,7 @@ export function alphaBlend(foreground: Rgb, alpha: number, background: Rgb): Rgb
 }
 
 /** WCAG relative luminance, with the 0.03928 threshold Flutter uses. */
-export function luminance(rgb: Rgb): number {
+function luminance(rgb: Rgb): number {
   const channel = (value: number): number => {
     const c = value / BYTE_MAX;
     return c <= SRGB_LINEAR_THRESHOLD ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);

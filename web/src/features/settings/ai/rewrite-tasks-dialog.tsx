@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/i18n";
 import { rewriteTaskLabel, type NoteRewriteTask } from "@/lib/models/note";
 import { useSettingsController } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { Field, FormDialog } from "@/components/common/form-dialog";
 import { useDialog } from "@/hooks/use-dialog";
 import { MAX_PROMPT_LENGTH } from "./llm-behavior-dialog";
@@ -58,15 +58,7 @@ export function RewriteTasksDialog({ open, onOpenChange }: { open: boolean; onOp
       <ul className="flex flex-col gap-0.5">
         <AnimatePresence initial={false}>
           {tasks.map((task, i) => (
-            <motion.li
-              key={task.id}
-              layout
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={transitionFor(TRANSITION.base, reduced)}
-              className="overflow-hidden"
-            >
+            <motion.li key={task.id} layout {...FOLD} transition={transitionFor(TRANSITION.base, reduced)} className="overflow-hidden">
               <div className="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 ease-standard hover:bg-hover">
                 <button
                   type="button"

@@ -7,7 +7,7 @@ import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";
 import { useSemanticSearch, useSession, useSettings, useUi, useUiController } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { querySegments } from "./search-rules";
 import { useShellDialogs } from "./shell-dialogs";
 
@@ -77,7 +77,7 @@ export function SearchField({
     <span className="flex shrink-0 items-center">
       <AnimatePresence initial={false}>
         {searching ? (
-          <motion.span key="clear" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }} transition={fade}>
+          <motion.span key="clear" {...POP} transition={fade}>
             <IconButton
               size="sm"
               label={t.clearSearch}
@@ -100,22 +100,13 @@ export function SearchField({
                 role="status"
                 aria-label={t.searchByMeaning}
                 className="flex [grid-area:1/1] items-center justify-center"
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.6 }}
+                {...POP}
                 transition={fade}
               >
                 <LoaderCircle className="size-[18px] animate-spin-pulse text-primary" />
               </motion.span>
             ) : (
-              <motion.span
-                key="toggle"
-                className="flex [grid-area:1/1]"
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.6 }}
-                transition={fade}
-              >
+              <motion.span key="toggle" className="flex [grid-area:1/1]" {...POP} transition={fade}>
                 <IconButton
                   size="sm"
                   label={ranking ? t.semanticOn : t.searchByMeaning}

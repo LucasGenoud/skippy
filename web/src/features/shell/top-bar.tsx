@@ -8,8 +8,8 @@ import { RollingText } from "@/components/common/roll-switcher";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { navigate } from "@/lib/router";
-import { useActiveCollection, useNotesSelector, useSavedViews, useUi, useViewSelection } from "@/lib/store";
-import { DURATION, EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { useActiveCollection, useLabel, useSavedViews, useUi, useViewSelection } from "@/lib/store";
+import { DURATION, EASE, POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useTitledBar } from "./responsive";
 import { SearchField } from "./search-field";
 import { SelectionBar } from "./selection-bar";
@@ -70,9 +70,7 @@ function useViewTitle(): string {
   const selection = useViewSelection();
   const collection = useActiveCollection();
   const views = useSavedViews();
-  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [
-    selection.labelId,
-  ]);
+  const label = useLabel(selection.labelId)?.name ?? null;
   return viewTitle(
     selection,
     {
@@ -97,14 +95,7 @@ function ChatButton({ variant }: { variant: "wide" | "compact" }) {
   return (
     <AnimatePresence initial={false}>
       {chat ? (
-        <motion.span
-          key="chat"
-          className="inline-flex shrink-0"
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={transitionFor(TRANSITION.fast, reduced)}
-        >
+        <motion.span key="chat" className="inline-flex shrink-0" {...POP} transition={transitionFor(TRANSITION.fast, reduced)}>
           <IconButton
             size={wide ? "default" : "sm"}
             label={t.chatTitle}

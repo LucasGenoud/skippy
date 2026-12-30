@@ -19,7 +19,7 @@ import { Drawing } from "@/lib/state/drawing";
 import { mosaicImages } from "@/lib/state/inline-images";
 import { Tracker } from "@/lib/state/tracker";
 import { reminderLabel, useNotesController, usePlaceReminder, useSettings } from "@/lib/store";
-import { TRANSITION } from "@/lib/theme/motion";
+import { FOLD, TRANSITION } from "@/lib/theme/motion";
 import { highlightSegments } from "@/lib/util/highlight";
 
 import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
@@ -307,14 +307,7 @@ function ChecklistRows({ note, rows, hidden }: { note: Note; rows: readonly Chec
         {rows.map((item) => (
           // No layout animation: it measures every row on every render. The
           // leaving row's own height collapsing moves the ones below.
-          <motion.div
-            key={item.id}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={TRANSITION.base}
-            className="overflow-hidden"
-          >
+          <motion.div key={item.id} {...FOLD} transition={TRANSITION.base} className="overflow-hidden">
             <CardChecklistRow item={item} canToggle={canToggle} onCheck={check} />
           </motion.div>
         ))}

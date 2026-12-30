@@ -8,7 +8,7 @@ import path from "node:path";
 import { GLYPH_CATEGORIES, GLYPHS, glyphMatches, glyphName } from "./glyphs";
 import { labelIconFor, labelStyle, DEFAULT_LABEL_ICON, LABEL_ICONS } from "./label-style";
 import { cssEase, EASE, transitionFor, TRANSITION } from "./motion";
-import { DEFAULT_PALETTE, displayFill, noteBackground, noteColor, paletteEntryFromJson } from "./palette";
+import { DEFAULT_PALETTE, displayFill, noteBackground, noteColor } from "./palette";
 import { NOTE_PATTERNS, notePatternFromWire, patternStyle, motifGlyph, isMotif } from "./patterns";
 
 describe("palette", () => {
@@ -32,14 +32,7 @@ describe("palette", () => {
     expect(noteBackground(null, "dark")).toBe("var(--surface)");
   });
 
-  it("reads settings entries like PaletteEntry.fromJson", () => {
-    expect(paletteEntryFromJson({ key: "k", name: " ", light: "#abcdef", dark: "#000000" })).toEqual({
-      key: "k",
-      name: "k",
-      light: "#ABCDEF",
-      dark: "#000000",
-    });
-    expect(paletteEntryFromJson({ key: "k", light: "#abc", dark: "#000000" })).toBeNull();
+  it("has seven colours by default", () => {
     expect(DEFAULT_PALETTE).toHaveLength(7);
   });
 });

@@ -2,8 +2,9 @@ import { calendarNames, L10n } from "@/lib/i18n";
 
 // The choices a setting offers, each with its label.
 
-export type ThemeMode = "system" | "light" | "dark";
+export type { ThemeMode } from "@/lib/theme/accent";
 
+/** [family] is the @font-face family, or null for the platform's own UI font. */
 export const APP_FONTS = [
   {
     id: "system",

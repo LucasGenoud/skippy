@@ -5,12 +5,11 @@ import { useT } from "@/lib/i18n";
 import { NOTIFY_CHANNELS } from "@/lib/models";
 import { configuredNotifyChannels, notifyConfigured, useSettings, useSettingsController } from "@/lib/store";
 import { SettingsRow, SettingsSection, SwitchRow } from "@/components/common/settings-rows";
+import { listEqual } from "@/lib/util/list";
 import { useDialog } from "@/hooks/use-dialog";
 import { NotifyDialog } from "./notify-dialog";
 import { SavedPlacesSection } from "./saved-places";
 import { orList } from "./notify-form";
-
-const joinLabels = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
  * Where reminders are delivered, and the places reminders can be set at. The
@@ -19,7 +18,7 @@ const joinLabels = (a: readonly string[], b: readonly string[]): boolean => a.le
 export function RemindersPage() {
   const t = useT();
   const settings = useSettingsController();
-  const channels = useSettings(configuredNotifyChannels, joinLabels);
+  const channels = useSettings(configuredNotifyChannels, listEqual);
   const configured = useSettings(notifyConfigured);
   const enabled = useSettings((s) => s.reminderNotificationsEnabled);
   const dialog = useDialog();

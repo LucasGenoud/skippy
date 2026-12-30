@@ -70,7 +70,3 @@ export function commonValue<T>(values: readonly T[], fallback: T): T {
 export function labelsDroppedByMove(note: Note, workspaceId: string, labelById: (id: string) => Label | null): number {
   return note.labelIds.filter((id) => labelById(id)?.workspaceId !== workspaceId).length;
 }
-
-export function selectionLabel(count: number, t: Messages = L10n.current): string {
-  return count === 0 ? t.selectNotes : t.selectedCount(count);
-}

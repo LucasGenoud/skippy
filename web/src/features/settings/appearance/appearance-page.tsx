@@ -7,6 +7,7 @@ import { useTouchPrimary, useWide } from "@/hooks/use-media-query";
 import { useT, type Messages } from "@/lib/i18n";
 import type { NoteKind } from "@/lib/models/note";
 import { DATE_FORMATS, formatClock, formatDate, offersKind, useSettings, useSettingsController, type AppDateFormat, type ThemeMode } from "@/lib/store";
+import { listEqual } from "@/lib/util/list";
 import { Hint, SettingsRow, SettingsSection } from "@/components/common/settings-rows";
 import { Segmented } from "@/components/common/segmented";
 import { AccentColorRow } from "./accent-color";
@@ -137,10 +138,7 @@ function StartKindRow() {
   const settings = useSettingsController();
   const touch = useTouchPrimary();
   const kind = useSettings((s) => s.defaultNoteKind);
-  const kinds = useSettings(
-    (s) => startKinds((k) => offersKind(s, k)),
-    (a, b) => a.length === b.length && a.every((k, i) => k === b[i]),
-  );
+  const kinds = useSettings((s) => startKinds((k) => offersKind(s, k)), listEqual);
   if (touch || kinds.length < 2) {
     return null;
   }

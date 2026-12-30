@@ -1,17 +1,16 @@
 "use client";
 
 import { memo, useState } from "react";
-import { CircleAlert, Copy, Download, File as FileIcon, ImageOff, X } from "@/lib/theme/material-icons";
+import { Copy, Download, File as FileIcon, ImageOff, X } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
 import { IconButton } from "@/components/common/icon-button";
-import { showAppSnack } from "@/components/common/snack";
 import { useT } from "@/lib/i18n";
 import { isAudioAttachment, isImageAttachment, type Attachment } from "@/lib/models/note";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { formatBytes } from "@/lib/util/mime";
-import { canCopyImages, copyImageUrl, isSvg } from "../lib/image-clipboard";
+import { canCopyImages, copyImage, isSvg } from "../lib/image-clipboard";
 import { downloadUrl } from "@/lib/browser/files";
 import { ImageViewer } from "./image-viewer";
 import { knownAspect, learnAspect } from "@/features/notes/card/note-image";
@@ -77,14 +76,7 @@ export function AttachmentTiles({
     <div className="flex flex-col">
       <AnimatePresence initial={false}>
         {tileCount > 0 ? (
-          <motion.div
-            key="mosaic"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={transition}
-            className="@container"
-          >
+          <motion.div key="mosaic" {...FOLD} transition={transition} className="@container">
             <div className={cn("mb-3 grid gap-2", single ? "grid-cols-1" : tileCount > 2 ? "grid-cols-2 @[520px]:grid-cols-3" : "grid-cols-2")}>
               <AnimatePresence initial={false} mode="popLayout">
                 {images.map((a, i) => (
@@ -102,26 +94,12 @@ export function AttachmentTiles({
           </motion.div>
         ) : null}
         {files.map((a) => (
-          <motion.div
-            key={a.id}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={transition}
-            className="overflow-hidden"
-          >
+          <motion.div key={a.id} {...FOLD} transition={transition} className="overflow-hidden">
             <FileTile attachment={a} url={urlOf(a)} onRemove={onRemove ? () => onRemove(a) : null} />
           </motion.div>
         ))}
         {pendingFiles.map((u) => (
-          <motion.div
-            key={u.key}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={transition}
-            className="overflow-hidden"
-          >
+          <motion.div key={u.key} {...FOLD} transition={transition} className="overflow-hidden">
             <UploadingFile upload={u} />
           </motion.div>
         ))}
@@ -161,10 +139,6 @@ const ImageTile = memo(function ImageTile({
   const [loaded, setLoaded] = useState(false);
   const name = attachment.filename || t.imageWord;
   const box = tileBox(single, aspect);
-  const copy = async (): Promise<void> => {
-    const copied = await copyImageUrl(url);
-    showAppSnack(copied ? t.imageCopied : t.imageCopyFailed, { icon: copied ? Copy : CircleAlert, kind: copied ? "normal" : "danger" });
-  };
   return (
     <div
       className={cn(
@@ -205,7 +179,7 @@ const ImageTile = memo(function ImageTile({
       </button>
       <div className="absolute top-2 right-2 flex overflow-hidden rounded-md bg-black/55 opacity-100 transition-opacity duration-150 ease-standard sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
         {canCopyImages() && !isSvg(attachment.mime, attachment.filename) ? (
-          <IconButton size="sm" label={t.copyImage} icon={<Copy />} className={OVERLAY_BUTTON} onClick={() => void copy()} />
+          <IconButton size="sm" label={t.copyImage} icon={<Copy />} className={OVERLAY_BUTTON} onClick={() => void copyImage(url)} />
         ) : null}
         <IconButton size="sm" label={t.downloadImage} icon={<Download />} className={OVERLAY_BUTTON} onClick={() => void downloadUrl(url, name)} />
         {onRemove ? <IconButton size="sm" label={t.removeImage} icon={<X />} className={OVERLAY_BUTTON} onClick={onRemove} /> : null}

@@ -63,22 +63,6 @@ export function normalizeHex(hex: string | null | undefined): string | null {
   return rgb ? rgbToHex(rgb) : null;
 }
 
-/** A palette entry from settings JSON, or null when it is unusable. */
-export function paletteEntryFromJson(json: unknown): PaletteEntry | null {
-  if (typeof json !== "object" || json === null) {
-    return null;
-  }
-  const record = json as Record<string, unknown>;
-  const key = typeof record.key === "string" ? record.key : "";
-  const light = normalizeHex(typeof record.light === "string" ? record.light : null);
-  const dark = normalizeHex(typeof record.dark === "string" ? record.dark : null);
-  if (!key || !light || !dark) {
-    return null;
-  }
-  const name = typeof record.name === "string" && record.name.trim() ? record.name.trim() : key;
-  return { key, name, light, dark };
-}
-
 /**
  * A note colour key's fill, or null for the plain surface. Keys missing from
  * the user's palette still resolve from the defaults; unknown keys are plain.

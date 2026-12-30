@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 
 /**
  * Shows `children`, or nothing when null, growing and fading in and out rather
@@ -19,9 +19,7 @@ export function Reveal({ children }: { children: ReactNode }) {
       {children ? (
         <motion.div
           key="reveal"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
+          {...FOLD}
           transition={transition}
           // Clipping zeroes a flex child's minimum height; keep a column from squashing it.
           style={{ overflow: "hidden", flexShrink: 0 }}

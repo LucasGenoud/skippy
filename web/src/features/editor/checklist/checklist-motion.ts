@@ -18,10 +18,6 @@ export interface Sections {
 
 export const NO_SECTIONS: Sections = { open: [], checked: [], wasOpen: new Set(), wasChecked: new Set() };
 
-export function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
-}
-
 /**
  * An open row: slides in when new, folds away when removed, and leaves at
  * once when it is crossing to the checked section, whose copy takes over.

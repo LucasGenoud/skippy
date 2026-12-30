@@ -250,7 +250,7 @@ export function navigate(to: string | Route, options: { replace?: boolean } = {}
 }
 
 /** Go back one entry (closing an open note opened by navigate). */
-export function back(): void {
+function back(): void {
   if (typeof window !== "undefined") {
     window.history.back();
   }

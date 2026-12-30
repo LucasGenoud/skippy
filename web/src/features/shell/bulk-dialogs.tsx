@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FormDialog } from "@/components/common/form-dialog";
 import { useT } from "@/lib/i18n";
-import { isNoteOwnedBy, type Note } from "@/lib/models/note";
+import { isNoteOwnedBy } from "@/lib/models/note";
 import { isWorkspaceShared, type NoteCollection } from "@/lib/models/workspace";
 import { noteAvailability } from "@/lib/state/note-availability";
-import { useNotesController, useNotesSelector, useSession, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
+import { useNotesByIds, useNotesController, useSession, useSettings, useWorkspace, useWorkspaces } from "@/lib/store";
 import { labelIconFor } from "@/lib/theme/label-style";
 import type { NotePatternId } from "@/lib/theme/patterns";
 import { AdaptiveSurface } from "./adaptive-surface";
@@ -28,15 +28,6 @@ import { commonValue, labelsDroppedByMove } from "./selection-rules";
 interface SurfaceProps {
   readonly open: boolean;
   onOpenChange(open: boolean): void;
-}
-
-function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
-  return a.length === b.length && a.every((n, i) => n === b[i]);
-}
-
-/** The selected notes as stored now; ids that vanished are skipped. */
-function useNotes(ids: readonly string[]): Note[] {
-  return useNotesSelector((s) => ids.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [ids.join("|")]);
 }
 
 /** Add one collaborator to the owned notes in the selection. */
@@ -83,7 +74,7 @@ export function BulkShareForm({ noteIds, onDone }: { noteIds: readonly string[];
 export function useShareTitle(noteIds: readonly string[]): string {
   const t = useT();
   const { userId } = useSession();
-  const owned = useNotes(noteIds).filter((note) => isNoteOwnedBy(note, userId));
+  const owned = useNotesByIds(noteIds).filter((note) => isNoteOwnedBy(note, userId));
   return t.shareNotesTitle(owned.length);
 }
 
@@ -116,7 +107,7 @@ function useBulkShare(noteIds: readonly string[], onDone: () => void): BulkShare
   const t = useT();
   const store = useNotesController();
   const { userId } = useSession();
-  const selected = useNotes(noteIds);
+  const selected = useNotesByIds(noteIds);
   const owned = selected.filter((note) => isNoteOwnedBy(note, userId));
   const skipped = noteIds.length - owned.length;
   const inputId = useId();
@@ -194,7 +185,7 @@ export function BulkColorSurface({ open, onOpenChange, noteIds }: SurfaceProps &
 /** What [BulkColorSurface] shows, for a popover over the pill's button too. */
 export function BulkColorChoices({ noteIds }: { noteIds: readonly string[] }) {
   const notes = useNotesController();
-  const selected = useNotes(noteIds);
+  const selected = useNotesByIds(noteIds);
   const palette = useSettings((s) => s.palette);
   const brightness = useBrightness();
   const color = commonValue(
@@ -303,7 +294,7 @@ export function MoveToCollectionSurface({ open, onOpenChange, noteIds }: Surface
 /** What [MoveToCollectionSurface] lists; [onDone] runs once a collection is picked. */
 export function MoveToCollectionChoices({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
   const notes = useNotesController();
-  const selected = useNotes(noteIds);
+  const selected = useNotesByIds(noteIds);
   const workspace = useWorkspace(notes.activeWorkspaceId);
   const collections = workspace?.collections ?? [];
   const current = commonValue<string | null>(
@@ -358,7 +349,7 @@ export function MoveToWorkspaceSurface({ open, onOpenChange, noteIds }: SurfaceP
 export function MoveToWorkspaceChoices({ noteIds, onDone }: { noteIds: readonly string[]; onDone(): void }) {
   const t = useT();
   const notes = useNotesController();
-  const selected = useNotes(noteIds);
+  const selected = useNotesByIds(noteIds);
   const workspaces = useWorkspaces();
   const current = commonValue<string | null>(
     selected.map((n) => n.workspaceId),

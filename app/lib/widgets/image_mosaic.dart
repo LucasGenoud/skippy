@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
 import '../util/motion.dart';
@@ -246,7 +247,7 @@ class _ImageMosaicState extends State<ImageMosaic>
     super.didUpdateWidget(old);
     final before = [for (final tile in old.tiles) tile.key!];
     final after = _keys;
-    if (!_sameOrder(before, after) || old.style != widget.style) {
+    if (!listEquals(before, after) || old.style != widget.style) {
       final kept = after.toSet();
       for (final tile in old.tiles) {
         if (!kept.contains(tile.key)) {
@@ -262,19 +263,6 @@ class _ImageMosaicState extends State<ImageMosaic>
       _move();
     }
     _probeAspect();
-  }
-
-  static bool _sameOrder(List<Key> a, List<Key> b) {
-    if (a.length != b.length) {
-      return false;
-    }
-
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /// Starts a transition from the rects on screen to the current layout.
