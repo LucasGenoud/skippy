@@ -19,7 +19,7 @@ enum _AccountField { name, email, password }
 class AccountSection extends StatelessWidget {
   const AccountSection({super.key});
 
-  static const double _avatarRadius = 20;
+  static const double _avatarRadius = 16;
 
   @override
   Widget build(BuildContext context) {

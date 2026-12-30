@@ -834,19 +834,28 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
   }
 
+  bool _isOnTop() => ModalRoute.of(context)?.isCurrent ?? true;
+
   Map<Type, Action<Intent>> _shortcutActions(NotesStore store) => {
     _NewNoteIntent: _HomeAction<_NewNoteIntent>(
+      onTop: _isOnTop,
       onInvoke: (intent) => _newNote(intent.kind),
     ),
     _FocusSearchIntent: _HomeAction<_FocusSearchIntent>(
+      onTop: _isOnTop,
       onInvoke: (_) => _focusSearch(),
     ),
-    _EscapeIntent: _HomeAction<_EscapeIntent>(onInvoke: (_) => _escape()),
+    _EscapeIntent: _HomeAction<_EscapeIntent>(
+      onTop: _isOnTop,
+      onInvoke: (_) => _escape(),
+    ),
     _ToggleLayoutIntent: _HomeAction<_ToggleLayoutIntent>(
+      onTop: _isOnTop,
       onInvoke: (_) =>
           CollectionSettings.show(context, collection: store.activeCollection),
     ),
     _ShortcutHelpIntent: _HomeAction<_ShortcutHelpIntent>(
+      onTop: _isOnTop,
       onInvoke: (_) => showShortcutHelp(context),
     ),
   };

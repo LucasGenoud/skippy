@@ -58,7 +58,7 @@ class _OfflineBannerState extends State<_OfflineBanner> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, kSpaceSm),
       padding: const EdgeInsets.symmetric(
         horizontal: kSpaceLg,
         vertical: kSpaceSm,
