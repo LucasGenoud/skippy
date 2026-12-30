@@ -1,25 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Check, CircleAlert, CircleCheck, Server, X } from "@/lib/theme/material-icons";
+import { ArrowLeft, Check, CircleAlert, CircleCheck, ExternalLink, Server, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { CrossFade } from "@/components/common/reveal";
 import { Button } from "@/components/ui/button";
-import { HttpApi } from "@/lib/api/http-api";
 import { useT } from "@/lib/i18n";
 import { ButtonSpinner } from "./auth-frame";
 import { LoginField } from "./login-field";
+import { findServer, probeServer, type FoundServer, type ServerProbe } from "./server-probe";
 import { displayUrl, serverCandidates } from "./server-url";
 
 // "Where are your notes?" (`_ServerStep`): the saved servers to switch
 // between, and a field that checks a new address while it is typed. Replaces
 // the sign-in form in the same card rather than opening a dialog over it.
-
-/** Probes a server's `/health`; rejects when nothing answers as Skippy. */
-export type ServerProbe = (url: string) => Promise<void>;
-
-const probeServer: ServerProbe = (url) => new HttpApi({ baseUrl: url }).checkConnection();
 
 /** How long typing pauses before an address is checked. */
 const PROBE_DEBOUNCE_MS = 400;
@@ -29,19 +24,15 @@ type Check =
   | { readonly state: "invalid" }
   | { readonly state: "checking" }
   | { readonly state: "found"; readonly url: string }
+  /** It answers, but only its own page may use it. */
+  | { readonly state: "closed"; readonly url: string }
   | { readonly state: "notFound" };
 
-/** The first of [candidates] that answers, or null. */
-async function findServer(candidates: readonly string[], probe: ServerProbe): Promise<string | null> {
-  for (const url of candidates) {
-    try {
-      await probe(url);
-      return url;
-    } catch {
-      continue;
-    }
+function checkOf(server: FoundServer | null): Check {
+  if (server === null) {
+    return { state: "notFound" };
   }
-  return null;
+  return { state: server.answer === "skippy" ? "found" : "closed", url: server.url };
 }
 
 interface ServerStepProps {
@@ -61,10 +52,10 @@ export function ServerStep({ activeUrl, savedUrls, defaultUrl, onSelect, onAdd, 
   const [value, setValue] = useState("");
   const [check, setCheck] = useState<Check>({ state: "idle" });
   // The check for the current value, so a submit can wait on it; bumped on every edit.
-  const pending = useRef<{ value: string; result: Promise<string | null> } | null>(null);
+  const pending = useRef<{ value: string; result: Promise<FoundServer | null> } | null>(null);
   const canRemove = savedUrls.length > 1;
 
-  const run = (input: string): Promise<string | null> => {
+  const run = (input: string): Promise<FoundServer | null> => {
     if (pending.current?.value === input) {
       return pending.current.result;
     }
@@ -74,11 +65,11 @@ export function ServerStep({ activeUrl, savedUrls, defaultUrl, onSelect, onAdd, 
       return Promise.resolve(null);
     }
     setCheck({ state: "checking" });
-    const result = findServer(candidates, probe).then((url) => {
+    const result = findServer(candidates, probe).then((server) => {
       if (pending.current?.value === input) {
-        setCheck(url === null ? { state: "notFound" } : { state: "found", url });
+        setCheck(checkOf(server));
       }
-      return url;
+      return server;
     });
     pending.current = { value: input, result };
     return result;
@@ -109,8 +100,8 @@ export function ServerStep({ activeUrl, savedUrls, defaultUrl, onSelect, onAdd, 
     }
     const input = value;
     const found = await run(input);
-    if (found !== null && pending.current?.value === input) {
-      onAdd(found);
+    if (found?.answer === "skippy" && pending.current?.value === input) {
+      onAdd(found.url);
     }
   };
 
@@ -165,7 +156,7 @@ export function ServerStep({ activeUrl, savedUrls, defaultUrl, onSelect, onAdd, 
           autoComplete="url"
           autoCapitalize="none"
           spellCheck={false}
-          placeholder="notes.example.com"
+          placeholder="https://notes.example.com"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
@@ -178,9 +169,18 @@ export function ServerStep({ activeUrl, savedUrls, defaultUrl, onSelect, onAdd, 
             <AddressStatus check={check} />
           </CrossFade>
         </div>
-        <Button type="submit" size="lg" className="mt-4 w-full" disabled={check.state === "checking"}>
-          {check.state === "notFound" ? t.serverAddAnyway : t.serverUseThisServer}
-        </Button>
+        {check.state === "closed" ? (
+          <Button asChild size="lg" className="mt-4 w-full">
+            <a href={check.url}>
+              <ExternalLink />
+              {t.serverOpen(displayUrl(check.url))}
+            </a>
+          </Button>
+        ) : (
+          <Button type="submit" size="lg" className="mt-4 w-full" disabled={check.state === "checking"}>
+            {check.state === "notFound" ? t.serverAddAnyway : t.serverUseThisServer}
+          </Button>
+        )}
       </form>
     </div>
   );
@@ -204,6 +204,8 @@ function AddressStatus({ check }: { check: Check }) {
       return line(<ButtonSpinner />, t.serverChecking, "text-on-surface-variant");
     case "found":
       return line(<CircleCheck aria-hidden className="size-4" />, t.serverFound(displayUrl(check.url)), "text-primary");
+    case "closed":
+      return line(<CircleAlert aria-hidden className="size-4 shrink-0" />, t.serverClosed(displayUrl(check.url)), "text-on-surface-variant");
     case "notFound":
       return line(<CircleAlert aria-hidden className="size-4" />, t.serverNoSkippy, "text-error");
   }

@@ -9,6 +9,7 @@ import '../theme.dart';
 InputDecoration loginFieldDecoration(
   BuildContext context, {
   required String label,
+  required String placeholder,
   required IconData icon,
   String? errorText,
   bool rejected = false,
@@ -23,6 +24,9 @@ InputDecoration loginFieldDecoration(
   );
   return InputDecoration(
     labelText: label,
+    // Up from the start, or the label would sit where the placeholder shows.
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    hintText: placeholder,
     border: kFieldBorder,
     prefixIcon: Icon(icon),
     errorText: errorText,

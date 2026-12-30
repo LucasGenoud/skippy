@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { BadgeCheck, KeyRound, LogIn, Mail, UserPlus } from "@/lib/theme/material-icons";
+import { KeyRound, LogIn, Mail, User, UserPlus } from "@/lib/theme/material-icons";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { AutoHeight } from "@/components/common/auto-height";
 import { AnimatedFormError } from "@/components/common/form-error-banner";
@@ -255,7 +255,8 @@ export function LoginScreen() {
                             <LoginField
                               ref={nameRef}
                               label={t.accountFullName}
-                              icon={BadgeCheck}
+                              icon={User}
+                              placeholder={t.placeholderName}
                               autoComplete="name"
                               autoCapitalize="words"
                               value={name}
@@ -275,6 +276,7 @@ export function LoginScreen() {
                         ref={emailRef}
                         label={t.accountEmail}
                         icon={Mail}
+                        placeholder={t.placeholderEmail}
                         type="email"
                         inputMode="email"
                         // Password managers pair `username` with `current-password`; marking
@@ -297,6 +299,7 @@ export function LoginScreen() {
                         <PasswordField
                           ref={passwordRef}
                           label={t.accountPassword}
+                          placeholder={creating ? t.placeholderNewPassword : t.placeholderPassword}
                           shown={visibility.shown}
                           autoComplete={creating ? "new-password" : "current-password"}
                           value={password}
@@ -329,6 +332,7 @@ export function LoginScreen() {
                             <PasswordField
                               ref={confirmRef}
                               label={t.confirmPassword}
+                              placeholder={t.placeholderConfirmPassword}
                               shown={visibility.shown}
                               autoComplete="new-password"
                               value={confirm}

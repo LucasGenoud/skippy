@@ -4357,7 +4357,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get serverAddAnyway => 'Ajouter quand même';
 
   @override
-  String get serverUrlInvalid => 'Cela ne ressemble pas à une adresse web';
+  String get serverUrlInvalid =>
+      'Saisissez une adresse comme https://notes.example.com';
 
   @override
   String get serverSigningInTo => 'Connexion à';
@@ -4385,7 +4386,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get serverAddressHint =>
-      'Collez son adresse, ou n\'importe quel lien qui en vient.';
+      'http:// ou https://, le domaine, et le port s\'il y en a un.';
 
   @override
   String serverFound(String host) {
@@ -4395,6 +4396,31 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get serverNoSkippy =>
       'Aucun serveur Skippy ne répond à cette adresse.';
+
+  @override
+  String serverClosed(String host) {
+    return 'Cette page ne peut pas vérifier $host. Ouvrez-le pour vous y connecter.';
+  }
+
+  @override
+  String serverOpen(String host) {
+    return 'Ouvrir $host';
+  }
+
+  @override
+  String get placeholderName => 'Marie Dupont';
+
+  @override
+  String get placeholderEmail => 'nom@example.com';
+
+  @override
+  String get placeholderPassword => 'Votre mot de passe';
+
+  @override
+  String get placeholderNewPassword => 'Au moins 6 caractères';
+
+  @override
+  String get placeholderConfirmPassword => 'Répétez le mot de passe';
 
   @override
   String get serverUseThisServer => 'Utiliser ce serveur';

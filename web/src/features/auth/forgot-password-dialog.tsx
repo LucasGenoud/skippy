@@ -83,6 +83,7 @@ function ForgotPasswordBody({ initialEmail, request, onClose }: { initialEmail: 
             <LoginField
               label={t.accountEmail}
               icon={Mail}
+              placeholder={t.placeholderEmail}
               type="email"
               autoComplete="username"
               autoFocus

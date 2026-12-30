@@ -83,17 +83,18 @@ abstract class _ApiTransport {
   WebSocketChannel _connectWebSocket(String path) =>
       _webSocketFactory(_webSocketUri(path));
 
-  Future<void> checkConnection() async {
-    final response = await _client.get(_uri('/health')).timeout(probeTimeout);
-    _decode(response, authed: false);
-  }
+  Future<void> checkConnection() => checkConnectionAt(baseUrl);
 
-  /// [checkConnection] against a server that is not the active one yet.
+  /// [checkConnection] against a server that may not be the active one yet.
+  /// Another web service answering there does not count.
   Future<void> checkConnectionAt(String otherBaseUrl) async {
     final response = await _client
         .get(Uri.parse('$otherBaseUrl/api/health'))
         .timeout(probeTimeout);
-    _decode(response, authed: false);
+    final health = _decode(response, authed: false);
+    if (health is! Map || health['ok'] is! bool) {
+      throw FormatException('not a Skippy server: $otherBaseUrl');
+    }
   }
 
   // One authenticated JSON request on the timeout-bounded client, decoded.

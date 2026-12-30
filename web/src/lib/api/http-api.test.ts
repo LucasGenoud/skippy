@@ -134,6 +134,11 @@ describe("requests", () => {
     expect(await api.unfurl("http://10.0.0.1")).toBeNull();
   });
 
+  it("takes only a Skippy server's health answer as a connection", async () => {
+    await expect(apiWith(() => respond(200, { ok: true })).api.checkConnection()).resolves.toBeUndefined();
+    await expect(apiWith(() => respond(200, { status: "up" })).api.checkConnection()).rejects.toThrow();
+  });
+
   describe("timeouts", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());

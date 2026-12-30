@@ -11,6 +11,9 @@ class LoginField extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final String label;
+
+  /// An example of what goes in the field, or what it asks for.
+  final String placeholder;
   final IconData icon;
 
   /// The autofill hint, e.g. [AutofillHints.username]. Doubles as the
@@ -36,6 +39,7 @@ class LoginField extends StatelessWidget {
     required this.controller,
     required this.focusNode,
     required this.label,
+    required this.placeholder,
     required this.icon,
     required this.autofillHint,
     this.autofocus = false,
@@ -66,6 +70,7 @@ class LoginField extends StatelessWidget {
       decoration: loginFieldDecoration(
         context,
         label: label,
+        placeholder: placeholder,
         icon: icon,
         errorText: errorText,
         rejected: rejected,

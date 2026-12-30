@@ -152,6 +152,7 @@ function ResetForm({
         <PasswordField
           ref={passwordRef}
           label={t.accountNewPassword}
+          placeholder={t.placeholderNewPassword}
           shown={visibility.shown}
           autoComplete="new-password"
           autoFocus
@@ -168,6 +169,7 @@ function ResetForm({
         <PasswordField
           ref={confirmRef}
           label={t.confirmPassword}
+          placeholder={t.placeholderConfirmPassword}
           shown={visibility.shown}
           autoComplete="new-password"
           value={confirm}

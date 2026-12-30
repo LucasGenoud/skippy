@@ -2633,7 +2633,7 @@
   },
   "serverChecking": "Checking",
   "serverAddAnyway": "Add anyway",
-  "serverUrlInvalid": "That doesn't look like a web address",
+  "serverUrlInvalid": "Enter an address like https://notes.example.com",
   "serverSigningInTo": "Signing in to",
   "serverChange": "Change",
   "serverCantReach": "Can't reach {host}",
@@ -2648,7 +2648,7 @@
   "serverChangeServer": "Change server",
   "serverStepTitle": "Where are your notes?",
   "serverAddLabel": "Add a server",
-  "serverAddressHint": "Paste its address, or any link from it.",
+  "serverAddressHint": "http:// or https://, the domain, and the port if there is one.",
   "serverFound": "Found Skippy at {host}",
   "@serverFound": {
     "placeholders": {
@@ -2658,6 +2658,27 @@
     }
   },
   "serverNoSkippy": "No Skippy server answers there.",
+  "serverClosed": "This page can't check {host}. Open it to sign in there.",
+  "@serverClosed": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverOpen": "Open {host}",
+  "@serverOpen": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "placeholderName": "Jane Doe",
+  "placeholderEmail": "name@example.com",
+  "placeholderPassword": "Your password",
+  "placeholderNewPassword": "At least 6 characters",
+  "placeholderConfirmPassword": "Repeat the password",
   "serverUseThisServer": "Use this server",
   "resetExpired": "This link has expired",
   "resetExpiredHint": "Reset links work once and expire after an hour. Ask for a new one from the sign-in page.",

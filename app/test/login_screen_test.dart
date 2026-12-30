@@ -482,7 +482,7 @@ void main() {
 
   group('server choice', () {
     /// Capabilities from server.test only while [up]; /api/health answers
-    /// only at the root of family.test.
+    /// only at the root of family.test. other.test is some other JSON API.
     http.Client servers({required bool Function() up}) =>
         MockClient((request) async {
           final url = request.url;
@@ -496,7 +496,10 @@ void main() {
             );
           }
           if (url.host == 'family.test' && url.path == '/api/health') {
-            return http.Response('{"status":"ok"}', 200);
+            return http.Response('{"ok":true}', 200);
+          }
+          if (url.host == 'other.test') {
+            return http.Response('{"status":"up"}', 200);
           }
           return http.Response('', 404);
         });
@@ -536,6 +539,20 @@ void main() {
       final auth = tester.element(find.byType(LoginScreen)).read<AuthStore>();
       expect(auth.activeUrl, 'https://family.test');
       expect(find.text('family.test'), findsOneWidget);
+    });
+
+    testWidgets('does not take another web service for a Skippy server', (
+      tester,
+    ) async {
+      await tester.pumpWidget(loginApp(server: servers(up: () => true)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Change'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'other.test');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(find.text('No Skippy server answers there.'), findsOneWidget);
     });
 
     testWidgets('saves an address nothing answers at only on a second press', (

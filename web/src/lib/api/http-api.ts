@@ -110,7 +110,11 @@ export class HttpApi implements Api {
   }
 
   async checkConnection(): Promise<void> {
-    await this.http.get("/health", { auth: "anonymous", deadline: "probe" });
+    const health = asObject(await this.http.get("/health", { auth: "anonymous", deadline: "probe" }));
+    // Another web service answering there does not count.
+    if (typeof health?.ok !== "boolean") {
+      throw new Error(`not a Skippy server: ${this.baseUrl}`);
+    }
   }
 
   // -- auth -------------------------------------------------------------------

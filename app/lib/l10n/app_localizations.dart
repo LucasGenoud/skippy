@@ -6947,7 +6947,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverUrlInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That doesn\'t look like a web address'**
+  /// **'Enter an address like https://notes.example.com'**
   String get serverUrlInvalid;
 
   /// No description provided for @serverSigningInTo.
@@ -6995,7 +6995,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverAddressHint.
   ///
   /// In en, this message translates to:
-  /// **'Paste its address, or any link from it.'**
+  /// **'http:// or https://, the domain, and the port if there is one.'**
   String get serverAddressHint;
 
   /// No description provided for @serverFound.
@@ -7009,6 +7009,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Skippy server answers there.'**
   String get serverNoSkippy;
+
+  /// No description provided for @serverClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This page can\'t check {host}. Open it to sign in there.'**
+  String serverClosed(String host);
+
+  /// No description provided for @serverOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {host}'**
+  String serverOpen(String host);
+
+  /// No description provided for @placeholderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Jane Doe'**
+  String get placeholderName;
+
+  /// No description provided for @placeholderEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'name@example.com'**
+  String get placeholderEmail;
+
+  /// No description provided for @placeholderPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password'**
+  String get placeholderPassword;
+
+  /// No description provided for @placeholderNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters'**
+  String get placeholderNewPassword;
+
+  /// No description provided for @placeholderConfirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get placeholderConfirmPassword;
 
   /// No description provided for @serverUseThisServer.
   ///

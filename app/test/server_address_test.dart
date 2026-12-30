@@ -27,6 +27,35 @@ void main() {
     expect(serverCandidates('ftp://example.com'), isEmpty);
     expect(serverCandidates('https://'), isEmpty);
     expect(serverCandidates('not a host'), isEmpty);
+    for (final typo in [
+      'notes',
+      'me@example.com',
+      'notes..example.com',
+      'notes.example.',
+      '-notes.example.com',
+      '1.2.3',
+      'example.com:99999',
+      r'https://exa$mple.com',
+    ]) {
+      expect(serverCandidates(typo), isEmpty, reason: typo);
+    }
+  });
+
+  test('takes a machine on the local network, with its port', () {
+    expect(serverCandidates('localhost'), [
+      'https://localhost',
+      'http://localhost',
+    ]);
+    expect(serverCandidates('nas:8787'), [
+      'https://nas:8787',
+      'http://nas:8787',
+    ]);
+    expect(serverCandidates('http://nas'), ['http://nas']);
+    expect(serverCandidates('192.168.1.10:8787'), [
+      'https://192.168.1.10:8787',
+      'http://192.168.1.10:8787',
+    ]);
+    expect(serverCandidates('http://[::1]:8787'), ['http://[::1]:8787']);
   });
 
   test('displays without scheme or trailing slash', () {

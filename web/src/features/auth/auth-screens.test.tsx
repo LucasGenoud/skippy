@@ -7,6 +7,7 @@ import { AuthProvider } from "@/lib/store/hooks";
 import { FakeApi } from "@/tests/fake-api";
 import { LoginScreen } from "./login-screen";
 import { ResetPasswordScreen } from "./reset-password-screen";
+import { probeServer, type ServerProbe } from "./server-probe";
 import { ServerStep } from "./server-step";
 
 let api: FakeApi;
@@ -211,7 +212,7 @@ describe("server choice", () => {
     expect(await screen.findByLabelText("Email")).toBeTruthy();
   });
 
-  function renderStep(probe: (url: string) => Promise<void>) {
+  function renderStep(probe: ServerProbe) {
     const props = { onSelect: vi.fn(), onAdd: vi.fn(), onRemove: vi.fn(), onBack: vi.fn() };
     render(<ServerStep activeUrl="https://a.test" savedUrls={["https://a.test", "https://b.test"]} defaultUrl="https://a.test" probe={probe} {...props} />);
     return props;
@@ -225,10 +226,28 @@ describe("server choice", () => {
   };
 
   it("finds the server behind a pasted link and adds it", async () => {
-    const probe = vi.fn((url: string) => (url === "https://family.test" ? Promise.resolve() : Promise.reject(new Error("no"))));
+    const probe = vi.fn((url: string) => (url === "https://family.test" ? Promise.resolve("skippy" as const) : Promise.reject(new Error("no"))));
     const { onAdd } = renderStep(probe);
     await submitAddress("family.test/s/8f2a?x=1");
     expect(onAdd).toHaveBeenCalledWith("https://family.test");
+  });
+
+  it("sends someone to a server that only answers its own page", async () => {
+    const { onAdd } = renderStep(() => Promise.resolve("closed"));
+    await submitAddress("family.test");
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(screen.queryByText("No Skippy server answers there.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Open family.test" }).getAttribute("href")).toBe("https://family.test");
+  });
+
+  it("tells a server closed to this page from one that is down", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    fetchMock.mockImplementation((_, init) => (init?.mode === "no-cors" ? Promise.resolve(new Response()) : Promise.reject(new TypeError("Failed to fetch"))));
+    expect(await probeServer("https://closed.test")).toBe("closed");
+
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(probeServer("https://down.test")).rejects.toThrow();
+    fetchMock.mockRestore();
   });
 
   it("saves an address nothing answers at only on a second press", async () => {
@@ -244,7 +263,7 @@ describe("server choice", () => {
   });
 
   it("switches to a saved server, and removes only the inactive one", () => {
-    const { onSelect, onRemove } = renderStep(() => Promise.resolve());
+    const { onSelect, onRemove } = renderStep(() => Promise.resolve("skippy"));
     expect(screen.getAllByRole("button", { name: "Remove" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     expect(onRemove).toHaveBeenCalledWith("https://b.test");

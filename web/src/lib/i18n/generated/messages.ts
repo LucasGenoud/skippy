@@ -2284,7 +2284,7 @@ export interface Messages {
   readonly serverChecking: string;
   /** Add anyway */
   readonly serverAddAnyway: string;
-  /** That doesn't look like a web address */
+  /** Enter an address like https://notes.example.com */
   readonly serverUrlInvalid: string;
   /** Signing in to */
   readonly serverSigningInTo: string;
@@ -2300,12 +2300,26 @@ export interface Messages {
   readonly serverStepTitle: string;
   /** Add a server */
   readonly serverAddLabel: string;
-  /** Paste its address, or any link from it. */
+  /** http:// or https://, the domain, and the port if there is one. */
   readonly serverAddressHint: string;
   /** Found Skippy at {host} */
   readonly serverFound: (host: string) => string;
   /** No Skippy server answers there. */
   readonly serverNoSkippy: string;
+  /** This page can't check {host}. Open it to sign in there. */
+  readonly serverClosed: (host: string) => string;
+  /** Open {host} */
+  readonly serverOpen: (host: string) => string;
+  /** Jane Doe */
+  readonly placeholderName: string;
+  /** name@example.com */
+  readonly placeholderEmail: string;
+  /** Your password */
+  readonly placeholderPassword: string;
+  /** At least 6 characters */
+  readonly placeholderNewPassword: string;
+  /** Repeat the password */
+  readonly placeholderConfirmPassword: string;
   /** Use this server */
   readonly serverUseThisServer: string;
   /** This link has expired */

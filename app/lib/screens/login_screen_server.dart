@@ -382,7 +382,7 @@ class _ServerStepState extends State<_ServerStep> {
           onChanged: _edited,
           onSubmitted: (_) => _submit(),
           decoration: InputDecoration(
-            hintText: 'notes.example.com',
+            hintText: 'https://notes.example.com',
             border: kFieldBorder,
             prefixIcon: const Icon(Icons.dns_outlined),
           ),
