@@ -624,7 +624,7 @@ class HomeTopBar extends StatelessWidget {
                     ],
                   );
                 }
-                return _fadeScale(child: controls);
+                return _swapControls(child: controls);
               },
             ),
           ],
@@ -900,6 +900,23 @@ Widget _fadeScale({required Widget child}) {
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation,
       child: ScaleTransition(scale: animation, child: child),
+    ),
+    child: child,
+  );
+}
+
+/// Fades one row of controls into another of a different width. Both rows stay
+/// put against the end of the bar: centred, the narrower one would sit off its
+/// place and jump once the other left. The old row is mostly gone before the
+/// new one shows, since the two share the same spots.
+Widget _swapControls({required Widget child}) {
+  return AnimatedSwitcher(
+    duration: Motion.base,
+    switchInCurve: const Interval(0.35, 1, curve: Motion.standard),
+    switchOutCurve: const Interval(0.35, 1, curve: Motion.accelerate),
+    layoutBuilder: (current, previous) => Stack(
+      alignment: AlignmentDirectional.centerEnd,
+      children: [...previous, ?current],
     ),
     child: child,
   );

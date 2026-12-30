@@ -8,6 +8,7 @@ import 'package:skippy/api/api_client.dart';
 import 'package:skippy/l10n/app_localizations.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/saved_location.dart';
+import 'package:skippy/models/workspace.dart';
 import 'package:skippy/screens/editor_screen.dart';
 import 'package:skippy/screens/settings_screen.dart';
 import 'package:skippy/state/auth_store.dart';
@@ -527,4 +528,58 @@ void main() {
       greaterThanOrEqualTo(kSpaceSm),
     );
   });
+
+  // The two sets of icons hold one to three each, so their widths differ.
+  for (final chat in [false, true]) {
+    testWidgets('the phone search bar swaps its icons without moving them '
+        '(${chat ? 'with' : 'without'} chat)', (tester) async {
+      viewport(tester, const Size(402, 874));
+      api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+        ai: WorkspaceAi(providerReady: chat, searchReady: true),
+      );
+      final settings = SettingsStore(api: api);
+      await settings.load();
+      await store.load();
+      await tester.pumpWidget(homeApp(store, settings: settings));
+      await tester.pumpAndSettle();
+
+      final icons = {
+        'avatar': find.byType(UserAvatar),
+        'chat': find.byIcon(Icons.forum_outlined),
+        'filters': find.byIcon(Icons.tune),
+        'meaning': find.byIcon(Icons.auto_awesome),
+      };
+      Map<String, double> places() => {
+        for (final MapEntry(:key, :value) in icons.entries)
+          if (value.evaluate().isNotEmpty) key: tester.getCenter(value).dx,
+      };
+
+      final idle = places();
+      final frames = <Map<String, double>>[];
+      Future<void> watchSwap() async {
+        await tester.pump();
+        for (var elapsed = 0; elapsed < 240; elapsed += 16) {
+          frames.add(places());
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+      }
+
+      await tester.tap(find.byType(TextField).first);
+      await watchSwap();
+      final searching = places();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await watchSwap();
+
+      expect(idle.keys, chat ? ['avatar', 'chat'] : ['avatar']);
+      expect(searching.keys, ['filters', 'meaning']);
+      final settled = {...idle, ...searching};
+      for (final frame in frames) {
+        for (final MapEntry(:key, :value) in frame.entries) {
+          expect(value, moreOrLessEquals(settled[key]!), reason: key);
+        }
+      }
+      await flushTimers(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  }
 }
