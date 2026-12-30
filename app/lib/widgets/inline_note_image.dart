@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -72,20 +73,30 @@ class InlineNoteImage extends StatelessWidget {
           duration: Motion.reduced(context) ? Duration.zero : Motion.base,
           curve: Motion.standard,
           alignment: Alignment.topCenter,
-          child: ClipRRect(
-            borderRadius: kBorderRadius,
-            child: isSvgAttachment(attachment) ? _svg() : _raster(context),
-          ),
+          child: isSvgAttachment(attachment)
+              ? _framed(_svg())
+              : _raster(context),
         ),
       ),
     );
   }
 
+  /// Corners and edge drawn on the picture itself, on the text's left, even
+  /// where the height cap leaves it narrower than the text.
+  Widget _framed(Widget picture) => Align(
+    alignment: Alignment.topLeft,
+    heightFactor: 1,
+    child: _FitShape(
+      child: ClipRRect(
+        borderRadius: kBorderRadius,
+        child: PictureEdge(borderRadius: kBorderRadius, child: picture),
+      ),
+    ),
+  );
+
   Widget _svg() => SvgPicture.network(
     url,
-    width: double.infinity,
     fit: BoxFit.contain,
-    alignment: Alignment.centerLeft,
     placeholderBuilder: _placeholder,
   );
 
@@ -97,9 +108,7 @@ class InlineNoteImage extends StatelessWidget {
         null,
         AttachmentImage(attachmentId: attachment.id, url: url),
       ),
-      width: double.infinity,
       fit: BoxFit.contain,
-      alignment: Alignment.centerLeft,
       semanticLabel: attachment.filename,
       // The placeholder cross-fades into the picture while [AnimatedSize]
       // above eases the height between them.
@@ -108,7 +117,10 @@ class InlineNoteImage extends StatelessWidget {
         return AnimatedSwitcher(
           duration: Motion.reduced(context) ? Duration.zero : Motion.base,
           child: loaded
-              ? KeyedSubtree(key: const ValueKey('image'), child: child)
+              ? KeyedSubtree(
+                  key: const ValueKey('image'),
+                  child: _framed(child),
+                )
               : KeyedSubtree(
                   key: const ValueKey('placeholder'),
                   child: _placeholder(context),
@@ -119,11 +131,46 @@ class InlineNoteImage extends StatelessWidget {
     );
   }
 
-  Widget _placeholder(BuildContext context) => SizedBox(
-    height: _placeholderHeight,
-    width: double.infinity,
-    child: ColoredBox(color: NoteImage.placeholderOf(context)),
+  Widget _placeholder(BuildContext context) => ClipRRect(
+    borderRadius: kBorderRadius,
+    child: SizedBox(
+      height: _placeholderHeight,
+      width: double.infinity,
+      child: ColoredBox(color: NoteImage.placeholderOf(context)),
+    ),
   );
+}
+
+/// Gives its child the largest box of the child's own shape that fits, so a
+/// picture fills the text's width or stops at the height cap, with no empty
+/// room beside it.
+class _FitShape extends SingleChildRenderObjectWidget {
+  const _FitShape({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFitShape();
+}
+
+class _RenderFitShape extends RenderProxyBox {
+  Size _fit(BoxConstraints constraints) {
+    final natural = child!.getDryLayout(const BoxConstraints());
+    // A placeholder has no shape of its own: it takes the width there is.
+    if (!natural.isFinite || natural.isEmpty) {
+      return child!.getDryLayout(constraints);
+    }
+    return constraints.constrain(
+      applyBoxFit(BoxFit.contain, natural, constraints.biggest).destination,
+    );
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => _fit(constraints);
+
+  @override
+  void performLayout() {
+    size = _fit(constraints);
+    child!.layout(BoxConstraints.tight(size));
+  }
 }
 
 /// A picture the note no longer has, or one that failed to load.

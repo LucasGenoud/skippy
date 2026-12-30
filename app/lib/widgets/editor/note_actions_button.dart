@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -32,13 +33,16 @@ import '../note_actions.dart' show askRewriteInstruction;
 ///   Card width   (wide windows)
 ///   Rewrite (chips)
 ///
+/// The organize rows open their picker over the sheet, which waits underneath:
+/// leaving a picker comes back to it.
+///
 /// The three kinds of move are tabs of one picker ([MoveNoteSheet]) rather
 /// than three rows, and families of siblings are one control each, which is
 /// what keeps it short on a phone.
 /// The sheet's answer for "write my own instruction".
 const _freeTextRewrite = 'rewrite-free';
 
-class NoteActionsButton extends StatelessWidget {
+class NoteActionsButton extends StatefulWidget {
   final bool isOwner;
   final NoteKind kind;
 
@@ -59,16 +63,16 @@ class NoteActionsButton extends StatelessWidget {
   /// Where this note can be moved, in tab order; [onMove] opens the picker on
   /// the one given.
   final List<NoteMoveTarget> moveTargets;
-  final ValueChanged<NoteMoveTarget>? onMove;
+  final FutureOr<void> Function(NoteMoveTarget)? onMove;
   final VoidCallback? onHistory;
   final VoidCallback? onAddToHomeScreen;
 
   /// Opens the label picker; [labelsHint] names the labels on the note now.
-  final VoidCallback? onLabels;
+  final FutureOr<void> Function()? onLabels;
   final String? labelsHint;
 
   /// Opens the people picker; [assigneeHint] names who has the note now.
-  final VoidCallback? onAssign;
+  final FutureOr<void> Function()? onAssign;
   final String? assigneeHint;
 
   /// Where the note is filed now, shown beside the Move row.
@@ -271,13 +275,6 @@ class NoteActionsButton extends StatelessWidget {
     if (value == 'history') onHistory?.call();
     if (value == 'homescreen') onAddToHomeScreen?.call();
     if (value == 'transcribe') onTranscribe?.call();
-    if (value == 'labels') onLabels?.call();
-    if (value == 'assign') {
-      onAssign?.call();
-    }
-    for (final target in NoteMoveTarget.values) {
-      if (value == 'move:${target.name}') onMove?.call(target);
-    }
     if (value.startsWith('rewrite:')) {
       final id = value.substring('rewrite:'.length);
       for (final task in rewriteTasks) {
@@ -292,23 +289,95 @@ class NoteActionsButton extends StatelessWidget {
     }
   }
 
+  /// Opens the picker behind an organize row; done once it has closed.
+  Future<void> _openPicker(String value) async {
+    if (value == 'labels') {
+      await onLabels?.call();
+    }
+    if (value == 'assign') {
+      await onAssign?.call();
+    }
+    for (final target in NoteMoveTarget.values) {
+      if (value == 'move:${target.name}') {
+        await onMove?.call(target);
+      }
+    }
+  }
+
+  @override
+  State<NoteActionsButton> createState() => _NoteActionsButtonState();
+}
+
+class _NoteActionsButtonState extends State<NoteActionsButton> {
+  /// Redraws the open sheet when the note changes under a picker.
+  final _current = ValueNotifier<int>(0);
+
+  @override
+  void didUpdateWidget(NoteActionsButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The sheet is another route, which cannot be marked dirty mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _current.value++;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _current.dispose();
+    super.dispose();
+  }
+
+  (String?, String?) get _filing => (widget.assigneeHint, widget.placeHint);
+
+  /// Opens a picker over the sheet. Giving the note a new person or place is
+  /// the end of the errand, so the sheet goes too; labels are ticked several
+  /// at a time and come back to it.
+  Future<void> _openPicker(BuildContext sheet, String value) async {
+    final before = _filing;
+    await widget._openPicker(value);
+    // The button hears about the change with the next frame.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && sheet.mounted && _filing != before) {
+      Navigator.pop(sheet);
+    }
+  }
+
+  Widget _sheet(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: _current,
+    builder: (context, _, _) => _NoteActionsSheet(
+      title: widget.noteTitle,
+      quick: widget._quick(Theme.of(context).colorScheme),
+      organize: widget._organize,
+      onOrganize: (value) => _openPicker(context, value),
+      rows: widget._rows,
+      kind: widget.kind,
+      convertTargets: widget._convertTargets,
+      offersRewrite: widget._offersRewrite,
+      rewriteTasks: widget.rewriteTasks,
+      rewriting: widget.rewriting,
+      gridSpan: widget.gridSpan,
+      offersGridSpan: _offersGridSpan(context),
+    ),
+  );
+
+  // A phone's grid is two columns wide, so a choice of card width there
+  // would mostly do nothing; it stays on wider windows.
+  bool _offersGridSpan(BuildContext context) =>
+      widget.onGridSpan != null && !isNarrowScreen(context);
+
   @override
   Widget build(BuildContext context) {
-    final quick = _quick(Theme.of(context).colorScheme);
-    final organize = _organize;
-    final rows = _rows;
-    // A phone's grid is two columns wide, so a choice of card width there
-    // would mostly do nothing; it stays on wider windows.
-    final offersGridSpan = onGridSpan != null && !isNarrowScreen(context);
     final empty =
-        quick.isEmpty &&
-        organize.isEmpty &&
-        rows.isEmpty &&
-        _convertTargets.isEmpty &&
-        !_offersRewrite &&
-        !offersGridSpan;
+        widget._quick(Theme.of(context).colorScheme).isEmpty &&
+        widget._organize.isEmpty &&
+        widget._rows.isEmpty &&
+        widget._convertTargets.isEmpty &&
+        !widget._offersRewrite &&
+        !_offersGridSpan(context);
     return AppIconButton(
-      icon: rewriting
+      icon: widget.rewriting
           ? const SizedBox(
               key: ValueKey('editor-rewrite-progress'),
               width: 20,
@@ -327,28 +396,16 @@ class NoteActionsButton extends StatelessWidget {
                 context,
                 maxWidth: 440,
                 isScrollControlled: true,
-                builder: (context) => _NoteActionsSheet(
-                  title: noteTitle,
-                  quick: quick,
-                  organize: organize,
-                  rows: rows,
-                  kind: kind,
-                  convertTargets: _convertTargets,
-                  offersRewrite: _offersRewrite,
-                  rewriteTasks: rewriteTasks,
-                  rewriting: rewriting,
-                  gridSpan: gridSpan,
-                  offersGridSpan: offersGridSpan,
-                ),
+                builder: _sheet,
               );
               if (action == _freeTextRewrite && context.mounted) {
                 final task = await askRewriteInstruction(context);
                 if (task != null) {
-                  onRewrite?.call(task);
+                  widget.onRewrite?.call(task);
                 }
                 return;
               }
-              if (action != null) _dispatch(action);
+              if (action != null) widget._dispatch(action);
             },
     );
   }
@@ -358,6 +415,9 @@ class _NoteActionsSheet extends StatelessWidget {
   final String? title;
   final List<_NoteAction> quick;
   final List<_NoteAction> organize;
+
+  /// Opens the picker of the organize row with this value.
+  final ValueChanged<String> onOrganize;
   final List<_NoteAction> rows;
   final NoteKind kind;
   final List<NoteKind> convertTargets;
@@ -371,6 +431,7 @@ class _NoteActionsSheet extends StatelessWidget {
     required this.title,
     required this.quick,
     required this.organize,
+    required this.onOrganize,
     required this.rows,
     required this.kind,
     required this.convertTargets,
@@ -414,7 +475,8 @@ class _NoteActionsSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                   child: _QuickActionRow(actions: quick),
                 ),
-              for (final row in organize) _OrganizeRow(action: row),
+              for (final row in organize)
+                _OrganizeRow(action: row, onTap: () => onOrganize(row.value)),
               if (organize.isNotEmpty && rows.isNotEmpty)
                 const Divider(
                   height: kSpaceSm,
@@ -678,8 +740,9 @@ class _KindChoice extends StatelessWidget {
 /// A row that opens a picker, with what it is set to now on the right.
 class _OrganizeRow extends StatelessWidget {
   final _NoteAction action;
+  final VoidCallback onTap;
 
-  const _OrganizeRow({required this.action});
+  const _OrganizeRow({required this.action, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -712,7 +775,7 @@ class _OrganizeRow extends StatelessWidget {
           ],
         ),
       ),
-      onTap: () => Navigator.pop(context, action.value),
+      onTap: onTap,
     );
   }
 }

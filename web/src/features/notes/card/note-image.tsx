@@ -145,7 +145,7 @@ export const NoteImage = memo(function NoteImage({
         decoding="async"
         draggable={false}
         className={cn(
-          "size-full object-cover transition-opacity duration-240 ease-standard",
+          "picture-edge size-full object-cover transition-opacity duration-240 ease-standard",
           alignment === "top" ? "object-top" : "object-center",
           loaded ? "opacity-100" : "opacity-0",
         )}

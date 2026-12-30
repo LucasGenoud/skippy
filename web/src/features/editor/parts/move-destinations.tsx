@@ -5,7 +5,6 @@ import { Check, Folder, Layers } from "@/lib/theme/material-icons";
 import { useReducedMotion } from "motion/react";
 import { cn } from "cn";
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { CrossFade } from "@/components/common/reveal";
 import { menuItem } from "@/components/ui/surface-styles";
@@ -18,40 +17,21 @@ import { LabelIcon } from "@/lib/theme/label-style";
 // Where a note can go (`move_note_sheet.dart`): a column of its board, another
 // collection of its workspace, or another workspace. The kinds of move are
 // tabs of one picker rather than three menu rows; the current place is ticked,
-// and picking one closes the picker, then moves.
+// and picking one closes the note menu it opened from, then moves.
 
 export type NoteMoveTarget = "stage" | "collection" | "workspace";
 
-export function MoveNoteDialog({
-  noteId,
-  targets,
-  initial,
-  onOpenChange,
-}: {
-  noteId: string;
-  targets: readonly NoteMoveTarget[];
-  /** The tab shown first, or null while closed. */
-  initial: NoteMoveTarget | null;
-  onOpenChange(open: boolean): void;
-}) {
-  return (
-    <Dialog open={initial !== null} onOpenChange={onOpenChange}>
-      <DialogContent aria-describedby={undefined} className="max-h-[70dvh]">
-        {initial !== null ? <Destinations noteId={noteId} targets={targets} initial={initial} onDone={() => onOpenChange(false)} /> : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function Destinations({ noteId, targets, initial, onDone }: { noteId: string; targets: readonly NoteMoveTarget[]; initial: NoteMoveTarget; onDone(): void }) {
+/** The places [noteId] can go, tabbed by kind; [onDone] runs once one is picked, before the move. */
+export function MoveDestinations({ noteId, targets, onDone }: { noteId: string; targets: readonly NoteMoveTarget[]; onDone(): void }) {
   const t = useT();
   const store = useNotesController();
   const note = useNote(noteId);
   const stages = useStagesForNote(noteId);
   const workspaces = useWorkspaces();
   const reduced = useReducedMotion();
-  const [target, setTarget] = useState(initial);
-  if (!note) {
+  const [picked, setTarget] = useState<NoteMoveTarget | null>(null);
+  const target = picked ?? targets[0];
+  if (!note || !target) {
     return null;
   }
   const tabbed = targets.length > 1;
@@ -114,11 +94,8 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
 
   return (
     <>
-      <DialogHeader>
-        <DialogTitle>{tabbed ? t.moveTo : t.moveToTarget(target)}</DialogTitle>
-      </DialogHeader>
       {tabbed ? (
-        <div role="tablist" className="flex flex-wrap gap-2">
+        <div role="tablist" className="flex flex-wrap gap-2 px-3 pb-2">
           {targets.map((tab) => (
             <Button
               key={tab}
@@ -133,7 +110,7 @@ function Destinations({ noteId, targets, initial, onDone }: { noteId: string; ta
           ))}
         </div>
       ) : null}
-      <div className="-mx-modal min-h-0 overflow-y-auto px-3">
+      <div className="min-h-0 overflow-y-auto px-1 pb-1">
         <CrossFade stateKey={reduced ? "static" : target} className="w-full">
           <div className="flex w-full flex-col">{rows}</div>
         </CrossFade>

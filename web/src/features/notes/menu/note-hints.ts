@@ -1,6 +1,6 @@
 "use client";
 
-import type { NoteMoveTarget } from "@/features/editor/parts/move-note-dialog";
+import type { NoteMoveTarget } from "@/features/editor/parts/move-destinations";
 import { useLabelsForNote, useNote, useStagesForNote, useWorkspace } from "@/lib/store";
 
 // What the note menu's organize rows show beside their names: the labels a

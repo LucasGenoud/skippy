@@ -208,7 +208,10 @@ function InlineNoteImage({ attachment, url, alt }: { attachment: Attachment; url
           setLoaded(true);
         }}
         onError={() => setFailed(true)}
-        className={cn("block size-full object-contain object-left transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
+        className={cn(
+          "picture-edge block size-full rounded-md object-contain object-left transition-opacity duration-240 ease-standard",
+          loaded ? "opacity-100" : "opacity-0",
+        )}
       />
     </span>
   );

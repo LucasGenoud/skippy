@@ -9,7 +9,7 @@ import { FakeApi } from "@/tests/fake-api";
 import { NoteEditor } from "../note-editor";
 import { BodyField } from "../parts/body-field";
 import { ImageViewer } from "../parts/image-viewer";
-import { NO_NOTE_ACTIONS, NoteActionsButton, type NoteActionsProps } from "../parts/note-actions-button";
+import { NO_NOTE_ACTIONS, NoteActionsAtPoint, NoteActionsButton, type NoteActionsProps } from "../parts/note-actions-button";
 import { TrackerEditor } from "../tracker/tracker-editor";
 
 // The parts ported from the Flutter editor: what the first frame leaves out,
@@ -145,6 +145,35 @@ function actions(overrides: Partial<NoteActionsProps>): NoteActionsProps {
     ...overrides,
   };
 }
+
+describe("NoteActionsAtPoint", () => {
+  it("fades out where it was opened", async () => {
+    // Without an exit animation the surface would unmount at once.
+    const computed = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const styles = computed(element, pseudo);
+      const state = (element as HTMLElement).dataset?.state;
+      return state
+        ? new Proxy(styles, { get: (target, name) => (name === "animationName" ? (element as HTMLElement).dataset.state : Reflect.get(target, name)) })
+        : styles;
+    });
+    const menu = (at: { x: number; y: number } | null) => (
+      <TooltipProvider>
+        <NoteActionsAtPoint {...actions({ onDuplicate: () => undefined })} at={at} onClose={() => undefined} />
+      </TooltipProvider>
+    );
+    const place = () => document.querySelector<HTMLElement>("[data-radix-popper-content-wrapper]")?.style.transform;
+    const view = render(menu({ x: 300, y: 200 }));
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    const opened = place();
+    expect(opened).toContain("300px");
+
+    view.rerender(menu(null));
+    await act(async () => vi.advanceTimersByTimeAsync(20));
+    expect(place()).toBe(opened);
+    vi.restoreAllMocks();
+  });
+});
 
 describe("NoteActionsButton", () => {
   function show(props: NoteActionsProps) {
@@ -297,4 +326,45 @@ it("lets the label picker opened inside the editor take typing", async () => {
   await settle();
   const search = screen.getByPlaceholderText("Enter label name");
   expect(document.activeElement).toBe(search);
+});
+
+it("keeps the note menu in view beside the picker a row opens", async () => {
+  open("t");
+  await settle();
+  fireEvent.click(screen.getByLabelText("Note actions"));
+  await settle();
+
+  const menu = screen.getByText("Version history").closest<HTMLElement>('[data-slot="popover-content"]')!;
+  fireEvent.click(within(menu).getByText("Labels"));
+  await settle();
+  expect(document.activeElement).toBe(screen.getByPlaceholderText("Enter label name"));
+  expect(screen.getByText("Version history")).toBeTruthy();
+
+  fireEvent.click(within(menu).getByText(/^Move to/));
+  await settle();
+  expect(screen.queryByPlaceholderText("Enter label name")).toBeNull();
+  fireEvent.click(within(menu).getByText("Labels"));
+  await settle();
+
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  await settle();
+  expect(screen.queryByPlaceholderText("Enter label name")).toBeNull();
+  expect(screen.getByText("Version history")).toBeTruthy();
+});
+
+it("moves a note from the picker beside its menu, then closes both", async () => {
+  const general = session.notes.activeCollection!;
+  act(() => session.notes.saveCollection({ ...general, id: "c-work", name: "Work" }));
+  open("t");
+  await settle();
+  fireEvent.click(screen.getByLabelText("Note actions"));
+  await settle();
+  fireEvent.click(screen.getByText(/^Move to (collection|…)/));
+  await settle();
+  expect(screen.getByText("Version history")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Work" }));
+  await settle();
+  expect(session.notes.noteById("t")).toMatchObject({ workspaceId: general.workspaceId, collectionId: "c-work" });
+  expect(screen.queryByText("Version history")).toBeNull();
 });

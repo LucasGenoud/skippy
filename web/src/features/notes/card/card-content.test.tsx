@@ -168,6 +168,26 @@ it("keeps the quick-add sizing copy in sync as the draft grows and shrinks", asy
   }
 });
 
+it("formats a markdown quick note from its toolbar", async () => {
+  render(inSession(<QuickAddBar labelIds={[]} />));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "New markdown note" })));
+  const draft = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Note" });
+  fireEvent.change(draft, { target: { value: "make it bold" } });
+  draft.setSelectionRange(8, 12);
+
+  fireEvent.click(screen.getByRole("button", { name: "Bold" }));
+
+  expect(draft.value).toBe("make it **bold**");
+  expect(draft.parentElement?.getAttribute("data-grow")).toBe("make it **bold**");
+  expect(draft.value.slice(draft.selectionStart, draft.selectionEnd)).toBe("bold");
+});
+
+it("shows no formatting toolbar on a plain quick note", async () => {
+  render(inSession(<QuickAddBar labelIds={[]} />));
+  await act(async () => fireEvent.click(screen.getByText("Take a note…")));
+  expect(screen.queryByRole("toolbar", { name: "Formatting" })).toBeNull();
+});
+
 it("draws a markdown card's placed picture in its text, and only the rest in the grid", async () => {
   render(inSession(<NoteCard noteId="md" variant="grid" />));
   // The markdown renderer loads lazily.

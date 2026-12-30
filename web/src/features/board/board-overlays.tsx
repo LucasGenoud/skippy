@@ -14,6 +14,7 @@ export function CardOverlay({ noteId, width, count }: { noteId: string; width: n
   return (
     // See-through, so the slot it would land in shows beneath it.
     <motion.div
+      data-drag-copy=""
       className="relative cursor-grabbing rounded-md shadow-raised"
       style={{ width }}
       initial={{ opacity: 1 }}

@@ -168,4 +168,35 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('a picker left without a choice goes back to the note menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Groceries'));
+    await tester.pumpAndSettle();
+    await tester.tap(findAction('Note actions'));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('note-action-assign'));
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Bob'), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('Bob'), findsNothing);
+    expect(row, findsOneWidget);
+
+    // A choice is the end of the errand, so the menu goes too.
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bob'));
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+  });
 }

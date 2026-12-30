@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../util/attachment_image.dart';
 import '../util/label_style.dart';
 import '../util/motion.dart';
+import '../util/note_image.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/checklist/check_mark.dart';
 import '../widgets/drawing/drawing_painter.dart';
@@ -584,7 +585,13 @@ class PublicNoteCard extends StatelessWidget {
                 ),
                 fit: BoxFit.cover,
                 width: double.infinity,
-                frameBuilder: Motion.fadeInFrame,
+                frameBuilder: (context, child, frame, sync) =>
+                    Motion.fadeInFrame(
+                      context,
+                      PictureEdge(child: child),
+                      frame,
+                      sync,
+                    ),
                 errorBuilder: (context, _, _) => const SizedBox.shrink(),
               ),
           ],

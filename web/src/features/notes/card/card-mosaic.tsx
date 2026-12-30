@@ -88,7 +88,8 @@ export const CardMosaic = memo(function CardMosaic({
   }, [leaving]);
 
   return (
-    <div role="img" aria-label={t.imagesCount(images.length)} className={cn("@container w-full overflow-hidden", className)} style={style}>
+    // A pixel wider each side: the card clips the outer pictures' side edges, which would double its own border.
+    <div role="img" aria-label={t.imagesCount(images.length)} className={cn("@container -mx-px w-[calc(100%+2px)] overflow-hidden", className)} style={style}>
       <div className={cn("relative w-full", tileMotion)} style={{ height: frame.height }}>
         {leaving.map(({ image, box }) => (
           <div

@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n";
 import type { Note, NoteKind, NoteRewriteTask } from "@/lib/models";
 import { navigate } from "@/lib/router";
 import { useActiveLayout, useNoteAvailability, useNotesController } from "@/lib/store";
-import type { NoteMoveTarget } from "../parts/move-note-dialog";
+import type { NoteMoveTarget } from "../parts/move-destinations";
 import type { EditorHistoryApi } from "./use-editor-history";
 
 interface EditorActions {

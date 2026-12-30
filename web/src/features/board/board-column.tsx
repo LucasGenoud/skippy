@@ -203,7 +203,9 @@ function Trough(props: BoardColumnProps) {
         </button>
       </div>
       {/* Contained vertically only, so a sideways swipe over a column still moves the board. */}
-      <motion.div layoutScroll className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pt-2 pb-24">
+      <motion.div layoutScroll className="relative min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pt-2 pb-24">
+        {/* Before the cards, so they fade out over it. */}
+        <EmptyColumn column={column} />
         <SortableContext id={column.key} items={column.ids as string[]} strategy={verticalListSortingStrategy}>
           <LayoutGroup id={column.key}>
             <div className="flex flex-col gap-2">
@@ -215,7 +217,6 @@ function Trough(props: BoardColumnProps) {
             </div>
           </LayoutGroup>
         </SortableContext>
-        <EmptyColumn column={column} />
         {hidden > 0 ? (
           // Says how much is held back, so nothing is silently missing.
           <Button variant="outline" size="sm" className="mt-2 w-full text-on-surface-variant" onClick={props.onShowAll}>
@@ -230,7 +231,8 @@ function Trough(props: BoardColumnProps) {
 /**
  * What an empty column says (`_EmptyColumn`): an inbox over a line, so the
  * column reads as a drop target at board zoom. Fades in and out as the last
- * card leaves or the first arrives.
+ * card leaves or the first arrives, out of the flow: the leaving cards still
+ * hold their room, so a hint below them would jump up once they are gone.
  */
 function EmptyColumn({ column }: { column: ColumnIds }) {
   const t = useT();
@@ -244,7 +246,7 @@ function EmptyColumn({ column }: { column: ColumnIds }) {
         <motion.div
           key="empty"
           data-empty-column=""
-          className="flex flex-col items-center gap-2 p-6 text-center"
+          className="pointer-events-none absolute inset-x-2 top-2 flex flex-col items-center gap-2 p-6 text-center"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: transitionFor(TRANSITION.fast, reduced) }}

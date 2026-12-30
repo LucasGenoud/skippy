@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../models/note.dart';
+import '../theme.dart';
 import 'attachment_image.dart';
 import 'motion.dart';
 
@@ -19,12 +20,16 @@ class NoteImage extends StatelessWidget {
   final double decodeWidth;
   final Alignment alignment;
 
+  /// The corners its box is clipped to, which its edge follows.
+  final BorderRadius borderRadius;
+
   const NoteImage({
     super.key,
     required this.attachment,
     required this.url,
     required this.decodeWidth,
     this.alignment = Alignment.center,
+    this.borderRadius = BorderRadius.zero,
   });
 
   static const int _decodeBucket = 160;
@@ -71,7 +76,10 @@ class NoteImage extends StatelessWidget {
           );
     return ColoredBox(
       color: placeholderOf(context),
-      child: SizedBox.expand(child: picture),
+      child: PictureEdge(
+        borderRadius: borderRadius,
+        child: SizedBox.expand(child: picture),
+      ),
     );
   }
 
@@ -83,6 +91,31 @@ class NoteImage extends StatelessWidget {
     final bucketed = (pixels / _decodeBucket).ceil() * _decodeBucket;
     return bucketed.clamp(_minDecode, _maxDecode);
   }
+}
+
+/// Draws a thin line over a picture's edge ([pictureEdgeColor]), so it stands
+/// out from a note of the same colour. (Web: the `picture-edge` utility.)
+class PictureEdge extends StatelessWidget {
+  final BorderRadius borderRadius;
+  final Widget child;
+
+  const PictureEdge({
+    super.key,
+    this.borderRadius = BorderRadius.zero,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: borderRadius,
+      border: Border.all(
+        color: pictureEdgeColor(Theme.of(context).colorScheme),
+      ),
+    ),
+    child: child,
+  );
 }
 
 /// SVG is a drawing, not pixels: it renders through a different path and

@@ -44,6 +44,10 @@ import { QuickAddChecklist } from "./quick-add-checklist";
 import { Spinner } from "../link-summary-indicator";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 import { ShareDialog } from "@/features/editor/share-dialog";
+import { applyMarkdownAction, changedSpan, type TextSelectionEdit } from "@/features/editor/lib/markdown-format";
+import { MarkdownToolbar } from "@/features/editor/parts/markdown-toolbar";
+import { Reveal } from "@/components/common/reveal";
+import { tintSelection } from "@/lib/state/text-color";
 import { draftHasContent, emptyDraft, type Draft } from "./draft";
 import { AutoGrowArea, DraftLabelPicker, MetaChips, PendingFiles, ReminderButton } from "./quick-add-parts";
 
@@ -272,6 +276,20 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
     }
   };
 
+  /** Formats the body's selection in place, keeping the caret there. */
+  const editBody = (change: (edit: TextSelectionEdit) => TextSelectionEdit): void => {
+    const body = bodyRef.current;
+    if (!body) {
+      return;
+    }
+    const edit = change({ text: body.value, start: body.selectionStart, end: body.selectionEnd });
+    const span = changedSpan(body.value, edit.text);
+    body.focus();
+    body.setRangeText(span.insert, span.start, span.end, "end");
+    body.setSelectionRange(edit.start, edit.end);
+    patch({ content: body.value });
+  };
+
   const fill = draft ? noteColor(draft.color, brightness, palette) : null;
 
   return (
@@ -360,6 +378,15 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                     ) : null}
                   </AnimatePresence>
                 </div>
+                <Reveal>
+                  {draft.kind === "markdown" ? (
+                    <MarkdownToolbar
+                      span="fill"
+                      onAction={(action) => editBody((edit) => applyMarkdownAction(edit, action))}
+                      onTint={(target, tint) => editBody((edit) => tintSelection(edit, target, tint))}
+                    />
+                  ) : null}
+                </Reveal>
                 <div className="flex items-center gap-0.5 px-2 py-1">
                   <Popover onOpenChange={tracked}>
                     <PopoverTrigger asChild>

@@ -109,6 +109,12 @@ function useBoardColumns(showAll: boolean): ColumnIds[] {
   return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, userId, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
 }
 
+/** The picked card's own width: dnd-kit has not measured it yet when the drag starts. */
+function pickedCardWidth(target: EventTarget | null): number {
+  const card = target instanceof Element ? target.closest<HTMLElement>("[data-board-card]") : null;
+  return card?.offsetWidth ?? COLUMN_WIDTH;
+}
+
 export function BoardView() {
   const collection = useActiveCollection();
   // Per-visit state (collapsed columns, the Unassigned cap) resets with the collection.
@@ -291,7 +297,7 @@ function BoardDnd(props: BoardDndProps) {
     return closest.length > 0 ? closest : [column];
   };
 
-  const onDragStart = ({ active }: DragStartEvent): void => {
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent): void => {
     const id = String(active.id);
     if (id.startsWith("stage:")) {
       setDrag({ kind: "stage", stageId: suffix(id) });
@@ -305,7 +311,7 @@ function BoardDnd(props: BoardDndProps) {
       kind: "card",
       activeId: id,
       draggedIds: draggedIdsFor(id, selectedIds),
-      width: active.rect.current.initial?.width ?? COLUMN_WIDTH,
+      width: pickedCardWidth(activatorEvent.target),
       fromKey: containerOf(initial, id) ?? "",
     });
   };

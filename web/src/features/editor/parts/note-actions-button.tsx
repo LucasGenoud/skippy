@@ -1,9 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   AudioLines,
   ChevronRight,
   Copy,
@@ -39,8 +40,9 @@ import { holdsData, rewriteTaskLabel, type NoteKind, type NoteRewriteTask } from
 import { LabelIcon } from "@/lib/theme/label-style";
 import { Spinner } from "@/features/notes/link-summary-indicator";
 import { useMediaQuery, WIDE_QUERY } from "@/hooks/use-media-query";
+import { AssigneeChoices } from "@/features/notes/assignee";
 import { LabelList } from "../label-picker";
-import type { NoteMoveTarget } from "./move-note-dialog";
+import { MoveDestinations, type NoteMoveTarget } from "./move-destinations";
 
 // Everything you do *to* a note, as opposed to what you put *into* it
 // (`note_actions_button.dart`). A note's toolbar composes (colour, labels,
@@ -58,6 +60,8 @@ import type { NoteMoveTarget } from "./move-note-dialog";
 //
 // In Trash: [Restore] [Copy] [Delete forever], then history.
 // A popover beside the button on a wide window, a sheet from below on a phone.
+// The organize rows open their picker beside the menu, which stays in view;
+// a phone has no room beside the sheet, so there it takes the sheet's place.
 
 export interface NoteActionsProps {
   kind: NoteKind;
@@ -78,7 +82,8 @@ export interface NoteActionsProps {
   onManageLabels: (() => void) | null;
   /** Who has the note, shown beside the Assign row. */
   assigneeHint: string | null;
-  onAssign: (() => void) | null;
+  /** The notes the Assign row opens on; null leaves the row out. */
+  assignNoteIds: readonly string[] | null;
   onFind: (() => void) | null;
   onCopy: (() => void) | null;
   onShare: (() => void) | null;
@@ -90,9 +95,10 @@ export interface NoteActionsProps {
   onRestoreTo: ((collectionId: string) => void) | null;
   onDeleteForever: (() => void) | null;
   onTranscribe: (() => void) | null;
+  /** The note one "Move to…" row picks a place for. */
+  moveNoteId: string | null;
+  /** A selection's moves are separate dialogs instead: a row per target, each running this. */
   onMove: ((target: NoteMoveTarget) => void) | null;
-  /** One "Move to…" row opening a tabbed dialog, or a row per target (a selection's moves are separate dialogs). */
-  moveRows: "combined" | "each";
   onHistory: (() => void) | null;
   onDuplicate: (() => void) | null;
   onSaveAsTemplate: (() => void) | null;
@@ -118,7 +124,7 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   labelsNoteIds: null,
   onManageLabels: null,
   assigneeHint: null,
-  onAssign: null,
+  assignNoteIds: null,
   onFind: null,
   onCopy: null,
   onShare: null,
@@ -129,8 +135,8 @@ export const NO_NOTE_ACTIONS: Omit<NoteActionsProps, "kind" | "title" | "isOwner
   onRestoreTo: null,
   onDeleteForever: null,
   onTranscribe: null,
+  moveNoteId: null,
   onMove: null,
-  moveRows: "combined",
   onHistory: null,
   onDuplicate: null,
   onSaveAsTemplate: null,
@@ -146,8 +152,15 @@ interface Action {
   readonly label: string;
   readonly hint?: string;
   readonly tone?: "destructive";
-  readonly chevron?: boolean;
   readonly run: () => void;
+}
+
+/** What an organize row opens. */
+type Panel = "labels" | "assign" | "move";
+
+/** A row that opens a picker, with what it is set to now. */
+interface OrganizeAction extends Omit<Action, "run" | "tone"> {
+  readonly opens: Panel | (() => void);
 }
 
 const KINDS: readonly { kind: NoteKind; label: (t: Messages) => string }[] = [
@@ -206,7 +219,7 @@ function useEvenLabelFit() {
 const MOVE_ICONS: Record<NoteMoveTarget, ReactNode> = { stage: <Kanban />, collection: <Folder />, workspace: <FolderInput /> };
 const GRID_SPANS = ["1", "2", "3"] as const;
 
-type View = "actions" | "labels";
+type View = "actions" | Panel;
 
 /** The families of choices the surface offers. */
 function offerFor(props: NoteActionsProps, wide: boolean) {
@@ -233,24 +246,11 @@ function NoteActionsBody({
 }) {
   const t = useT();
   const quickRow = useEvenLabelFit();
+  const [flyout, setFlyout] = useState<Panel | null>(null);
   const { convertible, offersRewrite, offersGridSpan } = offerFor(props, wide);
 
-  if (view === "labels" && props.labelsNoteIds) {
-    return (
-      <LabelList
-        noteIds={[...props.labelsNoteIds]}
-        focus="onMount"
-        onBack={() => onView("actions")}
-        onManage={
-          props.onManageLabels
-            ? () => {
-                close();
-                props.onManageLabels?.();
-              }
-            : null
-        }
-      />
-    );
+  if (view !== "actions") {
+    return <PanelBody panel={view} props={props} close={close} onBack={() => onView("actions")} />;
   }
 
   // The surface closes before the action runs, so a dialog it opens never overlaps it.
@@ -287,35 +287,27 @@ function NoteActionsBody({
   }
 
   // Organize: the rows that say where the note is now.
-  const organize: Action[] = [];
+  const organize: OrganizeAction[] = [];
   if (props.labelsNoteIds) {
-    organize.push({ key: "labels", icon: <Tag />, label: t.labels, hint: props.labelsHint ?? undefined, chevron: true, run: () => onView("labels") });
+    organize.push({ key: "labels", icon: <Tag />, label: t.labels, hint: props.labelsHint ?? undefined, opens: "labels" });
   }
-  if (props.onAssign) {
-    organize.push({
-      key: "assign",
-      icon: <UserCircle />,
-      label: t.assign,
-      hint: props.assigneeHint ?? undefined,
-      chevron: true,
-      run: pick(props.onAssign),
-    });
+  if (props.assignNoteIds) {
+    organize.push({ key: "assign", icon: <UserCircle />, label: t.assign, hint: props.assigneeHint ?? undefined, opens: "assign" });
   }
   const onMove = props.onMove;
   const [onlyTarget] = props.moveTargets;
-  if (onMove && props.moveRows === "each") {
+  if (onMove) {
     for (const target of props.moveTargets) {
-      organize.push({ key: `move-${target}`, icon: MOVE_ICONS[target], label: t.moveToTarget(target), chevron: true, run: pick(() => onMove(target)) });
+      organize.push({ key: `move-${target}`, icon: MOVE_ICONS[target], label: t.moveToTarget(target), opens: pick(() => onMove(target)) });
     }
-  } else if (onMove && onlyTarget) {
+  } else if (props.moveNoteId && onlyTarget) {
     const single = props.moveTargets.length === 1;
     organize.push({
       key: "move",
       icon: single ? MOVE_ICONS[onlyTarget] : <FolderInput />,
       label: single ? t.moveToTarget(onlyTarget) : t.moveToEllipsis,
       hint: props.placeHint ?? undefined,
-      chevron: true,
-      run: pick(() => onMove(onlyTarget)),
+      opens: "move",
     });
   }
 
@@ -374,7 +366,29 @@ function NoteActionsBody({
           ))}
         </ChipRow>
       ) : null}
-      <Rows rows={organize} />
+      {organize.length > 0 ? (
+        <div className="flex flex-col px-1">
+          {organize.map((row) => {
+            const opens = row.opens;
+            if (typeof opens === "function") {
+              return <OrganizeRow key={row.key} row={row} onClick={opens} />;
+            }
+            return wide ? (
+              <FlyoutRow
+                key={row.key}
+                row={row}
+                open={flyout === opens}
+                // One closing late must not take the one opened after it along.
+                onOpenChange={(next) => setFlyout((current) => (next ? opens : current === opens ? null : current))}
+              >
+                <PanelBody panel={opens} props={props} close={close} />
+              </FlyoutRow>
+            ) : (
+              <OrganizeRow key={row.key} row={row} onClick={() => onView(opens)} />
+            );
+          })}
+        </div>
+      ) : null}
       {organize.length > 0 && rows.length > 0 ? <div className="mx-5 my-1.5 h-px bg-hairline" /> : null}
       <Rows rows={rows} />
       {editing ? <div className="mx-5 my-3 h-px bg-hairline" /> : null}
@@ -420,7 +434,106 @@ function NoteActionsBody({
   );
 }
 
-/** List rows: an icon, the label, and on the right what the row is set to now. */
+/** The picker an organize row opens; [onBack] where it took the menu's place. */
+function PanelBody({ panel, props, close, onBack }: { panel: Panel; props: NoteActionsProps; close(): void; onBack?(): void }) {
+  const t = useT();
+  if (panel === "labels") {
+    const manage = props.onManageLabels;
+    return (
+      <LabelList
+        noteIds={[...(props.labelsNoteIds ?? [])]}
+        focus={onBack ? "onMount" : "byOpener"}
+        onBack={onBack}
+        onManage={
+          manage
+            ? () => {
+                close();
+                manage();
+              }
+            : null
+        }
+      />
+    );
+  }
+
+  const [onlyTarget] = props.moveTargets;
+  const moveTitle = props.moveTargets.length === 1 && onlyTarget ? t.moveToTarget(onlyTarget) : t.moveTo;
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="flex items-center gap-1 px-3 pt-3 pb-2">
+        {onBack ? <IconButton label={t.back} size="sm" icon={<ArrowLeft />} onClick={onBack} className="-ml-1.5" /> : null}
+        <p className="truncate text-base font-semibold text-on-surface">{panel === "assign" ? t.assignTo : moveTitle}</p>
+      </div>
+      {panel === "assign" ? (
+        <div className="min-h-0 overflow-y-auto px-1">
+          <AssigneeChoices noteIds={props.assignNoteIds ?? []} onDone={close} />
+        </div>
+      ) : props.moveNoteId ? (
+        <MoveDestinations noteId={props.moveNoteId} targets={props.moveTargets} onDone={close} />
+      ) : null}
+    </div>
+  );
+}
+
+const FLYOUT_WIDTH = 288;
+/** Clears the row's inset inside the menu, then leaves 4px between the two surfaces. */
+const FLYOUT_OFFSET = 8;
+const FLYOUT_ROOM = FLYOUT_WIDTH + FLYOUT_OFFSET + 8;
+
+/**
+ * An organize row whose picker opens beside the menu, on whichever side has
+ * room. With none on either, it hangs under the row, so the row still shows.
+ */
+function FlyoutRow({ row, open, onOpenChange, children }: { row: OrganizeAction; open: boolean; onOpenChange(open: boolean): void; children: ReactNode }) {
+  const [side, setSide] = useState<"right" | "bottom">("right");
+  const trigger = useRef<HTMLButtonElement>(null);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        const box = trigger.current?.getBoundingClientRect();
+        if (next && box) {
+          setSide(window.innerWidth - box.right >= FLYOUT_ROOM || box.left >= FLYOUT_ROOM ? "right" : "bottom");
+        }
+        onOpenChange(next);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <OrganizeRow ref={trigger} row={row} className="data-[state=open]:bg-hover" />
+      </PopoverTrigger>
+      <PopoverContent
+        side={side}
+        align="start"
+        sideOffset={side === "right" ? FLYOUT_OFFSET : 4}
+        collisionPadding={8}
+        aria-label={row.label}
+        tabIndex={-1}
+        className="flex max-h-[min(70dvh,var(--radix-popover-content-available-height))] flex-col overflow-hidden p-0 outline-none"
+        style={{ width: FLYOUT_WIDTH }}
+        // The label search where there is one, else the surface: a focused row would look picked.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const surface = event.currentTarget as HTMLElement;
+          (surface.querySelector<HTMLElement>("[cmdk-input]") ?? surface).focus();
+        }}
+      >
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function OrganizeRow({ row, className, ...button }: { row: OrganizeAction } & ComponentProps<"button">) {
+  return (
+    <button type="button" {...button} className={cn(menuItem, "w-full text-left hover:bg-hover focus-visible:bg-hover", className)}>
+      {row.icon}
+      <MenuLabel label={row.label} hint={row.hint} />
+      <ChevronRight className="-mr-1 size-4!" />
+    </button>
+  );
+}
+
+/** List rows: an icon and the label. */
 function Rows({ rows }: { rows: readonly Action[] }) {
   if (rows.length === 0) {
     return null;
@@ -431,7 +544,6 @@ function Rows({ rows }: { rows: readonly Action[] }) {
         <button key={row.key} type="button" onClick={row.run} className={cn(menuItem, "w-full text-left hover:bg-hover focus-visible:bg-hover")}>
           {row.icon}
           <MenuLabel label={row.label} hint={row.hint} />
-          {row.chevron ? <ChevronRight className="-mr-1 size-4!" /> : null}
         </button>
       ))}
     </div>
@@ -473,7 +585,7 @@ function isEmpty(props: NoteActionsProps, wide: boolean): boolean {
     props.onHistory,
     props.onDuplicate,
     props.labelsNoteIds,
-    props.onAssign,
+    props.assignNoteIds,
   ].some((a) => a !== null);
   return !anyAction && props.moveTargets.length === 0 && !offer.convertible && !offer.offersRewrite && !offer.offersGridSpan;
 }
@@ -593,10 +705,16 @@ export function NoteActionsButton({
 
 /** The same menu, opened where a right-click landed; null [at] keeps it closed. */
 export function NoteActionsAtPoint({ at, onClose, ...props }: NoteActionsProps & { at: { x: number; y: number } | null; onClose(): void }) {
+  // Closing keeps the last point, so the menu fades out where it stood.
+  const [last, setLast] = useState(at);
+  if (at && at !== last) {
+    setLast(at);
+  }
+  const point = at ?? last;
   return (
     <NoteActionsSurface
       props={props}
-      opener={{ kind: "point", x: at?.x ?? 0, y: at?.y ?? 0 }}
+      opener={{ kind: "point", x: point?.x ?? 0, y: point?.y ?? 0 }}
       open={at !== null}
       onOpenChange={(next) => {
         if (!next) {
