@@ -78,6 +78,13 @@ extension _HomeSelection on _HomeScreenState {
     if (mounted) _cancelSelection();
   }
 
+  Future<void> _assignSelected(NotesStore store, Rect? anchor) =>
+      AssigneeSheet.show(
+        context,
+        _selectedNotes(store).map((note) => note.id),
+        anchor: anchor,
+      );
+
   Future<void> _setColorForSelected(NotesStore store, Rect? anchor) =>
       ColorPickerSheet.show(
         context,

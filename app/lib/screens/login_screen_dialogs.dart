@@ -137,10 +137,11 @@ class _ForgotPasswordDialogState extends State<_ForgotPasswordDialog> {
             if (_error != null) setState(() => _error = null);
           },
           onSubmitted: (_) => _send(),
-          decoration: InputDecoration(
-            labelText: context.l10n.accountEmail,
-            border: kFieldBorder,
-            prefixIcon: Icon(Icons.email_outlined),
+          decoration: loginFieldDecoration(
+            context,
+            label: context.l10n.accountEmail,
+            placeholder: context.l10n.placeholderEmail,
+            icon: Icons.email_outlined,
           ),
         ),
         AnimatedFormError(message: error),

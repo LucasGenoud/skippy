@@ -1,9 +1,8 @@
 //! Image text recognition: uploaded pictures are read by a self-hosted OCR
 //! container (no external AI services) so a photo of a receipt, a whiteboard,
-//! or a screenshot can be found later by the words inside it. Optional and
-//! enabled the same way as [`crate::transcribe`], set `OCR_URL` and the
-//! feature turns on; leave it unset (or unreachable) and it stays off,
-//! gracefully, without affecting the rest of the app.
+//! or a screenshot can be found later by the words inside it. Optional, and
+//! chosen the same way as [`crate::transcribe`]: the workspace owner's own
+//! service, else the server's (`OCR_URL`), else none.
 //!
 //! The reference service is `hertzg/tesseract-server`, which exposes
 //! `POST /tesseract` and answers with the Tesseract process output as JSON.
@@ -11,6 +10,8 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
+
+use crate::outbound::HttpAccess;
 
 /// Image bytes -> the text found in them. A trait so tests can inject a
 /// deterministic fake instead of standing up an OCR container.
@@ -49,10 +50,9 @@ pub fn is_ocr_candidate(mime: &str) -> bool {
 pub struct TesseractService {
     base_url: String,
     /// Tesseract language packs to use, e.g. `eng` or `fra+eng`. Which packs
-    /// exist is a property of the OCR image, so this is operator
-    /// configuration (`OCR_LANGUAGES`), not a per-user setting.
+    /// exist is a property of the OCR image, so they are set with its address.
     languages: String,
-    client: reqwest::Client,
+    access: HttpAccess,
 }
 
 /// How many times the startup probe is retried, and how long it waits between
@@ -62,15 +62,25 @@ pub struct TesseractService {
 const PROBE_ATTEMPTS: usize = 3;
 const PROBE_RETRY_DELAY: Duration = Duration::from_secs(2);
 
+/// How long one picture may take.
+const OCR_TIMEOUT: Duration = Duration::from_secs(120);
+
 impl TesseractService {
+    /// The service an account entered in its settings.
+    pub fn for_account(url: &str, languages: &str) -> Self {
+        Self {
+            base_url: url.trim_end_matches('/').to_string(),
+            languages: languages.to_string(),
+            access: HttpAccess::Account,
+        }
+    }
+
     /// Connect and probe the service so an unreachable OCR server disables the
     /// feature at startup rather than failing every upload later. Any HTTP
     /// response means the server is up; only a transport error is "down".
     pub async fn connect(url: &str, languages: &str) -> anyhow::Result<Self> {
         let base_url = url.trim_end_matches('/').to_string();
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(120))
-            .build()?;
+        let client = reqwest::Client::builder().build()?;
         let mut last_error = None;
         for attempt in 0..PROBE_ATTEMPTS {
             if attempt > 0 {
@@ -86,7 +96,7 @@ impl TesseractService {
                     return Ok(Self {
                         base_url,
                         languages: languages.to_string(),
-                        client,
+                        access: HttpAccess::Operator(client),
                     });
                 }
                 Err(e) => last_error = Some(e),
@@ -112,12 +122,16 @@ impl ImageOcr for TesseractService {
             .text("options", options.to_string())
             .part("file", part);
         let response = self
-            .client
-            .post(format!("{}/tesseract", self.base_url))
+            .access
+            .post(&format!("{}/tesseract", self.base_url))
+            .await?
+            .timeout(OCR_TIMEOUT)
             .multipart(form)
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        if !response.status().is_success() {
+            return Err(crate::outbound::status_error("image text service", response).await);
+        }
         // Recognized text is capped downstream anyway; the cap here stops a
         // hostile service streaming unbounded JSON into memory.
         let body = crate::outbound::read_body_capped(response, 1_000_000).await?;

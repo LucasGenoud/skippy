@@ -6,12 +6,13 @@ import { cn } from "cn";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
 import { filedCollectionId } from "@/lib/models/workspace";
-import type { Note } from "@/lib/models/note";
+import { isLiveNote, type Note } from "@/lib/models/note";
 import { openNote } from "@/features/editor/lib/morph";
 import { highlightQueryOf, useNav, useNotesController, useSettings, useUiController } from "@/lib/store";
 import { TRANSITION } from "@/lib/theme/motion";
 import { noteColor } from "@/lib/theme/palette";
 import type { NotePatternId } from "@/lib/theme/patterns";
+import { AssigneeAvatar } from "../assignee";
 import { CardActions } from "./card-actions";
 import { cardClickIntent, type CardClick } from "./card-rules";
 import { CARD_FOCUS_ATTR, focusAfterLeaving } from "./card-focus";
@@ -182,7 +183,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
       notes.togglePin(note.id);
       return true;
     }
-    if (key === CARD_KEYS.archive) {
+    if (key === CARD_KEYS.archive && !note.isTemplate) {
       focusAfterLeaving(card);
       toggleArchive(notes, notes.noteById(note.id) ?? note);
       return true;
@@ -208,7 +209,7 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
   return (
     <SwipeToArchive
       available={touch && variant !== "board"}
-      enabled={!note.trashed && !selectionMode}
+      enabled={isLiveNote(note) && !selectionMode}
       archived={note.archived}
       onArchive={() => toggleArchive(notes, notes.noteById(note.id) ?? note)}
       onActive={(active) => env?.onSwipeActive?.(note.id, active)}
@@ -336,7 +337,21 @@ export const NoteCard = memo(function NoteCard({ noteId, variant, dragHandleProp
               </div>
             ) : null}
 
-            {actionsSlot && labels.length > 0 ? <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} /> : null}
+            {actionsSlot && labels.length > 0 ? (
+              <FooterLabels labels={labels} visible={!(desktopActions && actionsVisible)} bottom={8 + previewInset} end={note.assignee ? "assignee" : "free"} />
+            ) : null}
+
+            {actionsSlot ? (
+              <div
+                className={cn(
+                  "pointer-events-none absolute right-4 flex items-center transition-opacity duration-150 ease-standard",
+                  desktopActions && actionsVisible ? "opacity-0" : "opacity-100",
+                )}
+                style={{ bottom: 8 + previewInset, height: FOOTER_HEIGHT }}
+              >
+                <AssigneeAvatar person={note.assignee} />
+              </div>
+            ) : null}
           </article>
 
           {!touch ? (

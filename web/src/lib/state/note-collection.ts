@@ -7,7 +7,7 @@ import { parseSearchQuery, queryMatches, searchContext, stateOverride, type Sear
 // store's persistence and sync.
 
 /** Notes/board render a collection; labels and smart views narrow it. "all" is every live note of the workspace. */
-type NoteView = "notes" | "all" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
+type NoteView = "notes" | "all" | "board" | "reminders" | "templates" | "archive" | "trash" | "label" | "smart";
 
 export type SortMode = "custom" | "edited" | "newest" | "oldest" | "reminder";
 
@@ -89,7 +89,7 @@ export function selectNotes(input: SelectNotesInput): NoteSections {
   }
   sortNotes(visible, input.sortMode);
   const view = input.selection.view;
-  const splitPins = view === "notes" || view === "label" || view === "smart";
+  const splitPins = view === "notes" || view === "label" || view === "templates" || view === "smart";
   if (!splitPins) {
     return { pinned: [], others: visible };
   }
@@ -109,7 +109,7 @@ interface FilterNotesInput {
 /** Which notes belong in [selection] under [query], in arrival order. */
 export function filterNotes(input: FilterNotesInput): Note[] {
   const scope = input.scope ?? ALL_SCOPE;
-  const context = searchContext(input.labels);
+  const context = searchContext(input.labels, input.currentUserId);
   // An explicit `is:archived`/`is:trashed` replaces the view's state filter.
   const override = stateOverride(input.query);
   const out: Note[] = [];
@@ -127,6 +127,10 @@ export function filterNotes(input: FilterNotesInput): Note[] {
 
 function isInView(note: Note, selection: ViewSelection, currentUserId: string | null, override: StateOverride | null, workspaceMember: boolean): boolean {
   const view = selection.view;
+  // A template shows on its own page, and in Trash so it can come back.
+  if (note.isTemplate !== (view === "templates") && !(note.isTemplate && view === "trash")) {
+    return false;
+  }
   const defers = view === "notes" || view === "all" || view === "board" || view === "label" || view === "smart";
   if (defers && override !== null) {
     // Collaborators never see a trashed note, so an override cannot reveal one.
@@ -144,6 +148,8 @@ function isInView(note: Note, selection: ViewSelection, currentUserId: string | 
       return !note.archived && !note.trashed;
     case "reminders":
       return hasReminder(note) && !note.trashed;
+    case "templates":
+      return !note.trashed;
     case "archive":
       return note.archived && !note.trashed;
     case "trash":

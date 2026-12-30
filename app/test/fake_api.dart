@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/models/account_service.dart';
 import 'package:skippy/models/api_token.dart';
 import 'package:skippy/models/chat.dart';
 import 'package:skippy/models/collection.dart';
@@ -63,35 +64,36 @@ class FakeApi implements Api {
         'collection_id': '$targetId-${stage.collectionId ?? '$id-general'}',
       });
     }
-    if (content == WorkspaceCopyContent.notes) {
-      for (final n
-          in notes.values
-              .where((n) => _workspaceOf(n) == id && !n.trashed)
-              .toList()) {
-        final newId = '$targetId-${n.id}';
-        notes[newId] = Note.fromJson({
-          ...n.toJson(),
-          'id': newId,
-          'workspace_id': targetId,
-          'collection_id': '$targetId-${n.collectionId ?? '$id-general'}',
-          'stage_id': n.stageId == null ? null : '$targetId-${n.stageId}',
-          'label_ids': [
-            for (final label in n.labelIds)
-              if (labelMap[label] != null) labelMap[label],
-          ],
-          'owner': {'id': account.id, 'name': account.name},
-          'collaborators': [],
-          if (!reminders) ...{
-            'reminder_at': null,
-            'reminder_repeat': null,
-            'item_reminders': [],
-          },
-          'attachments': [
-            for (final a in n.attachments)
-              {...a.toJson(), 'id': '$targetId-${a.id}', 'url': null},
-          ],
-        });
-      }
+    // A copy of the structure brings the templates without the notes.
+    for (final n
+        in notes.values
+            .where((n) => _workspaceOf(n) == id && !n.trashed)
+            .where((n) => n.isTemplate || content == WorkspaceCopyContent.notes)
+            .toList()) {
+      final newId = '$targetId-${n.id}';
+      notes[newId] = Note.fromJson({
+        ...n.toJson(),
+        'id': newId,
+        'workspace_id': targetId,
+        'collection_id': '$targetId-${n.collectionId ?? '$id-general'}',
+        'stage_id': n.stageId == null ? null : '$targetId-${n.stageId}',
+        'label_ids': [
+          for (final label in n.labelIds)
+            if (labelMap[label] != null) labelMap[label],
+        ],
+        'owner': {'id': account.id, 'name': account.name},
+        'collaborators': [],
+        'assignee': null,
+        if (!reminders) ...{
+          'reminder_at': null,
+          'reminder_repeat': null,
+          'item_reminders': [],
+        },
+        'attachments': [
+          for (final a in n.attachments)
+            {...a.toJson(), 'id': '$targetId-${a.id}', 'url': null},
+        ],
+      });
     }
     workspaces[targetId] = target;
     return target;
@@ -117,6 +119,11 @@ class FakeApi implements Api {
         labels.removeWhere((_, label) => label.collectionId == id);
         for (final n in notes.values.toList()) {
           if (n.collectionId == id) {
+            final heir = workspaces[workspaceId]!.collections.firstOrNull?.id;
+            if (n.isTemplate && !n.trashed && heir != null) {
+              notes[n.id] = n.copyWith(collectionId: heir);
+              continue;
+            }
             notes[n.id] = n.copyWith(
               trashed: true,
               stageId: null,
@@ -598,6 +605,9 @@ class FakeApi implements Api {
             ? _resolveStage(fields['stage_id'] as String?)
             : existing.stageId,
         stagePosition: (fields['stage_position'] as num?)?.toDouble(),
+        assignee: fields.containsKey('assignee_id')
+            ? _person(fields['assignee_id'] as String?)
+            : existing.assignee,
         updatedAt: DateTime.now(),
       );
       // Like the server, a note keeps only the labels offered where it is
@@ -614,6 +624,18 @@ class FakeApi implements Api {
       );
       return notes[id]!;
     });
+  }
+
+  /// The account behind [id], as the server resolves an assignee.
+  UserRef? _person(String? id) {
+    for (final w in workspaces.values) {
+      for (final person in [?w.owner, ...w.members]) {
+        if (person.id == id) {
+          return person;
+        }
+      }
+    }
+    return null;
   }
 
   /// Item reminders survive only for items that still exist and are unchecked.
@@ -1243,6 +1265,24 @@ class FakeApi implements Api {
     'testLlm',
     () => (ok: llmTestOk, error: llmTestOk ? null : 'connection refused'),
   );
+
+  /// Result of [testService]; tests flip this to exercise the failure path.
+  bool serviceTestOk = true;
+
+  /// What the most recent [testService] call was given.
+  (AccountService, Map<String, String>)? lastServiceTest;
+
+  @override
+  Future<({bool ok, String? error})> testService(
+    AccountService service,
+    Map<String, String> settings,
+  ) => _run('testService', () {
+    lastServiceTest = (service, settings);
+    return (
+      ok: serviceTestOk,
+      error: serviceTestOk ? null : 'connection refused',
+    );
+  });
 
   /// Result of [testNotify]; tests flip this to exercise the failure path.
   bool notifyTestOk = true;

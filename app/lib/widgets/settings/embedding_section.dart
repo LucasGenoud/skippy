@@ -103,7 +103,7 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
           children: [
             SmallSpinner(size: 16),
             SizedBox(width: kSpaceMd),
-            Text(context.l10n.embedLoading),
+            Flexible(child: Text(context.l10n.embedLoading)),
           ],
         ),
       );
@@ -117,11 +117,21 @@ class _EmbeddingStatsTileState extends State<EmbeddingStatsTile> {
       child = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _StatRow(label: context.l10n.embedModel, value: stats.model),
-          _StatRow(
-            label: context.l10n.embedDimensions,
-            value: '${stats.dimensions}',
-          ),
+          if (stats.error != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: kSpaceXs),
+              child: Text(
+                context.l10n.embedUnreachable,
+                style: TextStyle(color: scheme.error),
+              ),
+            )
+          else ...[
+            _StatRow(label: context.l10n.embedModel, value: stats.model),
+            _StatRow(
+              label: context.l10n.embedDimensions,
+              value: '${stats.dimensions}',
+            ),
+          ],
           _StatRow(
             label: context.l10n.embedNotesEmbedded,
             value: '${stats.indexedNotes} / ${stats.totalNotes}',

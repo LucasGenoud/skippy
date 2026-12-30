@@ -86,6 +86,34 @@ pub(super) async fn migrate_note_pattern(pool: &SqlitePool) -> anyhow::Result<()
     Ok(())
 }
 
+/// Notes gained one person to act on them.
+pub(super) async fn migrate_note_assignee(pool: &SqlitePool) -> anyhow::Result<()> {
+    const ADD_ASSIGNEE: &str = r"
+        ALTER TABLE notes ADD COLUMN assignee_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+        CREATE INDEX idx_notes_assignee ON notes(assignee_id) WHERE assignee_id IS NOT NULL;
+    ";
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "notes", "assignee_id").await? {
+        sqlx::raw_sql(ADD_ASSIGNEE).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Notes gained templates, which are notes under a flag.
+pub(super) async fn migrate_note_templates(pool: &SqlitePool) -> anyhow::Result<()> {
+    const ADD_TEMPLATE: &str = r"
+        ALTER TABLE notes ADD COLUMN is_template INTEGER NOT NULL DEFAULT 0
+            CHECK (is_template IN (0, 1))
+    ";
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "notes", "is_template").await? {
+        sqlx::query(ADD_TEMPLATE).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// AI switches moved from each user's settings onto their workspaces. An
 /// upgraded workspace starts from its owner's old choices: a feature they had
 /// turned off stays off, and everything else starts on.
@@ -113,6 +141,23 @@ pub(super) async fn migrate_workspace_ai(pool: &SqlitePool) -> anyhow::Result<()
             "UPDATE workspaces SET {column} = 0 WHERE owner_id IN (
                  SELECT user_id FROM user_settings WHERE json_type(data, '$.{setting}') = 'false'
              )"
+        )))
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Workspaces gained a switch for each outside service, all starting on.
+pub(super) async fn migrate_workspace_services(pool: &SqlitePool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    for column in ["ai_search", "ai_transcription", "ai_image_text"] {
+        if table_has_column(&mut tx, "workspaces", column).await? {
+            continue;
+        }
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE workspaces ADD COLUMN {column} INTEGER NOT NULL DEFAULT 1 CHECK ({column} IN (0, 1))"
         )))
         .execute(&mut *tx)
         .await?;

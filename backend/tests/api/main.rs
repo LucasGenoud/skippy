@@ -5,6 +5,7 @@
 mod collections;
 mod helpers;
 
+mod assignees;
 mod attachments;
 mod avatars;
 mod audio;
@@ -23,11 +24,13 @@ mod ocr;
 mod password_reset;
 mod rewrite;
 mod search;
+mod services;
 mod settings;
 mod share_links;
 mod sharing;
 mod sso;
 mod stages;
+mod templates;
 mod unfurl;
 mod versions;
 mod workspace_ai;

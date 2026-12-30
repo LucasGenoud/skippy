@@ -239,3 +239,17 @@ describe("data kinds", () => {
     expect(matches("water", tracker)).toBe(true);
   });
 });
+
+describe("assignee:", () => {
+  const notes = [note("mine", { assignee: { id: "me", name: "Ada" } }), note("bobs", { assignee: { id: "bob", name: "Bob Ray" } }), note("free")];
+  const found = (q: string, user = "me"): string[] => notes.filter((n) => queryMatches(parseSearchQuery(q), n, searchContext(labels, user))).map((n) => n.id);
+
+  it("finds the viewer's own, no one's, anyone's, and people by name", () => {
+    expect(found("assignee:me")).toEqual(["mine"]);
+    expect(found("assignee:me", "bob")).toEqual(["bobs"]);
+    expect(found("assignee:none")).toEqual(["free"]);
+    expect(found("assignee:any")).toEqual(["mine", "bobs"]);
+    expect(found('assignee:"bob ray"')).toEqual(["bobs"]);
+    expect(found("notassignee:me")).toEqual(["bobs", "free"]);
+  });
+});

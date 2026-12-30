@@ -7,7 +7,7 @@ import { RollingText } from "@/components/common/roll-switcher";
 import { SectionLabel } from "@/components/common/section-label";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/i18n";
-import { useLabels } from "@/lib/store";
+import { useActiveWorkspace, useLabels, useSession } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { cycleSearchFilter } from "@/lib/util/search-query";
 import { chipHint, chipState, chipText, filterGroups } from "./search-rules";
@@ -15,9 +15,13 @@ import { chipHint, chipState, chipText, filterGroups } from "./search-rules";
 export function SearchFilterChips({ query, onChange }: { query: string; onChange(query: string): void }) {
   const t = useT();
   const labels = useLabels();
+  const workspace = useActiveWorkspace();
+  const { userId } = useSession();
+  const teammates = workspace ? [workspace.owner, ...workspace.members].filter((p) => p && p.id !== userId).map((p) => p!.name) : [];
   const groups = filterGroups(
     labels.map((label) => label.name),
     t,
+    teammates,
   );
   return (
     <div className="flex flex-col gap-4 py-1">

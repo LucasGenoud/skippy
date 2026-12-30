@@ -166,9 +166,9 @@ pub struct Workspace {
 }
 
 /// What AI a workspace allows. Only the owner flips these, and every member
-/// gets the same AI there, run on the owner's provider. `enabled` gates the
-/// three features without overwriting them, so turning AI back on restores
-/// what was on before.
+/// gets the same AI there, run on the owner's provider. `enabled` gates
+/// labeling, chat and writing without overwriting them, so turning AI back on
+/// restores what was on before. The services stand on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct AiSwitches {
     pub enabled: bool,
@@ -177,6 +177,11 @@ pub struct AiSwitches {
     pub writing: bool,
     /// Whether personal access tokens (MCP) may read and write its notes.
     pub assistant_access: bool,
+    /// Search by meaning.
+    pub search: bool,
+    pub transcription: bool,
+    /// Reading the text in pictures.
+    pub image_text: bool,
 }
 
 impl Default for AiSwitches {
@@ -187,6 +192,9 @@ impl Default for AiSwitches {
             chat: true,
             writing: true,
             assistant_access: true,
+            search: true,
+            transcription: true,
+            image_text: true,
         }
     }
 }
@@ -199,6 +207,9 @@ pub struct AiSwitchesPatch {
     pub chat: Option<bool>,
     pub writing: Option<bool>,
     pub assistant_access: Option<bool>,
+    pub search: Option<bool>,
+    pub transcription: Option<bool>,
+    pub image_text: Option<bool>,
 }
 
 /// A workspace's AI as its members' clients see it: the switches in effect
@@ -209,7 +220,18 @@ pub struct AiSwitchesPatch {
 pub struct WorkspaceAiView {
     #[serde(flatten)]
     pub switches: AiSwitches,
+    #[serde(flatten)]
+    pub owner: OwnerAiView,
+}
+
+/// What an owner has set up, or the server provides, as far as a member's
+/// client is told.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct OwnerAiView {
     pub provider_ready: bool,
+    pub search_ready: bool,
+    pub transcription_ready: bool,
+    pub image_text_ready: bool,
     pub rewrite_tasks: Vec<RewriteTaskName>,
 }
 
@@ -471,6 +493,20 @@ pub struct NoteRecord {
     /// Order within the note's stage. Separate from `position` so arranging a
     /// board never reshuffles the grid's custom order, and vice versa.
     pub stage_position: f64,
+    /// Who has to act on the note, or `None`. Always someone who can open it:
+    /// the storage layer clears it when that stops being true.
+    pub assignee_id: Option<String>,
+    /// A template: something to start notes from, not a note to read. Fixed at
+    /// creation. See [`NoteRecord::is_live`] for what that keeps it out of.
+    pub is_template: bool,
+}
+
+impl NoteRecord {
+    /// Whether searches, chat, assistants and public pages may show this:
+    /// not in the trash, and not a template.
+    pub fn is_live(&self) -> bool {
+        !self.trashed && !self.is_template
+    }
 }
 
 /// A note as served to a specific user: the labels they can see, plus the
@@ -485,6 +521,9 @@ pub struct NoteView {
     pub label_ids: Vec<String>,
     pub owner: UserPublic,
     pub collaborators: Vec<UserPublic>,
+    /// Sent whole rather than as an id: someone who reached the note through
+    /// a direct share has no workspace roster to look the person up in.
+    pub assignee: Option<UserPublic>,
     pub attachments: Vec<Attachment>,
     /// Reminders on individual checklist items, in item order. Read-only
     /// here: they are written one at a time through their own sub-resource so
@@ -517,6 +556,14 @@ pub struct NoteFields {
     pub updated_at: String,
     pub stage_id: Option<String>,
     pub stage_position: f64,
+    pub is_template: bool,
+}
+
+impl NoteFields {
+    /// See [`NoteRecord::is_live`].
+    pub fn is_live(&self) -> bool {
+        !self.trashed && !self.is_template
+    }
 }
 
 impl NoteRecord {
@@ -543,6 +590,7 @@ impl NoteRecord {
             updated_at: self.updated_at.clone(),
             stage_id: self.stage_id.clone(),
             stage_position: self.stage_position,
+            is_template: self.is_template,
         }
     }
 }
@@ -901,6 +949,13 @@ pub struct CreateNote {
     /// the board as it is in the grid.
     #[serde(default)]
     pub stage_position: Option<f64>,
+    /// Dropped when that person cannot open the note.
+    #[serde(default)]
+    pub assignee_id: Option<String>,
+    /// Creates a template. There is no way to turn a note into one later, or
+    /// back: both directions are a copy.
+    #[serde(default)]
+    pub is_template: bool,
     #[serde(default)]
     pub created_at: Option<String>,
     #[serde(default)]
@@ -944,6 +999,9 @@ pub struct UpdateNote {
     #[serde(default, with = "double_option")]
     pub stage_id: Option<Option<String>>,
     pub stage_position: Option<f64>,
+    /// `null` leaves the note with nobody; an absent key keeps the assignee.
+    #[serde(default, with = "double_option")]
+    pub assignee_id: Option<Option<String>>,
 }
 
 impl UpdateNote {
@@ -972,6 +1030,7 @@ impl UpdateNote {
             label_ids: _,
             stage_id,
             stage_position,
+            assignee_id,
         } = self;
         if let Some(v) = collection_id {
             record.collection_id = Some(v);
@@ -1029,6 +1088,9 @@ impl UpdateNote {
         }
         if let Some(v) = stage_position {
             record.stage_position = v;
+        }
+        if let Some(v) = assignee_id {
+            record.assignee_id = v;
         }
     }
 }

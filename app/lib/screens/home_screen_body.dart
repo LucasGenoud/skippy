@@ -352,6 +352,10 @@ extension _HomeBody on _HomeScreenState {
         Icons.notifications_outlined,
         context.l10n.emptyReminders,
       ),
+      NoteView.templates => (
+        Icons.dashboard_customize_outlined,
+        context.l10n.emptyTemplates,
+      ),
       NoteView.archive => (Icons.archive_outlined, context.l10n.emptyArchive),
       NoteView.trash => (Icons.delete_outline, context.l10n.emptyTrashView),
       NoteView.label => (Icons.label_outline, context.l10n.emptyLabel),
@@ -371,6 +375,13 @@ extension _HomeBody on _HomeScreenState {
           actionLabel: context.l10n.browseNotes,
           actionIcon: Icons.sticky_note_2_outlined,
           onAction: () => _selectView(_primaryView(context.read<NotesStore>())),
+        );
+      case NoteView.templates:
+        return EmptyState(
+          icon: icon,
+          message: message,
+          actionLabel: context.l10n.newTemplate,
+          onAction: _newNote,
         );
       case NoteView.notes ||
           NoteView.all ||

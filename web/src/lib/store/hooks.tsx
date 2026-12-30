@@ -31,6 +31,7 @@ import {
   labelsOf,
   listIdentityEqual,
   occurrencesEqual,
+  templatesOf,
   reminderNotesOf,
   remindersOf,
   sectionIds,
@@ -46,7 +47,7 @@ import {
 import type { Session } from "./session";
 import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
 import type { SettingsStore } from "./settings-store";
-import { locationReminderForNote, savedLocationById, semanticSearchAvailable, type SettingsState } from "./settings-state";
+import { locationReminderForNote, savedLocationById, semanticSearchIn, type SettingsState } from "./settings-state";
 import type { UiController, UiState } from "./ui-store";
 import { useStorePairSelector, useStoreSelector } from "./use-store";
 
@@ -136,10 +137,22 @@ export function useNote(id: string | null | undefined): Note | null {
   return useNotesSelector((s) => (id ? (s.notes[id] ?? null) : null), Object.is, [id]);
 }
 
+/** Whether the open workspace is searched by meaning, for someone who left that on. */
+export function useSemanticSearch(): boolean {
+  const ai = useAiIn(useUi((s) => s.activeWorkspaceId));
+  return useSettings((s) => semanticSearchIn(s, ai));
+}
+
+/** The same, with the search box's own "rank by meaning" on. */
+export function useRankByMeaning(): boolean {
+  const available = useSemanticSearch();
+  return useSettings((s) => s.semanticRanking) && available;
+}
+
 /** Pinned and other note ids for the current destination, search, sort and ranking. */
 export function useVisibleNoteIds(): SectionIds {
   const session = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useStorePairSelector(
     session.notes.store,
     session.ui.store,
@@ -152,24 +165,27 @@ export function useVisibleNoteIds(): SectionIds {
 /** What the search also finds in the workspace's other collections. */
 export function useElsewhere(): readonly ElsewhereGroup[] {
   const session = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useStorePairSelector(session.notes.store, session.ui.store, (notes, ui) => elsewhereOf(notes, ui, session.userId, ranking), elsewhereEqual, [ranking]);
 }
 
 /** The active collection's board for the current search. */
 export function useBoard(showAllUnassigned = false): Board {
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
-  return useNav((notes, ui) => boardOf(notes, ui, ranking, showAllUnassigned), boardsEqual, [ranking, showAllUnassigned]);
+  const { userId } = useSession();
+  const ranking = useRankByMeaning();
+  return useNav((notes, ui) => boardOf(notes, ui, userId, ranking, showAllUnassigned), boardsEqual, [ranking, showAllUnassigned]);
 }
 
 /** Stored reminders in the open workspace matching the search, soonest first. */
 export function useReminderOccurrences(): ReminderOccurrence[] {
-  return useNav(remindersOf, occurrencesEqual);
+  const { userId } = useSession();
+  return useNav((notes, ui) => remindersOf(notes, ui, userId), occurrencesEqual);
 }
 
 /** Notes reminded at a saved place, among those the Reminders view draws from. */
 export function usePlaceReminders(): PlaceReminder[] {
-  const visible = useNav(reminderNotesOf, listIdentityEqual);
+  const { userId } = useSession();
+  const visible = useNav((notes, ui) => reminderNotesOf(notes, ui, userId), listIdentityEqual);
   const reminders = useSettings((s) => s.locationReminders);
   const places = useSettings((s) => s.savedLocations);
   return useMemo(() => placeReminders(visible, reminders, places), [visible, reminders, places]);
@@ -310,13 +326,23 @@ export function useHighlightQuery(): string {
 
 /** Whether semantic ranking is shaping the current view. */
 export function useSemanticActive(): boolean {
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useNav((notes, ui) => semanticActiveOf(notes, ui, ranking), Object.is, [ranking]);
 }
 
 /** Labels a note composed now should carry (the open label view's), else none. */
 export function useComposeLabelIds(): readonly string[] {
   return useUi(composeLabelIdsOf, idsEqual);
+}
+
+/** The open workspace's templates, as their page orders them. */
+export function useTemplates(): readonly Note[] {
+  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId), listIdentityEqual);
+}
+
+/** Whether there is a template to start a note from. */
+export function useHasTemplates(): boolean {
+  return useNav((n, u) => templatesOf(n, u.activeWorkspaceId).length > 0);
 }
 
 /** Everything a workspace holds, counted (the stats screen). Recomputed as notes change. */

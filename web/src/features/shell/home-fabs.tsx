@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Brush, CheckSquare, MarkdownMark, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
+import { Brush, CheckSquare, LayoutTemplate, MarkdownMark, Mic, PenLine, Plus, Target, type LucideIcon } from "@/lib/theme/material-icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
-import type { NoteKind } from "@/lib/models/note";
-import { composeLabelIdsOf, useSettings, useUiController, type SettingsState } from "@/lib/store";
+import type { NoteKind, NotePurpose } from "@/lib/models/note";
+import { composeLabelIdsOf, composePurposeOf, useHasTemplates, useSettings, useUi, useUiController, type SettingsState } from "@/lib/store";
 import { DURATION, EASE, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useNewNote } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
@@ -14,6 +14,7 @@ import { useShellDialogs } from "./shell-dialogs";
 // The note-creation button (`NewNoteFabs`). One button at rest, so nothing
 // covers the grid; tapping it unfolds the kinds of note above it:
 //
+//         [ tpl  Template  ]   once there are some
 //         [ mic  Audio     ]
 //         [ tgt  Tracker   ]
 //         [ brs  Drawing   ]
@@ -23,12 +24,12 @@ import { useShellDialogs } from "./shell-dialogs";
 //                       [+]
 //
 // It offers every kind, even beside the quick-add bar, so one button always
-// starts any note.
+// starts any note. On the Templates page it writes templates instead.
 
 /** How far into the unfold each kind starts after the one below it. */
 const STAGGER_S = 0.035;
 
-type FabKind = NoteKind | "audio-recording";
+type FabKind = NoteKind | "audio-recording" | "template";
 
 interface KindEntry {
   readonly kind: FabKind;
@@ -40,6 +41,7 @@ interface KindEntry {
 
 /** Every kind the button can unfold, top to bottom. */
 const KINDS: readonly KindEntry[] = [
+  { kind: "template", icon: LayoutTemplate, label: (t) => t.template, offeredAs: null },
   { kind: "audio-recording", icon: Mic, label: (t) => t.kindAudio, offeredAs: "audio" },
   { kind: "tracker", icon: Target, label: (t) => t.kindTrackerShort, offeredAs: "tracker" },
   { kind: "drawing", icon: Brush, label: (t) => t.kindDrawing, offeredAs: "drawing" },
@@ -49,14 +51,24 @@ const KINDS: readonly KindEntry[] = [
 ];
 
 /** The kinds the button unfolds under these settings, top to bottom. */
-export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">): readonly FabKind[] {
-  return KINDS.filter((k) => k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs)).map((k) => k.kind);
+export function fabKinds(settings: Pick<SettingsState, "hiddenNoteKinds">, purpose: NotePurpose, hasTemplates: boolean): readonly FabKind[] {
+  return KINDS.filter((k) => {
+    if (k.kind === "template") {
+      return purpose === "note" && hasTemplates;
+    }
+    if (k.kind === "audio-recording" && purpose === "template") {
+      return false;
+    }
+    return k.offeredAs === null || !settings.hiddenNoteKinds.includes(k.offeredAs);
+  }).map((k) => k.kind);
 }
 
 export function HomeFabs() {
   const t = useT();
   const hidden = useSettings((s) => s.hiddenNoteKinds);
-  const offered = fabKinds({ hiddenNoteKinds: hidden });
+  const purpose = useUi(composePurposeOf);
+  const hasTemplates = useHasTemplates();
+  const offered = fabKinds({ hiddenNoteKinds: hidden }, purpose, hasTemplates);
   const kinds = KINDS.filter((k) => offered.includes(k.kind));
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -88,10 +100,14 @@ export function HomeFabs() {
     };
   }, [open]);
 
-  const pick = (kind: NoteKind | "audio-recording", source: HTMLElement): void => {
+  const pick = (kind: FabKind, source: HTMLElement): void => {
     setOpen(false);
     if (kind === "audio-recording") {
       dialogs.open({ type: "recording", labelIds: composeLabelIdsOf(ui.state) });
+      return;
+    }
+    if (kind === "template") {
+      dialogs.open({ type: "templates" });
       return;
     }
     newNote(kind, source);
@@ -113,7 +129,7 @@ export function HomeFabs() {
   if (kinds.length === 0) {
     return null;
   }
-  const tip = open ? t.close : t.newNote;
+  const tip = open ? t.close : purpose === "template" ? t.newTemplate : t.newNote;
 
   return (
     <div ref={root} onKeyDown={onArrow} className="pointer-events-none flex flex-col items-end gap-2">

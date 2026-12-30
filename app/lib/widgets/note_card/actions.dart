@@ -114,29 +114,39 @@ class _NoteActions extends StatelessWidget {
             tooltip: context.l10n.addLabel,
             onPressed: () => LabelsSheet.show(context, note.id),
           ),
-          _button(
-            icon: !hasReminder
-                ? Icons.notification_add_outlined
-                : Icons.notifications_active_outlined,
-            tooltip: !hasReminder
-                ? context.l10n.addReminder
-                : context.l10n.editReminder,
-            onPressed: onReminder,
-          ),
-          _button(
-            icon: Icons.image_outlined,
-            tooltip: context.l10n.addImage,
-            onPressed: onImage,
-          ),
-          _button(
-            icon: note.archived
-                ? Icons.unarchive_outlined
-                : Icons.archive_outlined,
-            tooltip: note.archived
-                ? context.l10n.unarchiveNote
-                : context.l10n.archiveNote,
-            onPressed: onArchive,
-          ),
+          if (can.isTemplate)
+            _button(
+              icon: Icons.note_add_outlined,
+              tooltip: context.l10n.useTemplate,
+              onPressed: can.canStartNote
+                  ? () => openFromTemplate(context, note.id)
+                  : null,
+            )
+          else ...[
+            _button(
+              icon: !hasReminder
+                  ? Icons.notification_add_outlined
+                  : Icons.notifications_active_outlined,
+              tooltip: !hasReminder
+                  ? context.l10n.addReminder
+                  : context.l10n.editReminder,
+              onPressed: onReminder,
+            ),
+            _button(
+              icon: Icons.image_outlined,
+              tooltip: context.l10n.addImage,
+              onPressed: onImage,
+            ),
+            _button(
+              icon: note.archived
+                  ? Icons.unarchive_outlined
+                  : Icons.archive_outlined,
+              tooltip: note.archived
+                  ? context.l10n.unarchiveNote
+                  : context.l10n.archiveNote,
+              onPressed: onArchive,
+            ),
+          ],
           MenuAnchor(
             onOpen: onMenuOpened,
             onClose: onMenuClosed,
@@ -170,14 +180,24 @@ class _NoteActions extends StatelessWidget {
                 ),
                 const Divider(height: 1),
               ],
-              MenuItemButton(
-                leadingIcon: const Icon(Icons.person_add_alt_outlined),
-                onPressed: () => _afterMenu(
-                  context,
-                  () => shareNote(context, store.noteById(note.id)),
+              if (can.canUseAsNote)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.person_add_alt_outlined),
+                  onPressed: () => _afterMenu(
+                    context,
+                    () => shareNote(context, store.noteById(note.id)),
+                  ),
+                  child: Text(context.l10n.share),
                 ),
-                child: Text(context.l10n.share),
-              ),
+              if (can.canAssign)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.account_circle_outlined),
+                  onPressed: () => _afterMenu(
+                    context,
+                    () => AssigneeSheet.show(context, [note.id]),
+                  ),
+                  child: Text(context.l10n.assign),
+                ),
               // Both live in the menu rather than the action row: six
               // controls already share a card's width.
               MenuItemButton(
@@ -190,6 +210,12 @@ class _NoteActions extends StatelessWidget {
                 onPressed: can.canDuplicate ? onDuplicate : null,
                 child: Text(context.l10n.duplicate),
               ),
+              if (can.canSaveAsTemplate)
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.dashboard_customize_outlined),
+                  onPressed: () => saveNoteAsTemplate(store, note.id),
+                  child: Text(context.l10n.saveAsTemplate),
+                ),
               if (showMoveToStage && can.canMoveToStage)
                 MenuItemButton(
                   leadingIcon: const Icon(Icons.view_kanban_outlined),

@@ -116,6 +116,7 @@ extension _EditorContent on _EditorScreenState {
           placeholder: EditorBottomBar.placeholder(context),
           child: EditorBottomBar(
             trashed: trashed,
+            purpose: _can.isTemplate ? NotePurpose.template : NotePurpose.note,
             editedStamp: note == null
                 ? ''
                 : context.l10n.editedStamp(
@@ -134,9 +135,9 @@ extension _EditorContent on _EditorScreenState {
             // pin: filing a note is often the first thing you do, and the draft
             // materializes on demand.
             onLabels: trashed ? null : _editLabels,
-            onReminder: trashed ? null : _editReminder,
-            onImage: trashed || _uploading ? null : _pickImage,
-            onAttach: trashed || _uploading ? null : _pickFile,
+            onReminder: _can.canUseAsNote ? _editReminder : null,
+            onImage: !_can.canUseAsNote || _uploading ? null : _pickImage,
+            onAttach: !_can.canUseAsNote || _uploading ? null : _pickFile,
             onUndo: trashed || !_history.canUndo ? null : _undo,
             onRedo: trashed || !_history.canRedo ? null : _redo,
           ),
@@ -192,7 +193,7 @@ extension _EditorContent on _EditorScreenState {
         onInsertAfter: _insertItemAfter,
         onReorderItems: _setItems,
         reminders: _note?.itemReminders ?? const {},
-        onSetReminder: trashed ? null : _editItemReminder,
+        onSetReminder: _can.canUseAsNote ? _editItemReminder : null,
         onIndentItem: trashed ? null : _indentItem,
         showChecked: _settings.showCheckedItems,
         onShowCheckedChanged: _settings.setShowCheckedItems,
@@ -310,6 +311,39 @@ extension _EditorContent on _EditorScreenState {
     ),
   );
 
+  /// Says this is the template itself rather than a note, and offers the note.
+  Widget _templateBanner() {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: kSpaceSm),
+      child: SizedBox(
+        height: kMinInteractiveDimension,
+        child: Row(
+          children: [
+            Icon(
+              Icons.dashboard_customize_outlined,
+              size: kCompactIconSize,
+              color: muted,
+            ),
+            const SizedBox(width: kSpaceSm),
+            Expanded(
+              child: Text(
+                context.l10n.template,
+                style: theme.textTheme.labelLarge?.copyWith(color: muted),
+              ),
+            ),
+            if (_can.canStartNote)
+              TextButton(
+                onPressed: _useTemplate,
+                child: Text(context.l10n.useTemplate),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _markdownModeButton() => StateCrossFade(
     state: _previewMarkdown,
     alignment: AlignmentDirectional.center,
@@ -350,14 +384,14 @@ extension _EditorContent on _EditorScreenState {
   }
 
   /// Whether the menu offers to run Whisper again: an editable audio note
-  /// with a clip, on a server that transcribes, not already transcribing.
+  /// with a clip, in a workspace that transcribes, not already transcribing.
   bool _canTranscribe(Note? note, NoteAvailability can) {
     if (note == null || note.trashed || !can.canEdit) {
       return false;
     }
     return note.audioClip != null &&
         !note.transcribing &&
-        _settings.audioTranscriptionCapable;
+        _settings.transcriptionReadyIn(_store.aiIn(note.workspaceId));
   }
 
   /// Audio note: the clip player on top, then the transcript, a live

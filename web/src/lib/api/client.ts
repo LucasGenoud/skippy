@@ -1,3 +1,4 @@
+import type { ServiceFeature } from "@/lib/models/workspace";
 import type {
   ApiToken,
   Attachment,
@@ -244,6 +245,8 @@ export interface Api {
 
   /** Probe an unsaved LLM configuration. A failed probe resolves with ok false. */
   testLlm(config: { baseUrl: string; apiKey: string; model: string }): Promise<ProbeResult>;
+  /** Send [service] a small real request with unsaved settings keys. */
+  testService(service: ServiceFeature, settings: Readonly<Record<string, string>>): Promise<ProbeResult>;
   /** Send a real test notification with unsaved connector keys. */
   testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult>;
 

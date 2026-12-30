@@ -33,7 +33,7 @@
       }
     }
   },
-  "settingsRemindersNowhere": "Not delivered anywhere yet",
+  "settingsRemindersNowhere": "No notification channel configured",
   "settingsAiProvider": "Provider: {model}",
   "@settingsAiProvider": {
     "placeholders": {
@@ -101,50 +101,74 @@
   "settingsSavedPlaces": "Saved places",
   "settingsSearch": "Search",
   "settingsSemanticSearch": "Semantic search",
-  "settingsSemanticSearchHint": "Search your notes by meaning, not just keywords",
-  "settingsAudioNotes": "Audio notes",
-  "settingsTranscribeRecordings": "Transcribe recordings",
-  "settingsTranscribeRecordingsHint": "Whisper writes out each new audio note",
-  "settingsYourAiProvider": "Your AI provider",
-  "settingsYourAiProviderHint": "Runs labeling, chat, and editing in the workspaces you own, for everyone in them. Each workspace turns these on or off in its own settings.",
-  "settingsAssistantAccessHint": "A workspace's owner decides whether assistants can reach its notes.",
-  "settingsNotSetUpHere": "Not set up on this server",
+  "settingsSemanticSearchHint": "Search notes by meaning as well as by keyword",
+  "settingsTranscribeRecordings": "Automatic transcription",
+  "settingsTranscribeRecordingsHint": "Transcribe new audio notes automatically",
+  "settingsYourAiProviderHint": "Used for labeling, chat and editing in all workspaces you own. These features can be turned off in each workspace's settings.",
+  "settingsAssistantAccessHint": "Assistant access is controlled by the owner of each workspace.",
+  "settingsNotSetUpHere": "Not configured on this server",
   "settingsClientVersion": "Client version",
   "settingsServerVersion": "Server version",
   "settingsUnavailable": "Unavailable",
   "settingsThisServer": "This server",
-  "settingsFindsByMeaning": "Finds notes by meaning",
+  "settingsFindsByMeaning": "Search notes by meaning",
   "settingsVoiceTranscription": "Voice transcription",
-  "settingsWhisperTranscribes": "Whisper transcribes audio notes",
-  "settingsNoTranscription": "Not set up: audio notes record and play without a transcript",
-  "settingsTextInImages": "Text in images",
-  "settingsTextInImagesHint": "Words in pictures are read so search can find them",
+  "settingsWhisperTranscribes": "Transcribe audio notes",
+  "settingsNoTranscription": "Not configured on this server",
+  "settingsTextInImages": "Text recognition (OCR)",
+  "settingsTextInImagesHint": "Include text from images in search results",
   "settingsKeyboardShortcuts": "Keyboard shortcuts",
   "settingsKeyboardShortcutsHint": "Also opens with ? on the notes screen",
-  "aiFeatureLabeling": "labeling",
-  "aiFeatureChat": "chat",
-  "aiFeatureEditing": "editing",
-  "settingsAiOffHere": "AI is off here",
-  "settingsAiOn": "On: {features}",
-  "@settingsAiOn": {
-    "placeholders": {
-      "features": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsAiIn": "AI in {workspace}",
-  "@settingsAiIn": {
-    "placeholders": {
-      "workspace": {
-        "type": "String"
-      }
-    }
-  },
   "settingsFont": "Font",
   "settingsLanguage": "Language",
   "settingsLanguageDevice": "Device language",
-  "settingsNotAvailableHere": "Not available on this server",
+  "settingsWorkspaces": "Workspaces",
+  "aiAndServices": "AI and services",
+  "aiAllFeaturesOn": "All features allowed",
+  "aiFeaturesOn": "{on, plural, =0{No features allowed} =1{1 of {total} features allowed} other{{on} of {total} features allowed}}",
+  "@aiFeaturesOn": {
+    "placeholders": {
+      "on": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceSearch": "Embedding service",
+  "serviceTranscription": "Transcription service",
+  "serviceImageText": "OCR service",
+  "serviceYours": "Custom service ({host})",
+  "@serviceYours": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceFromServer": "Provided by the server",
+  "serviceNotSetUp": "Not configured",
+  "serviceIntro": "This service is used in all workspaces you own. Its URL and API key are not visible to members.",
+  "serviceIntroServer": "The server provides a default service. Enter a URL to use a different one in the workspaces you own.",
+  "serviceOpenAi": "OpenAI-compatible",
+  "serviceApiKeyHint": "Optional",
+  "serviceSearchModelHint": "Default: bge-m3. Changing the model re-indexes all notes.",
+  "serviceSpeechUrlHint": "OpenAI-compatible transcription endpoint, including /v1",
+  "serviceWhisperUrlHint": "Whisper ASR web service URL",
+  "serviceImageTextUrlHint": "Tesseract server URL",
+  "serviceLanguages": "Languages",
+  "serviceLanguagesHint": "Tesseract language codes separated by +. Example: eng+fra",
+  "serviceNeeded": "No service configured",
+  "workspaceNoService": "Not configured by {owner}",
+  "@workspaceNoService": {
+    "placeholders": {
+      "owner": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceNoServiceYours": "Not configured. Go to Settings > AI & search.",
   "colorName": "{key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}}",
   "@colorName": {
     "placeholders": {
@@ -270,7 +294,15 @@
   "paletteLightShade": "Light theme shade",
   "paletteDarkShade": "Dark theme shade",
   "probeUnreachable": "could not reach the server",
-  "probeFailed": "failed",
+  "probeFailed": "Test failed",
+  "probeFailedWith": "Test failed: {error}",
+  "@probeFailedWith": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "managedByServer": "Managed by the server",
   "mapZoomIn": "Zoom in",
   "mapZoomOut": "Zoom out",
@@ -285,6 +317,7 @@
   },
   "embedFailed": "Could not re-embed",
   "embedLoading": "Loading index stats…",
+  "embedUnreachable": "Could not connect to the embedding service. Check its configuration.",
   "embedUnavailable": "Index diagnostics are unavailable.",
   "embedModel": "Model",
   "embedDimensions": "Dimensions",
@@ -310,14 +343,15 @@
   "deviceRemindersOn": "On, fires without a network or a channel",
   "deviceRemindersOff": "Let this device raise the notification itself, no channel needed",
   "deviceRemindersCaveat": "This device can only ring for reminders it already knows about. A reminder you set on another device arrives the next time Skippy syncs here, so if this app stays closed until after it was due, it will not ring. Add a notification channel above for delivery that does not depend on this device.",
-  "llmNotConfigured": "Not configured, works with Ollama or any OpenAI-compatible API",
+  "llmNotConfigured": "Not configured. Supports Ollama and OpenAI-compatible APIs.",
   "llmProvider": "AI provider",
+  "llmConnection": "Server and model",
   "llmBehavior": "AI behavior",
-  "llmBehaviorDefault": "Default prompt and allowed note changes",
-  "llmBehaviorCustom": "Custom prompt and allowed note changes",
+  "llmBehaviorDefault": "Default instructions and allowed changes",
+  "llmBehaviorCustom": "Custom instructions and allowed changes",
   "llmRewriteTasks": "AI rewrite tasks",
-  "llmTranscriptTask": "Format transcripts",
-  "llmTranscriptTaskHint": "Runs a rewrite task on each new recording in the workspaces you own",
+  "llmTranscriptTask": "Transcript formatting",
+  "llmTranscriptTaskHint": "Rewrite task applied to new recordings",
   "llmTranscriptTaskOff": "Off",
   "llmTaskCount": "{count, plural, =1{1 task} other{{count} tasks}}",
   "@llmTaskCount": {
@@ -577,7 +611,7 @@
   "assistantAccess": "Assistant access (MCP)",
   "loading": "Loading…",
   "tryAgain": "Try again",
-  "assistantAccessHint": "Let an AI assistant such as Claude search and read your notes, and change them if you allow it.",
+  "assistantAccessHint": "Allow AI assistants such as Claude to access your notes",
   "tokensLive": "{count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}}",
   "@tokensLive": {
     "placeholders": {
@@ -609,8 +643,8 @@
   "tokenEveryWorkspace": "every workspace you belong to",
   "tokenNewTitle": "New assistant token",
   "tokenNameExample": "Claude on my laptop",
-  "tokenWhatItMayDo": "What it may do",
-  "tokenWhere": "Where",
+  "tokenWhatItMayDo": "Permissions",
+  "tokenWhere": "Workspaces",
   "allWorkspaces": "All workspaces",
   "tokenReadHint": "Search, list and read notes in {where}.",
   "@tokenReadHint": {
@@ -620,10 +654,10 @@
       }
     }
   },
-  "tokenWriteHint": "Also create notes, add to them and edit them. It cannot archive, move or delete anything.",
+  "tokenWriteHint": "Read access, plus creating and editing notes. Archiving, moving and deleting are not allowed.",
   "create": "Create",
   "tokenCreated": "Token created",
-  "tokenCopyNow": "Copy the token now. It is not shown again; if it is lost, revoke it and create another.",
+  "tokenCopyNow": "Copy this token now. It will not be shown again. If it is lost, revoke it and create a new one.",
   "token": "Token",
   "tokenOtherClients": "Other MCP clients: add a Streamable HTTP server at the URL above, with the header Authorization: Bearer followed by the token.",
   "done": "Done",
@@ -646,11 +680,10 @@
   "tokenScopeRead": "Read only",
   "tokenScopeWrite": "Read and write",
   "tokenScopeManage": "Full control",
-  "tokenManageHint": "Also archive, move, delete and restore notes. Deleted notes go to the trash.",
+  "tokenManageHint": "Read and write access, plus archiving, moving, deleting and restoring notes. Deleted notes are moved to the trash.",
   "tokenChangeScope": "Change access",
   "tokenUpdated": "Token updated",
   "tokenUpdateFailed": "Couldn't update the token",
-  "settingsAssistants": "Assistants",
   "copyFailed": "Couldn't copy. Select the text and copy it instead.",
   "shareTargetNote": "Note",
   "shareTargetNotes": "Notes",
@@ -885,7 +918,7 @@
   },
   "settings": "Settings",
   "recordingSaveFailed": "Couldn't save the recording",
-  "semanticSearchDisabled": "Semantic search is not enabled on this server",
+  "semanticSearchDisabled": "Semantic search is not configured for this workspace",
   "publicScopeNotes": "Anyone with the link can read every live note in \"{name}\", including notes other members wrote. Archived and trashed notes stay private.",
   "@publicScopeNotes": {
     "placeholders": {
@@ -1011,8 +1044,8 @@
   "deleteWorkspaceHint": "Permanently removes its notes, labels, and board columns.",
   "deleteWorkspace": "Delete workspace",
   "leaveWorkspaceHint": "Its notes stay with everyone else",
-  "defaultWorkspace": "Your default workspace",
-  "defaultWorkspaceHint": "It can't be deleted, so notes always have a home",
+  "defaultWorkspace": "Default workspace",
+  "defaultWorkspaceHint": "Cannot be deleted",
   "deletedThing": "Deleted \"{name}\"",
   "@deletedThing": {
     "placeholders": {
@@ -1877,7 +1910,7 @@
   },
   "addPersonByEmail": "Add person by email",
   "theOwner": "The owner",
-  "aiRunsOnYours": "Runs on your AI provider, for everyone here",
+  "aiRunsOnYours": "Uses your AI provider for all members",
   "aiRunsOnOwners": "Runs on {owner}'s AI provider",
   "@aiRunsOnOwners": {
     "placeholders": {
@@ -1886,8 +1919,8 @@
       }
     }
   },
-  "aiNeedsYours": "Needs your AI provider",
-  "aiOwnerNoProvider": "{owner} hasn't set up an AI provider",
+  "aiNeedsYours": "No AI provider configured",
+  "aiOwnerNoProvider": "No AI provider configured by {owner}",
   "@aiOwnerNoProvider": {
     "placeholders": {
       "owner": {
@@ -1896,17 +1929,17 @@
     }
   },
   "aiInThisWorkspace": "AI in this workspace",
-  "aiSetUpProvider": "Set up your AI provider",
+  "aiSetUpProvider": "Configure AI provider",
   "aiAutoLabeling": "Automatic labeling",
-  "aiAutoLabelingHint": "Apply this workspace's labels to new and edited notes",
+  "aiAutoLabelingHint": "Apply workspace labels to new and edited notes",
   "aiNotesChat": "Notes chat",
-  "aiNotesChatHint": "Ask questions about these notes",
-  "aiNeedsSemantic": "Needs semantic search on this server",
+  "aiNotesChatHint": "Ask questions about the notes in this workspace",
+  "aiNeedsSemantic": "Requires semantic search",
   "aiNoteEditing": "AI note editing",
-  "aiNoteEditingHint": "Cleanup and rewrite actions in each note's menu",
-  "aiAssistantHint": "Members' access tokens can read and add to these notes",
-  "aiAppliesToEveryone": "These apply to everyone in this workspace.",
-  "aiOnlyOwnerChanges": "Only {owner} can change these.",
+  "aiNoteEditingHint": "Correction and rewrite actions in the note menu",
+  "aiAssistantHint": "Allow access tokens to read and edit notes",
+  "aiAppliesToEveryone": "These settings apply to all workspace members.",
+  "aiOnlyOwnerChanges": "Only {owner} can change these settings.",
   "@aiOnlyOwnerChanges": {
     "placeholders": {
       "owner": {
@@ -2053,7 +2086,7 @@
   "duplicateFailed": "Could not duplicate workspace. Check your connection and try again.",
   "include": "Include",
   "structureOnly": "Structure only",
-  "structureOnlyHint": "Collections, layouts, columns, labels and smart views.",
+  "structureOnlyHint": "Collections, layouts, columns, labels, smart views and templates.",
   "structureAndNotes": "Structure and notes",
   "structureAndNotesHint": "Also includes archived notes and attachments.",
   "copyReminders": "Copy reminders",
@@ -2600,7 +2633,7 @@
   },
   "serverChecking": "Checking",
   "serverAddAnyway": "Add anyway",
-  "serverUrlInvalid": "That doesn't look like a web address",
+  "serverUrlInvalid": "Enter an address like https://notes.example.com",
   "serverSigningInTo": "Signing in to",
   "serverChange": "Change",
   "serverCantReach": "Can't reach {host}",
@@ -2615,7 +2648,7 @@
   "serverChangeServer": "Change server",
   "serverStepTitle": "Where are your notes?",
   "serverAddLabel": "Add a server",
-  "serverAddressHint": "Paste its address, or any link from it.",
+  "serverAddressHint": "http:// or https://, the domain, and the port if there is one.",
   "serverFound": "Found Skippy at {host}",
   "@serverFound": {
     "placeholders": {
@@ -2625,6 +2658,27 @@
     }
   },
   "serverNoSkippy": "No Skippy server answers there.",
+  "serverClosed": "This page can't check {host}. Open it to sign in there.",
+  "@serverClosed": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "serverOpen": "Open {host}",
+  "@serverOpen": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "placeholderName": "Jane Doe",
+  "placeholderEmail": "name@example.com",
+  "placeholderPassword": "Your password",
+  "placeholderNewPassword": "At least 6 characters",
+  "placeholderConfirmPassword": "Repeat the password",
   "serverUseThisServer": "Use this server",
   "resetExpired": "This link has expired",
   "resetExpiredHint": "Reset links work once and expire after an hour. Ask for a new one from the sign-in page.",
@@ -2633,7 +2687,7 @@
   "chatThinking": "Thinking",
   "chatMessage": "Message",
   "chatConversation": "Conversation",
-  "chatNoSearch": "Chat needs semantic search, which this server doesn't have set up.",
+  "chatNoSearch": "Chat requires semantic search, which is not configured for this workspace.",
   "chatOffOwner": "AI chat is turned off in this workspace.",
   "chatOffMember": "The owner of this workspace has turned AI chat off.",
   "chatNoProviderOwner": "Connect an AI provider to chat with your notes.",
@@ -2691,8 +2745,8 @@
       }
     }
   },
-  "tokenAllWorkspacesHint": "Including any you join later",
-  "tokenPickWorkspace": "Choose at least one workspace.",
+  "tokenAllWorkspacesHint": "Includes workspaces you join later",
+  "tokenPickWorkspace": "Select at least one workspace.",
   "tokenWorkspaceCount": "{count, plural, =1{1 workspace} other{{count} workspaces}}",
   "@tokenWorkspaceCount": {
     "placeholders": {
@@ -2805,5 +2859,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "assignee": "Assignee",
+  "assign": "Assign",
+  "assignTo": "Assign to",
+  "assignedTo": "Assigned to {name}",
+  "@assignedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noAssignee": "No one",
+  "templates": "Templates",
+  "template": "Template",
+  "newTemplate": "New template",
+  "saveAsTemplate": "Save as template",
+  "savedAsTemplate": "Saved to Templates",
+  "useTemplate": "Use template",
+  "newFromTemplate": "New from template",
+  "startedFromTemplate": "New note started from the template",
+  "emptyTemplates": "Save a note as a template to start new notes from it"
 }

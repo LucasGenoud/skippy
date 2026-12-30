@@ -16,6 +16,7 @@ import '../widgets/auth_page.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/form_error_banner.dart';
 import '../widgets/login_field.dart';
+import '../widgets/login_field_decoration.dart';
 import '../widgets/small_spinner.dart';
 
 part 'login_screen_dialogs.dart';
@@ -282,7 +283,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _name,
                         focusNode: _nameFocus,
                         label: context.l10n.accountFullName,
-                        icon: Icons.badge_outlined,
+                        placeholder: context.l10n.placeholderName,
+                        icon: Icons.person_outline,
                         autofillHint: AutofillHints.name,
                         autofocus: true,
                         textCapitalization: TextCapitalization.words,
@@ -304,6 +306,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _email,
               focusNode: _emailFocus,
               label: context.l10n.accountEmail,
+              placeholder: context.l10n.placeholderEmail,
               icon: Icons.email_outlined,
               // Desktop password managers pair a
               // `username` field with `current-password`.
@@ -331,6 +334,9 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _password,
               focusNode: _passwordFocus,
               label: context.l10n.accountPassword,
+              placeholder: creating
+                  ? context.l10n.placeholderNewPassword
+                  : context.l10n.placeholderPassword,
               icon: Icons.lock_outline,
               autofillHint: creating
                   ? AutofillHints.newPassword
@@ -390,6 +396,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         controller: _confirm,
                         focusNode: _confirmFocus,
                         label: context.l10n.confirmPassword,
+                        placeholder: context.l10n.placeholderConfirmPassword,
                         icon: Icons.lock_outline,
                         autofillHint: AutofillHints.newPassword,
                         obscureText: _obscure,

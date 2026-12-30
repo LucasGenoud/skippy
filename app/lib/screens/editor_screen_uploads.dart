@@ -104,14 +104,18 @@ extension _EditorUploads on _EditorScreenState {
 
   /// Files dragged in from the OS attach to this note (web only).
   Future<void> _addDroppedFiles(List<DroppedFile> files) async {
-    if (_note?.trashed ?? false) return;
+    if (!_can.canUseAsNote) {
+      return;
+    }
     await _uploadAll(files, failureMessage: L10n.current.dropUploadFailed);
   }
 
   /// Files on the clipboard attach to this note: a pasted screenshot renders
   /// inline like any other image, a pasted file becomes a download tile.
   Future<void> _addPastedFiles(List<DroppedFile> files) async {
-    if (_note?.trashed ?? false) return;
+    if (!_can.canUseAsNote) {
+      return;
+    }
     await _uploadAll(files, failureMessage: L10n.current.pasteUploadFailed);
   }
 }

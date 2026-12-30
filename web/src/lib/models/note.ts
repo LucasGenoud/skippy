@@ -151,6 +151,9 @@ export function itemRemindersToJson(reminders: Readonly<Record<string, ItemRemin
 /** Audio transcription state, server-owned. */
 type TranscriptStatus = "none" | "pending" | "done" | "failed" | (string & {});
 
+/** What a note being written is for. */
+export type NotePurpose = "note" | "template";
+
 export interface Note {
   readonly id: string;
   /** The workspace holding this note; empty only for a pre-workspace cache. */
@@ -165,6 +168,11 @@ export interface Note {
   readonly pinned: boolean;
   readonly archived: boolean;
   readonly trashed: boolean;
+  /**
+   * A template: something to start notes from. It lives on the Templates page
+   * and nowhere a note does. Fixed at creation; both ways are a copy.
+   */
+  readonly isTemplate: boolean;
   readonly position: number;
   /** 1..3 grid columns. */
   readonly gridSpan: number;
@@ -185,6 +193,8 @@ export interface Note {
   readonly labelIds: readonly string[];
   readonly owner: UserRef | null;
   readonly collaborators: readonly UserRef[];
+  /** Who the note is given to, or null. Always someone who can open it. */
+  readonly assignee: UserRef | null;
   readonly attachments: readonly Attachment[];
 }
 
@@ -205,6 +215,7 @@ export function makeNote(fields: Partial<Note> & { id: string }): Note {
     pinned: false,
     archived: false,
     trashed: false,
+    isTemplate: false,
     position: 0,
     gridSpan: 1,
     stageId: null,
@@ -219,6 +230,7 @@ export function makeNote(fields: Partial<Note> & { id: string }): Note {
     labelIds: [],
     owner: null,
     collaborators: [],
+    assignee: null,
     attachments: [],
     ...fields,
   };
@@ -251,6 +263,7 @@ export function parseNote(json: unknown): Note {
     pinned: bool(map.pinned),
     archived: bool(map.archived),
     trashed: bool(map.trashed),
+    isTemplate: bool(map.is_template),
     position: position ?? 0,
     gridSpan: clamp(Math.trunc(num(map.grid_span, 1)), 1, 3),
     stageId: optStr(map.stage_id),
@@ -266,6 +279,7 @@ export function parseNote(json: unknown): Note {
     labelIds: [...new Set(strings(map.label_ids))],
     owner: map.owner == null ? null : parseUserRef(map.owner),
     collaborators: asArray(map.collaborators).map(parseUserRef),
+    assignee: map.assignee == null ? null : parseUserRef(map.assignee),
     attachments: asArray(map.attachments).map(parseAttachment),
   };
   if (updatedRaw && parseDate(updatedRaw)) {
@@ -289,6 +303,7 @@ export function noteToJson(note: Note): JsonObject {
     pinned: note.pinned,
     archived: note.archived,
     trashed: note.trashed,
+    ...(note.isTemplate ? { is_template: true } : {}),
     position: note.position,
     grid_span: note.gridSpan,
     stage_id: note.stageId,
@@ -302,11 +317,15 @@ export function noteToJson(note: Note): JsonObject {
     label_ids: [...note.labelIds],
     owner: note.owner ? userRefToJson(note.owner) : null,
     collaborators: note.collaborators.map(userRefToJson),
+    assignee: note.assignee ? userRefToJson(note.assignee) : null,
     attachments: note.attachments.map(attachmentToJson),
   };
 }
 
 // Derived facts, ported from the Dart getters.
+
+/** Whether this is a note someone still has: not in Trash, not a template. */
+export const isLiveNote = (note: Note): boolean => !note.trashed && !note.isTemplate;
 
 export const isChecklist = (note: Note): boolean => note.kind === "checklist";
 /**

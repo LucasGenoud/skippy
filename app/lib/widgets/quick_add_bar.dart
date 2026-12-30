@@ -27,6 +27,7 @@ import 'chip_row.dart';
 import 'color_picker.dart';
 import 'editor/highlighted_text_field.dart';
 import 'file_drop.dart';
+import 'form_dialog.dart' show anchorRectOf;
 import 'labels_sheet.dart';
 import 'markdown_toolbar.dart';
 import 'note_actions.dart';
@@ -39,6 +40,7 @@ import 'reminders/reminder_editing.dart';
 import 'share_dialog.dart';
 import 'small_spinner.dart';
 import 'state_cross_fade.dart';
+import 'template_picker.dart';
 
 /// Pads the 18px upload spinner to the 48px of the button it replaces.
 const double _kBusyInset = 15;
@@ -589,6 +591,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
     final defaultKind = context.select<SettingsStore, NoteKind>(
       (s) => s.defaultNoteKind,
     );
+    final hasTemplates = context.select<NotesStore, bool>(
+      (s) => s.templates.isNotEmpty,
+    );
     final hidden = context.select<SettingsStore, Set<NoteKind>>(
       (s) => s.hiddenNoteKinds,
     );
@@ -628,6 +633,22 @@ class _QuickAddBarState extends State<QuickAddBar> {
               for (final kind in _kBarKinds)
                 if (kind.kind != defaultKind && !hidden.contains(kind.kind))
                   kindButton(kind.icon, kind.tooltip, kind.kind),
+              if (hasTemplates)
+                Builder(
+                  builder: (context) => IconButton(
+                    icon: const Icon(
+                      Icons.dashboard_customize_outlined,
+                      size: 22,
+                    ),
+                    color: scheme.onSurfaceVariant,
+                    tooltip: context.l10n.newFromTemplate,
+                    onPressed: () => TemplatePicker.show(
+                      context,
+                      labelIds: widget.labelIds,
+                      anchor: anchorRectOf(context),
+                    ),
+                  ),
+                ),
               // The spinner takes the image button's slot while the picture
               // uploads, fading across rather than swapping.
               StateCrossFade(

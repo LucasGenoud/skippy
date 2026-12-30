@@ -126,6 +126,11 @@ pub async fn create_share_link(
                     "a trashed note cannot be shared".to_string(),
                 ));
             }
+            if record.is_template {
+                return Err(ApiError::BadRequest(
+                    "a template cannot be shared publicly".to_string(),
+                ));
+            }
             (Some(id), None, None)
         }
         SHARE_TARGET_NOTES | SHARE_TARGET_BOARD => {
@@ -281,7 +286,7 @@ pub async fn public_share(
             let note_id = link.note_id.clone().unwrap_or_default();
             let view = visible
                 .into_iter()
-                .find(|v| v.note.id == note_id && !v.note.trashed)
+                .find(|v| v.note.id == note_id && v.note.is_live())
                 .ok_or(ApiError::NotFound)?;
             (shown_title(&view.note.title), vec![view], vec![])
         }
@@ -332,7 +337,7 @@ pub async fn public_share(
                 .ok_or(ApiError::NotFound)?;
             let notes = visible
                 .into_iter()
-                .filter(|v| !v.note.trashed && !v.note.archived && v.label_ids.contains(&label_id))
+                .filter(|v| v.note.is_live() && !v.note.archived && v.label_ids.contains(&label_id))
                 .collect();
             (label.name.clone(), notes, vec![])
         }
@@ -381,7 +386,7 @@ pub async fn public_share(
 fn live_in_workspace(views: Vec<NoteView>, workspace_id: &str) -> Vec<NoteView> {
     let mut notes: Vec<NoteView> = views
         .into_iter()
-        .filter(|v| v.note.workspace_id == workspace_id && !v.note.trashed && !v.note.archived)
+        .filter(|v| v.note.workspace_id == workspace_id && v.note.is_live() && !v.note.archived)
         .collect();
     notes.sort_by(|a, b| {
         b.note

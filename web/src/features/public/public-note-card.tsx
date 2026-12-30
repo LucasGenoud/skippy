@@ -129,7 +129,8 @@ function PublicImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       loading="lazy"
       decoding="async"
-      className={cn("relative block w-full object-cover transition-opacity duration-240 ease-standard", state === "loaded" ? "opacity-100" : "opacity-0")}
+      // A pixel wider each side, as in `CardMosaic`.
+      className={cn("picture-edge relative -mx-px block w-[calc(100%+2px)] max-w-none object-cover transition-opacity duration-240 ease-standard", state === "loaded" ? "opacity-100" : "opacity-0")}
       onLoad={() => setState("loaded")}
       onError={() => setState("failed")}
     />

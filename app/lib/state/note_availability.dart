@@ -11,7 +11,16 @@ class NoteAvailability {
   final NotesStore _store;
   final Note? _note;
 
-  const NoteAvailability(this._store, this._note);
+  /// What an unsaved draft is for; a saved note knows for itself.
+  final NotePurpose _purpose;
+
+  const NoteAvailability(
+    this._store,
+    this._note, [
+    this._purpose = NotePurpose.note,
+  ]);
+
+  bool get isTemplate => _note?.isTemplate ?? _purpose == NotePurpose.template;
 
   bool get _live => !(_note?.trashed ?? false);
 
@@ -33,20 +42,36 @@ class NoteAvailability {
   /// except reading is off in Trash.
   bool get canEdit => _live;
 
-  bool get canArchive => _live && !_discardable;
+  /// Reminders, files, people and filing belong to notes. A template is only
+  /// ever copied from, so it takes none of them.
+  bool get canUseAsNote => _live && !isTemplate;
+
+  bool get canArchive => canUseAsNote && !_discardable;
 
   bool get canTrash => _live && isOwner && !_discardable;
+
+  /// There has to be someone else to give it to, or someone holding it.
+  bool get canAssign => switch (_note) {
+    final note? => canUseAsNote && _store.peopleOn(note).length > 1,
+    null => canUseAsNote && (_store.activeWorkspace?.isShared ?? false),
+  };
 
   bool get canCopy => _hasContent;
 
   bool get canDuplicate => _live && _hasContent;
+
+  /// A clip belongs to its own note, so an audio note has nothing to keep.
+  bool get canSaveAsTemplate =>
+      canUseAsNote && _hasContent && !(_note?.isAudio ?? false);
+
+  bool get canStartNote => isTemplate && _live && _hasContent;
 
   bool get canShowHistory => _hasContent;
 
   bool get canSetGridSpan => _live && _note != null;
 
   bool get canMoveToCollection =>
-      _live && _store.workspaceById(_note?.workspaceId) != null;
+      canUseAsNote && _store.workspaceById(_note?.workspaceId) != null;
 
   /// There has to be another workspace to move it to.
   bool get canMoveToWorkspace =>
@@ -55,7 +80,7 @@ class NoteAvailability {
   /// Unlike workspaces, a column needs no second one to move to: "Unassigned"
   /// is always a destination, so this only asks that there be a board.
   bool get canMoveToStage =>
-      _live && _hasContent && _store.stagesForNote(_note).isNotEmpty;
+      canUseAsNote && _hasContent && _store.stagesForNote(_note).isNotEmpty;
 
   /// AI editing follows the note's workspace switch. A free-text instruction
   /// is always on offer, so it needs none of the owner's saved tasks. An

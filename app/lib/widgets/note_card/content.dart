@@ -85,7 +85,7 @@ class _NoteCardContent extends StatelessWidget {
         hasProgress ||
         note.reminderAt != null ||
         locationReminderLabel != null ||
-        (showLabelsInBody && labels.isNotEmpty) ||
+        (showLabelsInBody && (labels.isNotEmpty || note.assignee != null)) ||
         files.isNotEmpty ||
         note.isShared;
 
@@ -327,67 +327,78 @@ class _NoteCardContent extends StatelessWidget {
               16,
               hasLinkPreviews ? 12 : (reserveActions ? 4 : 16),
             ),
-            child: Wrap(
-              spacing: kSpaceInline,
-              runSpacing: kSpaceInline,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (hasProgress)
-                  _TaskProgress(
-                    done: checked.length,
-                    total: visibleItems.length,
-                  ),
-                if (note.reminderAt != null)
-                  ReminderChip(
-                    at: note.reminderAt!,
-                    repeat: note.reminderRepeat,
-                  ),
-                if (locationReminderLabel != null)
-                  _LocationReminderChip(label: locationReminderLabel),
-                for (final file in files.take(visibleFileCount))
-                  _FileChip(file: file),
-                if (files.length > visibleFileCount)
-                  _LabelChip(
-                    name: L10n.current.plusFiles(
-                      files.length - visibleFileCount,
-                    ),
-                  ),
-                if (showLabelsInBody) ...[
-                  for (final tag in labels.take(visibleLabelCount))
-                    _LabelChip.of(tag),
-                  if (labels.length > visibleLabelCount)
-                    _LabelChip(name: '+${labels.length - visibleLabelCount}'),
-                ],
-                if (note.isShared)
-                  Tooltip(
-                    message: _sharedTooltip(note, sharedBy: sharedBy),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 160),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.people_alt_outlined,
-                            size: 16,
-                            color: scheme.onSurfaceVariant,
+                Expanded(
+                  child: Wrap(
+                    spacing: kSpaceInline,
+                    runSpacing: kSpaceInline,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (hasProgress)
+                        _TaskProgress(
+                          done: checked.length,
+                          total: visibleItems.length,
+                        ),
+                      if (note.reminderAt != null)
+                        ReminderChip(
+                          at: note.reminderAt!,
+                          repeat: note.reminderRepeat,
+                        ),
+                      if (locationReminderLabel != null)
+                        _LocationReminderChip(label: locationReminderLabel),
+                      for (final file in files.take(visibleFileCount))
+                        _FileChip(file: file),
+                      if (files.length > visibleFileCount)
+                        _LabelChip(
+                          name: L10n.current.plusFiles(
+                            files.length - visibleFileCount,
                           ),
-                          if (sharedBy != null) ...[
-                            const SizedBox(width: kSpaceXs),
-                            Flexible(
-                              child: Text(
-                                sharedBy,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
+                        ),
+                      if (showLabelsInBody) ...[
+                        for (final tag in labels.take(visibleLabelCount))
+                          _LabelChip.of(tag),
+                        if (labels.length > visibleLabelCount)
+                          _LabelChip(
+                            name: '+${labels.length - visibleLabelCount}',
+                          ),
+                      ],
+                      if (note.isShared)
+                        Tooltip(
+                          message: _sharedTooltip(note, sharedBy: sharedBy),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.people_alt_outlined,
+                                  size: 16,
                                   color: scheme.onSurfaceVariant,
                                 ),
-                              ),
+                                if (sharedBy != null) ...[
+                                  const SizedBox(width: kSpaceXs),
+                                  Flexible(
+                                    child: Text(
+                                      sharedBy,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ],
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
+                if (showLabelsInBody) _CardAssignee(note: note),
               ],
             ),
           ),

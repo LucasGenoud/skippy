@@ -3,9 +3,10 @@ import { setLocaleForTests } from "@/lib/i18n";
 import { fr } from "@/lib/i18n/generated/fr";
 import { FakeApi } from "@/tests/fake-api";
 import { DEFAULT_PALETTE, paletteFill } from "@/lib/theme/palette";
+import { DEFAULT_AI_SWITCHES, NO_WORKSPACE_AI } from "@/lib/models/workspace";
 import { DATE_FORMATS, GRID_DENSITIES } from "./settings-options";
 import { editedLabel, formatDate, reminderLabel } from "./settings-format";
-import { firstWeekday, offersKind, paletteLabel, resolveNoteColor, transcribesAudio } from "./settings-state";
+import { firstWeekday, offersKind, paletteLabel, resolveNoteColor, semanticSearchIn, transcribesAudioIn } from "./settings-state";
 import { SettingsStore } from "./settings-store";
 
 // The settings Flutter's `settings_store.dart` gained since the first port:
@@ -109,12 +110,26 @@ describe("new settings", () => {
 
   it("transcribes new recordings only where the server can and the person wants it", async () => {
     await settings.load();
-    expect(transcribesAudio(settings.state)).toBe(false);
+    expect(transcribesAudioIn(settings.state, NO_WORKSPACE_AI)).toBe(false);
     api.capabilities = { ...api.capabilities, audioTranscription: true };
     await settings.load();
-    expect(transcribesAudio(settings.state)).toBe(true);
+    expect(transcribesAudioIn(settings.state, NO_WORKSPACE_AI)).toBe(true);
     settings.setTranscribeAudio(false);
-    expect(transcribesAudio(settings.state)).toBe(false);
+    expect(transcribesAudioIn(settings.state, NO_WORKSPACE_AI)).toBe(false);
+  });
+
+  it("keeps each service's keys, and uses it in the workspaces that have it", async () => {
+    api.capabilities = { ...api.capabilities, semanticSearch: false };
+    await settings.load();
+    settings.setServiceValues({ embed_url: " http://mine/v1 " });
+    settings.setServiceValues({ ocr_url: "http://ocr" });
+    await settleSave();
+    expect(api.settings).toMatchObject({ embed_url: "http://mine/v1", ocr_url: "http://ocr" });
+
+    expect(semanticSearchIn(settings.state, NO_WORKSPACE_AI)).toBe(false);
+    const ready = { ...NO_WORKSPACE_AI, services: { ...NO_WORKSPACE_AI.services, search: true } };
+    expect(semanticSearchIn(settings.state, ready)).toBe(true);
+    expect(semanticSearchIn(settings.state, { ...ready, switches: { ...DEFAULT_AI_SWITCHES, search: false } })).toBe(false);
   });
 
   it("starts the week on Sunday where the month is written first", () => {

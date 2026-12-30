@@ -1,5 +1,5 @@
 import { L10n } from "@/lib/i18n";
-import type { Label, Note, Stage } from "@/lib/models/note";
+import { isLiveNote, type Label, type Note, type Stage } from "@/lib/models/note";
 import { filtersOnly, parseSearchQuery, queryMatches, searchContext } from "@/lib/util/search-query";
 import { ALL_SCOPE, compareByReminder, scopeContains, type SortMode, type WorkspaceScope } from "./note-collection";
 import { byPosition, positionBetween, positionsAfterMove } from "./sparse-position";
@@ -36,6 +36,8 @@ interface BuildBoardInput {
   readonly query?: string;
   /** Only to resolve `label:` terms in [query]. */
   readonly labels?: Iterable<Label>;
+  /** Only to resolve `assignee:me` in [query]. */
+  readonly currentUserId?: string | null;
   readonly sortMode?: SortMode;
   readonly showAllUnassigned?: boolean;
   /** Semantic ranking narrows the board; filters still apply. */
@@ -48,14 +50,14 @@ export function buildBoard(input: BuildBoardInput): Board {
   const rankedIds = input.rankedIds ?? null;
   const all = parseSearchQuery(input.query ?? "");
   const parsed = rankedIds === null ? all : filtersOnly(all);
-  const context = searchContext(input.labels ?? []);
+  const context = searchContext(input.labels ?? [], input.currentUserId);
   const ordered = [...input.stages].sort(byPosition);
   const known = new Set(ordered.map((s) => s.id));
 
   const unassigned: Note[] = [];
   const buckets = new Map<string, Note[]>(ordered.map((s) => [s.id, []]));
   for (const note of input.notes) {
-    if (note.archived || note.trashed || !scopeContains(scope, note)) {
+    if (note.archived || !isLiveNote(note) || !scopeContains(scope, note)) {
       continue;
     }
     if (rankedIds !== null && !rankedIds.has(note.id)) {

@@ -60,7 +60,7 @@ describe("page summaries", () => {
     expect(settingsSummary("appearance", DEFAULT_SETTINGS)).toBe("Automatic theme · Comfortable grid");
     expect(settingsSummary("ai", DEFAULT_SETTINGS)).toBe("No AI provider yet");
     expect(settingsSummary("ai", { ...DEFAULT_SETTINGS, llmBaseUrl: "http://x/v1", llmModel: "m" })).toBe("Provider: m");
-    expect(settingsSummary("reminders", DEFAULT_SETTINGS)).toBe("Not delivered anywhere yet");
+    expect(settingsSummary("reminders", DEFAULT_SETTINGS)).toBe("No notification channel configured");
     expect(settingsSummary("reminders", { ...DEFAULT_SETTINGS, notifyValues: { ntfy_url: "https://ntfy.sh/t" } })).toBe("Push");
   });
 

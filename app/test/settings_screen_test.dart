@@ -5,8 +5,10 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/models/api_token.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/screens/settings_screen.dart';
+import 'package:skippy/screens/workspace_settings_screen.dart';
 import 'package:skippy/state/auth_store.dart';
 import 'package:skippy/state/local_cache.dart';
 import 'package:skippy/state/notes_store.dart';
@@ -28,6 +30,7 @@ Future<SettingsStore> pumpSettings(
   SettingsPage? page,
   AuthStore? authStore,
   Size size = const Size(500, 3000),
+  bool loadNotes = false,
 }) async {
   // Tall surface so the whole page builds (no lazy off-screen tiles).
   tester.view.physicalSize = size;
@@ -36,6 +39,9 @@ Future<SettingsStore> pumpSettings(
   final settings = SettingsStore(api: api);
   await settings.load();
   final notes = NotesStore(api: api, currentUserId: 'u-me');
+  if (loadNotes) {
+    await notes.load();
+  }
   final auth =
       authStore ??
       (AuthStore(api: ApiClient(baseUrl: 'http://unused'))..user = api.account);
@@ -63,7 +69,7 @@ void main() {
 
     expect(find.text('Me Example'), findsOneWidget);
     expect(find.text('me@example.test'), findsOneWidget);
-    for (final page in SettingsPage.values.skip(1)) {
+    for (final page in SettingsPage.topLevel.skip(1)) {
       expect(find.text(page.title), findsOneWidget, reason: page.title);
     }
     expect(find.text('Provider: llama3.1'), findsOneWidget);
@@ -77,6 +83,76 @@ void main() {
     await tester.tap(find.text('Me Example'));
     await tester.pumpAndSettle();
     expect(find.text('Change your sign-in password'), findsOneWidget);
+  });
+
+  testWidgets('a phone goes into a feature and back up a page at a time', (
+    tester,
+  ) async {
+    final api = FakeApi();
+    await pumpSettings(tester, api);
+    await tester.tap(find.text('AI & search'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Switch), findsNothing);
+    expect(
+      find.text('Allow AI assistants such as Claude to access your notes'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Assistant access (MCP)'));
+    await tester.pumpAndSettle();
+    await api.createApiToken('Agent', (
+      scope: TokenScope.read,
+      workspaceIds: null,
+    ));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    // Counted again on the way back.
+    expect(find.text('1 token can reach your notes'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Me Example'), findsOneWidget);
+  });
+
+  testWidgets('a wide window opens a feature in place, one step deeper', (
+    tester,
+  ) async {
+    await pumpSettings(
+      tester,
+      FakeApi(),
+      page: SettingsPage.ai,
+      size: const Size(1200, 1600),
+    );
+    await tester.tap(find.text('Voice transcription'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic transcription'), findsOneWidget);
+    // Still in the split view, under the same index row.
+    expect(find.text('Backup & import'), findsOneWidget);
+    expect(find.text('AI & search'), findsOneWidget);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic transcription'), findsNothing);
+    expect(find.text('Text recognition (OCR)'), findsOneWidget);
+
+    // The system's back takes the same step.
+    await tester.tap(find.text('Voice transcription'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Text recognition (OCR)'), findsOneWidget);
+  });
+
+  testWidgets('the index lists each workspace and opens its settings', (
+    tester,
+  ) async {
+    final api = FakeApi();
+    await pumpSettings(tester, api, loadNotes: true);
+    await tester.tap(find.text(api.workspaces['w-default']!.name));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkspaceSettingsScreen), findsOneWidget);
+    await tester.tap(find.text('AI and services'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI in this workspace'), findsOneWidget);
   });
 
   testWidgets('a wide window keeps the index beside the open page', (
@@ -294,14 +370,14 @@ void main() {
       ),
       'llm_api_key': const ManagedSetting(secret: true),
     };
-    await pumpSettings(tester, api, page: SettingsPage.ai);
+    await pumpSettings(tester, api, page: SettingsPage.aiProvider);
 
     // The AI provider row flags that something is server-managed.
     expect(find.text('Managed by the server'), findsWidgets);
 
     // Open the config dialog.
-    await tester.ensureVisible(find.text('AI provider'));
-    await tester.tap(find.text('AI provider'));
+    await tester.ensureVisible(find.text('Server and model'));
+    await tester.tap(find.text('Server and model'));
     await tester.pumpAndSettle();
 
     // The managed endpoint field is disabled; the untouched model field is not.
@@ -323,11 +399,11 @@ void main() {
     tester,
   ) async {
     final api = FakeApi();
-    await pumpSettings(tester, api, page: SettingsPage.ai);
+    await pumpSettings(tester, api, page: SettingsPage.aiProvider);
     expect(find.text('Managed by the server'), findsNothing);
 
-    await tester.ensureVisible(find.text('AI provider'));
-    await tester.tap(find.text('AI provider'));
+    await tester.ensureVisible(find.text('Server and model'));
+    await tester.tap(find.text('Server and model'));
     await tester.pumpAndSettle();
     for (final label in const ['Server URL', 'API key', 'Model']) {
       final field = tester.widget<TextField>(
@@ -344,7 +420,7 @@ void main() {
     final now = DateTime.utc(2026);
     api.notes['a'] = Note(id: 'a', createdAt: now, updatedAt: now);
     api.notes['b'] = Note(id: 'b', createdAt: now, updatedAt: now);
-    await pumpSettings(tester, api, page: SettingsPage.ai);
+    await pumpSettings(tester, api, page: SettingsPage.aiSearch);
 
     // Diagnostics from the (fake) index are rendered.
     expect(find.text('Embedding index'), findsOneWidget);
@@ -382,7 +458,7 @@ void main() {
       passwordLogin: true,
       serverVersion: 'test-server',
     );
-    await pumpSettings(tester, api, page: SettingsPage.ai);
+    await pumpSettings(tester, api, page: SettingsPage.aiSearch);
     expect(find.text('Embedding index'), findsNothing);
   });
 
@@ -492,5 +568,45 @@ void main() {
     expect(find.text('Home'), findsOneWidget);
     expect(find.textContaining('150 m radius'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 600));
+  });
+
+  testWidgets('a speech service is tested, then saved', (tester) async {
+    final api = FakeApi();
+    final settings = await pumpSettings(
+      tester,
+      api,
+      page: SettingsPage.aiTranscription,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Transcription service'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Transcription service'));
+    await tester.pumpAndSettle();
+
+    FilledButton save() =>
+        tester.widget(find.widgetWithText(FilledButton, 'Save'));
+    Finder field(String label) => find.widgetWithText(TextField, label);
+    await tester.enterText(field('Server URL'), 'http://speech/v1');
+    await tester.pump();
+    expect(save().onPressed, isNull, reason: 'it needs a model');
+
+    // Whisper has neither a key nor a model.
+    await tester.tap(find.text('Whisper'));
+    await tester.pumpAndSettle();
+    expect(field('Model'), findsNothing);
+    expect(save().onPressed, isNotNull);
+
+    await tester.tap(find.text('Test connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connected'), findsOneWidget);
+    expect(api.lastServiceTest!.$2['transcribe_url'], 'http://speech/v1');
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(settings.serviceValues['transcribe_type'], 'whisper');
+    expect(find.text('Custom service (speech)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
   });
 }

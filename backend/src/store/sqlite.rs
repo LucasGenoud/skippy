@@ -33,6 +33,30 @@ pub(super) fn visible_notes(alias: &str) -> String {
     )
 }
 
+/// Clears the assignee of every note matching `filter` (which binds `id`) whose
+/// assignee can no longer open it. Runs in the transaction that took the access
+/// away, so nobody stays assigned to a note they cannot see.
+pub(super) async fn prune_assignees_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    filter: &'static str,
+    id: &str,
+) -> RepoResult<()> {
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE notes SET assignee_id = NULL
+         WHERE {filter} AND assignee_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM workspaces w
+               WHERE w.id = notes.workspace_id AND w.owner_id = notes.assignee_id)
+           AND NOT EXISTS (SELECT 1 FROM workspace_members m
+               WHERE m.workspace_id = notes.workspace_id AND m.user_id = notes.assignee_id)
+           AND NOT EXISTS (SELECT 1 FROM note_shares s
+               WHERE s.note_id = notes.id AND s.user_id = notes.assignee_id)"
+    )))
+    .bind(id)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
 /// Queues the blobs of a note's attachments for removal, before deleting the
 /// note cascades their rows away.
 async fn enqueue_note_blobs_tx(tx: &mut Transaction<'_, Sqlite>, note_id: &str) -> RepoResult<()> {
@@ -158,6 +182,19 @@ impl SqliteRepository {
         if result.rows_affected() == 0 {
             return Ok(None);
         }
+        // A template serves the whole workspace, so it moves to another
+        // collection rather than to the trash, while there is one.
+        sqlx::query(
+            "UPDATE notes SET collection_id = heir.id FROM (
+                 SELECT id FROM collections WHERE workspace_id = ? AND deleted = 0
+                 ORDER BY position, id LIMIT 1
+             ) AS heir
+             WHERE notes.collection_id = ? AND notes.is_template = 1 AND notes.trashed = 0",
+        )
+        .bind(workspace_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
         let ids = sqlx::query_scalar::<_, String>("SELECT id FROM notes WHERE collection_id=?")
             .bind(id)
             .fetch_all(&mut *tx)
@@ -309,8 +346,9 @@ impl SqliteRepository {
         let result = sqlx::query(
             "INSERT OR IGNORE INTO workspaces
                 (id, owner_id, name, notes_enabled, board_enabled, is_default, created_at,
-                 ai_enabled, ai_labeling, ai_chat, ai_writing, assistant_access)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 ai_enabled, ai_labeling, ai_chat, ai_writing, assistant_access,
+                 ai_search, ai_transcription, ai_image_text)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&workspace.id)
         .bind(&workspace.owner_id)
@@ -324,6 +362,9 @@ impl SqliteRepository {
         .bind(workspace.ai.chat as i64)
         .bind(workspace.ai.writing as i64)
         .bind(workspace.ai.assistant_access as i64)
+        .bind(workspace.ai.search as i64)
+        .bind(workspace.ai.transcription as i64)
+        .bind(workspace.ai.image_text as i64)
         .execute(&self.pool)
         .await?;
         if result.rows_affected() == 0 {
@@ -338,7 +379,8 @@ impl SqliteRepository {
         let result = sqlx::query(
             "UPDATE workspaces
              SET name = ?, notes_enabled = ?, board_enabled = ?, ai_enabled = ?,
-                 ai_labeling = ?, ai_chat = ?, ai_writing = ?, assistant_access = ?
+                 ai_labeling = ?, ai_chat = ?, ai_writing = ?, assistant_access = ?,
+                 ai_search = ?, ai_transcription = ?, ai_image_text = ?
              WHERE id = ?",
         )
         .bind(&workspace.name)
@@ -349,6 +391,9 @@ impl SqliteRepository {
         .bind(workspace.ai.chat as i64)
         .bind(workspace.ai.writing as i64)
         .bind(workspace.ai.assistant_access as i64)
+        .bind(workspace.ai.search as i64)
+        .bind(workspace.ai.transcription as i64)
+        .bind(workspace.ai.image_text as i64)
         .bind(&workspace.id)
         .execute(&self.pool)
         .await?;
@@ -461,12 +506,15 @@ impl SqliteRepository {
         workspace_id: &str,
         user_id: &str,
     ) -> RepoResult<bool> {
+        let mut tx = self.pool.begin().await?;
         let removed =
             sqlx::query("DELETE FROM workspace_members WHERE workspace_id = ? AND user_id = ?")
                 .bind(workspace_id)
                 .bind(user_id)
-                .execute(&self.pool)
+                .execute(&mut *tx)
                 .await?;
+        prune_assignees_tx(&mut tx, "workspace_id = ?", workspace_id).await?;
+        tx.commit().await?;
         Ok(removed.rows_affected() > 0)
     }
 }
@@ -569,13 +617,15 @@ impl SqliteRepository {
     }
 
     pub async fn insert_note(&self, note: &NoteRecord) -> RepoResult<()> {
+        let mut tx = self.pool.begin().await?;
         let result = sqlx::query(
             "INSERT OR IGNORE INTO notes
              (id, workspace_id, created_by, kind, title, content, items, color, pinned, archived,
               trashed, position, grid_span, reminder_at, reminder_repeat, reminder_fired_at, created_at, updated_at, trashed_at,
-              stage_id, stage_position, collection_id, transcript_status, pattern)
+              stage_id, stage_position, collection_id, transcript_status, pattern, assignee_id, is_template)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                     CASE WHEN ? THEN ? ELSE NULL END, ?, ?, ?, ?, ?)",
+                     CASE WHEN ? THEN ? ELSE NULL END, ?, ?, ?, ?, ?,
+                     (SELECT id FROM users WHERE id = ?), ?)",
         )
         .bind(&note.id)
         .bind(&note.workspace_id)
@@ -602,11 +652,15 @@ impl SqliteRepository {
         .bind(&note.collection_id)
         .bind(&note.transcript_status)
         .bind(&note.pattern)
-        .execute(&self.pool)
+        .bind(&note.assignee_id)
+        .bind(note.is_template as i64)
+        .execute(&mut *tx)
         .await?;
         if result.rows_affected() == 0 {
             return Err(RepoError::Conflict("note id already exists".to_string()));
         }
+        prune_assignees_tx(&mut tx, "id = ?", &note.id).await?;
+        tx.commit().await?;
         Ok(())
     }
 
@@ -633,6 +687,7 @@ impl SqliteRepository {
              color = ?, pattern = ?, pinned = ?, archived = ?, position = ?, grid_span = ?, reminder_at = ?,
              reminder_repeat = ?, reminder_fired_at = ?, updated_at = ?, last_editor_id = ?,
              stage_id = ?, stage_position = ?, collection_id = ?,
+             assignee_id = (SELECT id FROM users WHERE id = ?),
              trashed_at = CASE
                  WHEN ? AND trashed = 0 THEN ?
                  WHEN NOT ? THEN NULL
@@ -660,6 +715,7 @@ impl SqliteRepository {
         .bind(&note.stage_id)
         .bind(note.stage_position)
         .bind(&note.collection_id)
+        .bind(&note.assignee_id)
         .bind(note.trashed as i64)
         .bind(now())
         .bind(note.trashed as i64)
@@ -672,6 +728,7 @@ impl SqliteRepository {
         if result.rows_affected() == 0 {
             return Err(RepoError::Conflict("note changed elsewhere".to_string()));
         }
+        prune_assignees_tx(&mut tx, "id = ?", &note.id).await?;
         // An item reminder outlives neither its item nor its unchecked state.
         // Pruning here, in the transaction that writes `items`, is what makes
         // the rule impossible to forget: version restores, chat writes, and
@@ -778,11 +835,30 @@ impl SqliteRepository {
         Ok(purged)
     }
 
-    pub async fn all_note_ids(&self) -> RepoResult<Vec<String>> {
-        let rows = sqlx::query("SELECT id FROM notes")
+    pub async fn note_ids_in_workspace(&self, workspace_id: &str) -> RepoResult<Vec<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT id FROM notes WHERE workspace_id = ?")
+                .bind(workspace_id)
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
+    pub async fn workspace_ids(&self) -> RepoResult<Vec<String>> {
+        Ok(sqlx::query_scalar("SELECT id FROM workspaces")
             .fetch_all(&self.pool)
-            .await?;
-        Ok(rows.iter().map(|r| r.get("id")).collect())
+            .await?)
+    }
+
+    pub async fn owned_workspace_ids(&self, owner_id: &str) -> RepoResult<Vec<String>> {
+        Ok(
+            sqlx::query_scalar(
+                "SELECT id FROM workspaces WHERE owner_id = ? ORDER BY is_default DESC",
+            )
+            .bind(owner_id)
+            .fetch_all(&self.pool)
+            .await?,
+        )
     }
 
     // -- version history ----------------------------------------------------

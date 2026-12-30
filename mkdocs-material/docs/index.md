@@ -91,6 +91,10 @@ tick **Fill with demo items** when you create it.
 - Links between notes: type `[[` in a note to link another, and each note
   lists the notes linking to it.
 - Workspaces, collections, labels, boards, reminders, search, and backups.
+- Notes you can assign to someone in a shared workspace. They are notified, and
+  `assignee:me` finds what is yours.
+- Templates: keep a note as a template and start new ones from it. They have
+  their own page, shared with the workspace, and stay out of search and boards.
 - Import from Google Keep: in Settings, open Backup & import, choose Import
   from Google Keep, and pick the Keep zip from
   [Google Takeout](https://takeout.google.com).
@@ -103,9 +107,9 @@ tick **Fill with demo items** when you create it.
   quick-settings tile or long-press the app icon.
 - Optional transcription, image text recognition, semantic search, and AI
   tools. The owner of a workspace sets up the AI once, and everyone in the
-  workspace uses it. See [AI in a workspace](setup.md#ai-in-a-workspace).
+  workspace uses it. See [Voice, search and AI](services.md).
 - An MCP server for AI assistants such as Claude. See
-  [Connect an AI assistant](setup.md#connect-an-ai-assistant).
+  [Connect an AI assistant](assistants.md).
 
 !!! note "Mobile availability"
 
@@ -113,4 +117,13 @@ tick **Fill with demo items** when you create it.
     Android needs more testers before a public release. Both can be installed
     directly; direct iOS installs need refreshing every seven days.
 
-Start with [Set up Skippy](setup.md).
+## Find your way
+
+| To | Read |
+| --- | --- |
+| Get Skippy running | [Set up Skippy](setup.md) |
+| Add transcription, search by meaning or AI | [Voice, search and AI](services.md) |
+| Let Claude or another assistant use your notes | [Connect an AI assistant](assistants.md) |
+| Install the phone app | [Mobile apps](devices.md) |
+| Restore a backup, or move to another machine | [Backups](backups.md) |
+| Look up a server setting | [Configuration](configuration.md) |

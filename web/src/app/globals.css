@@ -3,6 +3,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* A picture's own edge (`PictureEdge`), so a white screenshot stands out from a white note. */
+@utility picture-edge {
+  outline: 1px solid color-mix(in srgb, var(--on-surface) 14%, transparent);
+  outline-offset: -1px;
+}
+
 /*
  * Skippy's design tokens. docs/design.md is the reference.
  *

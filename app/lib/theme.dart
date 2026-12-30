@@ -192,6 +192,11 @@ const RoundedRectangleBorder kRoundedShape = RoundedRectangleBorder(
 /// the surface, so it reads the same over any fill behind it.
 Color hairlineColor(ColorScheme scheme) => scheme.outlineVariant;
 
+/// The line round a picture, translucent so it also shows over the picture's
+/// own pixels: a white screenshot stands out from a white note.
+Color pictureEdgeColor(ColorScheme scheme) =>
+    scheme.onSurface.withValues(alpha: 0.14);
+
 /// The quiet label over a group: "Pinned" above the grid, a sidebar section, a
 /// settings section, a filter sheet's group. Sentence case in the muted text
 /// colour, not tracked small caps: the accent marks what is selected, and a

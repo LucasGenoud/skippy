@@ -367,6 +367,13 @@ abstract class Api {
     required String model,
   });
 
+  /// Send [service] a small real request with [settings], its keys as they'd
+  /// be saved, without saving them. Resolves like [testLlm].
+  Future<({bool ok, String? error})> testService(
+    AccountService service,
+    Map<String, String> settings,
+  );
+
   /// Probe a notification configuration by sending a real test message;
   /// powers the "Send test" button in Settings. [config] carries the
   /// connector keys exactly as they'd be saved (ntfy_url,

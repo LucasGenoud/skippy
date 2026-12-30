@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
-import '../models/workspace.dart' show AiFeature;
+import '../models/workspace.dart' show AiFeature, WorkspaceAi;
 import '../screens/chat_screen.dart';
 import '../screens/settings_screen.dart';
 import '../state/auth_store.dart';
@@ -46,6 +46,7 @@ enum _SelectionAction {
   stage,
   collection,
   workspace,
+  assign,
   label,
   share,
   copy,
@@ -78,12 +79,16 @@ class SelectionActions {
 
   /// Bulk-file the selection into a board column. Only offered on the board,
   /// where columns are the thing on screen.
+  final bool canShare;
   final bool canMoveToStage;
 
   /// Refile the selection in another collection, or workspace. Neither is
   /// offered in the trash; a workspace needs a second one to go to.
   final bool canMoveToCollection;
   final bool canMoveToWorkspace;
+
+  /// Someone other than the user can open every selected note.
+  final bool canAssign;
   final VoidCallback onCancel;
   final VoidCallback onToggleSelectAll;
   final VoidCallback onArchive;
@@ -93,6 +98,7 @@ class SelectionActions {
   final AnchoredAction onMoveToStage;
   final AnchoredAction onMoveToCollection;
   final AnchoredAction onMoveToWorkspace;
+  final AnchoredAction onAssign;
   final AnchoredAction onSetColor;
   final VoidCallback onPin;
   final AnchoredAction onShare;
@@ -109,9 +115,11 @@ class SelectionActions {
     required this.canArchive,
     required this.canRestore,
     required this.canTrash,
+    required this.canShare,
     required this.canMoveToStage,
     required this.canMoveToCollection,
     required this.canMoveToWorkspace,
+    required this.canAssign,
     required this.onCancel,
     required this.onToggleSelectAll,
     required this.onArchive,
@@ -121,6 +129,7 @@ class SelectionActions {
     required this.onMoveToStage,
     required this.onMoveToCollection,
     required this.onMoveToWorkspace,
+    required this.onAssign,
     required this.onSetColor,
     required this.onPin,
     required this.onShare,
@@ -190,13 +199,15 @@ class HomeTopBar extends StatelessWidget {
   /// The wide bar's search field: room for a query and several filter terms.
   static const double _searchWidth = 560;
 
-  /// Notes chat needs the server's retrieval, and the open workspace to allow
-  /// chat with a provider from its owner.
-  static bool _chatAvailable(BuildContext context) =>
-      context.select<SettingsStore, bool>((s) => s.semanticSearchCapable) &&
-      context.select<NotesStore, bool>(
-        (s) => s.aiIn(s.activeWorkspaceId).allows(AiFeature.chat),
-      );
+  /// Notes chat needs the open workspace to be searched by meaning, and to
+  /// allow chat with a provider from its owner.
+  static bool _chatAvailable(BuildContext context) {
+    final ai = context.select<NotesStore, WorkspaceAi>(
+      (s) => s.aiIn(s.activeWorkspaceId),
+    );
+    return ai.allows(AiFeature.chat) &&
+        context.select<SettingsStore, bool>((s) => s.searchReadyIn(ai));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -630,6 +641,8 @@ class HomeTopBar extends StatelessWidget {
               selection.onMoveToCollection(null);
             case _SelectionAction.workspace:
               selection.onMoveToWorkspace(null);
+            case _SelectionAction.assign:
+              selection.onAssign(null);
             case _SelectionAction.share:
               selection.onShare(null);
             case _SelectionAction.copy:
@@ -672,13 +685,22 @@ class HomeTopBar extends StatelessWidget {
               label: context.l10n.addLabel,
             ),
           ),
-          PopupMenuItem(
-            value: _SelectionAction.share,
-            child: MenuRow(
-              icon: Icons.person_add_alt_outlined,
-              label: context.l10n.share,
+          if (selection.canAssign)
+            PopupMenuItem(
+              value: _SelectionAction.assign,
+              child: MenuRow(
+                icon: Icons.account_circle_outlined,
+                label: context.l10n.assign,
+              ),
             ),
-          ),
+          if (selection.canShare)
+            PopupMenuItem(
+              value: _SelectionAction.share,
+              child: MenuRow(
+                icon: Icons.person_add_alt_outlined,
+                label: context.l10n.share,
+              ),
+            ),
           PopupMenuItem(
             value: _SelectionAction.copy,
             child: MenuRow(

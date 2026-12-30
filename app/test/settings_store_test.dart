@@ -8,6 +8,7 @@ import 'package:skippy/l10n/l10n.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/notify_channels.dart';
 import 'package:skippy/models/saved_location.dart';
+import 'package:skippy/models/workspace.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/theme.dart';
 import 'package:skippy/util/app_fonts.dart';
@@ -384,11 +385,11 @@ void main() {
       expect(settings.imageOcrCapable, isFalse);
       // Audio recording remains available without Whisper; only transcription is
       // disabled. Search still requires its backing service.
-      expect(settings.semanticSearchAvailable, isTrue);
+      expect(settings.semanticSearchIn(const WorkspaceAi()), isTrue);
 
       // Turning a capable feature off hides it and persists the choice.
       settings.setSemanticSearchEnabled(false);
-      expect(settings.semanticSearchAvailable, isFalse);
+      expect(settings.semanticSearchIn(const WorkspaceAi()), isFalse);
       await settleSave();
       expect(api.settings['semantic_search'], isFalse);
 
@@ -405,7 +406,7 @@ void main() {
       );
       final other = SettingsStore(api: api);
       await other.load();
-      expect(other.semanticSearchAvailable, isFalse);
+      expect(other.semanticSearchIn(const WorkspaceAi()), isFalse);
       // Reading pictures for text has no user toggle: the server either does
       // it or it does not.
       expect(other.imageOcrCapable, isTrue);
@@ -425,19 +426,50 @@ void main() {
     );
     await settings.load();
     expect(settings.transcribeAudio, isTrue);
-    expect(settings.transcribesAudio, isTrue);
+    expect(settings.transcribesAudioIn(const WorkspaceAi()), isTrue);
 
     settings.setTranscribeAudio(false);
-    expect(settings.transcribesAudio, isFalse);
+    expect(settings.transcribesAudioIn(const WorkspaceAi()), isFalse);
     await settleSave();
     expect(api.settings['transcribe_audio'], isFalse);
 
     final other = SettingsStore(api: api);
     await other.load();
     expect(other.transcribeAudio, isFalse);
-    expect(other.transcribesAudio, isFalse);
+    expect(other.transcribesAudioIn(const WorkspaceAi()), isFalse);
     other.dispose();
   });
+
+  test(
+    'a service persists, and belongs to the workspaces it runs in',
+    () async {
+      api.capabilities = (
+        semanticSearch: false,
+        audioTranscription: false,
+        imageOcr: false,
+        passwordReset: false,
+        ssoName: null,
+        passwordLogin: true,
+        serverVersion: 'test-server',
+      );
+      await settings.load();
+      settings.setServiceValues({'embed_url': ' http://mine/v1 '});
+      settings.setServiceValues({'ocr_url': 'http://ocr'});
+      await settleSave();
+      expect(api.settings['embed_url'], 'http://mine/v1');
+
+      final other = SettingsStore(api: api);
+      await other.load();
+      expect(other.serviceValues['ocr_url'], 'http://ocr');
+      other.dispose();
+
+      expect(settings.semanticSearchIn(const WorkspaceAi()), isFalse);
+      const ready = WorkspaceAi(searchReady: true);
+      expect(settings.semanticSearchIn(ready), isTrue);
+      final off = ready.copyWith(switches: const AiSwitches(search: false));
+      expect(settings.semanticSearchIn(off), isFalse);
+    },
+  );
 
   test('llm config persists and roundtrips', () async {
     api.capabilities = (

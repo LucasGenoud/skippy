@@ -6,12 +6,13 @@ import { Session } from "@/lib/store/session";
 import { FakeApi } from "@/tests/fake-api";
 import { makeWorkspace } from "@/lib/models";
 import { CollectionsDialog } from "@/features/shell/collections-dialog";
+import { DEFAULT_AI_SWITCHES, NO_WORKSPACE_AI } from "@/lib/models/workspace";
 import { CollectionPane } from "./collection-pane";
 import { CollectionSettingsDialog, deleteCollectionMessage } from "./collection-settings-dialog";
 import { deletionMessage } from "./danger-zone";
 import { copyName } from "./duplicate-workspace-dialog";
 import { monthBarFraction } from "./stats-charts";
-import { aiStatus, WorkspaceAiSection } from "./workspace-ai-section";
+import { aiFeatureCount, aiStatus, WorkspaceAiSection } from "./workspace-ai-section";
 import { initialOf } from "./people-section";
 
 let api: FakeApi;
@@ -52,10 +53,10 @@ describe("wording", () => {
   });
 
   it("explains whose provider runs the AI", () => {
-    expect(aiStatus(true, true, "Ada")).toBe("Runs on your AI provider, for everyone here");
+    expect(aiStatus(true, true, "Ada")).toBe("Uses your AI provider for all members");
     expect(aiStatus(true, false, "Ada")).toBe("Runs on Ada's AI provider");
-    expect(aiStatus(false, true, "Ada")).toBe("Needs your AI provider");
-    expect(aiStatus(false, false, "Ada")).toBe("Ada hasn't set up an AI provider");
+    expect(aiStatus(false, true, "Ada")).toBe("No AI provider configured");
+    expect(aiStatus(false, false, "Ada")).toBe("No AI provider configured by Ada");
   });
 
   it("draws quiet months empty and busy ones above the floor", () => {
@@ -68,6 +69,11 @@ describe("wording", () => {
 });
 
 describe("WorkspaceAiSection", () => {
+  it("counts a feature as off while AI is", () => {
+    expect(aiFeatureCount(DEFAULT_AI_SWITCHES)).toEqual({ on: 7, total: 7 });
+    expect(aiFeatureCount({ ...DEFAULT_AI_SWITCHES, enabled: false, imageText: false })).toEqual({ on: 3, total: 7 });
+  });
+
   it("gives the owner switches, and turning AI off locks the features", () => {
     const workspace = session.notes.workspaceById("w-default");
     if (!workspace) {
@@ -83,16 +89,23 @@ describe("WorkspaceAiSection", () => {
     expect(screen.getByRole("switch", { name: /Automatic labeling/ }).hasAttribute("disabled")).toBe(true);
   });
 
+  it("keeps the services live while AI is off", async () => {
+    session.notes.updateWorkspaceAi("w-default", { ...DEFAULT_AI_SWITCHES, enabled: false });
+    render(withSession(<WorkspaceAiSection workspace={session.notes.workspaceById("w-default")!} isOwner />));
+    await act(async () => fireEvent.click(screen.getByRole("switch", { name: /Text recognition/ })));
+    expect(session.notes.workspaceById("w-default")?.ai.switches).toMatchObject({ enabled: false, imageText: false, search: true });
+  });
+
   it("shows a member what is in effect, read-only", () => {
     const shared = makeWorkspace({
       id: "w-other",
       name: "Shared",
       owner: { id: "u-ada", name: "Ada" },
-      ai: { switches: { enabled: false, labeling: true, chat: true, writing: true, assistantAccess: true }, providerReady: true, rewriteTasks: [] },
+      ai: { ...NO_WORKSPACE_AI, switches: { ...DEFAULT_AI_SWITCHES, enabled: false }, providerReady: true },
     });
     render(withSession(<WorkspaceAiSection workspace={shared} isOwner={false} />));
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.getByText("Only Ada can change these.")).toBeTruthy();
+    expect(screen.getByText("Only Ada can change these settings.")).toBeTruthy();
     expect(screen.getByText("Runs on Ada's AI provider")).toBeTruthy();
     // Labeling is on, but AI is off here, so it reads Off.
     expect(screen.getAllByText("Off").length).toBe(4);

@@ -8,7 +8,9 @@ import { destinationsEqual } from "@/lib/state/notes-cache-doc";
 import { chatAvailability } from "@/features/chat/chat-availability";
 import {
   composeLabelIdsOf,
+  composePurposeOf,
   offersKind,
+  serviceRunsIn,
   useAiIn,
   useNotesController,
   useSettings,
@@ -83,7 +85,7 @@ export function useNewNote(): (requested: NoteKind | null, source?: HTMLElement)
       }
       return;
     }
-    const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state) });
+    const draft = notes.createDraft({ kind, labelIds: composeLabelIdsOf(ui.state), purpose: composePurposeOf(ui.state) });
     notes.beginEditing(draft.id, "new");
     if (source) {
       openNote(draft.id, source);
@@ -98,6 +100,6 @@ export function useChatAvailable(): boolean {
   const workspaceId = useUi((s) => s.activeWorkspaceId);
   const ai = useAiIn(workspaceId);
   const settingsLoaded = useSettings((s) => s.loaded);
-  const semanticSearchCapable = useSettings((s) => s.semanticSearchCapable);
-  return chatAvailability({ settingsLoaded, semanticSearchCapable, ai }) === "ready";
+  const searchReady = useSettings((s) => serviceRunsIn(s, ai, "search"));
+  return chatAvailability({ settingsLoaded, searchReady, ai }) === "ready";
 }

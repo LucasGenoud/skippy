@@ -18,7 +18,6 @@ use crate::assist::{self, PromptNote, RouteDecision, WriteAction, WritePermissio
 use crate::error::ApiResult;
 use crate::llm::{ChatMessage, LlmConfig, TokenStream};
 use crate::models::*;
-use crate::search::SearchService;
 
 use super::workspace_ai::{AiFeature, WorkspaceAi, workspace_ai};
 use super::{apply_note_update, create_note_for_user, new_id};
@@ -290,11 +289,6 @@ async fn run_turn(
         return Err("empty message".into());
     }
 
-    // Preconditions: retrieval needs the server-side embedder.
-    let Some(search) = state.search.clone() else {
-        return Err("chat needs semantic search enabled on this server".into());
-    };
-
     let history: Vec<(String, String)> = request
         .history
         .into_iter()
@@ -317,6 +311,13 @@ async fn run_turn(
     };
     let llm_settings = ai.settings();
     let mut scope = turn_scope(state, &user_id, workspace_id.as_deref()).await?;
+    let searchable = state
+        .any_searchable(&user_id, &scope.workspaces)
+        .await
+        .map_err(|_| "could not load workspaces")?;
+    if !searchable {
+        return Err("chat needs semantic search, which is not set up here".into());
+    }
     let taxonomy = Taxonomy::load(state, &user_id).await?;
     let collection_id = workspace_id.as_deref().and_then(|w| {
         let wanted = request.collection_id.as_deref()?;
@@ -352,7 +353,7 @@ async fn run_turn(
     // answer; a Write reads them as candidates to add to.
     let notes = match &decision {
         RouteDecision::Search(query) | RouteDecision::Write(query) => {
-            retrieve(state, &search, &scope, &taxonomy, &user_id, query).await?
+            retrieve(state, &scope, &taxonomy, &user_id, query).await?
         }
         RouteDecision::Direct => Vec::new(),
     };
@@ -535,14 +536,13 @@ async fn route(
 /// the prompt. Over-fetches because the index holds more than they may see.
 async fn retrieve(
     state: &AppState,
-    search: &SearchService,
     scope: &Scope,
     taxonomy: &Taxonomy,
     user_id: &str,
     query: &str,
 ) -> Result<Vec<PromptNote>, TurnError> {
-    let hits = search
-        .search(
+    let hits = state
+        .search_notes(
             &scope.workspaces,
             query,
             assist::CHAT_CONTEXT_NOTES * scope.overfetch,
@@ -551,7 +551,8 @@ async fn retrieve(
         .map_err(|e| {
             state.report_background_failure("chat_retrieval", &e);
             "search failed"
-        })?;
+        })?
+        .unwrap_or_default();
 
     let mut notes = Vec::new();
     for (note_id, _score) in hits {
@@ -570,7 +571,7 @@ async fn retrieve(
         let Ok(Some(record)) = state.repo.note_record_for_user(&note_id, user_id).await else {
             continue;
         };
-        if record.trashed {
+        if !record.is_live() {
             continue;
         }
         let label_ids = match state.repo.note_view(&note_id, user_id).await {

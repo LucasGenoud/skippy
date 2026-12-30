@@ -117,7 +117,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `Dockerfile`: builds Flutter web and Next.js, compiles the Rust binary, and produces the full-stack runtime image. Next.js is the default web client. `FORCE_FLUTTER_WEB=true` selects Flutter.
 - `docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.all.yml`: three self-contained stacks, each run alone with `-f`: the app on disk storage; plus Whisper and Tesseract; plus Garage (its config inlined) for S3 storage. A change to the server service belongs in all three. None defines Watchtower.
 - `.forgejo/workflows/build.yml`: full-stack image build and registry push on the `homeserver-runner` label.
-- `mkdocs-material/docs/`: public overview and self-hosting setup guides.
+- `mkdocs-material/docs/`: public overview and self-hosting guides. `setup.md` stays short: the one Compose file most people need. Its menu follows the task: Install (`setup.md`, `whisper.md`, `cohere.md`, `storage.md`, `devices.md`), Use (`services.md` for the services set up in the app, `assistants.md`), Manage a server (`backups.md`, `sso.md`, and `configuration.md`, the reference for every environment variable).
 
 ### Backend
 
@@ -150,6 +150,8 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `backend/src/handlers/avatars.rs`: profile pictures: upload, removal, and serving to people who share a workspace or note with their owner.
 - `backend/src/handlers/mcp.rs`: the stateless Streamable HTTP MCP endpoint (JSON-RPC framing, version negotiation); `mcp_tools.rs` holds its tools.
 - `backend/src/handlers/background.rs`: shared post-write jobs for versions, search, auto-labeling, and notifications.
+- `backend/src/services.rs`: the speech, image text and embedding services an account brings in its settings, and how they are built. `handlers/workspace_services.rs` picks the one a workspace uses and catches its notes up after a change.
+- `backend/src/outbound.rs`: what an address a user entered may reach, with `TRUSTED_SERVICE_HOSTS` as the operator's list of exceptions.
 - `backend/src/handlers/workspace_ai.rs`: the AI a workspace runs on, its owner's provider behind its own switches. Every AI read site resolves through it.
 - `backend/src/store/mod.rs`: shared SQLite result and cleanup types.
 - `backend/src/store/sqlite.rs`: SQLite account, workspace, note, and taxonomy implementation plus shared helpers.
@@ -178,8 +180,10 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `backend/tests/api/helpers.rs`: real-router harness and deterministic fake services.
 - `backend/tests/api/*.rs`: behavior grouped by API feature.
 - `backend/tests/api/stages.rs`: board columns, including the rules that keep them independent of labels.
+- `backend/tests/api/templates.rs`: where templates stay out of, and what they refuse.
 - `backend/tests/api/mcp.rs`: token lifecycle, the MCP handshake, scope enforcement, and that tools see only what the account sees.
 - `backend/tests/api/sso.rs`: single sign-on against a fake OpenID Connect provider on loopback.
+- `backend/tests/api/services.rs`: owners' own services, the server's as default, and what members learn about them.
 - `backend/tests/api/workspace_ai.rs`: owner-provider AI for members, per-workspace switches, and what members learn about the owner's setup.
 - `backend/tests/s3.rs`: S3 file-store behavior against a local fake server.
 
@@ -208,13 +212,13 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/state/avatar_cache.dart`, `widgets/user_avatar.dart`, `util/avatar_image.dart`: profile pictures, fetched once per version, drawn over the initial, and cropped to a small square before upload.
 - `app/lib/state/share_intake*.dart`: Android/iOS share-sheet payload intake with platform stubs.
 - `app/lib/state/editor_history.dart`: editor undo/redo grouping.
-- `app/lib/screens/login_screen.dart`: authentication and the "Forgot password?" request dialog. The server row above the form and the "Where are your notes?" step that replaces it are in `login_screen_server.dart`; how a typed or pasted address becomes candidates to probe is `util/server_address.dart` (web: `features/auth/server-url.ts`).
+- `app/lib/screens/login_screen.dart`: authentication and the "Forgot password?" request dialog. The server row above the form and the "Where are your notes?" step that replaces it are in `login_screen_server.dart`; how a typed or pasted address becomes candidates to probe is `util/server_address.dart` (web: `features/auth/server-url.ts`). In a browser, a server with a `PUBLIC_URL` answers only its own page, so the web's `features/auth/server-probe.ts` tells such a server from one that is down and links to it.
 - `app/lib/screens/reset_password_screen.dart`: the form behind an emailed reset link; runs outside the signed-in app like the public share page.
 - `app/lib/screens/home_screen.dart`: main coordinator for views, selection, search, reorder, navigation, keyboard shortcuts, and share intake. Bulk selection actions are in `home_screen_selection.dart`, the shortcut bindings and intents in `home_screen_shortcuts.dart`, searching in `home_screen_search.dart`, and the page under the top bar in `home_screen_body.dart`.
 - `app/lib/screens/editor_screen.dart`: note-kind editing, drafts, attachments, recording, find-in-note, and save lifecycle. Its `part` files add the rest as extensions on the state: `editor_screen_actions.dart` (pin, archive, move, duplicate, AI rewrite, convert), `_checklist`, `_content` (the fields), `_uploads`, `_links`, and `_edge_swipe`. Fields, overrides and `setState` (reached through `_rebuild`) stay in the class.
 - `app/lib/screens/history_screen.dart`: version display and restore; `widgets/version_changes.dart` draws what each version added and removed, in `diffColors` from `theme.dart`.
 - `app/lib/screens/settings_screen.dart`: the account settings index. A phone opens one page at a time; a wide window keeps the index beside the open page.
-- `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows.
+- `app/lib/widgets/settings/settings_pages.dart`: the `SettingsPage` groups (account, appearance, reminders, AI & search, sharing & access, backup & import, about) and each page's rows. A page may hold a few of its own, one level down and no further: they name it as `parent` and stay out of the index (web: `settingsParent` in `lib/router.ts`). AI & search has one per feature, whose row shows its current state. The index also lists every workspace, so each setting is reachable from it.
 - `app/lib/screens/chat_screen.dart`: streamed notes chat, citations, and write confirmation/result UI. `widgets/chat_reach_button.dart` shows and changes which notes it reads.
 - `app/lib/widgets/masonry.dart`: custom animated masonry layout and drag reorder; each tile's motion is in `masonry_tiles.dart`.
 - `app/lib/widgets/board/`: the board view (side-by-side columns on wide screens, paged on phones), the column picker, and the stage editor.
@@ -224,6 +228,8 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/note_card.dart`: the card shell (open, hover, select, swipe); its `note_card/` parts draw the content, the labels, and the hover actions.
 - `app/lib/widgets/image_mosaic.dart`: the animated grid a note's pictures sit in, on the card (up to four, the last counting the rest) and in the editor (all of them). `widgets/editor/image_viewer.dart` steps through them full size.
 - `app/lib/widgets/note_actions.dart`: archive, trash, copy, share, AI rewrite and the upload limit, shared by the card, the editor and the home screen. `state/note_availability.dart` decides which of them a note offers.
+- `app/lib/widgets/assignee.dart`: the face of the person a note is assigned to, and the sheet that picks them (web: `features/notes/assignee.tsx`).
+- `app/lib/widgets/template_picker.dart`: the sheet of templates a note is started from (web: `features/notes/template-picker.tsx`).
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
@@ -238,7 +244,8 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/editor/`: extracted editor attachment, text-field, and bottom-bar pieces, the desktop open/close morph, and the home-screen widget help.
 - `app/lib/widgets/settings/`: extracted settings sections and shared managed/probe UI.
 - `app/lib/widgets/workspace_menu.dart`: workspace switcher, create/rename, roster management, and the move-a-note picker.
-- `app/lib/widgets/workspace_ai_section.dart`: a workspace's AI switches, editable by its owner and read-only for members.
+- `app/lib/models/account_service.dart`, `app/lib/widgets/settings/service_section.dart`: the three services an account can bring, their fields, and the row and dialog that edit them (web: `lib/models/account-service.ts`, `features/settings/ai/service-row.tsx`).
+- `app/lib/widgets/workspace_ai_section.dart`: a workspace's AI switches, editable by its owner and read-only for members, on the page `screens/workspace_ai_screen.dart` opens from the workspace's settings (web: `/workspaces/<id>/ai`).
 - `app/lib/widgets/file_drop*.dart`, `audio_player*.dart`, `audio_recorder*.dart`: conditional web/native implementations. Both audio players draw `audio_player_view.dart`, so they look the same by construction.
 - `app/lib/util/sso_browser*.dart`: the browser half of single sign-on, an auth session on native, a page redirect to `/sso` on the web.
 - `app/lib/util/launch_action.dart`: the `skippy://` deep links every outside entry point opens (widget taps, Siri and Shortcuts, Control Center, the Android tile and launcher shortcuts). `app_intent_launches.dart` carries iOS App Intents across, which run before Dart is listening; the intents live in `ios/Skippy Widget/NewNoteIntent.swift`, built into both the app and the widget extension.
@@ -248,7 +255,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/util/linkify.dart`, `highlight.dart`, `mime.dart`, `note_image.dart`: pure display/content helpers.
 - `app/lib/util/network_error.dart`: plain-language wording for requests that never reached the server. Paired with `ApiException.serverMessage`/`statusSummary`, these guarantee every failure the UI shows carries text, including empty bodies and proxy error pages.
 - `app/lib/util/motion.dart`, `snack.dart`, `label_style.dart`: shared UI conventions.
-- `app/lib/util/skippy_icons.dart`: icons Material lacks (the Markdown mark), from `assets/icons/SkippyIcons.ttf`, which `scripts/build-icon-font.py` builds. The web client draws the same outlines in `web/src/lib/theme/material-icons.ts`; change both together.
+- `app/lib/util/skippy_icons.dart`: icons Material lacks (the Markdown mark), from `assets/icons/SkippyIcons.ttf`, which `scripts/build-icon-font.py` builds. The web client draws the same outlines in `web/src/lib/theme/material-icons.ts`; change both together. The web's Material Icons font is a subset: a new icon also needs its codepoint in `material-codepoints.ts` and its glyph in `web/public/fonts/MaterialIcons/MaterialIcons.woff`, or it draws nothing.
 - `app/lib/util/app_fonts.dart`: the selectable typefaces and their on-demand loader. The fonts are plain assets, not pubspec `fonts:`, because the web engine downloads every declared font before its first frame.
 - `app/test/fake_api.dart`: in-memory implementation of the full `Api` seam.
 - `app/test/notes_store_test.dart`, `settings_store_test.dart`: state and synchronization coverage.
@@ -304,6 +311,16 @@ including attachments, without memberships, shares, links or history. Reminders
 are opt-in. `workspace_copies` marks hidden incomplete destinations; errors and
 startup recovery delete them through durable cleanup. It is not a job scheduler.
 
+### Assignee
+
+A note has at most one assignee (`notes.assignee_id`), always someone who can already open it: assigning never grants access. Anyone who can edit the note may change it. It clears in the same transaction that takes the person's access away (`prune_assignees_tx` on a roster change, an unshare, a move to another workspace), and account deletion sets it to NULL. It is organization, not content: no version, reindex or labeling. The new assignee is told through their own notification channels, except when they assigned themselves. `NoteView.assignee` carries the person, so a direct collaborator outside the workspace sees the name too. `assignee:me` in a search means whoever is looking, which is what lets a shared smart view use it. Workspace copies and backups drop assignees, as they carry no memberships. The clients work out who can be offered in `NotesStore.peopleOn` and `web/src/lib/state/assignees.ts`; the picker is `widgets/assignee.dart` and `features/notes/assignee.tsx`.
+
+### Templates
+
+A template is a note with `notes.is_template` set, so it keeps its kind, checklist, color and labels, is shared with its workspace, and is edited in the ordinary editor. The flag is fixed at creation: saving a note as a template and starting a note from one are both client-side copies (`NotesStore._addCopy`, web `addCopy`), which work offline, untick every row and empty a tracker's log. The new note lands in the open collection and drops labels not offered there.
+
+A template appears on the Templates page and in Trash, nowhere else. `is_live()` on the server and `Note.isLive`/`isLiveNote` on the clients mean "neither trashed nor a template"; use them, not `!trashed`, wherever only real notes belong (search, chat, assistants, public links, stats, exports, widgets, note links). Templates take no reminder, assignee, files, share, archive or column (`NoteAvailability.canUseAsNote`); the server refuses reminders and ignores an assignee. Deleting a collection moves its templates to another one, and only trashes them when it was the last. Structure-only workspace copies and backups carry them.
+
 ### Smart views and ownership boundaries
 
 Smart views belong to a workspace, like labels and stages. `smart_views` stores
@@ -327,7 +344,7 @@ local write revision changed, including writes that finished during the fetch.
 
 Note content edits drive version capture, semantic reindexing, automatic labeling, collaborator notification, and WebSocket fan-out. Organization-only edits should retain their deliberately smaller side-effect set.
 
-Each note has one embedding in the collection owned by its workspace. Sharing and roster changes do not rewrite embeddings; authorization is rechecked against the relational repository over vector candidates. A note move relocates its vector between workspace collections and must notify the workspace it left, not only the one it joined. Workspace deletion drops its collection and deletes attachment blobs. Version grouping uses an edit-session window, so tests should control timestamps rather than assume every keystroke becomes a version.
+Each note has one embedding in the collection owned by its workspace. Sharing and roster changes do not rewrite embeddings; authorization is rechecked against the relational repository over vector candidates. A note move re-embeds the note in the workspace it joins, whose model may differ, and must notify the workspace it left, not only the one it joined. Workspace deletion drops its collection and deletes attachment blobs. Version grouping uses an edit-session window, so tests should control timestamps rather than assume every keystroke becomes a version.
 
 Relational deletion and external cleanup are one logical operation but cannot be one storage transaction. The SQLite transaction must enqueue idempotent `cleanup_jobs` for attachment blobs and note/workspace vectors before it commits; request-triggered and periodic drains may then retry safely across crashes. Do not return to fire-and-forget deletion that can permanently orphan external state.
 
@@ -377,6 +394,12 @@ The switches (`ai_enabled`, `ai_labeling`, `ai_chat`, `ai_writing`, `assistant_a
 
 A rewrite of a long note can outlast a proxy's idle limit. A client that sends `keep_alive: true` gets a 200 whose body is blanks until the note is ready; a failure after that arrives in the body as `{"error", "status"}`, which both clients turn back into an API error. Without the flag a rewrite keeps the short budget.
 
+### Services an account brings
+
+Speech, image text and embedding services resolve like the AI provider: the workspace owner's own service (`transcribe_*`, `ocr_*`, `embed_*` in their settings), else the server's from the environment, else none. `AppState::transcriber_for`, `ocr_for` and `embed_model_for` are the only places that decide; never read `state.transcribe` and its siblings directly for a workspace's notes. Unlike `LLM_*`, the environment here is a default, not a lock. Each has its own workspace switch (`search`, `transcription`, `image_text`), independent of `enabled`, and members see only the switch and a `*_ready` flag.
+
+`/api/capabilities` says what the server provides, not what a workspace can use; clients combine it with the ready flags. A settings PUT that omits a service key keeps the stored one (`services::keep_unsent`), so an older client cannot erase it. An address a user typed goes through `HttpAccess::Account`, checked and pinned on every request; the operator's go through `HttpAccess::Operator`.
+
 ### Profile pictures
 
 A picture is personal state in `user_avatars`, stored as the bytes the app uploads: a 160 px PNG it crops and shrinks itself, so the server keeps no image library. User payloads (`UserPublic`, `AccountPublic`) carry only its version, `avatar`, never the bytes, because they ride on every note view and roster. `GET /api/users/{id}/avatar` serves it to the person themselves, their workspace co-members, and the participants of notes that show them, and answers not found to anyone else. Clients key their copy by user and version, so a new upload is fetched once and an old one never again.
@@ -393,7 +416,7 @@ Connector keys are managed keys too: the SMTP server is in `MANAGED_KEYS`, so a 
 
 ### Semantic search and chat
 
-Embeddings come from an external OpenAI-compatible API (`EMBED_URL`), never from a model loaded in-process, keep it that way, since an in-process model dominates the server's memory. The vector width is probed at startup rather than hardcoded, and `{model}:{dims}:text-v{N}` (`search::index_signature`) is the index signature: change any part, including `EMBED_TEXT_VERSION` when the embedded text changes shape, and `SqliteVectorIndex::connect` drops all workspace collections so startup reindexing re-embeds. Links are embedded as their host and path words (`readable_links`), never as raw URLs, whose subword noise lands near every query. sqlite-vec uses one virtual table per workspace and one vector per note. Search/chat select the caller's accessible workspace collections and must still recheck every hit through the repository, especially for direct shares into an otherwise inaccessible workspace. Search is optional; route behavior, `/api/capabilities`, settings visibility, and tests must agree when it is unavailable.
+Embeddings come from an external OpenAI-compatible API (the workspace owner's, or `EMBED_URL`), never from a model loaded in-process, keep it that way, since an in-process model dominates the server's memory. The vector width is probed rather than hardcoded, and `{model}:{dims}:text-v{N}` (`search::index_signature`) is the index signature, kept per workspace collection because each owner may use another model: change any part, including `EMBED_TEXT_VERSION` when the embedded text changes shape, and `catch_up_search` empties that workspace's collection and re-embeds it, at startup or when its owner changes service. Links are embedded as their host and path words (`readable_links`), never as raw URLs, whose subword noise lands near every query. sqlite-vec uses one virtual table per workspace and one vector per note. Search/chat select the caller's accessible workspace collections and must still recheck every hit through the repository, especially for direct shares into an otherwise inaccessible workspace. Search is optional; route behavior, `/api/capabilities`, settings visibility, and tests must agree when it is unavailable.
 
 Chat retrieval and writes depend on the same optional embedding and LLM configuration paths. Stream frame types are shared conceptually between `handlers/chat.rs` and `models/chat.dart`; add unknown-frame resilience on the client when extending the protocol.
 

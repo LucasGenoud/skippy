@@ -157,7 +157,7 @@ mixin _CollectionEditing<T extends StatefulWidget> on State<T> {
     }
     return store
         .notesInWorkspace(c.workspaceId)
-        .where((n) => n.collectionId == c.id && !n.trashed)
+        .where((n) => n.collectionId == c.id && n.isLive)
         .length;
   }
 

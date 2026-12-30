@@ -8,6 +8,7 @@ use axum::response::{IntoResponse, Response};
 use crate::AppState;
 use crate::auth::AuthUser;
 use crate::error::{ApiError, ApiResult};
+use crate::services::{AccountServices, keep_unsent};
 
 use super::workspace_ai;
 
@@ -31,12 +32,16 @@ pub async fn get_settings(
 pub async fn put_settings(
     State(state): State<AppState>,
     AuthUser(user_id): AuthUser,
-    Json(body): Json<serde_json::Value>,
+    Json(mut body): Json<serde_json::Value>,
 ) -> ApiResult<StatusCode> {
     if !body.is_object() {
         return Err(ApiError::BadRequest(
             "settings must be a JSON object".to_string(),
         ));
+    }
+    let stored = state.repo.settings_for_user(&user_id).await?;
+    if let Some(stored) = stored.and_then(|doc| serde_json::from_str(&doc).ok()) {
+        keep_unsent(&mut body, &stored);
     }
     let data = body.to_string();
     if data.len() > MAX_SETTINGS_BYTES {
@@ -48,6 +53,7 @@ pub async fn put_settings(
     // provider and what their rewrite tasks are called, so a change to either
     // has to reach their devices too.
     let before = workspace_ai::owner_view(&state, &user_id).await?;
+    let old_services = account_services(&state, &user_id).await?;
     state.repo.put_settings(&user_id, &data).await?;
     state.notify_user(&user_id);
     if workspace_ai::owner_view(&state, &user_id).await? != before {
@@ -57,5 +63,14 @@ pub async fn put_settings(
             }
         }
     }
+    let services = account_services(&state, &user_id).await?;
+    state
+        .services_changed(&user_id, &old_services, &services)
+        .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn account_services(state: &AppState, user_id: &str) -> ApiResult<AccountServices> {
+    let settings = workspace_ai::owner_settings(state, user_id).await?;
+    Ok(AccountServices::parse(&settings))
 }

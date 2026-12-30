@@ -21,6 +21,7 @@ const loadWorkspace = () => import("@/features/workspace");
 const loadChat = () => import("@/features/chat");
 const SettingsScreen = lazy(() => loadSettings().then((m) => ({ default: m.SettingsScreen })));
 const WorkspaceSettingsScreen = lazy(() => loadWorkspace().then((m) => ({ default: m.WorkspaceSettingsScreen })));
+const WorkspaceAiScreen = lazy(() => loadWorkspace().then((m) => ({ default: m.WorkspaceAiScreen })));
 const WorkspaceStatsScreen = lazy(() => loadWorkspace().then((m) => ({ default: m.WorkspaceStatsScreen })));
 const ChatScreen = lazy(() => loadChat().then((m) => ({ default: m.ChatScreen })));
 
@@ -109,6 +110,8 @@ function pageFor(route: Route): PageEntry | null {
       return { key: "settings", node: <SettingsScreen page={route.page ?? undefined} /> };
     case "workspaceSettings":
       return { key: `workspaceSettings:${route.workspaceId}`, node: <WorkspaceSettingsScreen workspaceId={route.workspaceId} /> };
+    case "workspaceAi":
+      return { key: `workspaceAi:${route.workspaceId}`, node: <WorkspaceAiScreen workspaceId={route.workspaceId} /> };
     case "workspaceStats":
       return { key: `workspaceStats:${route.workspaceId}`, node: <WorkspaceStatsScreen workspaceId={route.workspaceId} /> };
     case "chat":

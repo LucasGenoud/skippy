@@ -801,7 +801,7 @@ void main() {
       await store.load();
       await openSettings(tester, store);
 
-      expect(find.text('Your default workspace'), findsOneWidget);
+      expect(find.text('Default workspace'), findsOneWidget);
       expect(find.text('Delete workspace'), findsNothing);
       expect(find.text('Leave workspace'), findsNothing);
       store.dispose();

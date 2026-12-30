@@ -39,6 +39,8 @@ interface TopBarProps {
   /** Whether the wide editor fills the window; null where it always does. */
   fullScreen: boolean | null;
   onToggleFullScreen(): void;
+  /** The assignee button, where the note can be assigned. */
+  assignee: ReactNode;
   /** The note's actions button. */
   actions: ReactNode;
 }
@@ -115,6 +117,7 @@ export function TopBar(props: TopBarProps) {
               ) : (
                 <IconButton label={props.pinned ? t.unpin : t.pin} icon={<PinIcon pinned={props.pinned} />} active={props.pinned} onClick={props.onTogglePin} />
               )}
+              {props.assignee}
               {props.fullScreen !== null ? (
                 <CrossFade stateKey={props.fullScreen}>
                   <IconButton

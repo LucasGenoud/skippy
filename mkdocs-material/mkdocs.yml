@@ -30,7 +30,19 @@ extra_javascript:
   - assets/carousel.js
 nav:
   - Overview: index.md
-  - Set up Skippy: setup.md
+  - Install:
+      - Set up Skippy: setup.md
+      - Whisper and Tesseract: whisper.md
+      - Cohere Transcribe on a GPU: cohere.md
+      - Attachments in S3 or Garage: storage.md
+      - Mobile apps: devices.md
+  - Use:
+      - Voice, search and AI: services.md
+      - AI assistants: assistants.md
+  - Manage a server:
+      - Backups: backups.md
+      - Single sign-on: sso.md
+      - Configuration: configuration.md
   - Privacy: privacy.md
 extra:
   app_url: https://skippy-notes.com

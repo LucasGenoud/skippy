@@ -45,11 +45,17 @@ interface FilterGroup {
   readonly tokens: readonly string[];
 }
 
-/** The sheet's groups; labels first, and only the open workspace's. */
-export function filterGroups(labelNames: readonly string[], t: Messages = L10n.current): FilterGroup[] {
+/**
+ * The sheet's groups; labels first, and only the open workspace's. [teammates]
+ * are the names of the others in it: none in a workspace nobody shares.
+ */
+export function filterGroups(labelNames: readonly string[], t: Messages = L10n.current, teammates: readonly string[] = []): FilterGroup[] {
   const groups: FilterGroup[] = [];
   if (labelNames.length > 0) {
     groups.push({ title: t.labels, tokens: labelNames.map((name) => quotedToken("label", name)) });
+  }
+  if (teammates.length > 0) {
+    groups.push({ title: t.assignee, tokens: ["assignee:me", "assignee:none", ...teammates.map((name) => quotedToken("assignee", name))] });
   }
   groups.push(
     { title: t.filterState, tokens: ["is:pinned", "is:archived", "is:trashed", "is:shared", "is:open", "is:done"] },

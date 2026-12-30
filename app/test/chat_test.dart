@@ -382,13 +382,17 @@ void main() {
         ChangeNotifierProvider.value(value: store),
         ChangeNotifierProvider.value(value: settings),
       ],
-      child: const MaterialApp(home: SettingsScreen(page: SettingsPage.ai)),
+      child: const MaterialApp(
+        home: SettingsScreen(page: SettingsPage.aiProvider),
+      ),
     );
 
     testWidgets('provider dialog saves the config', (tester) async {
       await tester.pumpWidget(harness());
-      await tester.scrollUntilVisible(find.text('AI provider'), 200);
-      await tester.tap(find.text('AI provider'));
+      await tester.scrollUntilVisible(find.text('Server and model'), 200);
+      await tester.ensureVisible(find.text('Server and model'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Server and model'));
       await tester.pumpAndSettle();
 
       await tester.enterText(

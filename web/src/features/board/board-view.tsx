@@ -33,12 +33,13 @@ import {
   boardOf,
   boardExitsFor,
   listIdentityEqual,
-  semanticSearchAvailable,
+  useRankByMeaning,
   useActiveCollection,
   useActiveSort,
   useNav,
   useNotesController,
   useSelectedIds,
+  useSession,
   useSettings,
   useUiController,
 } from "@/lib/store";
@@ -103,8 +104,15 @@ const MOUSE_DISTANCE_PX = 6;
 
 /** Columns as ids, so a card's change re-renders the card, not the board. */
 function useBoardColumns(showAll: boolean): ColumnIds[] {
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
-  return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
+  const { userId } = useSession();
+  const ranking = useRankByMeaning();
+  return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, userId, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
+}
+
+/** The picked card's own width: dnd-kit has not measured it yet when the drag starts. */
+function pickedCardWidth(target: EventTarget | null): number {
+  const card = target instanceof Element ? target.closest<HTMLElement>("[data-board-card]") : null;
+  return card?.offsetWidth ?? COLUMN_WIDTH;
 }
 
 export function BoardView() {
@@ -289,7 +297,7 @@ function BoardDnd(props: BoardDndProps) {
     return closest.length > 0 ? closest : [column];
   };
 
-  const onDragStart = ({ active }: DragStartEvent): void => {
+  const onDragStart = ({ active, activatorEvent }: DragStartEvent): void => {
     const id = String(active.id);
     if (id.startsWith("stage:")) {
       setDrag({ kind: "stage", stageId: suffix(id) });
@@ -303,7 +311,7 @@ function BoardDnd(props: BoardDndProps) {
       kind: "card",
       activeId: id,
       draggedIds: draggedIdsFor(id, selectedIds),
-      width: active.rect.current.initial?.width ?? COLUMN_WIDTH,
+      width: pickedCardWidth(activatorEvent.target),
       fromKey: containerOf(initial, id) ?? "",
     });
   };

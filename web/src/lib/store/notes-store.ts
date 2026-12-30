@@ -22,6 +22,9 @@ import {
   type NoteVersion,
   type ReminderRepeat,
   type Stage,
+  type UserRef,
+  isLiveNote,
+  type NotePurpose,
 } from "@/lib/models";
 import { reminderAtToWire } from "@/lib/models/reminder-repeat";
 import {
@@ -42,6 +45,7 @@ import {
   type WorkspaceCopyContent,
 } from "@/lib/models/workspace";
 import { L10n } from "@/lib/i18n";
+import { assigneeKeptIn } from "@/lib/state/assignees";
 import { BulkImporter } from "@/lib/state/bulk-import";
 import { demoWorkspace, loadDemoPhotos } from "@/lib/state/demo-workspace";
 import { mergeCollectionEdit } from "@/lib/state/collection-edit";
@@ -70,6 +74,7 @@ import { notesFittingLabel, notesOfDeletedCollection, notesWithoutLabel, notesWi
 import { reconcileWorkspaceDeparture } from "@/lib/state/workspace-reconciliation";
 import { BackupRestoreError, type BackupBundle, type BackupProgress, type BackupRestoreResult } from "@/lib/util/backup/model";
 import { rankSuggestions } from "@/lib/state/checklist-suggestions";
+import { Tracker } from "@/lib/state/tracker";
 import { newId } from "@/lib/util/id";
 import type { JsonObject } from "@/lib/util/json";
 import type { KeepArchive, KeepImportResult, KeepTrash } from "@/lib/util/keep-import";
@@ -167,6 +172,9 @@ const SYNC_RELOAD_DEBOUNCE_MS = 350;
 const PERSIST_INTERVAL_MS = 1_000;
 
 type Timer = ReturnType<typeof setTimeout>;
+
+/** What a copy is for: a note like it, a template holding its content, or a fresh note from a template. */
+type CopyAs = "duplicate" | "template" | "note";
 
 export class NotesStore {
   readonly store: StoreApi<NotesState>;
@@ -608,11 +616,11 @@ export class NotesStore {
     return note.workspaceId === "" ? (this.defaultWorkspace?.id ?? "") : note.workspaceId;
   }
 
-  /** Non-trashed notes in owned workspaces, in workspace/grid order. */
+  /** Live notes in owned workspaces, in workspace/grid order. */
   get notesForExport(): Note[] {
     const owned = this.ownedWorkspaceIds;
     return this.notesList()
-      .filter((n) => !n.trashed && owned.has(this.effectiveWorkspaceId(n)))
+      .filter((n) => isLiveNote(n) && owned.has(this.effectiveWorkspaceId(n)))
       .sort((a, b) => {
         const wa = this.effectiveWorkspaceId(a);
         const wb = this.effectiveWorkspaceId(b);
@@ -1110,7 +1118,7 @@ export class NotesStore {
    * A new local note at the front of the active collection. [labelIds] and
    * [stageId] file it from birth (composed inside a label view or a column).
    */
-  createDraft(options: { kind?: NoteKind; labelIds?: readonly string[]; stageId?: string | null } = {}): Note {
+  createDraft(options: { kind?: NoteKind; labelIds?: readonly string[]; stageId?: string | null; purpose?: NotePurpose } = {}): Note {
     const workspaceId = this.activeWorkspaceId ?? "";
     // Intake into an empty workspace needs somewhere to file.
     if (this.activeWorkspace !== null && this.activeCollection === null) {
@@ -1123,6 +1131,7 @@ export class NotesStore {
       workspaceId,
       collectionId: this.activeCollection?.id ?? null,
       kind: options.kind ?? "text",
+      isTemplate: options.purpose === "template",
       position: this.frontPosition(),
       labelIds: [...new Set(options.labelIds ?? [])],
       stageId,
@@ -1334,6 +1343,20 @@ export class NotesStore {
     }
   }
 
+  /** Give the note to [person], or to nobody. */
+  assignNote(id: string, person: UserRef | null): void {
+    const note = this.noteById(id);
+    if (note && note.assignee?.id !== person?.id) {
+      this.patchNote(id, { ...note, assignee: person }, { assignee_id: person?.id ?? null });
+    }
+  }
+
+  /** [note] with its assignee let go if they could no longer open it. */
+  private withAssigneeKept(note: Note): Note {
+    const assignee = assigneeKeptIn(note, this.workspaceById(note.workspaceId), this.currentUserId);
+    return assignee === note.assignee ? note : { ...note, assignee };
+  }
+
   /** Card width in grid columns, 1..3. */
   setGridSpan(id: string, span: number): void {
     const note = this.noteById(id);
@@ -1499,24 +1522,43 @@ export class NotesStore {
     return this.addCopy(source, copyTitle(source.title));
   }
 
-  /** File [source]'s content as a new note called [title], beside it. */
-  private addCopy(source: Note, title: string): Note {
+  /** Keep a copy of note [id] as a template; the note itself stays. */
+  saveAsTemplate(id: string): Note | null {
+    const source = this.noteById(id);
+    return source ? this.addCopy(source, source.title, "template") : null;
+  }
+
+  /** Start a note from template [id] in the open collection, with [labelIds] on top of the template's own. */
+  startFromTemplate(id: string, labelIds: readonly string[] = []): Note | null {
+    const source = this.noteById(id);
+    if (!source) {
+      return null;
+    }
+    return this.addCopy({ ...source, labelIds: [...new Set([...source.labelIds, ...labelIds])] }, source.title, "note");
+  }
+
+  /** File [source]'s content as a new note called [title]. */
+  private addCopy(source: Note, title: string, as: CopyAs = "duplicate"): Note {
     const now = new Date();
+    const fresh = as !== "duplicate";
+    // A template is used where the user is, not where it was made.
+    const collectionId = as === "note" ? (this.activeCollection?.id ?? source.collectionId) : source.collectionId;
     const copy = makeNote({
       id: newId(),
       workspaceId: source.workspaceId,
-      collectionId: source.collectionId,
+      collectionId,
       kind: source.kind,
+      isTemplate: as === "template" || (as === "duplicate" && source.isTemplate),
       title,
-      content: source.content,
-      items: source.items.map((item) => ({ id: newId(), text: item.text, done: item.done, depth: item.depth })),
+      content: fresh && source.kind === "tracker" ? Tracker.parse(source.content).cleared().encode() : source.content,
+      items: source.items.map((item) => ({ id: newId(), text: item.text, done: !fresh && item.done, depth: item.depth })),
       color: source.color,
       pattern: source.pattern,
       position: this.frontPosition(),
       gridSpan: source.gridSpan,
       createdAt: now,
       updatedAt: now,
-      labelIds: [...source.labelIds],
+      labelIds: collectionId === null ? [...source.labelIds] : this.labelsKeptIn(source, source.workspaceId, collectionId),
       owner: source.owner,
     });
     this.insertNote(copy, "front");
@@ -1586,7 +1628,8 @@ export class NotesStore {
       this.removeNotes(new Set([noteId]));
       this.notify();
     } else {
-      this.replace({ ...note, collaborators: note.collaborators.filter((c) => c.id !== userId) });
+      const left = { ...note, collaborators: note.collaborators.filter((c) => c.id !== userId) };
+      this.replace(note.assignee?.id === userId ? this.withAssigneeKept(left) : left);
     }
     this.enqueue(pendingOp("removeCollaborator", noteId, { userId }));
   }
@@ -1625,7 +1668,7 @@ export class NotesStore {
   /** Meaning-ranked notes of the open workspace, never trashed ones. Rejects on server errors. */
   async semanticSearch(query: string): Promise<Note[]> {
     const ids = await this.api.semanticSearch(query, { workspaceId: this.activeWorkspaceId });
-    return ids.map((id) => this.noteById(id)).filter((n): n is Note => n !== null && !n.trashed);
+    return ids.map((id) => this.noteById(id)).filter((n): n is Note => n !== null && isLiveNote(n));
   }
 
   // ---------------------------------------------------------------------------
@@ -1895,7 +1938,7 @@ export class NotesStore {
     }
   }
 
-  /** Tombstone a collection: its notes go to workspace trash, its columns go. */
+  /** Tombstone a collection: its notes go to workspace trash, its columns go, its templates move. */
   deleteCollection(id: string): void {
     const workspaceId = this.data.workspaces.find((w) => w.collections.some((c) => c.id === id))?.id;
     if (workspaceId === undefined) {
@@ -1906,7 +1949,7 @@ export class NotesStore {
     const gone = new Set(this.data.labels.filter((l) => l.collectionId === id).map((l) => l.id));
     this.data = {
       ...this.data,
-      notes: notesOfDeletedCollection(this.data.notes, id, gone),
+      notes: notesOfDeletedCollection(this.data.notes, id, gone, this.workspaceById(workspaceId)?.collections[0]?.id ?? null),
       labels: this.data.labels.filter((l) => !gone.has(l.id)),
       stages: this.data.stages.filter((s) => s.collectionId !== id),
     };
@@ -2128,6 +2171,7 @@ export class NotesStore {
     if (!this.replaceWorkspace(workspaceId, (w) => ({ ...w, members: w.members.filter((m) => m.id !== userId) }))) {
       return;
     }
+    this.setNotesList(this.notesList().map((n) => (n.workspaceId === workspaceId && n.assignee?.id === userId ? this.withAssigneeKept(n) : n)));
     this.notify();
     this.enqueue(pendingOp("leaveWorkspace", workspaceId, { userId }));
   }
@@ -2144,11 +2188,11 @@ export class NotesStore {
       return;
     }
     const kept = this.labelsKeptIn(note, workspaceId, collectionId);
-    this.patchNote(
-      noteId,
-      { ...note, workspaceId, collectionId, labelIds: kept, stageId: null },
-      { workspace_id: workspaceId, collection_id: collectionId, stage_id: null },
-    );
+    this.patchNote(noteId, this.withAssigneeKept({ ...note, workspaceId, collectionId, labelIds: kept, stageId: null }), {
+      workspace_id: workspaceId,
+      collection_id: collectionId,
+      stage_id: null,
+    });
   }
 
   // ---------------------------------------------------------------------------

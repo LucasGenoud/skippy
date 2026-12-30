@@ -197,7 +197,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRemindersNowhere.
   ///
   /// In en, this message translates to:
-  /// **'Not delivered anywhere yet'**
+  /// **'No notification channel configured'**
   String get settingsRemindersNowhere;
 
   /// No description provided for @settingsAiProvider.
@@ -419,49 +419,37 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSemanticSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search your notes by meaning, not just keywords'**
+  /// **'Search notes by meaning as well as by keyword'**
   String get settingsSemanticSearchHint;
-
-  /// No description provided for @settingsAudioNotes.
-  ///
-  /// In en, this message translates to:
-  /// **'Audio notes'**
-  String get settingsAudioNotes;
 
   /// No description provided for @settingsTranscribeRecordings.
   ///
   /// In en, this message translates to:
-  /// **'Transcribe recordings'**
+  /// **'Automatic transcription'**
   String get settingsTranscribeRecordings;
 
   /// No description provided for @settingsTranscribeRecordingsHint.
   ///
   /// In en, this message translates to:
-  /// **'Whisper writes out each new audio note'**
+  /// **'Transcribe new audio notes automatically'**
   String get settingsTranscribeRecordingsHint;
-
-  /// No description provided for @settingsYourAiProvider.
-  ///
-  /// In en, this message translates to:
-  /// **'Your AI provider'**
-  String get settingsYourAiProvider;
 
   /// No description provided for @settingsYourAiProviderHint.
   ///
   /// In en, this message translates to:
-  /// **'Runs labeling, chat, and editing in the workspaces you own, for everyone in them. Each workspace turns these on or off in its own settings.'**
+  /// **'Used for labeling, chat and editing in all workspaces you own. These features can be turned off in each workspace\'s settings.'**
   String get settingsYourAiProviderHint;
 
   /// No description provided for @settingsAssistantAccessHint.
   ///
   /// In en, this message translates to:
-  /// **'A workspace\'s owner decides whether assistants can reach its notes.'**
+  /// **'Assistant access is controlled by the owner of each workspace.'**
   String get settingsAssistantAccessHint;
 
   /// No description provided for @settingsNotSetUpHere.
   ///
   /// In en, this message translates to:
-  /// **'Not set up on this server'**
+  /// **'Not configured on this server'**
   String get settingsNotSetUpHere;
 
   /// No description provided for @settingsClientVersion.
@@ -491,7 +479,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsFindsByMeaning.
   ///
   /// In en, this message translates to:
-  /// **'Finds notes by meaning'**
+  /// **'Search notes by meaning'**
   String get settingsFindsByMeaning;
 
   /// No description provided for @settingsVoiceTranscription.
@@ -503,25 +491,25 @@ abstract class AppLocalizations {
   /// No description provided for @settingsWhisperTranscribes.
   ///
   /// In en, this message translates to:
-  /// **'Whisper transcribes audio notes'**
+  /// **'Transcribe audio notes'**
   String get settingsWhisperTranscribes;
 
   /// No description provided for @settingsNoTranscription.
   ///
   /// In en, this message translates to:
-  /// **'Not set up: audio notes record and play without a transcript'**
+  /// **'Not configured on this server'**
   String get settingsNoTranscription;
 
   /// No description provided for @settingsTextInImages.
   ///
   /// In en, this message translates to:
-  /// **'Text in images'**
+  /// **'Text recognition (OCR)'**
   String get settingsTextInImages;
 
   /// No description provided for @settingsTextInImagesHint.
   ///
   /// In en, this message translates to:
-  /// **'Words in pictures are read so search can find them'**
+  /// **'Include text from images in search results'**
   String get settingsTextInImagesHint;
 
   /// No description provided for @settingsKeyboardShortcuts.
@@ -535,42 +523,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Also opens with ? on the notes screen'**
   String get settingsKeyboardShortcutsHint;
-
-  /// No description provided for @aiFeatureLabeling.
-  ///
-  /// In en, this message translates to:
-  /// **'labeling'**
-  String get aiFeatureLabeling;
-
-  /// No description provided for @aiFeatureChat.
-  ///
-  /// In en, this message translates to:
-  /// **'chat'**
-  String get aiFeatureChat;
-
-  /// No description provided for @aiFeatureEditing.
-  ///
-  /// In en, this message translates to:
-  /// **'editing'**
-  String get aiFeatureEditing;
-
-  /// No description provided for @settingsAiOffHere.
-  ///
-  /// In en, this message translates to:
-  /// **'AI is off here'**
-  String get settingsAiOffHere;
-
-  /// No description provided for @settingsAiOn.
-  ///
-  /// In en, this message translates to:
-  /// **'On: {features}'**
-  String settingsAiOn(String features);
-
-  /// No description provided for @settingsAiIn.
-  ///
-  /// In en, this message translates to:
-  /// **'AI in {workspace}'**
-  String settingsAiIn(String workspace);
 
   /// No description provided for @settingsFont.
   ///
@@ -590,11 +542,143 @@ abstract class AppLocalizations {
   /// **'Device language'**
   String get settingsLanguageDevice;
 
-  /// No description provided for @settingsNotAvailableHere.
+  /// No description provided for @settingsWorkspaces.
   ///
   /// In en, this message translates to:
-  /// **'Not available on this server'**
-  String get settingsNotAvailableHere;
+  /// **'Workspaces'**
+  String get settingsWorkspaces;
+
+  /// No description provided for @aiAndServices.
+  ///
+  /// In en, this message translates to:
+  /// **'AI and services'**
+  String get aiAndServices;
+
+  /// No description provided for @aiAllFeaturesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'All features allowed'**
+  String get aiAllFeaturesOn;
+
+  /// No description provided for @aiFeaturesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'{on, plural, =0{No features allowed} =1{1 of {total} features allowed} other{{on} of {total} features allowed}}'**
+  String aiFeaturesOn(int on, int total);
+
+  /// No description provided for @serviceSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding service'**
+  String get serviceSearch;
+
+  /// No description provided for @serviceTranscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription service'**
+  String get serviceTranscription;
+
+  /// No description provided for @serviceImageText.
+  ///
+  /// In en, this message translates to:
+  /// **'OCR service'**
+  String get serviceImageText;
+
+  /// No description provided for @serviceYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom service ({host})'**
+  String serviceYours(String host);
+
+  /// No description provided for @serviceFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Provided by the server'**
+  String get serviceFromServer;
+
+  /// No description provided for @serviceNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured'**
+  String get serviceNotSetUp;
+
+  /// No description provided for @serviceIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This service is used in all workspaces you own. Its URL and API key are not visible to members.'**
+  String get serviceIntro;
+
+  /// No description provided for @serviceIntroServer.
+  ///
+  /// In en, this message translates to:
+  /// **'The server provides a default service. Enter a URL to use a different one in the workspaces you own.'**
+  String get serviceIntroServer;
+
+  /// No description provided for @serviceOpenAi.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI-compatible'**
+  String get serviceOpenAi;
+
+  /// No description provided for @serviceApiKeyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional'**
+  String get serviceApiKeyHint;
+
+  /// No description provided for @serviceSearchModelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: bge-m3. Changing the model re-indexes all notes.'**
+  String get serviceSearchModelHint;
+
+  /// No description provided for @serviceSpeechUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI-compatible transcription endpoint, including /v1'**
+  String get serviceSpeechUrlHint;
+
+  /// No description provided for @serviceWhisperUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Whisper ASR web service URL'**
+  String get serviceWhisperUrlHint;
+
+  /// No description provided for @serviceImageTextUrlHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tesseract server URL'**
+  String get serviceImageTextUrlHint;
+
+  /// No description provided for @serviceLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get serviceLanguages;
+
+  /// No description provided for @serviceLanguagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tesseract language codes separated by +. Example: eng+fra'**
+  String get serviceLanguagesHint;
+
+  /// No description provided for @serviceNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No service configured'**
+  String get serviceNeeded;
+
+  /// No description provided for @workspaceNoService.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured by {owner}'**
+  String workspaceNoService(String owner);
+
+  /// No description provided for @workspaceNoServiceYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Not configured. Go to Settings > AI & search.'**
+  String get workspaceNoServiceYours;
 
   /// No description provided for @colorName.
   ///
@@ -1097,8 +1181,14 @@ abstract class AppLocalizations {
   /// No description provided for @probeFailed.
   ///
   /// In en, this message translates to:
-  /// **'failed'**
+  /// **'Test failed'**
   String get probeFailed;
+
+  /// No description provided for @probeFailedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Test failed: {error}'**
+  String probeFailedWith(String error);
 
   /// No description provided for @managedByServer.
   ///
@@ -1141,6 +1231,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading index stats…'**
   String get embedLoading;
+
+  /// No description provided for @embedUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to the embedding service. Check its configuration.'**
+  String get embedUnreachable;
 
   /// No description provided for @embedUnavailable.
   ///
@@ -1235,7 +1331,7 @@ abstract class AppLocalizations {
   /// No description provided for @llmNotConfigured.
   ///
   /// In en, this message translates to:
-  /// **'Not configured, works with Ollama or any OpenAI-compatible API'**
+  /// **'Not configured. Supports Ollama and OpenAI-compatible APIs.'**
   String get llmNotConfigured;
 
   /// No description provided for @llmProvider.
@@ -1243,6 +1339,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AI provider'**
   String get llmProvider;
+
+  /// No description provided for @llmConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Server and model'**
+  String get llmConnection;
 
   /// No description provided for @llmBehavior.
   ///
@@ -1253,13 +1355,13 @@ abstract class AppLocalizations {
   /// No description provided for @llmBehaviorDefault.
   ///
   /// In en, this message translates to:
-  /// **'Default prompt and allowed note changes'**
+  /// **'Default instructions and allowed changes'**
   String get llmBehaviorDefault;
 
   /// No description provided for @llmBehaviorCustom.
   ///
   /// In en, this message translates to:
-  /// **'Custom prompt and allowed note changes'**
+  /// **'Custom instructions and allowed changes'**
   String get llmBehaviorCustom;
 
   /// No description provided for @llmRewriteTasks.
@@ -1271,13 +1373,13 @@ abstract class AppLocalizations {
   /// No description provided for @llmTranscriptTask.
   ///
   /// In en, this message translates to:
-  /// **'Format transcripts'**
+  /// **'Transcript formatting'**
   String get llmTranscriptTask;
 
   /// No description provided for @llmTranscriptTaskHint.
   ///
   /// In en, this message translates to:
-  /// **'Runs a rewrite task on each new recording in the workspaces you own'**
+  /// **'Rewrite task applied to new recordings'**
   String get llmTranscriptTaskHint;
 
   /// No description provided for @llmTranscriptTaskOff.
@@ -1775,7 +1877,7 @@ abstract class AppLocalizations {
   /// No description provided for @assistantAccessHint.
   ///
   /// In en, this message translates to:
-  /// **'Let an AI assistant such as Claude search and read your notes, and change them if you allow it.'**
+  /// **'Allow AI assistants such as Claude to access your notes'**
   String get assistantAccessHint;
 
   /// No description provided for @tokensLive.
@@ -1841,13 +1943,13 @@ abstract class AppLocalizations {
   /// No description provided for @tokenWhatItMayDo.
   ///
   /// In en, this message translates to:
-  /// **'What it may do'**
+  /// **'Permissions'**
   String get tokenWhatItMayDo;
 
   /// No description provided for @tokenWhere.
   ///
   /// In en, this message translates to:
-  /// **'Where'**
+  /// **'Workspaces'**
   String get tokenWhere;
 
   /// No description provided for @allWorkspaces.
@@ -1865,7 +1967,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenWriteHint.
   ///
   /// In en, this message translates to:
-  /// **'Also create notes, add to them and edit them. It cannot archive, move or delete anything.'**
+  /// **'Read access, plus creating and editing notes. Archiving, moving and deleting are not allowed.'**
   String get tokenWriteHint;
 
   /// No description provided for @create.
@@ -1883,7 +1985,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenCopyNow.
   ///
   /// In en, this message translates to:
-  /// **'Copy the token now. It is not shown again; if it is lost, revoke it and create another.'**
+  /// **'Copy this token now. It will not be shown again. If it is lost, revoke it and create a new one.'**
   String get tokenCopyNow;
 
   /// No description provided for @token.
@@ -1937,7 +2039,7 @@ abstract class AppLocalizations {
   /// No description provided for @tokenManageHint.
   ///
   /// In en, this message translates to:
-  /// **'Also archive, move, delete and restore notes. Deleted notes go to the trash.'**
+  /// **'Read and write access, plus archiving, moving, deleting and restoring notes. Deleted notes are moved to the trash.'**
   String get tokenManageHint;
 
   /// No description provided for @tokenChangeScope.
@@ -1957,12 +2059,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t update the token'**
   String get tokenUpdateFailed;
-
-  /// No description provided for @settingsAssistants.
-  ///
-  /// In en, this message translates to:
-  /// **'Assistants'**
-  String get settingsAssistants;
 
   /// No description provided for @copyFailed.
   ///
@@ -2603,7 +2699,7 @@ abstract class AppLocalizations {
   /// No description provided for @semanticSearchDisabled.
   ///
   /// In en, this message translates to:
-  /// **'Semantic search is not enabled on this server'**
+  /// **'Semantic search is not configured for this workspace'**
   String get semanticSearchDisabled;
 
   /// No description provided for @publicScopeNotes.
@@ -2981,13 +3077,13 @@ abstract class AppLocalizations {
   /// No description provided for @defaultWorkspace.
   ///
   /// In en, this message translates to:
-  /// **'Your default workspace'**
+  /// **'Default workspace'**
   String get defaultWorkspace;
 
   /// No description provided for @defaultWorkspaceHint.
   ///
   /// In en, this message translates to:
-  /// **'It can\'t be deleted, so notes always have a home'**
+  /// **'Cannot be deleted'**
   String get defaultWorkspaceHint;
 
   /// No description provided for @deletedThing.
@@ -5081,7 +5177,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiRunsOnYours.
   ///
   /// In en, this message translates to:
-  /// **'Runs on your AI provider, for everyone here'**
+  /// **'Uses your AI provider for all members'**
   String get aiRunsOnYours;
 
   /// No description provided for @aiRunsOnOwners.
@@ -5093,13 +5189,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiNeedsYours.
   ///
   /// In en, this message translates to:
-  /// **'Needs your AI provider'**
+  /// **'No AI provider configured'**
   String get aiNeedsYours;
 
   /// No description provided for @aiOwnerNoProvider.
   ///
   /// In en, this message translates to:
-  /// **'{owner} hasn\'t set up an AI provider'**
+  /// **'No AI provider configured by {owner}'**
   String aiOwnerNoProvider(String owner);
 
   /// No description provided for @aiInThisWorkspace.
@@ -5111,7 +5207,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetUpProvider.
   ///
   /// In en, this message translates to:
-  /// **'Set up your AI provider'**
+  /// **'Configure AI provider'**
   String get aiSetUpProvider;
 
   /// No description provided for @aiAutoLabeling.
@@ -5123,7 +5219,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiAutoLabelingHint.
   ///
   /// In en, this message translates to:
-  /// **'Apply this workspace\'s labels to new and edited notes'**
+  /// **'Apply workspace labels to new and edited notes'**
   String get aiAutoLabelingHint;
 
   /// No description provided for @aiNotesChat.
@@ -5135,13 +5231,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiNotesChatHint.
   ///
   /// In en, this message translates to:
-  /// **'Ask questions about these notes'**
+  /// **'Ask questions about the notes in this workspace'**
   String get aiNotesChatHint;
 
   /// No description provided for @aiNeedsSemantic.
   ///
   /// In en, this message translates to:
-  /// **'Needs semantic search on this server'**
+  /// **'Requires semantic search'**
   String get aiNeedsSemantic;
 
   /// No description provided for @aiNoteEditing.
@@ -5153,25 +5249,25 @@ abstract class AppLocalizations {
   /// No description provided for @aiNoteEditingHint.
   ///
   /// In en, this message translates to:
-  /// **'Cleanup and rewrite actions in each note\'s menu'**
+  /// **'Correction and rewrite actions in the note menu'**
   String get aiNoteEditingHint;
 
   /// No description provided for @aiAssistantHint.
   ///
   /// In en, this message translates to:
-  /// **'Members\' access tokens can read and add to these notes'**
+  /// **'Allow access tokens to read and edit notes'**
   String get aiAssistantHint;
 
   /// No description provided for @aiAppliesToEveryone.
   ///
   /// In en, this message translates to:
-  /// **'These apply to everyone in this workspace.'**
+  /// **'These settings apply to all workspace members.'**
   String get aiAppliesToEveryone;
 
   /// No description provided for @aiOnlyOwnerChanges.
   ///
   /// In en, this message translates to:
-  /// **'Only {owner} can change these.'**
+  /// **'Only {owner} can change these settings.'**
   String aiOnlyOwnerChanges(String owner);
 
   /// No description provided for @on.
@@ -5507,7 +5603,7 @@ abstract class AppLocalizations {
   /// No description provided for @structureOnlyHint.
   ///
   /// In en, this message translates to:
-  /// **'Collections, layouts, columns, labels and smart views.'**
+  /// **'Collections, layouts, columns, labels, smart views and templates.'**
   String get structureOnlyHint;
 
   /// No description provided for @structureAndNotes.
@@ -6851,7 +6947,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverUrlInvalid.
   ///
   /// In en, this message translates to:
-  /// **'That doesn\'t look like a web address'**
+  /// **'Enter an address like https://notes.example.com'**
   String get serverUrlInvalid;
 
   /// No description provided for @serverSigningInTo.
@@ -6899,7 +6995,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverAddressHint.
   ///
   /// In en, this message translates to:
-  /// **'Paste its address, or any link from it.'**
+  /// **'http:// or https://, the domain, and the port if there is one.'**
   String get serverAddressHint;
 
   /// No description provided for @serverFound.
@@ -6913,6 +7009,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Skippy server answers there.'**
   String get serverNoSkippy;
+
+  /// No description provided for @serverClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'This page can\'t check {host}. Open it to sign in there.'**
+  String serverClosed(String host);
+
+  /// No description provided for @serverOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {host}'**
+  String serverOpen(String host);
+
+  /// No description provided for @placeholderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Jane Doe'**
+  String get placeholderName;
+
+  /// No description provided for @placeholderEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'name@example.com'**
+  String get placeholderEmail;
+
+  /// No description provided for @placeholderPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password'**
+  String get placeholderPassword;
+
+  /// No description provided for @placeholderNewPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 6 characters'**
+  String get placeholderNewPassword;
+
+  /// No description provided for @placeholderConfirmPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat the password'**
+  String get placeholderConfirmPassword;
 
   /// No description provided for @serverUseThisServer.
   ///
@@ -6965,7 +7103,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatNoSearch.
   ///
   /// In en, this message translates to:
-  /// **'Chat needs semantic search, which this server doesn\'t have set up.'**
+  /// **'Chat requires semantic search, which is not configured for this workspace.'**
   String get chatNoSearch;
 
   /// No description provided for @chatOffOwner.
@@ -7103,13 +7241,13 @@ abstract class AppLocalizations {
   /// No description provided for @tokenAllWorkspacesHint.
   ///
   /// In en, this message translates to:
-  /// **'Including any you join later'**
+  /// **'Includes workspaces you join later'**
   String get tokenAllWorkspacesHint;
 
   /// No description provided for @tokenPickWorkspace.
   ///
   /// In en, this message translates to:
-  /// **'Choose at least one workspace.'**
+  /// **'Select at least one workspace.'**
   String get tokenPickWorkspace;
 
   /// No description provided for @tokenWorkspaceCount.
@@ -7315,6 +7453,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matches in {collection}'**
   String noMatchesIn(String collection);
+
+  /// No description provided for @assignee.
+  ///
+  /// In en, this message translates to:
+  /// **'Assignee'**
+  String get assignee;
+
+  /// No description provided for @assign.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign'**
+  String get assign;
+
+  /// No description provided for @assignTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assign to'**
+  String get assignTo;
+
+  /// No description provided for @assignedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned to {name}'**
+  String assignedTo(String name);
+
+  /// No description provided for @noAssignee.
+  ///
+  /// In en, this message translates to:
+  /// **'No one'**
+  String get noAssignee;
+
+  /// No description provided for @templates.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get templates;
+
+  /// No description provided for @template.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get template;
+
+  /// No description provided for @newTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get newTemplate;
+
+  /// No description provided for @saveAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as template'**
+  String get saveAsTemplate;
+
+  /// No description provided for @savedAsTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Templates'**
+  String get savedAsTemplate;
+
+  /// No description provided for @useTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use template'**
+  String get useTemplate;
+
+  /// No description provided for @newFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New from template'**
+  String get newFromTemplate;
+
+  /// No description provided for @startedFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New note started from the template'**
+  String get startedFromTemplate;
+
+  /// No description provided for @emptyTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a note as a template to start new notes from it'**
+  String get emptyTemplates;
 }
 
 class _AppLocalizationsDelegate

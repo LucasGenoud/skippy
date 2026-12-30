@@ -28,7 +28,9 @@ pub use email::{
     SmtpConfig, SmtpConnector, SmtpSecurity, parse_smtp_settings, server_mail,
     server_mail_configured,
 };
-pub use reminders::{spawn_reminder_scheduler, sweep_due_item_reminders, sweep_due_reminders};
+pub use reminders::{
+    deliver_to_user, spawn_reminder_scheduler, sweep_due_item_reminders, sweep_due_reminders,
+};
 
 /// Max characters of note content in a notification body.
 const NOTIFICATION_BODY_CHARS: usize = 500;
@@ -81,6 +83,17 @@ pub fn item_reminder_notification(record: &NoteRecord, item_id: &str) -> Notific
     Notification {
         title,
         body: record.title.trim().to_string(),
+    }
+}
+
+/// Render "someone gave you this note": who did it over the note's title.
+pub fn assigned_notification(actor_name: &str, note_title: &str) -> Notification {
+    Notification {
+        title: format!("{actor_name} assigned you a note"),
+        body: match note_title.trim() {
+            "" => "Untitled note".to_string(),
+            title => cap_body(title),
+        },
     }
 }
 

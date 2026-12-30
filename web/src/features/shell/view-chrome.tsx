@@ -2,7 +2,20 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Archive, Bell, CloudOff, Funnel, Kanban, LoaderCircle, SearchX, StickyNote, Tag, Trash2, type LucideIcon } from "@/lib/theme/material-icons";
+import {
+  Archive,
+  Bell,
+  LayoutTemplate,
+  CloudOff,
+  Funnel,
+  Kanban,
+  LoaderCircle,
+  SearchX,
+  StickyNote,
+  Tag,
+  Trash2,
+  type LucideIcon,
+} from "@/lib/theme/material-icons";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { CrossFade } from "@/components/common/reveal";
@@ -10,7 +23,7 @@ import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import {
-  semanticSearchAvailable,
+  useSemanticSearch,
   useActiveLayout,
   useElsewhere,
   useNotesController,
@@ -18,7 +31,6 @@ import {
   useNotesSelector,
   useSavedViews,
   useSemanticActive,
-  useSettings,
   useUi,
   useViewSelection,
   useVisibleNoteIds,
@@ -51,6 +63,9 @@ export function ViewHeader() {
       break;
     case "all":
       header = titled ? null : { key: "all", title: t.allNotes };
+      break;
+    case "templates":
+      header = titled ? null : { key: "templates", title: t.templates };
       break;
     case "archive":
       header = titled ? null : { key: "archive", title: t.archive };
@@ -176,6 +191,7 @@ const EMPTY_ICONS: Record<EmptyIcon, LucideIcon> = {
   notes: StickyNote,
   board: Kanban,
   reminders: Bell,
+  templates: LayoutTemplate,
   archive: Archive,
   trash: Trash2,
   label: Tag,
@@ -196,7 +212,7 @@ export function ViewEmptyState() {
   const query = useUi((s) => s.query);
   const semanticActive = useSemanticActive();
   const rankedPending = useUi((s) => s.semantic.busy && s.semantic.ids === null);
-  const ranking = useSettings(semanticSearchAvailable);
+  const ranking = useSemanticSearch();
   const newNote = useNewNote();
   const open = useOpenDestination();
 
@@ -214,7 +230,9 @@ export function ViewEmptyState() {
       ? { label: t.browseNotes, icon: StickyNote, run: () => open("notes") }
       : copy.action === "create"
         ? { label: t.createNote, icon: undefined, run: () => newNote(null) }
-        : null;
+        : copy.action === "createTemplate"
+          ? { label: t.newTemplate, icon: undefined, run: () => newNote(null) }
+          : null;
   // The first note to arrive fades the empty state out (lifted out of the
   // flow, so the grid does not wait under it) instead of cutting it.
   return (

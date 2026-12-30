@@ -316,6 +316,8 @@ mod tests {
             last_editor_id: None,
             stage_id: None,
             stage_position: 0.0,
+            assignee_id: None,
+            is_template: false,
         };
         // Checked stays visibly checked, the model must not re-list it as
         // still to buy.

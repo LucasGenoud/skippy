@@ -294,6 +294,7 @@ export class BulkImporter {
       pinned: backup.pinned,
       archived: backup.archived,
       trashed: backup.trashed,
+      isTemplate: backup.isTemplate,
       position: backup.position,
       gridSpan: backup.gridSpan,
       stageId: backup.stageId === null ? null : (ids.stageIds[backup.stageId] ?? null),

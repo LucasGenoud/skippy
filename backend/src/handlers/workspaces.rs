@@ -164,6 +164,7 @@ pub async fn update_workspace(
     if let Some(board_enabled) = body.board_enabled {
         workspace.board_enabled = board_enabled;
     }
+    let old_switches = workspace.ai;
     if let Some(ai) = body.ai {
         let switches = &mut workspace.ai;
         switches.enabled = ai.enabled.unwrap_or(switches.enabled);
@@ -171,6 +172,9 @@ pub async fn update_workspace(
         switches.chat = ai.chat.unwrap_or(switches.chat);
         switches.writing = ai.writing.unwrap_or(switches.writing);
         switches.assistant_access = ai.assistant_access.unwrap_or(switches.assistant_access);
+        switches.search = ai.search.unwrap_or(switches.search);
+        switches.transcription = ai.transcription.unwrap_or(switches.transcription);
+        switches.image_text = ai.image_text.unwrap_or(switches.image_text);
     }
     if !workspace.notes_enabled && !workspace.board_enabled {
         return Err(ApiError::BadRequest(
@@ -179,6 +183,12 @@ pub async fn update_workspace(
     }
     if !state.repo.update_workspace(&workspace).await? {
         return Err(ApiError::NotFound);
+    }
+    if workspace.ai.search != old_switches.search {
+        state.catch_up_search_later(vec![id.clone()]);
+    }
+    if workspace.ai.image_text && !old_switches.image_text {
+        state.ocr_backlog_later(vec![id.clone()]);
     }
     state.notify_workspace(&id).await;
     Ok(Json(view_of(&state, &id, &user_id).await?))

@@ -187,9 +187,14 @@ extension NotesStoreWorkspaces on NotesStore {
         if (l.collectionId == id) l.id,
     };
     _labels.removeWhere((l) => gone.contains(l.id));
+    // Templates serve the whole workspace, so they move to another collection
+    // rather than to Trash, while there is one.
+    final heir = workspaceById(workspaceId)?.collections.firstOrNull?.id;
     _notes = [
       for (final n in _notes)
-        if (n.collectionId == id)
+        if (n.collectionId == id && n.isTemplate && !n.trashed && heir != null)
+          n.copyWith(collectionId: heir, labelIds: n.labelIds.difference(gone))
+        else if (n.collectionId == id)
           n.copyWith(
             trashed: true,
             stageId: null,
@@ -528,6 +533,13 @@ extension NotesStoreWorkspaces on NotesStore {
     _workspaces[i] = _workspaces[i].copyWith(
       members: _workspaces[i].members.where((m) => m.id != userId).toList(),
     );
+    _notes = [
+      for (final n in _notes)
+        if (n.workspaceId == workspaceId && n.assignee?.id == userId)
+          n.copyWith(assignee: _assigneeKeptIn(n, workspaceId))
+        else
+          n,
+    ];
     notifyListeners();
     _enqueue(
       PendingOp(
@@ -562,6 +574,7 @@ extension NotesStoreWorkspaces on NotesStore {
         collectionId: collectionId,
         labelIds: kept,
         stageId: null,
+        assignee: _assigneeKeptIn(note, workspaceId),
       ),
       {
         'workspace_id': workspaceId,

@@ -11,6 +11,7 @@ import { useT } from "@/lib/i18n";
 import { isWorkspaceOwnedBy } from "@/lib/models/workspace";
 import { closeTo, navigate } from "@/lib/router";
 import { useActiveCollection, useAiIn, useAuth, useSession, useSettings, useSettingsController, useUi, useWorkspaces } from "@/lib/store/hooks";
+import { serviceRunsIn } from "@/lib/store/settings-state";
 import { useStoreSelector } from "@/lib/store/use-store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { chatAvailability, unavailableMessage, type ChatAvailability } from "./chat-availability";
@@ -61,8 +62,8 @@ export function ChatScreen() {
   const scope = homeOf(reach, places);
   const ai = useAiIn(scope?.id);
   const settingsLoaded = useSettings((s) => s.loaded);
-  const semanticSearchCapable = useSettings((s) => s.semanticSearchCapable);
-  const availability = chatAvailability({ settingsLoaded, semanticSearchCapable, ai });
+  const searchReady = useSettings((s) => serviceRunsIn(s, ai, "search"));
+  const availability = chatAvailability({ settingsLoaded, searchReady, ai });
   const role = scope && isWorkspaceOwnedBy(scope, userId) ? "owner" : "member";
 
   const [input, setInput] = useState("");
@@ -175,7 +176,7 @@ function Unavailable({ availability, role, workspaceId }: { availability: ChatAv
     role !== "owner"
       ? null
       : availability === "noProvider"
-        ? { label: t.chatSetUpAi, go: () => navigate({ name: "settings", page: "ai" }) }
+        ? { label: t.chatSetUpAi, go: () => navigate({ name: "settings", page: "ai-provider" }) }
         : availability === "switchedOff" && workspaceId
           ? { label: t.workspaceSettings, go: () => navigate({ name: "workspaceSettings", workspaceId }) }
           : null;

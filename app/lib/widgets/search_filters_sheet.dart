@@ -157,7 +157,9 @@ class SearchFilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labels = context.watch<NotesStore>().labels;
+    final store = context.watch<NotesStore>();
+    final labels = store.labels;
+    final workspace = store.activeWorkspace;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -165,6 +167,19 @@ class SearchFilterChips extends StatelessWidget {
           _Group(
             title: context.l10n.labels,
             tokens: [for (final label in labels) _quoted('label', label.name)],
+            query: query,
+            onCycle: _cycle,
+          ),
+        if (workspace != null && workspace.isShared)
+          _Group(
+            title: context.l10n.assignee,
+            tokens: [
+              'assignee:me',
+              'assignee:none',
+              for (final person in [?workspace.owner, ...workspace.members])
+                if (person.id != store.currentUserId)
+                  _quoted('assignee', person.name),
+            ],
             query: query,
             onCycle: _cycle,
           ),

@@ -72,7 +72,7 @@ impl TextEmbedder for HashEmbedder {
 
 pub async fn state_with_search() -> AppState {
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );

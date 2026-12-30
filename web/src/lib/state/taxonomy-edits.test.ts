@@ -37,7 +37,7 @@ describe("taxonomy edits", () => {
   });
 
   it("trashes a deleted collection's notes, off their column and its labels", () => {
-    const out = notesOfDeletedCollection(record(note("a", { collectionId: "c", stageId: "s", labelIds: ["gone", "kept"] })), "c", new Set(["gone"]));
+    const out = notesOfDeletedCollection(record(note("a", { collectionId: "c", stageId: "s", labelIds: ["gone", "kept"] })), "c", new Set(["gone"]), null);
     expect(out.a).toMatchObject({ trashed: true, stageId: null, labelIds: ["kept"] });
   });
 });

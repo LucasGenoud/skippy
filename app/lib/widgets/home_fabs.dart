@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/note.dart';
+import '../models/workspace.dart';
 import '../screens/editor_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
@@ -14,10 +15,13 @@ import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'note_zoom.dart';
 import 'recording_sheet.dart';
+import 'template_picker.dart';
 
 /// The note-creation button. One button at rest, so nothing covers the grid;
-/// tapping it unfolds the kinds of note above it:
+/// tapping it unfolds the kinds of note above it, and the templates once there
+/// are some:
 ///
+///         [ ##  Template   ]
 ///         [ mic  Audio     ]
 ///         [ doc  Markdown  ]
 ///         [ box  Checklist ]
@@ -35,7 +39,14 @@ class NewNoteFabs extends StatefulWidget {
   /// only way to compose into a label on a phone (no quick-add bar there).
   final Set<String> labelIds;
 
-  const NewNoteFabs({super.key, this.labelIds = const {}});
+  /// On the Templates page these start templates.
+  final NotePurpose purpose;
+
+  const NewNoteFabs({
+    super.key,
+    this.labelIds = const {},
+    this.purpose = NotePurpose.note,
+  });
 
   @override
   State<NewNoteFabs> createState() => _NewNoteFabsState();
@@ -130,6 +141,7 @@ class _NewNoteFabsState extends State<NewNoteFabs>
             openFullscreen: open,
             kind: kind,
             labelIds: widget.labelIds,
+            purpose: widget.purpose,
             source: MorphSource(
               context,
               radius: kRadius,
@@ -143,8 +155,12 @@ class _NewNoteFabsState extends State<NewNoteFabs>
         },
         child: _KindFace(icon: icon, label: label),
       ),
-      openBuilder: (context) =>
-          EditorScreen(noteId: null, kind: kind, labelIds: widget.labelIds),
+      openBuilder: (context) => EditorScreen(
+        noteId: null,
+        kind: kind,
+        labelIds: widget.labelIds,
+        purpose: widget.purpose,
+      ),
     );
   }
 
@@ -153,13 +169,23 @@ class _NewNoteFabsState extends State<NewNoteFabs>
     final scheme = Theme.of(context).colorScheme;
     final settings = context.watch<SettingsStore>();
     final offers = settings.offersKind;
+    final forNotes = widget.purpose == NotePurpose.note;
+    final hasTemplates = context.select<NotesStore, bool>(
+      (s) => s.templates.isNotEmpty,
+    );
+
+    final ai = context.select<NotesStore, WorkspaceAi>(
+      (s) => s.aiIn(s.activeWorkspaceId),
+    );
 
     // Top to bottom, so the kind nearest the button is the last one here.
     final kinds = [
-      if (offers(NoteKind.audio))
+      if (forNotes && hasTemplates)
+        _TemplateFab(labelIds: widget.labelIds, onPick: () => _setOpen(false)),
+      if (forNotes && offers(NoteKind.audio))
         _AudioNoteFab(
           labelIds: widget.labelIds,
-          transcriptionAvailable: settings.transcribesAudio,
+          transcriptionAvailable: settings.transcribesAudioIn(ai),
           onRecord: () => _setOpen(false),
         ),
       if (offers(NoteKind.tracker))
@@ -234,7 +260,11 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           ),
           const SizedBox(height: kSpaceXs),
           Tooltip(
-            message: _open ? context.l10n.close : context.l10n.newNote,
+            message: _open
+                ? context.l10n.close
+                : forNotes
+                ? context.l10n.newNote
+                : context.l10n.newTemplate,
             child: _HoverLift(
               child: Material(
                 color: scheme.primaryContainer,
@@ -349,6 +379,34 @@ class _AudioNoteFab extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens the templates to start a note from one.
+class _TemplateFab extends StatelessWidget {
+  final Set<String> labelIds;
+
+  /// Folds the menu the sheet opens over.
+  final VoidCallback onPick;
+
+  const _TemplateFab({required this.labelIds, required this.onPick});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    elevation: 3,
+    clipBehavior: Clip.antiAlias,
+    shape: kRoundedShape,
+    child: InkWell(
+      onTap: () {
+        onPick();
+        TemplatePicker.show(context, labelIds: labelIds);
+      },
+      child: _KindFace(
+        icon: Icons.dashboard_customize_outlined,
+        label: context.l10n.template,
+      ),
+    ),
+  );
 }
 
 /// Subtle hover feedback for the note-creation FABs: the button scales up a

@@ -85,6 +85,35 @@ describe("BoardView", () => {
     await waitFor(() => expect(icon.style.transform).toMatch(/scale\(0\./));
   });
 
+  it("carries a copy as wide as the card, so its title wraps the same", async () => {
+    seedStage("s1", "Doing", 1000);
+    api.seedNote({ id: "n1", title: "Carry this card", collectionId: COLLECTION });
+    const { container } = await renderWith(<BoardView />);
+    const card = container.querySelector<HTMLElement>('[data-board-card="n1"]')!;
+    Object.defineProperty(card, "offsetWidth", { value: 282 });
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(new DOMRect(20, 100, 282, 80));
+
+    fireEvent.mouseDown(within(card).getByText("Carry this card"), { button: 0, clientX: 50, clientY: 130 });
+    fireEvent.mouseMove(document, { clientX: 50, clientY: 110 });
+
+    const copy = container.querySelector<HTMLElement>("[data-drag-copy]")!;
+    expect(copy.style.width).toBe("282px");
+    fireEvent.mouseUp(document, { clientX: 50, clientY: 110 });
+  });
+
+  it("lays an emptied column's hint over its leaving cards, not below them", async () => {
+    seedStage("s1", "Doing", 1000);
+    api.seedNote({ id: "n1", title: "Last card", collectionId: COLLECTION, stageId: "s1" });
+    await renderWith(<BoardView />);
+    const doing = screen.getByRole("region", { name: "Doing" });
+
+    act(() => session.notes.setArchived("n1", true));
+
+    // The card is still fading out, so a hint in the flow would start under it.
+    expect(within(doing).getByText("Last card")).toBeTruthy();
+    expect(doing.querySelector("[data-empty-column]")!.classList.contains("absolute")).toBe(true);
+  });
+
   it("hands a card dropped on a sidebar collection to that collection", async () => {
     seedStage("s1", "Doing", 1000);
     api.seedNote({ id: "n1", title: "Move this card", collectionId: COLLECTION, stageId: "s1" });

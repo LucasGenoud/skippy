@@ -19,12 +19,12 @@ import { navigate } from "@/lib/router";
 import { useIsRewriting, useNote, useNoteAvailability, useNotesController, useUiController, useWorkspace } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { ShareDialog } from "@/features/editor/share-dialog";
-import { MoveNoteDialog, type NoteMoveTarget } from "@/features/editor/parts/move-note-dialog";
+import type { NoteMoveTarget } from "@/features/editor/parts/move-destinations";
 import { NoteActionsAtPoint, NoteActionsButton, NO_NOTE_ACTIONS, type NoteActionsProps } from "@/features/editor/parts/note-actions-button";
 import { RewriteInstructionDialog } from "@/features/editor/parts/rewrite-instruction-dialog";
 import { useSelectionModel } from "@/features/shell/selection-model";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
-import { copyNoteText, duplicateNote, rewriteWithAi, toggleArchive, trashNote } from "../note-actions";
+import { copyNoteText, duplicateNote, rewriteWithAi, saveNoteAsTemplate, toggleArchive, trashNote } from "../note-actions";
 import { useNoteHints } from "./note-hints";
 
 // A card's note menu: the editor's menu (`NoteActionsButton`), wired to the
@@ -45,7 +45,6 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
   const workspace = useWorkspace(note?.workspaceId);
   const shell = useOptionalShellDialogs();
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [moveTab, setMoveTab] = useState<NoteMoveTarget | null>(null);
 
   const collections = workspace?.collections ?? [];
   const filedOnBoard = collections.some((c) => c.id === note?.collectionId && c.layout === "board");
@@ -106,11 +105,14 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
       placeHint: hints.place,
       labelsNoteIds: can.canEdit ? [note.id] : null,
       onManageLabels: shell ? () => shell.open({ type: "labels" }) : null,
-      onShare: can.canEdit ? share : null,
+      assigneeHint: note.assignee?.name ?? null,
+      assignNoteIds: can.canAssign ? [note.id] : null,
+      onShare: can.canUseAsNote ? share : null,
       onArchive: can.canArchive ? () => toggleArchive(notes, notes.noteById(note.id) ?? note) : null,
       onDelete: can.canTrash ? () => trashNote(notes, note.id) : null,
-      onMove: moveTargets.length > 0 ? setMoveTab : null,
+      moveNoteId: note.id,
       onDuplicate: can.canDuplicate ? () => void duplicateNote(notes, note.id) : null,
+      onSaveAsTemplate: can.canSaveAsTemplate ? () => saveNoteAsTemplate(notes, note.id) : null,
       onConvert: can.canEdit ? (kind) => notes.convertKind(note.id, kind) : null,
       onRewrite: can.canRewrite ? (task) => void rewriteWithAi(notes, note.id, task) : null,
       onCustomRewrite: can.canRewrite ? () => setDialog("rewrite") : null,
@@ -126,7 +128,6 @@ function useCardNoteActions(noteId: string, placement: Placement): { props: Note
         onRewrite={(task) => void rewriteWithAi(notes, note.id, task)}
       />
       {dialog === "share" ? <ShareDialog noteId={note.id} open onOpenChange={(open) => !open && setDialog(null)} /> : null}
-      <MoveNoteDialog noteId={note.id} targets={moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
       <DeleteForeverDialog open={dialog === "deleteForever"} onClose={() => setDialog(null)} onConfirm={() => notes.deleteForever(note.id)} />
     </>
   );
@@ -206,7 +207,13 @@ function SelectionPointMenu({ at, onClose }: { at: { x: number; y: number } | nu
   const model = useSelectionModel();
   const { ids, offer, inTrash, board } = model;
   const archiving = offer.archive === "archive";
-  const moveTargets: NoteMoveTarget[] = inTrash ? [] : board ? ["stage", "collection", "workspace"] : ["collection", "workspace"];
+  const moveTargets: NoteMoveTarget[] = !offer.asNotes
+    ? inTrash
+      ? []
+      : ["workspace"]
+    : board
+      ? ["stage", "collection", "workspace"]
+      : ["collection", "workspace"];
   const moves: Record<NoteMoveTarget, () => void> = { stage: model.moveToStage, collection: model.moveToCollection, workspace: model.moveToWorkspace };
   const props: NoteActionsProps = {
     ...NO_NOTE_ACTIONS,
@@ -218,9 +225,9 @@ function SelectionPointMenu({ at, onClose }: { at: { x: number; y: number } | nu
     rewriting: false,
     gridSpan: 1,
     moveTargets,
-    moveRows: "each",
     labelsNoteIds: inTrash ? null : ids,
     onCopy: model.copy,
+    assignNoteIds: model.assign ? ids : null,
     onShare: inTrash ? null : model.share,
     onArchive: offer.archive ? () => model.setArchived(archiving) : null,
     onDelete: offer.trash ? model.trash : null,

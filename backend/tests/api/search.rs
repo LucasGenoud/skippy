@@ -58,15 +58,13 @@ async fn semantic_search_ranks_scopes_and_tracks_lifecycle() {
             .unwrap()
     );
     let stale = app_state
-        .search
-        .as_ref()
-        .unwrap()
-        .search(
+        .search_notes(
             &[groceries["workspace_id"].as_str().unwrap().to_string()],
             "milk",
             20,
         )
         .await
+        .unwrap()
         .unwrap();
     assert!(stale.iter().any(|(id, _)| id == gid));
     let (_, bob_hits) = send(&app, "GET", "/api/search?q=milk", Some(&bob), None).await;

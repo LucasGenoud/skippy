@@ -18,12 +18,12 @@ import '../widgets/form_error_banner.dart';
 import '../widgets/row_aligned_field.dart';
 import '../widgets/small_spinner.dart';
 import '../widgets/user_avatar.dart';
-import '../widgets/workspace_ai_section.dart';
 import '../widgets/workspace_menu.dart';
+import 'workspace_ai_screen.dart';
 import 'workspace_stats_screen.dart';
 
-/// Settings for one workspace: its name, which views it offers, who is in it,
-/// what AI it allows, what it holds, and how to delete or leave it.
+/// Settings for one workspace: what it is and holds, its collections, who is
+/// in it, and how to delete or leave it.
 ///
 /// A page rather than a dialog at every width, unlike the short forms that go
 /// through [showFormDialog]: these settings belong to the workspace the way the
@@ -88,6 +88,14 @@ class WorkspaceSettingsScreen extends StatelessWidget {
                       )
                     : null,
               ),
+              _AiTile(workspace: workspace),
+              _StatisticsTile(workspaceId: workspace.id),
+              ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: Text(context.l10n.duplicateWorkspace),
+                subtitle: Text(context.l10n.duplicateWorkspaceHint),
+                onTap: () => DuplicateWorkspaceDialog.show(context, workspace),
+              ),
               const Divider(height: 32),
               SectionHeader(context.l10n.collections),
               for (final c in workspace.collections)
@@ -103,20 +111,8 @@ class WorkspaceSettingsScreen extends StatelessWidget {
                     CollectionSettings.show(context, workspaceId: workspace.id),
               ),
               const Divider(height: 32),
-              ListTile(
-                leading: const Icon(Icons.copy_outlined),
-                title: Text(context.l10n.duplicateWorkspace),
-                subtitle: Text(context.l10n.duplicateWorkspaceHint),
-                onTap: () => DuplicateWorkspaceDialog.show(context, workspace),
-              ),
-              SectionHeader(context.l10n.statistics),
-              _StatisticsTile(workspaceId: workspace.id),
-              const Divider(height: 32),
               SectionHeader(context.l10n.people),
               _PeopleSection(workspace: workspace, isOwner: isOwner),
-              const Divider(height: 32),
-              SectionHeader(context.l10n.ai),
-              WorkspaceAiSection(workspace: workspace, isOwner: isOwner),
               const Divider(height: 32),
               SectionHeader(context.l10n.settingsDangerZone),
               _DangerZone(workspace: workspace, isOwner: isOwner),
@@ -139,6 +135,30 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Text(title, style: sectionLabelStyle(Theme.of(context))),
+    );
+  }
+}
+
+/// How much of its AI and services the workspace has on; opens the switches.
+class _AiTile extends StatelessWidget {
+  final Workspace workspace;
+
+  const _AiTile({required this.workspace});
+
+  @override
+  Widget build(BuildContext context) {
+    final (:on, :total) = workspace.ai.switches.featureCount;
+    return ListTile(
+      leading: const Icon(Icons.auto_awesome_outlined),
+      title: Text(context.l10n.aiAndServices),
+      subtitle: Text(
+        on == total
+            ? context.l10n.aiAllFeaturesOn
+            : context.l10n.aiFeaturesOn(on, total),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () =>
+          Navigator.of(context).push(WorkspaceAiScreen.route(workspace.id)),
     );
   }
 }
@@ -399,7 +419,7 @@ class _DangerZone extends StatelessWidget {
   Future<void> _confirmDelete(BuildContext context, NotesStore store) async {
     final noteCount = store
         .notesInWorkspace(workspace.id)
-        .where((note) => !note.trashed)
+        .where((note) => note.isLive)
         .length;
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(

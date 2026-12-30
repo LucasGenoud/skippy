@@ -97,24 +97,30 @@ async fn deliver_to_participants(state: &AppState, note_id: &str, notification: 
         }
     };
     for user_id in participants {
-        let settings = match state.repo.settings_for_user(&user_id).await {
-            Ok(settings) => settings,
-            Err(error) => {
-                state.report_background_failure("reminder_settings", &format!("{error:?}"));
-                continue;
-            }
-        };
-        // Overlaid, not read raw: a connector key the operator pinned through
-        // the environment (an SMTP server, say) has to reach the sweep, or it
-        // would apply everywhere in the app except where reminders are
-        // actually delivered.
-        let settings = state.managed.overlay(settings.as_deref());
-        if !notifications_enabled(&settings) {
-            continue;
+        deliver_to_user(state, &user_id, notification).await;
+    }
+}
+
+/// Push one rendered notification through every channel `user_id` configured,
+/// unless they switched notifications off.
+pub async fn deliver_to_user(state: &AppState, user_id: &str, notification: &Notification) {
+    let settings = match state.repo.settings_for_user(user_id).await {
+        Ok(settings) => settings,
+        Err(error) => {
+            state.report_background_failure("notification_settings", &format!("{error:?}"));
+            return;
         }
-        for error in send_configured(&state.notifiers, &settings, notification).await {
-            state.report_background_failure("reminder_delivery", &error);
-        }
+    };
+    // Overlaid, not read raw: a connector key the operator pinned through
+    // the environment (an SMTP server, say) has to reach delivery, or it
+    // would apply everywhere in the app except where notifications are
+    // actually sent.
+    let settings = state.managed.overlay(settings.as_deref());
+    if !notifications_enabled(&settings) {
+        return;
+    }
+    for error in send_configured(&state.notifiers, &settings, notification).await {
+        state.report_background_failure("notification_delivery", &error);
     }
 }
 

@@ -7,10 +7,13 @@
 //! vector per note. Workspace ownership is therefore the physical index
 //! boundary as well as the relational boundary. Authorization is still
 //! rechecked against the repository before any result is returned.
+//!
+//! Each workspace is embedded by one model, its owner's or else the server's,
+//! so collections of different models and widths sit side by side.
 
-use std::collections::HashSet;
-use std::sync::{Arc, Once};
-use std::time::Duration;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, Once};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use sha2::{Digest, Sha256};
@@ -18,6 +21,8 @@ use sqlx::Row;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
 use crate::models::NoteRecord;
+use crate::outbound::HttpAccess;
+use crate::services::ServiceConnector;
 
 // ---------------------------------------------------------------------------
 // Embeddings
@@ -37,27 +42,38 @@ pub trait TextEmbedder: Send + Sync {
 /// loads the model on the first call, which can take a while.
 const EMBED_TIMEOUT: Duration = Duration::from_secs(60);
 
-/// Where to reach the embeddings API, from the environment.
-#[derive(Debug, Clone, PartialEq)]
+/// Who chose the embeddings address, which decides what it may reach.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EmbedOrigin {
+    Server,
+    Account,
+}
+
+/// The model used when none is named: `ollama pull bge-m3` fits a
+/// self-hosted Ollama.
+pub const DEFAULT_EMBED_MODEL: &str = "bge-m3";
+
+/// Where to reach an embeddings API.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct EmbedConfig {
     /// Base URL including the version prefix, e.g. `http://ollama:11434/v1`.
     pub base_url: String,
     /// May be empty (Ollama); the Authorization header is omitted then.
     pub api_key: String,
     pub model: String,
+    pub origin: EmbedOrigin,
 }
 
 impl EmbedConfig {
-    /// Read the config from `EMBED_*`. `None` (no URL set)
-    /// disables semantic search entirely.
+    /// The server's own, from `EMBED_*`. `None` (no URL set) leaves search to
+    /// the accounts that bring their own.
     pub fn from_env() -> Option<Self> {
         let base_url = non_empty_env("EMBED_URL")?;
         Some(Self {
             base_url,
             api_key: non_empty_env("EMBED_API_KEY").unwrap_or_default(),
-            // Sensible default for a self-hosted Ollama; `ollama pull bge-m3`
-            // matches the model the local embedder used to run.
-            model: non_empty_env("EMBED_MODEL").unwrap_or_else(|| "bge-m3".to_string()),
+            model: non_empty_env("EMBED_MODEL").unwrap_or_else(|| DEFAULT_EMBED_MODEL.to_string()),
+            origin: EmbedOrigin::Server,
         })
     }
 }
@@ -72,27 +88,30 @@ fn non_empty_env(key: &str) -> Option<String> {
 /// Embeddings over `POST {base}/embeddings`, the OpenAI-compatible shape that
 /// Ollama, OpenAI, LM Studio and vLLM all speak.
 ///
-/// The vector width is discovered once at startup by embedding a probe string
-/// rather than hardcoded, because it is a property of whichever model the
-/// deployment points at. That probe doubles as the reachability check that
-/// lets [`connect`](Self::connect) fail cleanly and leave search switched off.
+/// The vector width is discovered once by embedding a probe string rather
+/// than hardcoded, because it is a property of whichever model is named. That
+/// probe doubles as the reachability check.
 pub struct ApiEmbedder {
-    client: reqwest::Client,
+    access: HttpAccess,
     config: EmbedConfig,
     dims: usize,
 }
 
 impl ApiEmbedder {
     /// Probe the endpoint and capture the model's vector width. Any failure
-    /// here (unreachable, bad key, unknown model) disables semantic search.
+    /// here (unreachable, bad key, unknown model) is the caller's to retry.
     pub async fn connect(config: EmbedConfig) -> anyhow::Result<Self> {
-        let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .build()
-            .expect("reqwest client");
+        let access = match config.origin {
+            EmbedOrigin::Server => HttpAccess::Operator(
+                reqwest::Client::builder()
+                    .connect_timeout(crate::outbound::CONNECT_TIMEOUT)
+                    .build()?,
+            ),
+            EmbedOrigin::Account => HttpAccess::Account,
+        };
         // dims is unknown until the probe answers; it is only read after.
         let mut embedder = Self {
-            client,
+            access,
             config,
             dims: 0,
         };
@@ -111,8 +130,9 @@ impl TextEmbedder for ApiEmbedder {
     async fn embed(&self, texts: Vec<String>) -> anyhow::Result<Vec<Vec<f32>>> {
         let url = format!("{}/embeddings", self.config.base_url.trim_end_matches('/'));
         let mut req = self
-            .client
+            .access
             .post(&url)
+            .await?
             .timeout(EMBED_TIMEOUT)
             .json(&serde_json::json!({ "model": self.config.model, "input": texts }));
         if !self.config.api_key.is_empty() {
@@ -120,14 +140,7 @@ impl TextEmbedder for ApiEmbedder {
         }
         let response = req.send().await?;
         if !response.status().is_success() {
-            let status = response.status();
-            let body = crate::outbound::read_body_prefix(response, 1024).await;
-            // Truncated, and never echoes the API key back into logs.
-            let body = String::from_utf8_lossy(&body)
-                .chars()
-                .take(300)
-                .collect::<String>();
-            anyhow::bail!("embeddings endpoint returned {status}: {body}");
+            return Err(crate::outbound::status_error("embeddings endpoint", response).await);
         }
         // A batch of vectors is small; the cap stops a hostile service
         // streaming unbounded JSON into memory.
@@ -185,17 +198,11 @@ pub fn register_sqlite_vec() {
 
 pub struct SqliteVectorIndex {
     pool: sqlx::SqlitePool,
-    dims: usize,
     write_lock: tokio::sync::Mutex<()>,
 }
 
 impl SqliteVectorIndex {
-    /// `dims` must match the embedder's output ([`TextEmbedder::dims`], probed
-    /// at startup); tests pass the fake embedder's smaller dimension.
-    /// `model_signature` identifies the embedding model+dimension that produced
-    /// the vectors (e.g. `"bge-m3:1024"`); when it changes, the stored vectors
-    /// are stale and the index is rebuilt.
-    pub async fn connect(path: &str, dims: usize, model_signature: &str) -> anyhow::Result<Self> {
+    pub async fn connect(path: &str) -> anyhow::Result<Self> {
         register_sqlite_vec();
         let options = SqliteConnectOptions::new()
             .filename(path)
@@ -205,13 +212,10 @@ impl SqliteVectorIndex {
             .connect_with(options)
             .await?;
         sqlx::raw_sql(
-            "CREATE TABLE IF NOT EXISTS vec_meta (
-                 id INTEGER PRIMARY KEY CHECK (id = 0),
-                 signature TEXT NOT NULL
-             ) STRICT;
-             CREATE TABLE IF NOT EXISTS workspace_vec_collections (
+            "CREATE TABLE IF NOT EXISTS workspace_vec_collections (
                  workspace_id TEXT PRIMARY KEY,
-                 table_name TEXT NOT NULL UNIQUE
+                 table_name TEXT NOT NULL UNIQUE,
+                 signature TEXT NOT NULL DEFAULT ''
              ) STRICT;
              CREATE TABLE IF NOT EXISTS note_vec_locations (
                  note_id TEXT PRIMARY KEY,
@@ -220,46 +224,49 @@ impl SqliteVectorIndex {
         )
         .execute(&pool)
         .await?;
-        let stored: Option<String> =
-            sqlx::query_scalar("SELECT signature FROM vec_meta WHERE id = 0")
-                .fetch_optional(&pool)
-                .await?;
-        if stored.as_deref() != Some(model_signature) {
-            let collections =
-                sqlx::query("SELECT workspace_id, table_name FROM workspace_vec_collections")
-                    .fetch_all(&pool)
-                    .await?;
-            for row in collections {
-                let workspace_id: String = row.get("workspace_id");
-                let table_name: String = row.get("table_name");
-                if table_name != Self::table_name(&workspace_id) {
-                    anyhow::bail!("invalid vector collection metadata for workspace");
-                }
-                sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
-                    "DROP TABLE IF EXISTS {table_name}"
-                )))
-                .execute(&pool)
-                .await?;
-            }
-            sqlx::raw_sql(
-                "DELETE FROM note_vec_locations;
-                 DELETE FROM workspace_vec_collections",
-            )
-            .execute(&pool)
-            .await?;
-            sqlx::query(
-                "INSERT INTO vec_meta (id, signature) VALUES (0, ?1)
-                 ON CONFLICT(id) DO UPDATE SET signature = ?1",
-            )
-            .bind(model_signature)
-            .execute(&pool)
-            .await?;
-        }
+        Self::adopt_shared_signature(&pool).await?;
         Ok(Self {
             pool,
-            dims,
             write_lock: tokio::sync::Mutex::new(()),
         })
+    }
+
+    /// One model used to embed the whole server, its signature in `vec_meta`.
+    /// Hand that signature to each collection, so an upgrade re-embeds nothing.
+    async fn adopt_shared_signature(pool: &sqlx::SqlitePool) -> anyhow::Result<()> {
+        let mut tx = pool.begin().await?;
+        let has_signature: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM pragma_table_info('workspace_vec_collections')
+             WHERE name = 'signature'",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if has_signature == 0 {
+            sqlx::query(
+                "ALTER TABLE workspace_vec_collections
+                 ADD COLUMN signature TEXT NOT NULL DEFAULT ''",
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+
+        let shared: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'vec_meta'",
+        )
+        .fetch_one(&mut *tx)
+        .await?;
+        if shared > 0 {
+            sqlx::raw_sql(
+                "UPDATE workspace_vec_collections
+                 SET signature = COALESCE((SELECT signature FROM vec_meta WHERE id = 0), '')
+                 WHERE signature = '';
+                 DROP TABLE vec_meta",
+            )
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
     }
 
     fn table_name(workspace_id: &str) -> String {
@@ -269,8 +276,19 @@ impl SqliteVectorIndex {
         )
     }
 
-    async fn ensure_collection(&self, workspace_id: &str, dims: usize) -> anyhow::Result<String> {
+    /// The workspace's collection for vectors of `model`, created when it has
+    /// none; `None` when the one it has belongs to another model.
+    async fn ensure_collection(
+        &self,
+        workspace_id: &str,
+        model: &EmbedModel,
+    ) -> anyhow::Result<Option<String>> {
+        if let Some(table_name) = self.collection(workspace_id).await? {
+            let current = self.signature(workspace_id).await?;
+            return Ok((current.as_deref() == Some(&model.signature)).then_some(table_name));
+        }
         let table_name = Self::table_name(workspace_id);
+        let dims = model.embedder.dims();
         sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
             "CREATE VIRTUAL TABLE IF NOT EXISTS {table_name} USING vec0(
                  note_id TEXT,
@@ -280,14 +298,24 @@ impl SqliteVectorIndex {
         .execute(&self.pool)
         .await?;
         sqlx::query(
-            "INSERT OR IGNORE INTO workspace_vec_collections (workspace_id, table_name)
-             VALUES (?, ?)",
+            "INSERT INTO workspace_vec_collections (workspace_id, table_name, signature)
+             VALUES (?, ?, ?)",
         )
         .bind(workspace_id)
         .bind(&table_name)
+        .bind(&model.signature)
         .execute(&self.pool)
         .await?;
-        Ok(table_name)
+        Ok(Some(table_name))
+    }
+
+    async fn signature(&self, workspace_id: &str) -> anyhow::Result<Option<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT signature FROM workspace_vec_collections WHERE workspace_id = ?",
+        )
+        .bind(workspace_id)
+        .fetch_optional(&self.pool)
+        .await?)
     }
 
     async fn collection(&self, workspace_id: &str) -> anyhow::Result<Option<String>> {
@@ -318,9 +346,12 @@ impl SqliteVectorIndex {
         note_id: &str,
         workspace_id: &str,
         vector: Vec<f32>,
-    ) -> anyhow::Result<()> {
+        model: &EmbedModel,
+    ) -> anyhow::Result<Indexed> {
         let _write = self.write_lock.lock().await;
-        let table_name = self.ensure_collection(workspace_id, self.dims).await?;
+        let Some(table_name) = self.ensure_collection(workspace_id, model).await? else {
+            return Ok(Indexed::OtherModel);
+        };
         let previous_workspace: Option<String> =
             sqlx::query_scalar("SELECT workspace_id FROM note_vec_locations WHERE note_id = ?")
                 .bind(note_id)
@@ -362,7 +393,7 @@ impl SqliteVectorIndex {
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(())
+        Ok(Indexed::Done)
     }
 
     async fn remove(&self, note_id: &str) -> anyhow::Result<()> {
@@ -391,6 +422,20 @@ impl SqliteVectorIndex {
 
     async fn remove_workspace(&self, workspace_id: &str) -> anyhow::Result<()> {
         let _write = self.write_lock.lock().await;
+        self.drop_collection(workspace_id).await
+    }
+
+    /// Empty the workspace's collection if another model filled it.
+    async fn prepare(&self, workspace_id: &str, model: &EmbedModel) -> anyhow::Result<()> {
+        let _write = self.write_lock.lock().await;
+        match self.signature(workspace_id).await? {
+            Some(current) if current != model.signature => self.drop_collection(workspace_id).await,
+            _ => Ok(()),
+        }
+    }
+
+    /// Callers hold `write_lock`.
+    async fn drop_collection(&self, workspace_id: &str) -> anyhow::Result<()> {
         if let Some(table_name) = self.collection(workspace_id).await? {
             sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
                 "DROP TABLE IF EXISTS {table_name}"
@@ -423,6 +468,7 @@ impl SqliteVectorIndex {
         &self,
         workspace_ids: &[String],
         vector: Vec<f32>,
+        signature: &str,
         limit: usize,
     ) -> anyhow::Result<Vec<(String, f32)>> {
         let blob = vector_to_blob(&vector);
@@ -431,6 +477,10 @@ impl SqliteVectorIndex {
             let Some(table_name) = self.collection(workspace_id).await? else {
                 continue;
             };
+            // Still holding another model's vectors until it is re-embedded.
+            if self.signature(workspace_id).await?.as_deref() != Some(signature) {
+                continue;
+            }
             let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
                 "SELECT note_id, distance FROM {table_name}
                  WHERE embedding MATCH ? AND k = ? ORDER BY distance"
@@ -514,19 +564,144 @@ fn readable_url(url: &reqwest::Url) -> String {
 /// simultaneously and bury a small self-hosted endpoint.
 const MAX_CONCURRENT_EMBEDS: usize = 4;
 
-pub struct SearchService {
+/// How long a failed connection is remembered, so a burst of edits does not
+/// probe a dead endpoint once per note.
+const CONNECT_RETRY: Duration = Duration::from_secs(30);
+
+/// How long one provider may hold up a search that spans several.
+const SHARED_QUERY_TIMEOUT: Duration = Duration::from_secs(15);
+
+/// An embedding model that answered, with its own ceiling on parallel calls:
+/// one owner's slow endpoint never holds up another's.
+pub struct EmbedModel {
     embedder: Arc<dyn TextEmbedder>,
+    signature: String,
+    slots: tokio::sync::Semaphore,
+}
+
+impl EmbedModel {
+    fn new(embedder: Arc<dyn TextEmbedder>) -> Self {
+        Self {
+            signature: index_signature(embedder.as_ref()),
+            embedder,
+            slots: tokio::sync::Semaphore::new(MAX_CONCURRENT_EMBEDS),
+        }
+    }
+
+    pub fn name(&self) -> &str {
+        self.embedder.model_name()
+    }
+
+    pub fn dims(&self) -> usize {
+        self.embedder.dims()
+    }
+
+    async fn embed_one(&self, text: String) -> anyhow::Result<Vec<f32>> {
+        let _slot = self.slots.acquire().await?;
+        let mut vectors = self.embedder.embed(vec![text]).await?;
+        vectors
+            .pop()
+            .ok_or_else(|| anyhow::anyhow!("embedder returned nothing"))
+    }
+}
+
+/// What became of a note handed to the index.
+#[derive(Debug, PartialEq)]
+pub enum Indexed {
+    Done,
+    /// Its workspace still holds another model's vectors and has to be
+    /// re-embedded first (see [`SearchService::prepare`]).
+    OtherModel,
+}
+
+/// The server's own model, for workspaces whose owner brings none.
+enum ServerModel {
+    None,
+    Ready(Arc<EmbedModel>),
+    /// Connected on first use, so a service that starts late is not lost.
+    Configured(EmbedConfig),
+}
+
+enum Connection {
+    Up(Arc<EmbedModel>),
+    Down(Instant, String),
+}
+
+pub struct SearchService {
     index: Arc<SqliteVectorIndex>,
-    embed_slots: tokio::sync::Semaphore,
+    server: ServerModel,
+    connections: Mutex<HashMap<EmbedConfig, Connection>>,
 }
 
 impl SearchService {
+    /// Search over one ready embedder, the server's.
     pub fn new(embedder: Arc<dyn TextEmbedder>, index: Arc<SqliteVectorIndex>) -> Self {
-        Self {
-            embedder,
+        Self::with_server(
+            ServerModel::Ready(Arc::new(EmbedModel::new(embedder))),
             index,
-            embed_slots: tokio::sync::Semaphore::new(MAX_CONCURRENT_EMBEDS),
+        )
+    }
+
+    /// Search over each owner's own model, and `server` for the others.
+    pub fn from_config(server: Option<EmbedConfig>, index: Arc<SqliteVectorIndex>) -> Self {
+        Self::with_server(
+            server.map_or(ServerModel::None, ServerModel::Configured),
+            index,
+        )
+    }
+
+    fn with_server(server: ServerModel, index: Arc<SqliteVectorIndex>) -> Self {
+        Self {
+            index,
+            server,
+            connections: Mutex::default(),
         }
+    }
+
+    /// Whether workspaces have a model without their owner bringing one.
+    pub fn has_server_model(&self) -> bool {
+        !matches!(self.server, ServerModel::None)
+    }
+
+    /// The model an owner's notes are embedded with: `own`, else the
+    /// server's. `None` when there is neither; an error when it is down.
+    pub async fn model(
+        &self,
+        own: Option<&EmbedConfig>,
+        connector: &dyn ServiceConnector,
+    ) -> anyhow::Result<Option<Arc<EmbedModel>>> {
+        let config = match (own, &self.server) {
+            (Some(config), _) | (None, ServerModel::Configured(config)) => config,
+            (None, ServerModel::Ready(model)) => return Ok(Some(model.clone())),
+            (None, ServerModel::None) => return Ok(None),
+        };
+        match self.connections.lock().unwrap().get(config) {
+            Some(Connection::Up(model)) => return Ok(Some(model.clone())),
+            Some(Connection::Down(at, error)) if at.elapsed() < CONNECT_RETRY => {
+                anyhow::bail!("{error}");
+            }
+            _ => {}
+        }
+
+        let connected = connector.embedder(config).await;
+        let mut connections = self.connections.lock().unwrap();
+        match connected {
+            Ok(embedder) => {
+                let model = Arc::new(EmbedModel::new(embedder));
+                connections.insert(config.clone(), Connection::Up(model.clone()));
+                Ok(Some(model))
+            }
+            Err(error) => {
+                let message = format!("{error:#}");
+                connections.insert(config.clone(), Connection::Down(Instant::now(), message));
+                Err(error)
+            }
+        }
+    }
+
+    /// Drop what is remembered about `config` once no setting names it.
+    pub fn forget(&self, config: &EmbedConfig) {
+        self.connections.lock().unwrap().remove(config);
     }
 
     /// The searchable/embeddable plain text of a note: title, content, and
@@ -551,7 +726,13 @@ impl SearchService {
     /// the note's images (see [`crate::ocr`]), so a photo of a receipt is
     /// findable by the words printed on it. A note holding nothing but such a
     /// picture is text as far as the embedder is concerned.
+    ///
+    /// A template has no text here, which keeps it out of the index and away
+    /// from automatic labeling.
     pub fn note_text_with_ocr(record: &NoteRecord, ocr_texts: &[String]) -> String {
+        if record.is_template {
+            return String::new();
+        }
         let own = Self::note_text(record);
         let recognized = ocr_texts
             .iter()
@@ -570,29 +751,29 @@ impl SearchService {
         readable_links(&Self::note_text_with_ocr(record, ocr_texts))
     }
 
-    async fn embed_one(&self, text: String) -> anyhow::Result<Vec<f32>> {
-        let _slot = self.embed_slots.acquire().await?;
-        let mut vectors = self.embedder.embed(vec![text]).await?;
-        vectors
-            .pop()
-            .ok_or_else(|| anyhow::anyhow!("embedder returned nothing"))
-    }
-
     /// Embed and index a note. `ocr_texts` carries the text recognized in its
     /// image attachments (empty when OCR is off or the note has no pictures).
     pub async fn index_note(
         &self,
         record: &NoteRecord,
         ocr_texts: &[String],
-    ) -> anyhow::Result<()> {
+        model: &EmbedModel,
+    ) -> anyhow::Result<Indexed> {
         let text = Self::embed_text(record, ocr_texts);
         if text.is_empty() {
-            return self.index.remove(&record.id).await;
+            self.index.remove(&record.id).await?;
+            return Ok(Indexed::Done);
         }
-        let vector = self.embed_one(text).await?;
+        let vector = model.embed_one(text).await?;
         self.index
-            .upsert(&record.id, &record.workspace_id, vector)
+            .upsert(&record.id, &record.workspace_id, vector, model)
             .await
+    }
+
+    /// Make the workspace ready for `model`'s vectors, dropping another
+    /// model's. The caller then indexes whatever is missing.
+    pub async fn prepare(&self, workspace_id: &str, model: &EmbedModel) -> anyhow::Result<()> {
+        self.index.prepare(workspace_id, model).await
     }
 
     pub async fn remove_note(&self, note_id: &str) -> anyhow::Result<()> {
@@ -609,25 +790,71 @@ impl SearchService {
         self.index.remove_workspace(workspace_id).await
     }
 
-    /// The embedding model's identifier, for diagnostics.
-    pub fn model_name(&self) -> &str {
-        self.embedder.model_name()
-    }
-
-    /// The embedding model's output dimensionality.
-    pub fn dims(&self) -> usize {
-        self.embedder.dims()
-    }
-
+    /// Notes closest to `query` across workspaces, each searched with its own
+    /// model. A provider that is down only loses its own workspaces' notes.
     pub async fn search(
         &self,
-        workspace_ids: &[String],
+        targets: &[(String, Arc<EmbedModel>)],
         query: &str,
         limit: usize,
     ) -> anyhow::Result<Vec<(String, f32)>> {
-        let vector = self.embed_one(query.to_string()).await?;
-        self.index.search(workspace_ids, vector, limit).await
+        // Workspaces on the same connection share one query embedding.
+        let mut groups: Vec<(Arc<EmbedModel>, Vec<String>)> = Vec::new();
+        for (workspace_id, model) in targets {
+            match groups.iter_mut().find(|(m, _)| Arc::ptr_eq(m, model)) {
+                Some((_, ids)) => ids.push(workspace_id.clone()),
+                None => groups.push((model.clone(), vec![workspace_id.clone()])),
+            }
+        }
+        let timeout = if groups.len() > 1 {
+            SHARED_QUERY_TIMEOUT
+        } else {
+            EMBED_TIMEOUT
+        };
+        let searches = groups.iter().map(|(model, ids)| async move {
+            let vector = tokio::time::timeout(timeout, model.embed_one(query.to_string()))
+                .await
+                .map_err(|_| anyhow::anyhow!("{} did not answer in time", model.name()))??;
+            self.index.search(ids, vector, &model.signature, limit).await
+        });
+
+        // Scores compare only within one model.
+        let mut by_model: Vec<(&str, Vec<(String, f32)>)> = Vec::new();
+        let mut failure = None;
+        for ((model, _), found) in groups
+            .iter()
+            .zip(futures::future::join_all(searches).await)
+        {
+            match found {
+                Ok(hits) => match by_model.iter_mut().find(|(s, _)| *s == model.signature) {
+                    Some((_, all)) => all.extend(hits),
+                    None => by_model.push((&model.signature, hits)),
+                },
+                Err(error) => failure = Some(error),
+            }
+        }
+        match failure {
+            Some(error) if by_model.is_empty() => Err(error),
+            _ => Ok(interleave(
+                by_model.into_iter().map(|(_, hits)| hits).collect(),
+                limit,
+            )),
+        }
     }
+}
+
+/// Merge each model's hits by rank: every model's best, then every second
+/// best. One model alone keeps its order by score.
+fn interleave(mut lists: Vec<Vec<(String, f32)>>, limit: usize) -> Vec<(String, f32)> {
+    for hits in &mut lists {
+        hits.sort_by(|a, b| b.1.total_cmp(&a.1));
+    }
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    (0..longest)
+        .flat_map(|rank| lists.iter().filter_map(move |hits| hits.get(rank)))
+        .take(limit)
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]
@@ -674,6 +901,39 @@ mod tests {
         assert!(parse_embeddings(&serde_json::json!({"data": [{"object": "embedding"}]})).is_err());
     }
 
+    struct FixedEmbedder(&'static str);
+
+    #[async_trait]
+    impl TextEmbedder for FixedEmbedder {
+        async fn embed(&self, texts: Vec<String>) -> anyhow::Result<Vec<Vec<f32>>> {
+            Ok(texts.iter().map(|_| vec![1.0, 0.0, 0.0]).collect())
+        }
+        fn model_name(&self) -> &str {
+            self.0
+        }
+        fn dims(&self) -> usize {
+            3
+        }
+    }
+
+    fn fixed_model(name: &'static str) -> EmbedModel {
+        EmbedModel::new(Arc::new(FixedEmbedder(name)))
+    }
+
+    #[test]
+    fn hits_of_different_models_merge_by_rank_not_score() {
+        let hit = |id: &str, score| (id.to_string(), score);
+        let merged = interleave(
+            vec![
+                vec![hit("a2", 0.8), hit("a1", 0.9)],
+                vec![hit("b1", 0.3), hit("b2", 0.2)],
+            ],
+            3,
+        );
+        let ids: Vec<&str> = merged.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(ids, ["a1", "b1", "a2"]);
+    }
+
     /// Records the high-water mark of concurrent `embed` calls.
     struct ConcurrencyProbe {
         in_flight: std::sync::Mutex<usize>,
@@ -710,18 +970,16 @@ mod tests {
             in_flight: std::sync::Mutex::new(0),
             peak: std::sync::Mutex::new(0),
         });
-        let index = SqliteVectorIndex::connect(":memory:", 3, "probe:3")
-            .await
-            .unwrap();
-        let service = Arc::new(SearchService::new(probe.clone(), Arc::new(index)));
+        let index = SqliteVectorIndex::connect(":memory:").await.unwrap();
+        let service = Arc::new(SearchService::from_config(None, Arc::new(index)));
+        let model = Arc::new(EmbedModel::new(probe.clone()));
 
         let mut tasks = Vec::new();
         for i in 0..20 {
             let service = service.clone();
+            let targets = [("w1".to_string(), model.clone())];
             tasks.push(tokio::spawn(async move {
-                service
-                    .search(&["w1".to_string()], &format!("query {i}"), 5)
-                    .await
+                service.search(&targets, &format!("query {i}"), 5).await
             }));
         }
         for task in tasks {
@@ -737,13 +995,12 @@ mod tests {
 
     #[tokio::test]
     async fn indexed_note_ids_lists_notes_once_and_tracks_removal() {
-        let index = SqliteVectorIndex::connect(":memory:", 3, "test:3")
-            .await
-            .unwrap();
+        let index = SqliteVectorIndex::connect(":memory:").await.unwrap();
+        let model = fixed_model("test");
         assert!(index.indexed_note_ids().await.unwrap().is_empty());
 
-        index.upsert("a", "w1", vec![1.0, 0.0, 0.0]).await.unwrap();
-        index.upsert("b", "w2", vec![0.0, 1.0, 0.0]).await.unwrap();
+        index.upsert("a", "w1", vec![1.0, 0.0, 0.0], &model).await.unwrap();
+        index.upsert("b", "w2", vec![0.0, 1.0, 0.0], &model).await.unwrap();
         assert_eq!(
             index.indexed_note_ids().await.unwrap(),
             HashSet::from(["a".to_string(), "b".to_string()])
@@ -759,14 +1016,13 @@ mod tests {
 
     #[tokio::test]
     async fn workspace_collections_are_isolated_and_drop_as_a_unit() {
-        let index = SqliteVectorIndex::connect(":memory:", 3, "test:3")
-            .await
-            .unwrap();
-        index.upsert("n1", "w1", vec![1.0, 0.0, 0.0]).await.unwrap();
-        index.upsert("n2", "w2", vec![1.0, 0.0, 0.0]).await.unwrap();
+        let index = SqliteVectorIndex::connect(":memory:").await.unwrap();
+        let model = fixed_model("test");
+        index.upsert("n1", "w1", vec![1.0, 0.0, 0.0], &model).await.unwrap();
+        index.upsert("n2", "w2", vec![1.0, 0.0, 0.0], &model).await.unwrap();
 
         let w1 = index
-            .search(&["w1".into()], vec![1.0, 0.0, 0.0], 10)
+            .search(&["w1".into()], vec![1.0, 0.0, 0.0], &model.signature, 10)
             .await
             .unwrap();
         assert_eq!(
@@ -781,7 +1037,7 @@ mod tests {
         );
         assert!(
             index
-                .search(&["w1".into()], vec![1.0, 0.0, 0.0], 10)
+                .search(&["w1".into()], vec![1.0, 0.0, 0.0], &model.signature, 10)
                 .await
                 .unwrap()
                 .is_empty()
@@ -789,39 +1045,56 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn changing_model_signature_rebuilds_the_index() {
-        // A file-backed DB so state survives reconnecting (each :memory:
-        // connect is a fresh database).
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!("vecsig-{nanos}.db"));
-        let path = path.to_str().unwrap();
+    async fn a_new_model_empties_only_the_workspace_that_changed() {
+        let index = SqliteVectorIndex::connect(":memory:").await.unwrap();
+        let (old, new) = (fixed_model("a"), fixed_model("b"));
+        let vector = || vec![1.0, 0.0, 0.0];
+        index.upsert("n1", "w1", vector(), &old).await.unwrap();
+        index.upsert("n2", "w2", vector(), &old).await.unwrap();
 
-        // First model builds the index and stores a vector.
+        // Until it is prepared, the new model neither writes nor reads there.
+        let early = index.upsert("n1", "w1", vector(), &new).await.unwrap();
+        assert_eq!(early, Indexed::OtherModel);
+        let w1 = ["w1".to_string()];
+        let read = index.search(&w1, vector(), &new.signature, 5).await;
+        assert!(read.unwrap().is_empty());
+
+        index.prepare("w1", &new).await.unwrap();
+        index.prepare("w2", &old).await.unwrap();
+        assert_eq!(
+            index.indexed_note_ids().await.unwrap(),
+            HashSet::from(["n2".to_string()])
+        );
+        let done = index.upsert("n1", "w1", vector(), &new).await.unwrap();
+        assert_eq!(done, Indexed::Done);
+    }
+
+    #[tokio::test]
+    async fn an_upgraded_index_keeps_the_vectors_of_the_shared_model() {
+        let path = std::env::temp_dir().join(format!("vecsig-{}.db", uuid::Uuid::new_v4()));
+        let path = path.to_str().unwrap();
+        let model = fixed_model("a");
         {
-            let index = SqliteVectorIndex::connect(path, 3, "model-a:3")
+            let index = SqliteVectorIndex::connect(path).await.unwrap();
+            let vector = vec![1.0, 0.0, 0.0];
+            index.upsert("n1", "w1", vector, &model).await.unwrap();
+            // The tables as they were when one model served everyone.
+            sqlx::raw_sql(
+                "ALTER TABLE workspace_vec_collections DROP COLUMN signature;
+                 CREATE TABLE vec_meta (id INTEGER PRIMARY KEY, signature TEXT NOT NULL) STRICT",
+            )
+            .execute(&index.pool)
+            .await
+            .unwrap();
+            sqlx::query("INSERT INTO vec_meta VALUES (0, ?)")
+                .bind(&model.signature)
+                .execute(&index.pool)
                 .await
                 .unwrap();
-            index.upsert("n1", "w1", vec![1.0, 0.0, 0.0]).await.unwrap();
-            assert_eq!(index.indexed_note_ids().await.unwrap().len(), 1);
         }
-        // Reopening with the SAME signature keeps the vectors.
-        {
-            let index = SqliteVectorIndex::connect(path, 3, "model-a:3")
-                .await
-                .unwrap();
-            assert_eq!(index.indexed_note_ids().await.unwrap().len(), 1);
-        }
-        // A different signature (e.g. quantized -> full precision at the same
-        // dimension) drops the stale vectors; the reindex would repopulate.
-        {
-            let index = SqliteVectorIndex::connect(path, 3, "model-b:3")
-                .await
-                .unwrap();
-            assert!(index.indexed_note_ids().await.unwrap().is_empty());
-        }
+        let index = SqliteVectorIndex::connect(path).await.unwrap();
+        index.prepare("w1", &model).await.unwrap();
+        assert_eq!(index.indexed_note_ids().await.unwrap().len(), 1);
         let _ = std::fs::remove_file(path);
     }
 }

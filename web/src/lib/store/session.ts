@@ -5,7 +5,7 @@ import { AvatarCache } from "./avatar-cache";
 import { LinkPreviewCache } from "./link-preview-cache";
 import { NotesStore } from "./notes-store";
 import { SettingsStore } from "./settings-store";
-import { semanticSearchAvailable } from "./settings-state";
+import { semanticSearchIn } from "./settings-state";
 import { effectiveQueryOf } from "./selectors";
 import { UiController } from "./ui-store";
 
@@ -60,7 +60,7 @@ export class Session {
     });
     this.ui.connect({
       semanticSearch: async (query) => (await this.notes.semanticSearch(query)).map((n) => n.id),
-      semanticWanted: () => semanticSearchAvailable(this.settings.state) && this.settings.state.semanticRanking,
+      semanticWanted: () => this.settings.state.semanticRanking && semanticSearchIn(this.settings.state, this.notes.aiIn(this.ui.state.activeWorkspaceId)),
       rememberDestination: (destination) => this.notes.rememberWorkspaceView(destination),
       effectiveQuery: () => effectiveQueryOf(this.notes.state, this.ui.state),
       notify: options.notify,

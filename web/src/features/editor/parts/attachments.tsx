@@ -199,7 +199,7 @@ const ImageTile = memo(function ImageTile({
               setLoaded(true);
             }}
             onError={() => setBroken(true)}
-            className={cn("size-full object-cover transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
+            className={cn("picture-edge size-full rounded-md object-cover transition-opacity duration-240 ease-standard", loaded ? "opacity-100" : "opacity-0")}
           />
         )}
       </button>

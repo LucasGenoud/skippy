@@ -27,6 +27,7 @@ import { checklistPreview, sharedByLabel, sharedTooltip, titleHasMarkdown } from
 import { CardMosaic } from "./card-mosaic";
 import type { CardTag } from "./card-tags";
 import { DrawingPreview } from "./drawing-preview";
+import { AssigneeAvatar } from "../assignee";
 import { BookmarkCard, LinkPreviewCard } from "../link-preview-card";
 import { LinkSummaryIndicator } from "../link-summary-indicator";
 import { LinkedText } from "../markdown/linked-text";
@@ -93,8 +94,16 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
   const placeReminder = usePlaceReminder(note.id);
   const placeLabel =
     placeReminder.reminder && placeReminder.location ? `${locationReminderLabel(placeReminder.reminder)} · ${placeReminder.location.name}` : null;
+  // On a desktop card the face sits in the slot its actions use (NoteCard).
+  const showAssignee = !reserveActions && note.assignee !== null;
   const hasFooter =
-    hasProgress || note.reminderAt !== null || placeLabel !== null || (showLabelsInBody && labels.length > 0) || files.length > 0 || isNoteShared(note);
+    showAssignee ||
+    hasProgress ||
+    note.reminderAt !== null ||
+    placeLabel !== null ||
+    (showLabelsInBody && labels.length > 0) ||
+    files.length > 0 ||
+    isNoteShared(note);
   const tailPad = hasPreviews ? "pb-3" : reserveActions ? "pb-1" : "pb-4";
   const hasBody = note.content !== "" || (checklist?.rows.length ?? 0) > 0;
   // The face the card was built with shows at once; only a change fades in.
@@ -205,6 +214,11 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
               </TooltipTrigger>
               <TooltipContent>{sharedTooltip(note, sharedBy)}</TooltipContent>
             </Tooltip>
+          ) : null}
+          {showAssignee ? (
+            <span className="ml-auto">
+              <AssigneeAvatar person={note.assignee} />
+            </span>
           ) : null}
         </div>
       ) : null}

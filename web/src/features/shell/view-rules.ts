@@ -20,6 +20,8 @@ export function viewTitle(selection: ViewSelection, names: ViewNames, t: Message
       return t.allNotes;
     case "reminders":
       return t.settingsReminders;
+    case "templates":
+      return t.templates;
     case "archive":
       return t.archive;
     case "trash":
@@ -31,13 +33,13 @@ export function viewTitle(selection: ViewSelection, names: ViewNames, t: Message
   }
 }
 
-export type EmptyIcon = "search" | "notes" | "board" | "reminders" | "archive" | "trash" | "label" | "smart";
+export type EmptyIcon = "search" | "notes" | "board" | "reminders" | "templates" | "archive" | "trash" | "label" | "smart";
 
 interface EmptyCopy {
   readonly icon: EmptyIcon;
   readonly message: string;
   /** A smart view is a query: the way out is to go look at the notes, not write one. */
-  readonly action: "browse" | "create" | null;
+  readonly action: "browse" | "create" | "createTemplate" | null;
   readonly mark: "icon" | "logo";
 }
 
@@ -54,6 +56,8 @@ export function emptyCopy(selection: ViewSelection, searching: boolean, t: Messa
       return { icon: "board", message: t.emptyNotes, action: "create", mark: "icon" };
     case "reminders":
       return { icon: "reminders", message: t.emptyReminders, action: "create", mark: "icon" };
+    case "templates":
+      return { icon: "templates", message: t.emptyTemplates, action: "createTemplate", mark: "icon" };
     case "archive":
       return { icon: "archive", message: t.emptyArchive, action: "browse", mark: "icon" };
     case "trash":
@@ -106,8 +110,8 @@ interface ViewLinkContext {
 
 /**
  * The link "Share this view" would publish, or null when the view is not
- * publishable (`_shareViewTarget`). Archive, trash, reminders and smart views
- * stay private, and only the workspace's owner may publish its views.
+ * publishable (`_shareViewTarget`). Archive, trash, reminders, templates and
+ * smart views stay private, and only the workspace's owner may publish its views.
  */
 export function viewLink(selection: ViewSelection, { workspace, collection, label }: ViewLinkContext, t: Messages = L10n.current): ViewLink | null {
   if (!workspace?.owned) {

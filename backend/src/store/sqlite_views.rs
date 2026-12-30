@@ -123,6 +123,28 @@ pub(super) async fn build_note_views(
             });
     }
 
+    let mut assignee_by_note: HashMap<String, UserPublic> =
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "SELECT n.id AS note_id, u.id, u.name, {AVATAR_OF_U} FROM notes n
+             JOIN users u ON u.id = n.assignee_id
+             WHERE n.id IN (SELECT value FROM json_each(?))"
+        )))
+        .bind(&note_ids)
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .map(|row| {
+            (
+                row.get("note_id"),
+                UserPublic {
+                    id: row.get("id"),
+                    name: row.get("name"),
+                    avatar: row.get("avatar"),
+                },
+            )
+        })
+        .collect();
+
     let workspace_owners: HashMap<String, UserPublic> = sqlx::query(sqlx::AssertSqlSafe(format!(
         "SELECT w.id AS workspace_id, u.id, u.name, {AVATAR_OF_U} FROM workspaces w
          JOIN users u ON u.id = w.owner_id
@@ -181,6 +203,7 @@ pub(super) async fn build_note_views(
                 label_ids: labels_by_note.get(&record.id).cloned().unwrap_or_default(),
                 owner,
                 collaborators,
+                assignee: assignee_by_note.remove(&record.id),
                 attachments: attachments_by_note
                     .get(&record.id)
                     .cloned()

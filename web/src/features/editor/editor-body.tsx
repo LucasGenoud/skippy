@@ -1,5 +1,6 @@
 "use client";
 
+import { saveNoteAsTemplate } from "@/features/notes/note-actions";
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { cn } from "cn";
 import { Reveal } from "@/components/common/reveal";
@@ -31,6 +32,8 @@ import {
   usePlaceReminder,
   useSettings,
   useSettingsController,
+  useAiIn,
+  serviceRunsIn,
 } from "@/lib/store";
 import { navigate } from "@/lib/router";
 import { Drawing } from "@/lib/state/drawing";
@@ -60,11 +63,12 @@ import { AudioContent } from "./parts/audio-content";
 import { AttachmentTiles } from "./parts/attachments";
 import { BodyField, type BodyFieldHandle } from "./parts/body-field";
 import { BottomBar } from "./parts/bottom-bar";
+import { TemplateBanner } from "./parts/template-banner";
 import { EditorDropZone, UploadProgress } from "./parts/editor-overlays";
 import { GrowingTextarea, syncGrow } from "./parts/growing-textarea";
 import { MarkdownPreview } from "./parts/markdown-preview";
 import { MarkdownToolbar } from "./parts/markdown-toolbar";
-import { MoveNoteDialog, type NoteMoveTarget } from "./parts/move-note-dialog";
+import { AssigneeButton } from "./parts/assignee-button";
 import { NO_NOTE_ACTIONS, NoteActionsButton } from "./parts/note-actions-button";
 import { useNoteHints } from "@/features/notes/menu/note-hints";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
@@ -176,7 +180,8 @@ export function EditorBody({
   const { reminder: place, location: placeLocation } = usePlaceReminder(noteId);
   const brightness = useBrightness();
   const backlinkIds = useBacklinkIds(noteId);
-  const transcriptionCapable = useSettings((s) => s.audioTranscriptionCapable);
+  const ai = useAiIn(note?.workspaceId);
+  const transcriptionCapable = useSettings((s) => serviceRunsIn(s, ai, "transcription"));
   const labels = useNoteLabels(noteId);
 
   const title = useRef<HTMLTextAreaElement>(null);
@@ -204,7 +209,6 @@ export function EditorBody({
   const [shareOpen, setShareOpen] = useState(false);
   // Dialogs mount when first opened and stay, so their exit still animates.
   const [shareMounted, setShareMounted] = useState(false);
-  const [moveTab, setMoveTab] = useState<NoteMoveTarget | null>(null);
   const [customRewrite, setCustomRewrite] = useState(false);
   const [dropping, setDropping] = useState(false);
   // The open morph has finished: what the first frame left out is built now.
@@ -237,7 +241,7 @@ export function EditorBody({
   });
 
   const uploads = useEditorUploads(noteId, {
-    acceptsPaste: !trashed,
+    acceptsPaste: can.canUseAsNote,
     // Writes the picture into the markdown at the caret, on its own line.
     placeInline: (attachment) => {
       const field = body.current;
@@ -534,16 +538,19 @@ export function EditorBody({
       labelsHint={hints.labels}
       placeHint={hints.place}
       labelsNoteIds={can.canEdit ? [noteId] : null}
+      assigneeHint={note.assignee?.name ?? null}
+      assignNoteIds={can.canAssign ? [noteId] : null}
       onManageLabels={dialogs ? () => dialogs.open({ type: "labels" }) : null}
       onFind={dataKind ? null : find.open}
       onCopy={can.canCopy ? actions.copyText : null}
-      onShare={can.canEdit ? share : null}
+      onShare={can.canUseAsNote ? share : null}
       onArchive={!trashed && can.canArchive ? actions.archive : null}
       onDelete={can.canTrash ? actions.moveToTrash : null}
       onTranscribe={transcribe ?? null}
-      onMove={actions.moveTargets.length > 0 ? setMoveTab : null}
+      moveNoteId={noteId}
       onHistory={can.canShowHistory ? () => navigate({ name: "history", noteId }) : null}
       onDuplicate={can.canDuplicate ? actions.duplicate : null}
+      onSaveAsTemplate={can.canSaveAsTemplate ? () => saveNoteAsTemplate(notes, noteId) : null}
       onConvert={can.canEdit ? actions.convert : null}
       onRewrite={can.canRewrite ? actions.rewrite : null}
       onCustomRewrite={can.canRewrite ? () => setCustomRewrite(true) : null}
@@ -555,7 +562,7 @@ export function EditorBody({
     <div
       className="relative flex min-h-0 flex-1 flex-col"
       onDragOver={(event) => {
-        if (trashed || !dragHasFiles(event.dataTransfer)) {
+        if (!can.canUseAsNote || !dragHasFiles(event.dataTransfer)) {
           return;
         }
         event.preventDefault();
@@ -568,7 +575,7 @@ export function EditorBody({
         }
       }}
       onDrop={(event) => {
-        if (trashed || event.dataTransfer.files.length === 0) {
+        if (!can.canUseAsNote || event.dataTransfer.files.length === 0) {
           return;
         }
         event.preventDefault();
@@ -597,6 +604,7 @@ export function EditorBody({
           onDeleteForever={actions.deleteForever}
           fullScreen={fullScreen}
           onToggleFullScreen={onToggleFullScreen}
+          assignee={can.canAssign ? <AssigneeButton noteId={noteId} person={note.assignee} /> : null}
           actions={actionsMenu}
         />
       </div>
@@ -604,6 +612,7 @@ export function EditorBody({
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
           <div className="mx-auto flex w-full max-w-[680px] flex-col px-6 pt-2">
+            {note.isTemplate ? <TemplateBanner onUse={can.canStartNote ? actions.startNote : null} /> : null}
             <GrowingTextarea
               ref={title}
               defaultValue={note.title}
@@ -693,6 +702,7 @@ export function EditorBody({
         <BottomBar
           noteId={noteId}
           trashed={trashed}
+          purpose={note.isTemplate ? "template" : "note"}
           wide={wide}
           editedStamp={t.editedStamp(editedLabel(note.updatedAt, settingsStore.state))}
           color={note.color}
@@ -735,7 +745,6 @@ export function EditorBody({
       <EditorDropZone visible={dropping} />
 
       {shareMounted ? <ShareDialog noteId={noteId} open={shareOpen} onOpenChange={setShareOpen} /> : null}
-      <MoveNoteDialog noteId={noteId} targets={actions.moveTargets} initial={moveTab} onOpenChange={(open) => !open && setMoveTab(null)} />
       <RewriteInstructionDialog open={customRewrite} onOpenChange={setCustomRewrite} onRewrite={actions.rewrite} />
     </div>
   );

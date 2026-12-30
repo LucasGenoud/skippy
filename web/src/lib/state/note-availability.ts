@@ -1,4 +1,5 @@
 import { aiAllows, type WorkspaceAi } from "@/lib/models/workspace";
+import { peopleOn } from "@/lib/state/assignees";
 import { holdsData, isNoteEmpty, isNoteOwnedBy, type Note, type NoteRewriteTask, type Stage, type Workspace } from "@/lib/models";
 
 // Which actions a note offers right now, so the card's menu and the editor's
@@ -20,10 +21,21 @@ export interface NoteAvailability {
   readonly isOwner: boolean;
   /** Everything except reading is off in Trash. */
   readonly canEdit: boolean;
+  /**
+   * Reminders, files, people and filing belong to notes. A template is only
+   * ever copied from, so it takes none of them.
+   */
+  readonly canUseAsNote: boolean;
   readonly canArchive: boolean;
   readonly canTrash: boolean;
+  /** There has to be someone else to give it to. */
+  readonly canAssign: boolean;
   readonly canCopy: boolean;
   readonly canDuplicate: boolean;
+  /** A clip belongs to its own note, so an audio note has nothing to keep. */
+  readonly canSaveAsTemplate: boolean;
+  /** A template with something in it can start a note. */
+  readonly canStartNote: boolean;
   readonly canShowHistory: boolean;
   readonly canSetGridSpan: boolean;
   readonly canMoveToCollection: boolean;
@@ -38,6 +50,7 @@ export interface NoteAvailability {
 
 export function noteAvailability(source: AvailabilitySource, note: Note | null): NoteAvailability {
   const live = !(note?.trashed ?? false);
+  const usable = live && !(note?.isTemplate ?? false);
   const hasContent = note !== null && !isNoteEmpty(note);
   // An empty draft is thrown away on close; filing it first would let it outlive its editor.
   const discardable = note === null ? true : source.canAutoDiscard(note.id);
@@ -50,15 +63,19 @@ export function noteAvailability(source: AvailabilitySource, note: Note | null):
   return {
     isOwner,
     canEdit: live,
-    canArchive: live && !discardable,
+    canUseAsNote: usable,
+    canArchive: usable && !discardable,
     canTrash: live && isOwner && !discardable,
+    canAssign: usable && note !== null && peopleOn(note, source.workspaceById(note.workspaceId), source.currentUserId).length > 1,
     canCopy: hasContent,
     canDuplicate: live && hasContent,
+    canSaveAsTemplate: usable && hasContent && !isAudio,
+    canStartNote: live && !usable && hasContent,
     canShowHistory: hasContent,
     canSetGridSpan: live && note !== null,
-    canMoveToCollection: live && source.workspaceById(note?.workspaceId) !== null,
+    canMoveToCollection: usable && source.workspaceById(note?.workspaceId) !== null,
     canMoveToWorkspace: live && hasContent && isOwner && source.workspaces.length > 1,
-    canMoveToStage: live && hasContent && source.stagesForNote(note).length > 0,
+    canMoveToStage: usable && hasContent && source.stagesForNote(note).length > 0,
     // An audio note's text is its transcript, which can be rewritten too.
     canRewrite: live && hasContent && !isData && aiAllows(ai, "writing"),
     rewriteTasks: ai.rewriteTasks,

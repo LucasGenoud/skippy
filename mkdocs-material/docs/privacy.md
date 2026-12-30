@@ -40,6 +40,8 @@ Some features send data to a third party, and only when you set them up:
 
 - AI features send the relevant note text to the AI provider the workspace
   owner configured.
+- Voice notes, pictures, and note text go to the speech, image text, and
+  embedding services the workspace owner configured, if any.
 - Reminder notifications go through the channel you configure, such as
   ntfy, Telegram, or email.
 - Link previews are fetched by the server from the linked website.

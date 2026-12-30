@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveArrowUp, CircleAlert, Copy, CopyPlus, Trash2, WandSparkles } from "@/lib/theme/material-icons";
+import { Archive, ArchiveArrowUp, CircleAlert, Copy, CopyPlus, LayoutTemplate, Trash2, WandSparkles } from "@/lib/theme/material-icons";
 
 import { showAppSnack } from "@/components/common/snack";
 import { L10n } from "@/lib/i18n";
@@ -77,6 +77,21 @@ export function duplicateNote(store: NotesStore, id: string): Note | null {
     action: { label: L10n.current.open, onClick: () => navigate({ name: "note", noteId: copy.id }) },
   });
   return copy;
+}
+
+/** Keeps a copy of note [id] among the templates, and says so. */
+export function saveNoteAsTemplate(store: NotesStore, id: string): void {
+  if (store.saveAsTemplate(id)) {
+    showAppSnack(L10n.current.savedAsTemplate, { icon: LayoutTemplate });
+  }
+}
+
+/** Starts a note from template [id] and opens it. */
+export function openFromTemplate(store: NotesStore, id: string, labelIds: readonly string[] = []): void {
+  const note = store.startFromTemplate(id, labelIds);
+  if (note) {
+    navigate({ name: "note", noteId: note.id });
+  }
 }
 
 /** Has the workspace's AI rewrite the note, and says how that went. */

@@ -83,9 +83,10 @@ describe("selection rules", () => {
   const b = makeNote({ id: "b", pinned: false });
 
   it("offers per destination", () => {
-    expect(selectionOffer("notes")).toEqual({ archive: "archive", restore: false, trash: true });
+    expect(selectionOffer("notes")).toEqual({ archive: "archive", restore: false, trash: true, asNotes: true });
     expect(selectionOffer("archive").archive).toBe("unarchive");
-    expect(selectionOffer("trash")).toEqual({ archive: null, restore: true, trash: false });
+    expect(selectionOffer("trash")).toEqual({ archive: null, restore: true, trash: false, asNotes: false });
+    expect(selectionOffer("templates")).toEqual({ archive: null, restore: false, trash: true, asNotes: false });
   });
 
   it("pins while any is unpinned", () => {
@@ -226,12 +227,17 @@ describe("browser files", () => {
 
 describe("fabKinds", () => {
   it("unfolds every kind", () => {
-    expect(fabKinds(DEFAULT_SETTINGS)).toEqual(["audio-recording", "tracker", "drawing", "markdown", "checklist", "text"]);
+    expect(fabKinds(DEFAULT_SETTINGS, "note", false)).toEqual(["audio-recording", "tracker", "drawing", "markdown", "checklist", "text"]);
   });
 
   it("leaves out the kinds the user hid, never text", () => {
     const settings = { ...DEFAULT_SETTINGS, hiddenNoteKinds: ["audio", "drawing", "markdown"] as const };
-    expect(fabKinds(settings)).toEqual(["tracker", "checklist", "text"]);
+    expect(fabKinds(settings, "note", false)).toEqual(["tracker", "checklist", "text"]);
+  });
+
+  it("offers templates once there are some, and writes them without recording", () => {
+    expect(fabKinds(DEFAULT_SETTINGS, "note", true)[0]).toBe("template");
+    expect(fabKinds(DEFAULT_SETTINGS, "template", true)).toEqual(["tracker", "drawing", "markdown", "checklist", "text"]);
   });
 });
 

@@ -2,9 +2,13 @@
 //! attachment URLs, and the background indexing / transcription / labeling
 //! tasks that must never sit in a request's latency path.
 
-use tokio::sync::watch;
+use std::sync::Arc;
+
+use tokio::sync::{Semaphore, watch};
 
 use crate::models::*;
+use crate::ocr::ImageOcr;
+use crate::transcribe::Transcriber;
 use crate::{AppState, LinkSummaryJobs};
 
 use super::CHANGED_MSG;
@@ -46,6 +50,30 @@ impl AppState {
             .notify(std::slice::from_ref(&user_id.to_string()), CHANGED_MSG);
     }
 
+    /// Tell a note's assignee, through their own channels, that `actor_id`
+    /// just gave it to them. Assigning yourself sends nothing.
+    pub(super) fn announce_assignee_later(&self, view: &NoteView, actor_id: &str) {
+        let Some(assignee) = view.assignee.as_ref().filter(|person| person.id != actor_id) else {
+            return;
+        };
+        let state = self.clone();
+        let assignee_id = assignee.id.clone();
+        let actor_id = actor_id.to_string();
+        let note_title = view.note.title.clone();
+        tokio::spawn(async move {
+            let actor = match state.repo.user_by_id(&actor_id).await {
+                Ok(Some(actor)) => actor,
+                Ok(None) => return,
+                Err(error) => {
+                    state.report_background_failure("assignee_lookup", &format!("{error:?}"));
+                    return;
+                }
+            };
+            let notification = crate::notify::assigned_notification(&actor.name, &note_title);
+            crate::notify::deliver_to_user(&state, &assignee_id, &notification).await;
+        });
+    }
+
     /// Stamp each attachment with a signed, time-limited fetch URL. Applied to
     /// every note view and upload response we serve, so clients load images and
     /// audio with a plain URL while [`serve_file`] stays behind the signature.
@@ -78,22 +106,13 @@ impl AppState {
     /// Re-embed and index a note in the background (fire and forget); request
     /// latency never waits on the embedder.
     pub fn index_note_later(&self, note_id: &str) {
-        let Some(search) = self.search.clone() else {
+        if self.search.is_none() {
             return;
-        };
+        }
         let state = self.clone();
         let note_id = note_id.to_string();
         tokio::spawn(async move {
-            let record = match state.repo.note_record(&note_id).await {
-                Ok(Some(record)) => record,
-                Ok(None) => return,
-                Err(error) => {
-                    state.report_background_failure("semantic_index_load", &format!("{error:?}"));
-                    return;
-                }
-            };
-            let ocr_texts = state.note_ocr_text(&note_id).await;
-            if let Err(e) = search.index_note(&record, &ocr_texts).await {
+            if let Err(e) = state.index_note(&note_id).await {
                 state.report_background_failure("semantic_index", &e);
             }
         });
@@ -114,7 +133,7 @@ impl AppState {
 
     /// Read an image attachment for text in the background (fire and forget),
     /// then re-index its note so the words inside the picture are searchable.
-    /// No-op when OCR is disabled or the format holds no raster to read.
+    /// No-op when its workspace has no OCR or the format holds no raster to read.
     ///
     /// A failure deliberately stores nothing: the attachment stays in the
     /// backlog [`ocr_backlog`](Self::ocr_backlog) works through at startup, so
@@ -130,9 +149,6 @@ impl AppState {
         filename: &str,
         labeled_for: Option<&str>,
     ) {
-        let Some(engine) = self.ocr.clone() else {
-            return;
-        };
         if !crate::ocr::is_ocr_candidate(mime) {
             return;
         }
@@ -142,9 +158,12 @@ impl AppState {
         let filename = filename.to_string();
         let labeled_for = labeled_for.map(str::to_string);
         tokio::spawn(async move {
+            let Some((engine, slots)) = state.note_ocr(&note_id).await else {
+                return;
+            };
             // Bounded concurrency: a backlog pass must not hand a small
             // self-hosted container every picture at once.
-            let Ok(_slot) = state.ocr_slots.clone().acquire_owned().await else {
+            let Ok(_slot) = slots.acquire().await else {
                 return;
             };
             let Some(bytes) = state.files.read(&attachment_id).await else {
@@ -175,15 +194,70 @@ impl AppState {
         });
     }
 
+    /// The OCR service of the note's workspace, and its ceiling on jobs.
+    async fn note_ocr(&self, note_id: &str) -> Option<(Arc<dyn ImageOcr>, Arc<Semaphore>)> {
+        let record = match self.repo.note_record(note_id).await {
+            Ok(record) => record?,
+            Err(error) => {
+                self.report_background_failure("ocr_note_load", &format!("{error:?}"));
+                return None;
+            }
+        };
+        let engine = match self.ocr_for(&record.workspace_id).await {
+            Ok(engine) => engine?,
+            Err(error) => {
+                self.report_background_failure("ocr_service", &format!("{error:?}"));
+                return None;
+            }
+        };
+        let slots = self
+            .ocr_slots
+            .lock()
+            .unwrap()
+            .entry(record.workspace_id)
+            .or_insert_with(|| Arc::new(Semaphore::new(crate::MAX_CONCURRENT_OCR)))
+            .clone();
+        Some((engine, slots))
+    }
+
     /// Queue recognition for images that carry no recognized text yet, so
     /// turning OCR on makes an existing library searchable and an interrupted
     /// or failed reading is retried. Bounded per call; a large library catches
     /// up over successive starts rather than in one burst.
     pub async fn ocr_backlog(&self, limit: u32) -> usize {
-        if self.ocr.is_none() {
+        let ids = match self.repo.workspace_ids().await {
+            Ok(ids) => ids,
+            Err(error) => {
+                self.report_background_failure("ocr_backlog", &format!("{error:?}"));
+                return 0;
+            }
+        };
+        let mut queued = 0;
+        for id in ids {
+            queued += self
+                .workspace_ocr_backlog(&id, limit.saturating_sub(queued as u32))
+                .await;
+        }
+        queued
+    }
+
+    pub(super) async fn workspace_ocr_backlog(&self, workspace_id: &str, limit: u32) -> usize {
+        if limit == 0 {
             return 0;
         }
-        let jobs = match self.repo.attachments_awaiting_ocr(limit).await {
+        match self.ocr_for(workspace_id).await {
+            Ok(Some(_)) => {}
+            Ok(None) => return 0,
+            Err(error) => {
+                self.report_background_failure("ocr_service", &format!("{error:?}"));
+                return 0;
+            }
+        }
+        let jobs = match self
+            .repo
+            .attachments_awaiting_ocr(workspace_id, limit)
+            .await
+        {
             Ok(jobs) => jobs,
             Err(error) => {
                 self.report_background_failure("ocr_backlog", &format!("{error:?}"));
@@ -209,19 +283,17 @@ impl AppState {
 
     /// Transcribe an audio attachment in the background (fire and forget).
     /// The caller is expected to have already marked the note `pending`; this
-    /// only runs Whisper, then stores the transcript (`done`) or marks
-    /// `failed`, re-indexing for search on success. No-op when transcription
-    /// is disabled.
-    pub fn transcribe_later(
+    /// only runs `transcriber`, the one of the note's workspace, then stores
+    /// the transcript (`done`) or marks `failed`, re-indexing for search on
+    /// success.
+    pub(super) fn transcribe_later(
         &self,
+        transcriber: Arc<dyn Transcriber>,
         note_id: &str,
         attachment_id: &str,
         filename: &str,
         user_id: &str,
     ) {
-        let Some(transcriber) = self.transcribe.clone() else {
-            return;
-        };
         let state = self.clone();
         let note_id = note_id.to_string();
         let attachment_id = attachment_id.to_string();
@@ -310,7 +382,7 @@ impl AppState {
                 return LinkedNote::Stop;
             }
         };
-        let takes_summary = !record.trashed
+        let takes_summary = record.is_live()
             && matches!(record.kind.as_str(), KIND_TEXT | KIND_MARKDOWN)
             && crate::unfurl::urls_in(&format!("{}\n{}", record.title, record.content))
                 .contains(url);

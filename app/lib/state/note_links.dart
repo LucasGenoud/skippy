@@ -126,7 +126,7 @@ List<Note> backlinksTo(String noteId, Iterable<Note> notes) {
   final needle = '[[$noteId|';
   return [
     for (final note in notes)
-      if (!note.trashed && note.id != noteId && note.content.contains(needle))
+      if (note.isLive && note.id != noteId && note.content.contains(needle))
         note,
   ]..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 }
@@ -141,7 +141,7 @@ List<Note> linkCandidates(
   final needle = query.trim().toLowerCase();
   final matches = [
     for (final note in notes)
-      if (!note.trashed &&
+      if (note.isLive &&
           note.id != excludeId &&
           (needle.isEmpty ||
               note.title.toLowerCase().contains(needle) ||

@@ -1,7 +1,7 @@
 use sqlx::Row;
 
 use super::RepoResult;
-use super::sqlite::{SHARE_LINK_COLUMNS, SqliteRepository};
+use super::sqlite::{SHARE_LINK_COLUMNS, SqliteRepository, prune_assignees_tx};
 use super::sqlite_rows::share_link_from_row;
 use crate::models::ShareLink;
 
@@ -59,11 +59,14 @@ impl SqliteRepository {
     }
 
     pub async fn remove_collaborator(&self, note_id: &str, user_id: &str) -> RepoResult<bool> {
+        let mut tx = self.pool.begin().await?;
         let result = sqlx::query("DELETE FROM note_shares WHERE note_id = ? AND user_id = ?")
             .bind(note_id)
             .bind(user_id)
-            .execute(&self.pool)
+            .execute(&mut *tx)
             .await?;
+        prune_assignees_tx(&mut tx, "id = ?", note_id).await?;
+        tx.commit().await?;
         Ok(result.rows_affected() > 0)
     }
 

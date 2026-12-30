@@ -1,5 +1,6 @@
 "use client";
 
+import { isLiveNote } from "@/lib/models/note";
 import { useId, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Folder, Trash2 } from "@/lib/theme/material-icons";
@@ -291,7 +292,7 @@ export function DeleteCollectionConfirm({
 }) {
   const t = useT();
   const notes = useNotesController();
-  const noteCount = () => notes.notesInWorkspace(workspaceId).filter((n) => n.collectionId === collection?.id && !n.trashed).length;
+  const noteCount = () => notes.notesInWorkspace(workspaceId).filter((n) => n.collectionId === collection?.id && isLiveNote(n)).length;
 
   function remove() {
     if (!collection) {

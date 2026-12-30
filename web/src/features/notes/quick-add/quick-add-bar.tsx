@@ -30,7 +30,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useT, type Messages } from "@/lib/i18n";
 import { makeNote, type NoteKind } from "@/lib/models/note";
 import { convertNoteKind } from "@/lib/state/note-conversion";
-import { useNotesController, useSettings, useSettingsController } from "@/lib/store";
+import { useHasTemplates, useNotesController, useSettings, useSettingsController } from "@/lib/store";
+import { LayoutTemplate } from "@/lib/theme/material-icons";
 import { TRANSITION } from "@/lib/theme/motion";
 import { noteColor } from "@/lib/theme/palette";
 import { newId } from "@/lib/util/id";
@@ -41,7 +42,12 @@ import { pickFiles } from "@/lib/browser/files";
 import { useBrightness } from "@/lib/theme/use-brightness";
 import { QuickAddChecklist } from "./quick-add-checklist";
 import { Spinner } from "../link-summary-indicator";
+import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 import { ShareDialog } from "@/features/editor/share-dialog";
+import { applyMarkdownAction, changedSpan, type TextSelectionEdit } from "@/features/editor/lib/markdown-format";
+import { MarkdownToolbar } from "@/features/editor/parts/markdown-toolbar";
+import { Reveal } from "@/components/common/reveal";
+import { tintSelection } from "@/lib/state/text-color";
 import { draftHasContent, emptyDraft, type Draft } from "./draft";
 import { AutoGrowArea, DraftLabelPicker, MetaChips, PendingFiles, ReminderButton } from "./quick-add-parts";
 
@@ -80,6 +86,8 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
   const palette = useSettings((s) => s.palette);
   const use24h = useSettings((s) => s.use24hTime);
   const brightness = useBrightness();
+  const hasTemplates = useHasTemplates();
+  const shell = useOptionalShellDialogs();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [checklistFocus, setChecklistFocus] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -268,6 +276,20 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
     }
   };
 
+  /** Formats the body's selection in place, keeping the caret there. */
+  const editBody = (change: (edit: TextSelectionEdit) => TextSelectionEdit): void => {
+    const body = bodyRef.current;
+    if (!body) {
+      return;
+    }
+    const edit = change({ text: body.value, start: body.selectionStart, end: body.selectionEnd });
+    const span = changedSpan(body.value, edit.text);
+    body.focus();
+    body.setRangeText(span.insert, span.start, span.end, "end");
+    body.setSelectionRange(edit.start, edit.end);
+    patch({ content: body.value });
+  };
+
   const fill = draft ? noteColor(draft.color, brightness, palette) : null;
 
   return (
@@ -356,6 +378,15 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                     ) : null}
                   </AnimatePresence>
                 </div>
+                <Reveal>
+                  {draft.kind === "markdown" ? (
+                    <MarkdownToolbar
+                      span="fill"
+                      onAction={(action) => editBody((edit) => applyMarkdownAction(edit, action))}
+                      onTint={(target, tint) => editBody((edit) => tintSelection(edit, target, tint))}
+                    />
+                  ) : null}
+                </Reveal>
                 <div className="flex items-center gap-0.5 px-2 py-1">
                   <Popover onOpenChange={tracked}>
                     <PopoverTrigger asChild>
@@ -429,6 +460,9 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                   {BAR_KINDS.filter((k) => k.kind !== barKind && !hiddenKinds.includes(k.kind)).map(({ kind, icon: Icon, label }) => (
                     <IconButton key={kind} label={label(t)} icon={<Icon />} onClick={() => expand(kind)} />
                   ))}
+                  {hasTemplates && shell ? (
+                    <IconButton label={t.newFromTemplate} icon={<LayoutTemplate />} onClick={() => shell.open({ type: "templates" })} />
+                  ) : null}
                   <AnimatePresence initial={false} mode="popLayout">
                     {uploading ? (
                       <motion.span

@@ -90,13 +90,14 @@ List<ChecklistItem> orderedWidgetItems(List<ChecklistItem> items) {
 
 /// Notes eligible for a widget, most recently edited first.
 ///
-/// Trashed notes are excluded (a widget must not resurrect one), archived notes
+/// Trashed notes are excluded (a widget must not resurrect one) and so are
+/// templates; archived notes
 /// are kept: archiving hides a note from the grid, but a widget the user
 /// deliberately pinned should not silently go blank.
 List<Note> _publishable(Iterable<Note> notes) {
   final eligible = [
     for (final note in notes)
-      if (!note.trashed) note,
+      if (note.isLive) note,
   ];
   // Id as a tiebreaker so the same set always produces the same document, which
   // keeps the bridge's "did anything change?" comparison meaningful.

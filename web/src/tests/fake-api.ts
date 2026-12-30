@@ -1,3 +1,4 @@
+import type { ServiceFeature } from "@/lib/models/workspace";
 import type {
   AccountUpdate,
   Api,
@@ -49,6 +50,7 @@ import {
   type UrlSummaryLength,
   type Workspace,
   type WorkspaceCopyContent,
+  type UserRef,
 } from "@/lib/models";
 import { generalCollection } from "@/lib/models/workspace";
 import type { JsonObject } from "@/lib/util/json";
@@ -118,6 +120,7 @@ export class FakeApi implements Api {
   readonly semanticQueries: string[] = [];
   reindexStatus: ReindexStatus = { running: false, done: 0, total: 0 };
   llmTestOk = true;
+  lastServiceTest: { service: ServiceFeature; settings: Record<string, string> } | null = null;
   notifyTestOk = true;
   lastNotifyTestConfig: Record<string, string> | null = null;
   chatScript: ChatEvent[] = [{ type: "sources", notes: [] }, { type: "delta", text: "Hello " }, { type: "delta", text: "there." }, { type: "done" }];
@@ -354,22 +357,22 @@ export class FakeApi implements Api {
         const newId = `${targetId}-${stage.id}`;
         this.stages.set(newId, { ...stage, id: newId, workspaceId: targetId, collectionId: `${targetId}-${stage.collectionId ?? `${id}-general`}` });
       }
-      if (content === "notes") {
-        for (const n of [...this.notes.values()].filter((n) => this.workspaceOf(n) === id && !n.trashed)) {
-          const newId = `${targetId}-${n.id}`;
-          this.notes.set(newId, {
-            ...n,
-            id: newId,
-            workspaceId: targetId,
-            collectionId: `${targetId}-${n.collectionId ?? `${id}-general`}`,
-            stageId: n.stageId === null ? null : `${targetId}-${n.stageId}`,
-            labelIds: n.labelIds.map((l) => labelMap.get(l)).filter((l): l is string => l !== undefined),
-            owner: { id: this.account.id, name: this.account.name },
-            collaborators: [],
-            ...(options?.reminders ? {} : { reminderAt: null, reminderRepeat: null, itemReminders: {} }),
-            attachments: n.attachments.map((a) => ({ ...a, id: `${targetId}-${a.id}`, url: null })),
-          });
-        }
+      // A copy of the structure brings the templates without the notes.
+      const copied = [...this.notes.values()].filter((n) => this.workspaceOf(n) === id && !n.trashed && (n.isTemplate || content === "notes"));
+      for (const n of copied) {
+        const newId = `${targetId}-${n.id}`;
+        this.notes.set(newId, {
+          ...n,
+          id: newId,
+          workspaceId: targetId,
+          collectionId: `${targetId}-${n.collectionId ?? `${id}-general`}`,
+          stageId: n.stageId === null ? null : `${targetId}-${n.stageId}`,
+          labelIds: n.labelIds.map((l) => labelMap.get(l)).filter((l): l is string => l !== undefined),
+          owner: { id: this.account.id, name: this.account.name },
+          collaborators: [],
+          ...(options?.reminders ? {} : { reminderAt: null, reminderRepeat: null, itemReminders: {} }),
+          attachments: n.attachments.map((a) => ({ ...a, id: `${targetId}-${a.id}`, url: null })),
+        });
       }
       this.workspaces.set(targetId, target);
       return target;
@@ -396,7 +399,10 @@ export class FakeApi implements Api {
         }
       }
       for (const n of [...this.notes.values()]) {
-        if (n.collectionId === id) {
+        const heir = this.workspaces.get(workspaceId)?.collections[0]?.id;
+        if (n.collectionId === id && n.isTemplate && !n.trashed && heir !== undefined) {
+          this.notes.set(n.id, { ...n, collectionId: heir });
+        } else if (n.collectionId === id) {
           this.notes.set(n.id, { ...n, trashed: true, stageId: null, labelIds: n.labelIds.filter((l) => this.labels.has(l)) });
         }
       }
@@ -507,6 +513,7 @@ export class FakeApi implements Api {
         labelIds: has("label_ids") && Array.isArray(fields.label_ids) ? [...new Set(fields.label_ids.map(String))] : existing.labelIds,
         // Present-but-null means unassigned; an unknown stage is dropped.
         stageId: has("stage_id") ? (typeof fields.stage_id === "string" && this.stages.has(fields.stage_id) ? fields.stage_id : null) : existing.stageId,
+        assignee: has("assignee_id") ? this.personById(fields.assignee_id) : existing.assignee,
         stagePosition: typeof fields.stage_position === "number" ? fields.stage_position : existing.stagePosition,
         updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
       };
@@ -520,6 +527,11 @@ export class FakeApi implements Api {
       this.notes.set(id, next);
       return next;
     });
+  }
+
+  private personById(id: unknown): UserRef | null {
+    const people = [...this.workspaces.values()].flatMap((w) => [w.owner, ...w.members]);
+    return people.find((p) => p?.id === id) ?? null;
   }
 
   private static collectionOf(note: Note): string {
@@ -950,8 +962,8 @@ export class FakeApi implements Api {
   fetchSearchStats(): Promise<SearchStats> {
     return this.run("fetchSearchStats", () =>
       this.capabilities.semanticSearch
-        ? { enabled: true, model: "fake-embedder", dimensions: 8, totalNotes: this.notes.size, indexedNotes: this.notes.size }
-        : { enabled: false, model: "", dimensions: 0, totalNotes: 0, indexedNotes: 0 },
+        ? { enabled: true, model: "fake-embedder", dimensions: 8, totalNotes: this.notes.size, indexedNotes: this.notes.size, error: null }
+        : { enabled: false, model: "", dimensions: 0, totalNotes: 0, indexedNotes: 0, error: null },
     );
   }
 
@@ -1008,6 +1020,13 @@ export class FakeApi implements Api {
 
   testLlm(): Promise<ProbeResult> {
     return this.run("testLlm", () => ({ ok: this.llmTestOk, error: this.llmTestOk ? null : "connection refused" }));
+  }
+
+  testService(service: ServiceFeature, settings: Readonly<Record<string, string>>): Promise<ProbeResult> {
+    return this.run("testService", () => {
+      this.lastServiceTest = { service, settings: { ...settings } };
+      return { ok: true, error: null };
+    });
   }
 
   testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult> {

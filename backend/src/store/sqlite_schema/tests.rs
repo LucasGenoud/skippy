@@ -67,6 +67,9 @@
             "ai_chat",
             "ai_writing",
             "assistant_access",
+            "ai_search",
+            "ai_transcription",
+            "ai_image_text",
         ] {
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "ALTER TABLE workspaces DROP COLUMN {column}"
@@ -101,6 +104,13 @@
         };
         assert_eq!(switches("w").await, (1, 0, 1, 1, 1));
         assert_eq!(switches("x").await, (1, 1, 1, 1, 1));
+        let services: (i64, i64, i64) = sqlx::query_as(
+            "SELECT ai_search, ai_transcription, ai_image_text FROM workspaces WHERE id = 'w'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(services, (1, 1, 1), "services start on");
     }
 
     #[tokio::test]

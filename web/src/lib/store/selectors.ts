@@ -1,5 +1,5 @@
 import { filedCollectionId, type NoteCollection, type SavedView, type Workspace } from "@/lib/models/workspace";
-import { labelFits, type Label, type Note, type Stage } from "@/lib/models/note";
+import { isLiveNote, labelFits, type Label, type Note, type NotePurpose, type Stage } from "@/lib/models/note";
 import { buildBoard, type Board } from "@/lib/state/board-layout";
 import {
   filterNotes,
@@ -154,7 +154,7 @@ export function semanticActiveOf(notes: NotesState, ui: UiState, rankingWanted: 
   const view = viewSelectionOf(notes, ui).view;
   return (
     rankingWanted &&
-    ui.semantic.available &&
+    (ui.semantic.refusedIn === null || ui.semantic.refusedIn !== ui.activeWorkspaceId) &&
     queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" &&
     (view === "notes" || view === "all" || view === "board")
   );
@@ -235,7 +235,7 @@ export function sectionIds(sections: NoteSections): SectionIds {
 }
 
 /** The active collection's board for the current query (and ranking). */
-export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, showAllUnassigned: boolean): Board {
+export function boardOf(notes: NotesState, ui: UiState, currentUserId: string | null, rankingWanted: boolean, showAllUnassigned: boolean): Board {
   const collection = activeCollectionOf(notes, ui);
   const ranked = semanticActiveOf(notes, ui, rankingWanted) ? ui.semantic.ids : null;
   return buildBoard({
@@ -244,6 +244,7 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
     scope: scopeOf(notes, ui.activeWorkspaceId, collection?.id ?? null),
     query: effectiveQueryOf(notes, ui),
     labels: collectionLabelsOf(notes, ui),
+    currentUserId,
     sortMode: activeSortOf(notes, ui),
     showAllUnassigned,
     rankedIds: ranked === null ? null : new Set(ranked),
@@ -251,16 +252,31 @@ export function boardOf(notes: NotesState, ui: UiState, rankingWanted: boolean, 
 }
 
 /** Stored reminders of the open workspace matching the search, soonest first. */
-export function remindersOf(notes: NotesState, ui: UiState): ReminderOccurrence[] {
-  return scheduledReminders(reminderNotesOf(notes, ui));
+export function remindersOf(notes: NotesState, ui: UiState, currentUserId: string | null): ReminderOccurrence[] {
+  return scheduledReminders(reminderNotesOf(notes, ui, currentUserId));
 }
 
 /** The notes the Reminders view draws from: the open workspace's, live, matching the search. */
-export function reminderNotesOf(notes: NotesState, ui: UiState): Note[] {
+export function reminderNotesOf(notes: NotesState, ui: UiState, currentUserId: string | null): Note[] {
   const scope = scopeOf(notes, ui.activeWorkspaceId);
   const query = parseSearchQuery(effectiveQueryOf(notes, ui));
-  const context = searchContext(collectionLabelsOf(notes, ui));
-  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && !n.trashed && queryMatches(query, n, context));
+  const context = searchContext(collectionLabelsOf(notes, ui), currentUserId);
+  return displayNotesOf(notes).filter((n) => scopeContains(scope, n) && isLiveNote(n) && queryMatches(query, n, context));
+}
+
+/** The open workspace's templates, pinned ones first, as their page has them. */
+export function templatesOf(notes: NotesState, workspaceId: string | null): Note[] {
+  const scope = scopeOf(notes, workspaceId);
+  const all = notes.order.flatMap((id) => {
+    const note = notes.notes[id];
+    return note?.isTemplate && !note.trashed && scopeContains(scope, note) ? [note] : [];
+  });
+  return [...all.filter((n) => n.pinned), ...all.filter((n) => !n.pinned)];
+}
+
+/** What a note composed right now is for: the Templates page writes templates. */
+export function composePurposeOf(ui: UiState): NotePurpose {
+  return ui.destination === "templates" ? "template" : "note";
 }
 
 /** Labels a note composed right now starts with: the label being viewed, so it stays in view. */

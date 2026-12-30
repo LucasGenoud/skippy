@@ -155,6 +155,7 @@ class ImageAttachmentTile extends StatelessWidget {
                 attachment: attachment,
                 url: url,
                 decodeWidth: decodeWidth,
+                borderRadius: kBorderRadius,
               ),
             ),
           ),

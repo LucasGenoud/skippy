@@ -57,6 +57,7 @@ export interface BackupNote {
   readonly pinned: boolean;
   readonly archived: boolean;
   readonly trashed: boolean;
+  readonly isTemplate: boolean;
   readonly position: number;
   readonly gridSpan: number;
   readonly stageId: string | null;

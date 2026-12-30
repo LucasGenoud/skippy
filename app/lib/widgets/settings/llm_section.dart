@@ -19,22 +19,17 @@ class LlmConfigTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsStore>();
-    final managed = _llmManaged(settings);
-    final String summary;
-    if (settings.llmConfigured) {
-      final host = Uri.tryParse(settings.llmBaseUrl)?.host;
-      summary =
-          '${settings.llmModel} @ ${(host == null || host.isEmpty) ? settings.llmBaseUrl : host}';
-    } else {
-      summary = context.l10n.llmNotConfigured;
-    }
+    final managed = llmManaged(settings);
     return ListTile(
-      leading: const Icon(Icons.smart_toy_outlined),
-      title: Text(context.l10n.llmProvider),
+      leading: const Icon(Icons.dns_outlined),
+      title: Text(context.l10n.llmConnection),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: [Text(summary), if (managed) const ManagedNote()],
+        children: [
+          Text(llmSummary(settings) ?? context.l10n.llmNotConfigured),
+          if (managed) const ManagedNote(),
+        ],
       ),
       trailing: Icon(managed ? Icons.lock_outline : Icons.chevron_right),
       onTap: () => _LlmConfigDialog.show(context),
@@ -92,7 +87,7 @@ class LlmTranscriptTaskTile extends StatelessWidget {
         ? settings.llmTranscriptTask
         : '';
     return ListTile(
-      leading: const Icon(Icons.graphic_eq),
+      leading: const Icon(Icons.auto_fix_high_outlined),
       title: Text(l10n.llmTranscriptTask),
       subtitle: Text(l10n.llmTranscriptTaskHint),
       trailing: DropdownButton<String>(
@@ -433,7 +428,17 @@ class _LlmBehaviorDialogState extends State<_LlmBehaviorDialog> {
 }
 
 /// Are any of the LLM config fields (endpoint/key/model) server-managed?
-bool _llmManaged(SettingsStore s) =>
+/// "model @ host", or null with no provider set up.
+String? llmSummary(SettingsStore settings) {
+  if (!settings.llmConfigured) {
+    return null;
+  }
+  final host = Uri.tryParse(settings.llmBaseUrl)?.host ?? '';
+  return '${settings.llmModel} @ ${host.isEmpty ? settings.llmBaseUrl : host}';
+}
+
+/// Whether the server pins any part of the provider.
+bool llmManaged(SettingsStore s) =>
     s.isManaged('llm_base_url') ||
     s.isManaged('llm_api_key') ||
     s.isManaged('llm_model');

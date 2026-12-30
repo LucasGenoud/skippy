@@ -23,13 +23,17 @@ use crate::assist::{
 use crate::config::ManagedSettings;
 use crate::error::ApiResult;
 use crate::llm::LlmConfig;
-use crate::models::{AiSwitches, RewriteTaskName, WorkspaceAiView, WorkspaceView};
+use crate::models::{AiSwitches, OwnerAiView, RewriteTaskName, WorkspaceAiView, WorkspaceView};
+use crate::services::AccountServices;
 
 #[derive(Clone, Copy)]
 pub(super) enum AiFeature {
     Labeling,
     Chat,
     Writing,
+    Search,
+    Transcription,
+    ImageText,
 }
 
 pub(super) struct WorkspaceAi {
@@ -37,6 +41,7 @@ pub(super) struct WorkspaceAi {
     settings: LlmSettings,
     tasks: Vec<RewriteTask>,
     transcript_task: Option<String>,
+    services: AccountServices,
 }
 
 impl WorkspaceAi {
@@ -52,12 +57,21 @@ impl WorkspaceAi {
     /// Whether the workspace's switches let `feature` near its notes, whoever
     /// provides the model.
     pub(super) fn allows(&self, feature: AiFeature) -> bool {
-        let on = match feature {
-            AiFeature::Labeling => self.switches.labeling,
-            AiFeature::Chat => self.switches.chat,
-            AiFeature::Writing => self.switches.writing,
-        };
-        self.switches.enabled && on
+        let AiSwitches { enabled, .. } = self.switches;
+        match feature {
+            AiFeature::Labeling => enabled && self.switches.labeling,
+            AiFeature::Chat => enabled && self.switches.chat,
+            AiFeature::Writing => enabled && self.switches.writing,
+            AiFeature::Search => self.switches.search,
+            AiFeature::Transcription => self.switches.transcription,
+            AiFeature::ImageText => self.switches.image_text,
+        }
+    }
+
+    /// The services the owner set up; the server's fill the gaps (see
+    /// `workspace_services`).
+    pub(super) fn services(&self) -> &AccountServices {
+        &self.services
     }
 
     /// The owner's instructions and behavior choices.
@@ -93,6 +107,7 @@ pub(super) async fn workspace_ai(
         settings: parse_llm_settings_value(&owner),
         tasks: rewrite_tasks(&owner),
         transcript_task: transcript_task(&owner),
+        services: AccountServices::parse(&owner),
     }))
 }
 
@@ -102,7 +117,7 @@ pub(super) async fn resolve_views(
     state: &AppState,
     mut views: Vec<WorkspaceView>,
 ) -> ApiResult<Vec<WorkspaceView>> {
-    let mut owners: HashMap<String, (bool, Vec<RewriteTaskName>)> = HashMap::new();
+    let mut owners: HashMap<String, OwnerAiView> = HashMap::new();
     for view in &mut views {
         if !owners.contains_key(&view.owner.id) {
             owners.insert(
@@ -110,34 +125,40 @@ pub(super) async fn resolve_views(
                 owner_view(state, &view.owner.id).await?,
             );
         }
-        let (provider_ready, rewrite_tasks) = owners[&view.owner.id].clone();
         view.ai = WorkspaceAiView {
             switches: effective(&state.managed, view.ai.switches),
-            provider_ready,
-            rewrite_tasks,
+            owner: owners[&view.owner.id].clone(),
         };
     }
     Ok(views)
 }
 
-/// Whether the owner has a provider, and their task names: everything about
-/// an owner's AI that a member's client is shown.
+/// Which services the owner has, and their task names: everything about an
+/// owner's AI that a member's client is shown.
 pub(super) async fn owner_view(
     state: &AppState,
     owner_id: &str,
-) -> ApiResult<(bool, Vec<RewriteTaskName>)> {
+) -> ApiResult<OwnerAiView> {
     let owner = owner_settings(state, owner_id).await?;
-    let names = rewrite_tasks(&owner)
+    let services = AccountServices::parse(&owner);
+    let server_search = state.search.as_ref().is_some_and(|s| s.has_server_model());
+    let rewrite_tasks = rewrite_tasks(&owner)
         .into_iter()
         .map(|task| RewriteTaskName {
             id: task.id,
             name: task.name,
         })
         .collect();
-    Ok((parse_llm_settings_value(&owner).config.is_some(), names))
+    Ok(OwnerAiView {
+        provider_ready: parse_llm_settings_value(&owner).config.is_some(),
+        search_ready: services.embed.is_some() || server_search,
+        transcription_ready: services.transcribe.is_some() || state.transcribe.is_some(),
+        image_text_ready: services.ocr.is_some() || state.ocr.is_some(),
+        rewrite_tasks,
+    })
 }
 
-async fn owner_settings(state: &AppState, owner_id: &str) -> ApiResult<Value> {
+pub(super) async fn owner_settings(state: &AppState, owner_id: &str) -> ApiResult<Value> {
     let doc = state.repo.settings_for_user(owner_id).await?;
     Ok(state.managed.overlay(doc.as_deref()))
 }

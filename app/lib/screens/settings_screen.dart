@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../state/auth_store.dart';
+import '../state/notes_store.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../widgets/screen_width.dart';
 import '../widgets/settings/settings_pages.dart';
 import '../widgets/state_cross_fade.dart';
 import '../widgets/user_avatar.dart';
+import 'workspace_settings_screen.dart';
 
 export '../widgets/settings/settings_pages.dart' show SettingsPage;
 
@@ -23,6 +25,9 @@ export '../widgets/settings/settings_pages.dart' show SettingsPage;
 ///   │ Reminders › │         │ Reminders  │  Theme  [Auto]   │
 ///   └─────────────┘         └────────────┴──────────────────┘
 /// ```
+///
+/// A page inside another ([SettingsPage.parent]) goes one step deeper in the
+/// same slot, and back returns to the page that opened it.
 class SettingsScreen extends StatefulWidget {
   /// The page to open on. Null shows the index on a phone, and Account beside
   /// it on a wide window.
@@ -51,10 +56,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // the surface those rows are printed on.
     final background = Theme.of(context).colorScheme.surface;
     if (ScreenWidth.isAtLeast(context, SettingsScreen.splitBreakpoint)) {
-      return Scaffold(
-        backgroundColor: background,
-        appBar: AppBar(title: Text(context.l10n.settings)),
-        body: _split(),
+      final parent = _parent;
+      return PopScope(
+        // Opened straight on an inner page, back returns to what opened it.
+        canPop: parent == null || _selected == widget.page,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && parent != null) {
+            _select(parent);
+          }
+        },
+        child: Scaffold(
+          backgroundColor: background,
+          appBar: AppBar(
+            // Leaves settings; the page's own back button goes up a step.
+            leading: ModalRoute.of(context)?.impliesAppBarDismissal ?? false
+                ? BackButton(onPressed: () => Navigator.of(context).pop())
+                : null,
+            title: Text(context.l10n.settings),
+          ),
+          body: _split(),
+        ),
       );
     }
 
@@ -67,11 +88,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
           constraints: const BoxConstraints(
             maxWidth: SettingsScreen._pageMaxWidth,
           ),
-          child: page == null ? _index() : SettingsPageBody(page: page),
+          child: page == null
+              ? _index()
+              : SettingsPageBody(page: page, onOpen: _push),
         ),
       ),
     );
   }
+
+  /// The page above the open one, or null at the top level.
+  SettingsPage? get _parent => _selected.parent;
+
+  Future<void> _select(SettingsPage page) async =>
+      setState(() => _selected = page);
 
   Widget _index() {
     return ListView(
@@ -79,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       children: [
         _AccountRow(onTap: () => _push(SettingsPage.account)),
         const Divider(height: 16),
-        for (final page in SettingsPage.values)
+        for (final page in SettingsPage.topLevel)
           if (page != SettingsPage.account)
             ListTile(
               leading: Icon(page.icon),
@@ -88,11 +117,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _push(page),
             ),
+        const _WorkspaceIndex(),
       ],
     );
   }
 
-  void _push(SettingsPage page) =>
+  Future<void> _push(SettingsPage page) =>
       Navigator.of(context).push(SettingsScreen.route(page: page));
 
   Widget _split() {
@@ -104,10 +134,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 32),
             children: [
-              _WideIndex(
-                selected: _selected,
-                onOpen: (page) => setState(() => _selected = page),
-              ),
+              _WideIndex(selected: _parent ?? _selected, onOpen: _select),
+              const _WorkspaceIndex(),
             ],
           ),
         ),
@@ -123,7 +151,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(start: 16),
-                  child: SettingsPageBody(page: _selected, titled: true),
+                  child: SettingsPageBody(
+                    page: _selected,
+                    titled: true,
+                    onOpen: _select,
+                    onBack: switch (_parent) {
+                      null => null,
+                      final parent => () => _select(parent),
+                    },
+                  ),
                 ),
               ),
             ),
@@ -163,6 +199,43 @@ class _AccountRow extends StatelessWidget {
   }
 }
 
+/// Each workspace's own settings, listed under the account's so that every
+/// setting is reachable from here.
+class _WorkspaceIndex extends StatelessWidget {
+  const _WorkspaceIndex();
+
+  @override
+  Widget build(BuildContext context) {
+    final workspaces = context.watch<NotesStore?>()?.workspaces ?? const [];
+    if (workspaces.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(height: 16),
+        SectionHeader(context.l10n.settingsWorkspaces),
+        for (final workspace in workspaces)
+          ListTile(
+            shape: const RoundedRectangleBorder(
+              borderRadius: kSmallBorderRadius,
+            ),
+            leading: const Icon(Icons.workspaces_outlined),
+            title: Text(
+              workspace.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(WorkspaceSettingsScreen.route(workspace.id)),
+          ),
+      ],
+    );
+  }
+}
+
 /// Where the wide index's selection wash sits, and how it got there.
 typedef _Wash = ({double top, double height, bool slides});
 
@@ -181,7 +254,9 @@ class _WideIndex extends StatefulWidget {
 
 class _WideIndexState extends State<_WideIndex> {
   final _stackKey = GlobalKey();
-  final _rowKeys = {for (final page in SettingsPage.values) page: GlobalKey()};
+  final _rowKeys = {
+    for (final page in SettingsPage.topLevel) page: GlobalKey(),
+  };
   _Wash? _wash;
 
   /// After this frame's layout, puts the wash under the selected row.
@@ -219,7 +294,7 @@ class _WideIndexState extends State<_WideIndex> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final page in SettingsPage.values)
+            for (final page in SettingsPage.topLevel)
               _IndexRow(
                 rowKey: _rowKeys[page]!,
                 page: page,

@@ -25,12 +25,16 @@ class PageHeader extends StatelessWidget {
   final RollDirection subtitleRoll;
   final Widget? trailing;
 
+  /// Before the title: a back button, on a page inside another.
+  final Widget? leading;
+
   const PageHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.subtitleRoll = RollDirection.up,
     this.trailing,
+    this.leading,
   });
 
   @override
@@ -38,10 +42,18 @@ class PageHeader extends StatelessWidget {
     final theme = Theme.of(context);
     final title = this.title;
     final subtitle = this.subtitle;
+    final leading = this.leading;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kSpaceSm, kSpaceLg, 0, kSpaceXs),
+      // A button brings its own inset, which puts its icon on the title's edge.
+      padding: EdgeInsetsDirectional.fromSTEB(
+        leading == null ? kSpaceSm : 0,
+        kSpaceLg,
+        0,
+        kSpaceXs,
+      ),
       child: Row(
         children: [
+          if (leading != null) ...[leading, const SizedBox(width: kSpaceXs)],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

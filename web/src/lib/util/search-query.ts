@@ -16,10 +16,11 @@ const FILTER_FIELDS = {
   has: { keywords: ["has"], negated: ["hasnot"] },
   color: { keywords: ["color", "colour"], negated: ["notcolor", "notcolour"] },
   kind: { keywords: ["kind", "type"], negated: ["notkind", "nottype"] },
+  assignee: { keywords: ["assignee"], negated: ["notassignee"] },
 } as const;
 type FilterField = keyof typeof FILTER_FIELDS;
 
-const FIELD_ORDER: readonly FilterField[] = ["label", "state", "has", "color", "kind"];
+const FIELD_ORDER: readonly FilterField[] = ["label", "state", "has", "color", "kind", "assignee"];
 
 /** The canonical spelling of [field] for a filter that does or does not negate. */
 function filterKeyword(field: FilterField, negated: boolean): string {
@@ -134,9 +135,14 @@ interface SearchContext {
   readonly labelsById: ReadonlyMap<string, Label>;
   /** Lowercased name to every id carrying it (names repeat across workspaces). */
   readonly labelIdsByName: ReadonlyMap<string, ReadonlySet<string>>;
+  /**
+   * Who `assignee:me` stands for: whoever is looking, so a smart view shared
+   * by a workspace shows each member their own notes.
+   */
+  readonly currentUserId: string | null;
 }
 
-export function searchContext(labels: Iterable<Label>): SearchContext {
+export function searchContext(labels: Iterable<Label>, currentUserId: string | null = null): SearchContext {
   const byId = new Map<string, Label>();
   const byName = new Map<string, Set<string>>();
   for (const label of labels) {
@@ -146,7 +152,7 @@ export function searchContext(labels: Iterable<Label>): SearchContext {
     set.add(label.id);
     byName.set(key, set);
   }
-  return { labelsById: byId, labelIdsByName: byName };
+  return { labelsById: byId, labelIdsByName: byName, currentUserId };
 }
 
 export function queryMatches(q: SearchQuery, note: Note, context: SearchContext): boolean {
@@ -360,6 +366,21 @@ function matchesFilter(note: Note, filter: SearchFilter, context: SearchContext)
       return note.color.toLowerCase() === filter.value;
     case "kind":
       return note.kind === filter.value;
+    case "assignee":
+      return matchesAssignee(note, filter.value, context);
+  }
+}
+
+function matchesAssignee({ assignee }: Note, value: string, context: SearchContext): boolean {
+  switch (value) {
+    case "none":
+      return assignee === null;
+    case "any":
+      return assignee !== null;
+    case "me":
+      return assignee !== null && assignee.id === context.currentUserId;
+    default:
+      return assignee?.name.toLowerCase() === value;
   }
 }
 

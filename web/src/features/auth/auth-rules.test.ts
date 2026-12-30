@@ -76,5 +76,25 @@ describe("server addresses", () => {
     expect(serverCandidates("ftp://example.com")).toEqual([]);
     expect(serverCandidates("https://")).toEqual([]);
     expect(serverCandidates("not a host")).toEqual([]);
+    for (const typo of [
+      "notes",
+      "me@example.com",
+      "notes..example.com",
+      "notes.example.",
+      "-notes.example.com",
+      "1.2.3",
+      "example.com:99999",
+      "https://exa$mple.com",
+    ]) {
+      expect(serverCandidates(typo), typo).toEqual([]);
+    }
+  });
+
+  it("takes a machine on the local network by name or address, with its port", () => {
+    expect(serverCandidates("localhost")).toEqual(["https://localhost", "http://localhost"]);
+    expect(serverCandidates("nas:8787")).toEqual(["https://nas:8787", "http://nas:8787"]);
+    expect(serverCandidates("http://nas")).toEqual(["http://nas"]);
+    expect(serverCandidates("192.168.1.10:8787")).toEqual(["https://192.168.1.10:8787", "http://192.168.1.10:8787"]);
+    expect(serverCandidates("http://[::1]:8787")).toEqual(["http://[::1]:8787"]);
   });
 });

@@ -64,7 +64,7 @@ class _WidgetConfigScreenState extends State<WidgetConfigScreen> {
     final notes =
         [
           for (final note in store.notesForWidgets)
-            if (!note.trashed &&
+            if (note.isLive &&
                 (query.isEmpty ||
                     widgetDisplayTitle(note).toLowerCase().contains(query)))
               note,

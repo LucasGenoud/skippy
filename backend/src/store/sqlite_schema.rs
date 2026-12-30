@@ -91,6 +91,9 @@ CREATE TABLE IF NOT EXISTS workspaces (
     ai_chat INTEGER NOT NULL DEFAULT 1 CHECK (ai_chat IN (0, 1)),
     ai_writing INTEGER NOT NULL DEFAULT 1 CHECK (ai_writing IN (0, 1)),
     assistant_access INTEGER NOT NULL DEFAULT 1 CHECK (assistant_access IN (0, 1)),
+    ai_search INTEGER NOT NULL DEFAULT 1 CHECK (ai_search IN (0, 1)),
+    ai_transcription INTEGER NOT NULL DEFAULT 1 CHECK (ai_transcription IN (0, 1)),
+    ai_image_text INTEGER NOT NULL DEFAULT 1 CHECK (ai_image_text IN (0, 1)),
     CHECK (notes_enabled = 1 OR board_enabled = 1)
 ) STRICT;
 
@@ -342,6 +345,7 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_grid_span(pool).await?;
     migrations::migrate_note_pattern(pool).await?;
     migrations::migrate_workspace_ai(pool).await?;
+    migrations::migrate_workspace_services(pool).await?;
     migrations::migrate_token_workspaces(pool).await?;
     migrations::migrate_token_scopes(pool).await?;
     migrations::migrate_note_kinds(pool).await?;
@@ -349,6 +353,8 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_collection_sorts(pool).await?;
     migrations::migrate_reminder_repeats(pool).await?;
     migrations::migrate_label_collections(pool).await?;
+    migrations::migrate_note_assignee(pool).await?;
+    migrations::migrate_note_templates(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     migrations::import_personal_views(pool).await?;
     Ok(())

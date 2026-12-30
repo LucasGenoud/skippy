@@ -19,6 +19,7 @@ import {
   Tag,
   Trash2,
   Undo2,
+  UserCircle,
   UserPlus,
   X,
 } from "@/lib/theme/material-icons";
@@ -29,6 +30,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NoteLabelPicker } from "@/features/editor/label-picker";
+import { AssigneeChoices } from "@/features/notes/assignee";
 import { MoveToStageChoices, moveToStageTitle } from "@/features/board/move-to-stage-dialog";
 import { useT } from "@/lib/i18n";
 import { useBoard, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
@@ -104,7 +106,7 @@ function BoardPill() {
 }
 
 /** A picker opened from the "more" menu, hung over its button. */
-type MorePanel = "share" | "collection" | "workspace";
+type MorePanel = "share" | "assign" | "collection" | "workspace";
 
 interface MenuAction {
   readonly key: string;
@@ -136,12 +138,24 @@ function Pill({ visible }: { visible: readonly string[] }) {
 
   // The rarer actions; one alone is shown inline rather than behind a menu.
   const more: MenuAction[] = [{ key: "copy", icon: <Copy />, label: t.copyToClipboard, caption: t.copy, run: model.copy }];
-  if (!inTrash) {
+  if (offer.asNotes) {
     more.push(
       { key: "share", icon: <UserPlus />, label: t.share, caption: t.share, run: model.share, panel: "share" },
+      ...(model.assign
+        ? [{ key: "assign", icon: <UserCircle />, label: t.assign, caption: t.assign, run: model.assign, panel: "assign" } satisfies MenuAction]
+        : []),
       { key: "collection", icon: <FolderInput />, label: t.moveToCollection, caption: t.moveToCollection, run: model.moveToCollection, panel: "collection" },
-      { key: "workspace", icon: <ArrowRightLeft />, label: t.moveToWorkspace, caption: t.moveToWorkspace, run: model.moveToWorkspace, panel: "workspace" },
     );
+  }
+  if (!inTrash) {
+    more.push({
+      key: "workspace",
+      icon: <ArrowRightLeft />,
+      label: t.moveToWorkspace,
+      caption: t.moveToWorkspace,
+      run: model.moveToWorkspace,
+      panel: "workspace",
+    });
   }
   const [onlyMore] = more;
 
@@ -252,6 +266,10 @@ function Pill({ visible }: { visible: readonly string[] }) {
           {panel === "share" ? (
             <PanelContent title={shareTitle} body="wide">
               <BulkShareForm noteIds={ids} onDone={() => setPanel(null)} />
+            </PanelContent>
+          ) : panel === "assign" ? (
+            <PanelContent title={t.assignTo}>
+              <AssigneeChoices noteIds={ids} onDone={() => setPanel(null)} />
             </PanelContent>
           ) : panel === "collection" ? (
             <PanelContent title={t.moveToCollection}>

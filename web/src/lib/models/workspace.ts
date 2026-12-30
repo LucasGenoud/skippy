@@ -117,7 +117,10 @@ export function savedViewToJson(view: SavedView): JsonObject {
   return json;
 }
 
-type AiFeature = "labeling" | "chat" | "writing";
+/** What needs the owner's AI provider, then what needs one of their services. */
+type ProviderFeature = "labeling" | "chat" | "writing";
+export type ServiceFeature = "search" | "transcription" | "imageText";
+type AiFeature = ProviderFeature | ServiceFeature;
 
 /** What AI a workspace allows. Only the owner flips these. */
 export interface AiSwitches {
@@ -127,6 +130,11 @@ export interface AiSwitches {
   readonly writing: boolean;
   /** Whether personal access tokens (MCP) may reach the workspace. */
   readonly assistantAccess: boolean;
+  /** Search by meaning. The three services stand on their own: [enabled] does not gate them. */
+  readonly search: boolean;
+  readonly transcription: boolean;
+  /** Reading the text in pictures. */
+  readonly imageText: boolean;
 }
 
 export const DEFAULT_AI_SWITCHES: AiSwitches = {
@@ -135,10 +143,15 @@ export const DEFAULT_AI_SWITCHES: AiSwitches = {
   chat: true,
   writing: true,
   assistantAccess: true,
+  search: true,
+  transcription: true,
+  imageText: true,
 };
 
+const isService = (feature: AiFeature): feature is ServiceFeature => feature === "search" || feature === "transcription" || feature === "imageText";
+
 export function switchesAllow(switches: AiSwitches, feature: AiFeature): boolean {
-  return switches.enabled && switches[feature];
+  return switches[feature] && (switches.enabled || isService(feature));
 }
 
 /** A switch the payload leaves out is on, as on the server. */
@@ -150,6 +163,9 @@ export function parseAiSwitches(json: unknown): AiSwitches {
     chat: map.chat !== false,
     writing: map.writing !== false,
     assistantAccess: map.assistant_access !== false,
+    search: map.search !== false,
+    transcription: map.transcription !== false,
+    imageText: map.image_text !== false,
   };
 }
 
@@ -160,32 +176,40 @@ export function aiSwitchesToJson(s: AiSwitches): JsonObject {
     chat: s.chat,
     writing: s.writing,
     assistant_access: s.assistantAccess,
+    search: s.search,
+    transcription: s.transcription,
+    image_text: s.imageText,
   };
 }
 
 export function aiSwitchesEqual(a: AiSwitches, b: AiSwitches): boolean {
-  return a.enabled === b.enabled && a.labeling === b.labeling && a.chat === b.chat && a.writing === b.writing && a.assistantAccess === b.assistantAccess;
+  return (Object.keys(DEFAULT_AI_SWITCHES) as (keyof AiSwitches)[]).every((key) => a[key] === b[key]);
 }
 
 /**
  * A workspace's AI as a member sees it: the switches, whether the owner has a
- * provider, and the owner's rewrite task names (prompts are always empty).
+ * provider and services, and the owner's rewrite task names (prompts are
+ * always empty).
  */
 export interface WorkspaceAi {
   readonly switches: AiSwitches;
   readonly providerReady: boolean;
+  /** Which services the owner, or the server, has for this workspace. */
+  readonly services: Readonly<Record<ServiceFeature, boolean>>;
   readonly rewriteTasks: readonly NoteRewriteTask[];
 }
 
 export const NO_WORKSPACE_AI: WorkspaceAi = {
   switches: DEFAULT_AI_SWITCHES,
   providerReady: false,
+  services: { search: false, transcription: false, imageText: false },
   rewriteTasks: [],
 };
 
-/** Whether [feature] runs here: switched on, with a provider to run it. */
+/** Whether [feature] runs here: switched on, with something to run it. */
 export function aiAllows(ai: WorkspaceAi, feature: AiFeature): boolean {
-  return ai.providerReady && switchesAllow(ai.switches, feature);
+  const ready = isService(feature) ? ai.services[feature] : ai.providerReady;
+  return ready && switchesAllow(ai.switches, feature);
 }
 
 function parseWorkspaceAi(json: unknown): WorkspaceAi {
@@ -200,6 +224,11 @@ function parseWorkspaceAi(json: unknown): WorkspaceAi {
   return {
     switches: parseAiSwitches(map),
     providerReady: map.provider_ready === true,
+    services: {
+      search: map.search_ready === true,
+      transcription: map.transcription_ready === true,
+      imageText: map.image_text_ready === true,
+    },
     rewriteTasks,
   };
 }
@@ -208,6 +237,9 @@ function workspaceAiToJson(ai: WorkspaceAi): JsonObject {
   return {
     ...aiSwitchesToJson(ai.switches),
     provider_ready: ai.providerReady,
+    search_ready: ai.services.search,
+    transcription_ready: ai.services.transcription,
+    image_text_ready: ai.services.imageText,
     rewrite_tasks: ai.rewriteTasks.map((t) => ({ id: t.id, name: t.name })),
   };
 }

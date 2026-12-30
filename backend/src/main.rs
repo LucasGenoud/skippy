@@ -8,22 +8,17 @@ use sticky_notes_server::files::{DiskStore, FileStore, S3Config, S3Store};
 use sticky_notes_server::llm::OpenAiCompatLlm;
 use sticky_notes_server::ocr::{ImageOcr, TesseractService};
 use sticky_notes_server::search::{
-    ApiEmbedder, EmbedConfig, SearchService, SqliteVectorIndex, TextEmbedder, index_signature,
+    EmbedConfig, SearchService, SqliteVectorIndex,
 };
 use sticky_notes_server::store::sqlite::SqliteRepository;
 use sticky_notes_server::transcribe::{OpenAiTranscriber, Transcriber, WhisperService};
 use sticky_notes_server::{
-    AppState, build_app_with_cors_origin, cors_origin_from_public_url, handlers, notify,
+    AppState, OCR_BACKLOG_LIMIT, build_app_with_cors_origin, cors_origin_from_public_url, handlers, notify,
 };
 
 mod web_client;
 
 use web_client::{mount_web_client, serve_index_path, web_client_dir};
-
-/// How many unread images one start hands to the OCR service. The jobs run
-/// two at a time behind `AppState::ocr_slots`, so this bounds how long a
-/// backlog pass keeps the container busy, not how much memory it costs.
-const OCR_BACKLOG_PER_START: u32 = 500;
 
 /// Load the persistent HMAC key used to sign file-access URLs, creating and
 /// storing one on first run. Persisting it means signed URLs stay valid across
@@ -47,41 +42,23 @@ async fn load_file_secret(repo: &SqliteRepository) -> anyhow::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Semantic search wiring: an external OpenAI-compatible embeddings API plus
-/// the built-in sqlite-vec index. Enabled by EMBED_URL; unset or
-/// unreachable disables search gracefully, leaving the rest of the app
-/// unaffected.
+/// Semantic search wiring: the built-in sqlite-vec index, plus the server's
+/// own embeddings API when EMBED_URL is set. Without it, only workspaces whose
+/// owner brings an API are searched by meaning. The API is reached on first
+/// use, so one that starts after this process is not lost.
 async fn init_search(db_path: &str) -> Option<Arc<SearchService>> {
-    let Some(config) = EmbedConfig::from_env() else {
-        println!("semantic search disabled (set EMBED_URL to enable)");
-        return None;
-    };
-    let url = config.base_url.clone();
-    // Probes the endpoint, which is also how the model's vector width is
-    // discovered, see ApiEmbedder::connect.
-    let embedder = match ApiEmbedder::connect(config).await {
-        Ok(embedder) => Arc::new(embedder),
-        Err(e) => {
-            eprintln!("semantic search disabled (embeddings API at {url} unavailable): {e:#}");
-            return None;
-        }
-    };
-    // Identifies the model, dimension and text shape behind the stored vectors;
-    // a change here triggers a rebuild of the index (see SqliteVectorIndex::connect).
-    let signature = index_signature(embedder.as_ref());
-    let index = match SqliteVectorIndex::connect(db_path, embedder.dims(), &signature).await {
-        Ok(index) => index,
+    let config = EmbedConfig::from_env();
+    match &config {
+        Some(config) => println!("semantic search: {} at {}", config.model, config.base_url),
+        None => println!("semantic search: set up per account (no EMBED_URL)"),
+    }
+    match SqliteVectorIndex::connect(db_path).await {
+        Ok(index) => Some(Arc::new(SearchService::from_config(config, Arc::new(index)))),
         Err(e) => {
             eprintln!("semantic search disabled (vector index unavailable): {e:#}");
-            return None;
+            None
         }
-    };
-    println!(
-        "semantic search: {} ({} dims) at {url}, sqlite-vec index in {db_path}",
-        embedder.model_name(),
-        embedder.dims()
-    );
-    Some(Arc::new(SearchService::new(embedder, Arc::new(index))))
+    }
 }
 
 /// Attachment blob storage wiring, from STORAGE:
@@ -297,6 +274,29 @@ fn start_backups(state: &AppState, db: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Work through what the last run left undone, in the background: pictures
+/// still unread (OCR was off, unreachable or interrupted) and notes missing
+/// from the index (a new model, or an embedder that was down). A normal
+/// restart finds nearly nothing to do.
+fn spawn_catch_up(state: AppState) {
+    tokio::spawn(async move {
+        let queued = state.ocr_backlog(OCR_BACKLOG_LIMIT).await;
+        if queued > 0 {
+            sticky_notes_server::telemetry::event(
+                "info",
+                "ocr_backlog_queued",
+                serde_json::json!({ "queued": queued }),
+            );
+        }
+        let queued = state.catch_up_all_search().await;
+        sticky_notes_server::telemetry::event(
+            "info",
+            "semantic_reindex_queued",
+            serde_json::json!({ "queued": queued }),
+        );
+    });
+}
+
 async fn serve() -> anyhow::Result<()> {
     let db_path = db_path();
     let uploads = uploads_path();
@@ -320,63 +320,11 @@ async fn serve() -> anyhow::Result<()> {
     }
     if let Some(service) = init_ocr().await {
         state = state.with_ocr(service);
-        // Read whatever is still unread: pictures uploaded while OCR was off
-        // or unreachable, and any recognition a restart interrupted. Bounded
-        // per start so a large library catches up over several of them
-        // instead of flooding the container in one go.
-        let state_for_ocr = state.clone();
-        tokio::spawn(async move {
-            let queued = state_for_ocr.ocr_backlog(OCR_BACKLOG_PER_START).await;
-            if queued > 0 {
-                sticky_notes_server::telemetry::event(
-                    "info",
-                    "ocr_backlog_queued",
-                    serde_json::json!({ "queued": queued }),
-                );
-            }
-        });
     }
     if let Some(service) = init_search(&db_path).await {
         state = state.with_search(service);
-        // Bring the index up to date with existing notes in the background.
-        // Only embed notes missing from the index: a normal restart finds them
-        // all present (near-zero work), while a fresh/rebuilt index (new DB or
-        // an embedding-model switch that dropped the table) embeds everything,
-        // and notes skipped while the embedder was down get caught up.
-        let state_for_reindex = state.clone();
-        tokio::spawn(async move {
-            let Some(search) = state_for_reindex.search.clone() else {
-                return;
-            };
-            let already = match search.indexed_note_ids().await {
-                Ok(already) => already,
-                Err(error) => {
-                    state_for_reindex.report_background_failure("startup_index_inventory", &error);
-                    Default::default()
-                }
-            };
-            let ids = match state_for_reindex.repo.all_note_ids().await {
-                Ok(ids) => ids,
-                Err(error) => {
-                    state_for_reindex
-                        .report_background_failure("startup_note_inventory", &format!("{error:?}"));
-                    return;
-                }
-            };
-            let mut queued = 0usize;
-            for id in ids {
-                if !already.contains(&id) {
-                    state_for_reindex.index_note_later(&id);
-                    queued += 1;
-                }
-            }
-            sticky_notes_server::telemetry::event(
-                "info",
-                "semantic_reindex_queued",
-                serde_json::json!({ "queued": queued, "already_indexed": already.len() }),
-            );
-        });
     }
+    spawn_catch_up(state.clone());
     if let Err(error) = handlers::purge_old_trash(&state).await {
         state.report_background_failure("startup_trash_purge", &format!("status: {error:?}"));
     }

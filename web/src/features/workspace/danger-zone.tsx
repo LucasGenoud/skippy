@@ -1,5 +1,6 @@
 "use client";
 
+import { isLiveNote } from "@/lib/models/note";
 import { useState } from "react";
 import { Copy, Lock, LogOut, Trash2 } from "@/lib/theme/material-icons";
 import { showAppSnack } from "@/components/common/snack";
@@ -36,7 +37,7 @@ export function DangerZone({ workspace, isOwner }: { workspace: Workspace; isOwn
   const confirmKey = useOpenKey(confirmOpen);
 
   if (canDelete) {
-    const noteCount = notes.notesInWorkspace(workspace.id).filter((n) => !n.trashed).length;
+    const noteCount = notes.notesInWorkspace(workspace.id).filter(isLiveNote).length;
     return (
       <div className="flex flex-col gap-3 px-3">
         <Hint className="px-0">{t.deleteWorkspaceHint}</Hint>

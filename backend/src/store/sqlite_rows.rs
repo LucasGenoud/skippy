@@ -38,6 +38,8 @@ pub(super) fn note_from_row(row: &SqliteRow) -> NoteRecord {
         stage_position: row
             .get::<Option<f64>, _>("stage_position")
             .unwrap_or(position),
+        assignee_id: row.get("assignee_id"),
+        is_template: row.get::<i64, _>("is_template") != 0,
     }
 }
 
@@ -70,6 +72,9 @@ pub(super) fn workspace_from_row(row: &SqliteRow) -> Workspace {
             chat: row.get::<i64, _>("ai_chat") != 0,
             writing: row.get::<i64, _>("ai_writing") != 0,
             assistant_access: row.get::<i64, _>("assistant_access") != 0,
+            search: row.get::<i64, _>("ai_search") != 0,
+            transcription: row.get::<i64, _>("ai_transcription") != 0,
+            image_text: row.get::<i64, _>("ai_image_text") != 0,
         },
     }
 }

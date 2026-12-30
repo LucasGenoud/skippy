@@ -79,12 +79,19 @@ class SelectionPill extends StatelessWidget {
         context.l10n.copy,
         (_) => a.onCopy(),
       ),
-      if (!a.canRestore)
+      if (a.canShare)
         _MoreAction(
           Icons.person_add_alt_outlined,
           context.l10n.share,
           context.l10n.share,
           a.onShare,
+        ),
+      if (a.canAssign)
+        _MoreAction(
+          Icons.account_circle_outlined,
+          context.l10n.assign,
+          context.l10n.assign,
+          a.onAssign,
         ),
       if (a.canMoveToCollection)
         _MoreAction(

@@ -162,6 +162,9 @@ WorkspaceStats computeWorkspaceStats({
   };
 
   for (final note in notes) {
+    if (note.isTemplate) {
+      continue;
+    }
     if (note.trashed) {
       // Trash is counted and then left out of everything else: a deleted note
       // should not still be shaping the label or board picture.

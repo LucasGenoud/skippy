@@ -1,7 +1,7 @@
 //! Audio transcription: recorded clips are sent to a self-hosted speech
-//! service. Optional and enabled the same way as [`crate::search`]: set a URL
-//! and the feature turns on; leave it unset and it stays off, gracefully,
-//! without affecting the rest of the app.
+//! service. Optional: a workspace uses the service its owner set in their
+//! account, else the server's own from the environment, else none (see
+//! [`crate::services`]).
 //!
 //! Two request shapes are spoken:
 //!
@@ -18,6 +18,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::Deserialize;
+
+use crate::outbound::HttpAccess;
 
 mod vllm_sleep;
 
@@ -43,7 +45,7 @@ pub trait Transcriber: Send + Sync {
 /// Talks to a Whisper ASR web service over HTTP.
 pub struct WhisperService {
     base_url: String,
-    client: reqwest::Client,
+    access: HttpAccess,
 }
 
 impl WhisperService {
@@ -55,7 +57,18 @@ impl WhisperService {
         let base_url = url.trim_end_matches('/').to_string();
         let client = transcription_client()?;
         probe(&client, &base_url).await;
-        Ok(Self { base_url, client })
+        Ok(Self {
+            base_url,
+            access: HttpAccess::Operator(client),
+        })
+    }
+
+    /// The service an account entered in its settings.
+    pub fn for_account(url: &str) -> Self {
+        Self {
+            base_url: url.trim_end_matches('/').to_string(),
+            access: HttpAccess::Account,
+        }
     }
 }
 
@@ -72,12 +85,16 @@ impl Transcriber for WhisperService {
             self.base_url
         );
         let response = self
-            .client
+            .access
             .post(&url)
+            .await?
+            .timeout(TRANSCRIBE_TIMEOUT)
             .multipart(form)
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        if !response.status().is_success() {
+            return Err(crate::outbound::status_error("transcription", response).await);
+        }
         let body = crate::outbound::read_body_capped(response, MAX_TRANSCRIPT_BYTES).await?;
         Ok(String::from_utf8_lossy(&body).trim().to_string())
     }
@@ -88,7 +105,7 @@ pub struct OpenAiTranscriber {
     endpoint: String,
     model: String,
     api_key: Option<String>,
-    client: reqwest::Client,
+    access: HttpAccess,
     idle_sleep: Option<Arc<IdleSleep>>,
 }
 
@@ -121,9 +138,22 @@ impl OpenAiTranscriber {
             endpoint: format!("{base_url}/audio/transcriptions"),
             model: model.to_string(),
             api_key: api_key.map(str::to_string),
-            client,
+            access: HttpAccess::Operator(client),
             idle_sleep,
         })
+    }
+
+    /// The service an account entered in its settings. It never drives
+    /// vLLM's sleep mode, which belongs to whoever runs the model.
+    pub fn for_account(base_url: &str, model: &str, api_key: Option<&str>) -> Self {
+        let base_url = base_url.trim_end_matches('/');
+        Self {
+            endpoint: format!("{base_url}/audio/transcriptions"),
+            model: model.to_string(),
+            api_key: api_key.map(str::to_string),
+            access: HttpAccess::Account,
+            idle_sleep: None,
+        }
     }
 
     async fn send(&self, audio: Vec<u8>, filename: &str) -> anyhow::Result<String> {
@@ -135,11 +165,19 @@ impl OpenAiTranscriber {
             .text("response_format", "json")
             .part("file", part);
 
-        let mut request = self.client.post(&self.endpoint).multipart(form);
+        let mut request = self
+            .access
+            .post(&self.endpoint)
+            .await?
+            .timeout(TRANSCRIBE_TIMEOUT)
+            .multipart(form);
         if let Some(key) = &self.api_key {
             request = request.bearer_auth(key);
         }
-        let response = request.send().await?.error_for_status()?;
+        let response = request.send().await?;
+        if !response.status().is_success() {
+            return Err(crate::outbound::status_error("transcription", response).await);
+        }
 
         let body = crate::outbound::read_body_capped(response, MAX_TRANSCRIPT_BYTES).await?;
         let reply: TranscriptionReply = serde_json::from_slice(&body)?;

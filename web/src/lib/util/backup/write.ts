@@ -60,6 +60,7 @@ export async function createBackupArchive(input: {
         pinned: note.pinned,
         archived: note.archived,
         trashed: note.trashed,
+        ...(note.isTemplate ? { is_template: true } : {}),
         position: note.position,
         grid_span: note.gridSpan,
         stage_id: note.stageId,

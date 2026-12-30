@@ -3,13 +3,14 @@ import '../models/note.dart';
 import '../util/search_query.dart';
 
 /// Notes/board select the collection renderer; labels and smart views narrow
-/// that collection. All notes, reminders, archive and trash span the current
+/// that collection. All notes, reminders, templates, archive and trash span the current
 /// workspace.
 enum NoteView {
   notes,
   all,
   board,
   reminders,
+  templates,
   archive,
   trash,
   label,
@@ -17,7 +18,7 @@ enum NoteView {
 
   /// Whether the view shows the whole workspace rather than one collection.
   bool get spansWorkspace => switch (this) {
-    all || reminders || archive || trash => true,
+    all || reminders || templates || archive || trash => true,
     notes || board || label || smart => false,
   };
 }
@@ -44,6 +45,7 @@ class ViewSelection {
   static const all = ViewSelection(NoteView.all);
   static const board = ViewSelection(NoteView.board);
   static const reminders = ViewSelection(NoteView.reminders);
+  static const templates = ViewSelection(NoteView.templates);
   static const archive = ViewSelection(NoteView.archive);
   static const trash = ViewSelection(NoteView.trash);
 
@@ -152,6 +154,7 @@ NoteSections selectNotes({
   final splitPins =
       selection.view == NoteView.notes ||
       selection.view == NoteView.label ||
+      selection.view == NoteView.templates ||
       selection.view == NoteView.smart;
   if (!splitPins) return NoteSections(const [], visible);
 
@@ -203,7 +206,7 @@ List<Note> filterNotes({
   required String? currentUserId,
   WorkspaceScope scope = const WorkspaceScope.all(),
 }) {
-  final context = SearchContext(labels);
+  final context = SearchContext(labels, currentUserId: currentUserId);
   // An explicit `is:archived` / `is:trashed` is more specific than the view's
   // own state filter, so it replaces it: searching for archived notes from the
   // notes view finds them instead of matching nothing.
@@ -231,6 +234,12 @@ bool _isInView(
   StateOverride? override,
   bool workspaceMember,
 ) {
+  // A template shows on its own page, and in Trash so it can come back.
+  if (note.isTemplate != (selection.view == NoteView.templates) &&
+      !(note.isTemplate && selection.view == NoteView.trash)) {
+    return false;
+  }
+
   // Views that show live notes hand their state filter over to an explicit
   // `is:` operator. Archive and trash already are that state, and reminders
   // spans both, so none of them defer.
@@ -264,6 +273,7 @@ bool _isInView(
     // caller that does pass it here sensible.
     NoteView.board => !note.archived && !note.trashed,
     NoteView.reminders => note.hasReminder && !note.trashed,
+    NoteView.templates => !note.trashed,
     NoteView.archive => note.archived && !note.trashed,
     // Collaborators cannot trash notes. If an owner trashes a shared note,
     // it disappears for collaborators instead of entering their trash.

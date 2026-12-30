@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
+import '../../models/note.dart';
 import '../../theme.dart';
 import '../app_icon_button.dart';
 import '../form_dialog.dart';
@@ -15,6 +16,9 @@ import '../form_dialog.dart';
 class EditorBottomBar extends StatelessWidget {
   final bool trashed;
   final String editedStamp;
+
+  /// A template offers no reminder and no files, so it shows neither.
+  final NotePurpose purpose;
   final VoidCallback? onPalette;
   final VoidCallback? onLabels;
   final VoidCallback? onReminder;
@@ -27,6 +31,7 @@ class EditorBottomBar extends StatelessWidget {
     super.key,
     required this.trashed,
     required this.editedStamp,
+    this.purpose = NotePurpose.note,
     this.onPalette,
     this.onLabels,
     this.onReminder,
@@ -120,31 +125,33 @@ class EditorBottomBar extends StatelessWidget {
                 tooltip: context.l10n.labels,
                 onPressed: onLabels,
               ),
-              action(
-                icon: Icons.notification_add_outlined,
-                tooltip: context.l10n.remindMe,
-                onPressed: onReminder,
-              ),
-              if (veryNarrow)
+              if (purpose == NotePurpose.note) ...[
                 action(
-                  icon: Icons.add_circle_outline,
-                  tooltip: context.l10n.addToNote,
-                  // Nothing to insert into a trashed note.
-                  onPressed: onImage == null && onAttach == null
-                      ? null
-                      : showInsertActions,
-                )
-              else ...[
-                action(
-                  icon: Icons.image_outlined,
-                  tooltip: context.l10n.addImage,
-                  onPressed: onImage,
+                  icon: Icons.notification_add_outlined,
+                  tooltip: context.l10n.remindMe,
+                  onPressed: onReminder,
                 ),
-                action(
-                  icon: Icons.attach_file,
-                  tooltip: context.l10n.attachFile,
-                  onPressed: onAttach,
-                ),
+                if (veryNarrow)
+                  action(
+                    icon: Icons.add_circle_outline,
+                    tooltip: context.l10n.addToNote,
+                    // Nothing to insert into a trashed note.
+                    onPressed: onImage == null && onAttach == null
+                        ? null
+                        : showInsertActions,
+                  )
+                else ...[
+                  action(
+                    icon: Icons.image_outlined,
+                    tooltip: context.l10n.addImage,
+                    onPressed: onImage,
+                  ),
+                  action(
+                    icon: Icons.attach_file,
+                    tooltip: context.l10n.attachFile,
+                    onPressed: onAttach,
+                  ),
+                ],
               ],
               if (wide)
                 // Takes the whole middle band (not a third of it, the way two

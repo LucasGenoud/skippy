@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:skippy/api/api_client.dart' show ManagedSetting;
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/workspace.dart';
-import 'package:skippy/screens/workspace_settings_screen.dart';
+import 'package:skippy/screens/workspace_ai_screen.dart';
 import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
 
@@ -55,7 +55,7 @@ void main() {
           ChangeNotifierProvider.value(value: store),
           ChangeNotifierProvider.value(value: settings),
         ],
-        child: MaterialApp(home: WorkspaceSettingsScreen(workspaceId: id)),
+        child: MaterialApp(home: WorkspaceAiScreen(workspaceId: id)),
       ),
     );
     await tester.pumpAndSettle();
@@ -63,6 +63,14 @@ void main() {
 
   SwitchListTile switchFor(WidgetTester tester, String title) =>
       tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title));
+
+  test('counts a feature as off while AI is', () {
+    expect(const AiSwitches().featureCount, (on: 7, total: 7));
+    expect(const AiSwitches(enabled: false, imageText: false).featureCount, (
+      on: 3,
+      total: 7,
+    ));
+  });
 
   testWidgets('the owner switches a feature off for everyone', (tester) async {
     await openWorkspace(tester, 'w-default');
@@ -108,7 +116,7 @@ void main() {
     await openWorkspace(tester, _team);
 
     expect(find.text("Runs on Ada's AI provider"), findsOneWidget);
-    expect(find.text('Only Ada can change these.'), findsOneWidget);
+    expect(find.text('Only Ada can change these settings.'), findsOneWidget);
     expect(
       find.descendant(of: find.byType(ListView), matching: find.byType(Switch)),
       findsNothing,
@@ -150,11 +158,11 @@ void main() {
     );
     await openWorkspace(tester, 'w-default');
 
-    expect(find.text('Needs your AI provider'), findsOneWidget);
-    await tester.tap(find.text('Set up your AI provider'));
+    expect(find.text('No AI provider configured'), findsOneWidget);
+    await tester.tap(find.text('Configure AI provider'));
     await tester.pumpAndSettle();
-    expect(find.text('AI & search'), findsOneWidget);
     expect(find.text('AI provider'), findsOneWidget);
+    expect(find.text('Server and model'), findsOneWidget);
   });
 
   testWidgets('the chat button follows the open workspace', (tester) async {
@@ -200,5 +208,18 @@ void main() {
     final legacy = Workspace.fromJson({'id': 'w', 'name': 'W'}).ai;
     expect(legacy.switches, const AiSwitches());
     expect(legacy.allows(AiFeature.chat), isFalse);
+  });
+
+  testWidgets('a service switch stays live while AI is off', (tester) async {
+    await openWorkspace(tester, 'w-default');
+    await tester.tap(find.text('AI in this workspace'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Text recognition (OCR)'));
+    await tester.pumpAndSettle();
+    final switches = store.workspaceById('w-default')!.ai.switches;
+    expect(switches.imageText, isFalse);
+    expect(switches.allows(AiFeature.search), isTrue);
+    await tester.pump(const Duration(milliseconds: 700));
   });
 }

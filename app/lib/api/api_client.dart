@@ -7,6 +7,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account_service.dart';
 import '../models/api_token.dart';
 import '../models/chat.dart';
 import '../models/collection.dart';
@@ -384,6 +385,8 @@ class ApiClient extends _ApiTransport implements Api {
       // Same for one composed inside a board column.
       if (note.stageId != null) 'stage_id': note.stageId,
       'stage_position': note.stagePosition,
+      if (note.assignee != null) 'assignee_id': note.assignee!.id,
+      if (note.isTemplate) 'is_template': true,
       if (preserveTimestamps) ...{
         'archived': note.archived,
         'trashed': note.trashed,
@@ -982,6 +985,19 @@ class ApiClient extends _ApiTransport implements Api {
       'base_url': baseUrl,
       'api_key': apiKey,
       'model': model,
+    });
+    final map = (data as Map?) ?? const {};
+    return (ok: map['ok'] == true, error: map['error'] as String?);
+  }
+
+  @override
+  Future<({bool ok, String? error})> testService(
+    AccountService service,
+    Map<String, String> settings,
+  ) async {
+    final data = await _postToAi('/services/test', {
+      'service': service.wire,
+      'settings': settings,
     });
     final map = (data as Map?) ?? const {};
     return (ok: map['ok'] == true, error: map['error'] as String?);

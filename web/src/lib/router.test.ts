@@ -11,8 +11,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/n/abc/history")).toEqual({ name: "history", noteId: "abc" });
     expect(parseRoute("/settings")).toEqual({ name: "settings", page: null });
     expect(parseRoute("/settings/ai")).toEqual({ name: "settings", page: "ai" });
+    expect(parseRoute("/settings/ai-search")).toEqual({ name: "settings", page: "ai-search" });
     expect(parseRoute("/settings/bogus")).toEqual({ name: "settings", page: null });
     expect(parseRoute("/workspaces/w1/settings")).toEqual({ name: "workspaceSettings", workspaceId: "w1" });
+    expect(parseRoute("/workspaces/w1/ai")).toEqual({ name: "workspaceAi", workspaceId: "w1" });
     expect(parseRoute("/workspaces/w1/stats")).toEqual({ name: "workspaceStats", workspaceId: "w1" });
     expect(parseRoute("/chat")).toEqual({ name: "chat" });
     expect(parseRoute("/somewhere/else")).toEqual({ name: "home" });

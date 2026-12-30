@@ -37,6 +37,34 @@ export const SETTINGS_PAGES = [
     },
   },
   {
+    id: "ai-provider",
+    parent: "ai",
+    get title(): string {
+      return L10n.current.llmProvider;
+    },
+  },
+  {
+    id: "ai-search",
+    parent: "ai",
+    get title(): string {
+      return L10n.current.settingsSemanticSearch;
+    },
+  },
+  {
+    id: "ai-transcription",
+    parent: "ai",
+    get title(): string {
+      return L10n.current.settingsVoiceTranscription;
+    },
+  },
+  {
+    id: "ai-assistants",
+    parent: "ai",
+    get title(): string {
+      return L10n.current.assistantAccess;
+    },
+  },
+  {
     id: "sharing",
     get title(): string {
       return L10n.current.settingsSharing;
@@ -57,12 +85,19 @@ export const SETTINGS_PAGES = [
 ] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 
+/** The page [id] opens from, or null for one the index lists. */
+export function settingsParent(id: SettingsPageId): SettingsPageId | null {
+  const page = SETTINGS_PAGES.find((p) => p.id === id);
+  return page && "parent" in page ? page.parent : null;
+}
+
 export type Route =
   | { readonly name: "home" }
   | { readonly name: "note"; readonly noteId: string }
   | { readonly name: "history"; readonly noteId: string }
   | { readonly name: "settings"; readonly page: SettingsPageId | null }
   | { readonly name: "workspaceSettings"; readonly workspaceId: string }
+  | { readonly name: "workspaceAi"; readonly workspaceId: string }
   | { readonly name: "workspaceStats"; readonly workspaceId: string }
   | { readonly name: "chat" }
   | { readonly name: "publicShare"; readonly token: string }
@@ -114,6 +149,9 @@ export function parseRoute(pathname: string): Route {
       if (second && third === "settings") {
         return { name: "workspaceSettings", workspaceId: second };
       }
+      if (second && third === "ai") {
+        return { name: "workspaceAi", workspaceId: second };
+      }
       if (second && third === "stats") {
         return { name: "workspaceStats", workspaceId: second };
       }
@@ -138,6 +176,8 @@ export function routePath(route: Route): string {
       return route.page ? `/settings/${route.page}` : "/settings";
     case "workspaceSettings":
       return `/workspaces/${encodeURIComponent(route.workspaceId)}/settings`;
+    case "workspaceAi":
+      return `/workspaces/${encodeURIComponent(route.workspaceId)}/ai`;
     case "workspaceStats":
       return `/workspaces/${encodeURIComponent(route.workspaceId)}/stats`;
     case "chat":
