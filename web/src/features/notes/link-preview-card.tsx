@@ -107,7 +107,7 @@ export const LinkPreviewCard = memo(function LinkPreviewCard({ url, variant, onS
     >
       <Thumb preview={preview} />
       <div className="min-w-0 flex-1 px-3">
-        <CrossFade stateKey={rich ? "rich" : "host"}>
+        <CrossFade stateKey={rich ? "rich" : "host"} fit="slot">
           <div className="flex min-w-0 flex-col justify-center">
             <span className="truncate text-sm leading-tight font-semibold">{title}</span>
             {subtitle ? <span className="mt-0.5 truncate text-2xs text-on-surface-variant">{subtitle}</span> : null}
@@ -221,7 +221,7 @@ export const BookmarkCard = memo(function BookmarkCard({ url, noteTitle, body }:
         </div>
       ) : null}
       <div className="flex flex-col gap-1 px-4 pt-3">
-        <CrossFade stateKey={title}>
+        <CrossFade stateKey={title} fit="slot">
           <h3 className="line-clamp-3 text-base leading-[1.3] font-semibold">{title}</h3>
         </CrossFade>
         {subtitle ? <p className="line-clamp-2 text-sm">{subtitle}</p> : null}

@@ -221,9 +221,11 @@ extension _EditorContent on _EditorScreenState {
       child: MarkdownBody(
         data: _contentController.text.isEmpty
             ? '*${context.l10n.nothingToPreview}*'
-            : markdownNoteLinks(
-                _contentController.text,
-                titleFor: _store.linkTitleFor,
+            : separateInlineImages(
+                markdownNoteLinks(
+                  _contentController.text,
+                  titleFor: _store.linkTitleFor,
+                ),
               ),
         selectable: true,
         styleSheet: noteMarkdownStyle(Theme.of(context)),

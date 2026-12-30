@@ -1,0 +1,52 @@
+name: check-windows
+
+# Builds the Windows app, opens it, and checks the window's smallest size.
+# Nobody develops on Windows, so this is what notices a break there. The
+# screenshots are kept as an artifact.
+on:
+  push:
+    branches: [dev]
+    paths:
+      - app/windows/**
+      - app/pubspec.lock
+      - .github/workflows/windows.yml
+  workflow_dispatch:
+
+concurrency:
+  group: check-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Matches the SDK the app is developed and tested against.
+  FLUTTER_VERSION: 3.47.1
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Flutter
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          cygpath -w "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Build the app
+        working-directory: app
+        run: flutter build windows --release
+
+      - name: Open it and shrink its window
+        shell: pwsh
+        run: ./app/windows/check-window.ps1 -OutDir shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: skippy-windows-screenshots
+          path: shots/

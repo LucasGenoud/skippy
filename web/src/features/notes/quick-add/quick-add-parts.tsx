@@ -5,14 +5,13 @@ import { BellPlus, CalendarDays, FileText, MapPin, Plus, X } from "@/lib/theme/m
 import { AnimatePresence, motion } from "motion/react";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
-import { formatWhen } from "@/components/common/reminder-format";
 import { repeatLabel } from "@/lib/models/reminder-repeat";
 import { REMINDER_POPOVER_CLASS, ReminderPicker, type PlaceChoice } from "@/components/common/reminder-picker";
 import { GrowingTextarea } from "@/features/editor/parts/growing-textarea";
 import { locationReminderLabel } from "@/lib/models/saved-location";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useT } from "@/lib/i18n";
-import { useLabels, useNotesController, useSettings } from "@/lib/store";
+import { firstWeekday, reminderLabel, useLabels, useNotesController, useSettings } from "@/lib/store";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION } from "@/lib/theme/motion";
 import type { Draft } from "./draft";
@@ -122,6 +121,7 @@ export function MetaChips({
   const t = useT();
   const labels = useLabels();
   const places = useSettings((s) => s.savedLocations);
+  const dateFormat = useSettings((s) => s.dateFormat);
   const location = places.find((l) => l.id === draft.place?.locationId) ?? null;
   const chosen = labels.filter((l) => draft.labelIds.includes(l.id)).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   if (!draft.reminder && !(draft.place && location) && chosen.length === 0) {
@@ -132,7 +132,7 @@ export function MetaChips({
       {draft.reminder ? (
         <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-on-surface/8 pr-1 pl-2 text-xs">
           <CalendarDays aria-hidden className="size-4 text-on-surface-variant" />
-          {formatWhen(draft.reminder.at, { use24h })}
+          {reminderLabel(draft.reminder.at, { use24hTime: use24h, dateFormat })}
           {draft.reminder.repeat ? ` · ${repeatLabel(draft.reminder.repeat)}` : ""}
           <button
             type="button"
@@ -193,6 +193,7 @@ export function ReminderButton({
 }) {
   const t = useT();
   const places = useSettings((s) => s.savedLocations);
+  const weekStart = useSettings(firstWeekday);
   const [open, setOpen] = useState(false);
   const set = (next: boolean): void => {
     setOpen(next);
@@ -208,6 +209,7 @@ export function ReminderButton({
           title={t.setReminder}
           value={value}
           use24h={use24h}
+          weekStartsOn={weekStart}
           places={places}
           // Shaped like a saved one so the picker opens on it; nothing reads the note id.
           place={place ? { noteId: "", ...place } : null}

@@ -38,14 +38,18 @@ extension _HomeBody on _HomeScreenState {
     if (view.collectionView && store.activeCollection?.layout == 'board') {
       return _withElsewhereBar(
         view,
-        BoardView(
-          query: _effectiveQuery,
-          rankedIds: view.semanticActive ? _semanticIds?.toSet() : null,
-          selectionMode: _selectionMode,
-          selectedIds: _selectedNoteIds,
-          onSelectionChanged: _toggleNoteSelection,
-          onToggleColumnSelection: _toggleSelectAll,
-          onSelectionFiled: _cancelSelection,
+        // Columns end above the home indicator.
+        SafeArea(
+          top: false,
+          child: BoardView(
+            query: _effectiveQuery,
+            rankedIds: view.semanticActive ? _semanticIds?.toSet() : null,
+            selectionMode: _selectionMode,
+            selectedIds: _selectedNoteIds,
+            onSelectionChanged: _toggleNoteSelection,
+            onToggleColumnSelection: _toggleSelectAll,
+            onSelectionFiled: _cancelSelection,
+          ),
         ),
       );
     }
@@ -142,6 +146,8 @@ extension _HomeBody on _HomeScreenState {
     );
   }
 
+  static const double _oneColumnTextScale = 1.4;
+
   /// How the grid fills [width]: a wider gutter on a roomy window, cards
   /// capped at the chosen grid width (one readable column in list mode), and
   /// as many columns as fit the density's card width.
@@ -153,9 +159,14 @@ extension _HomeBody on _HomeScreenState {
     final pad = width >= 900 ? 32.0 : 16.0;
     final maxWidth = _listMode ? 600.0 : gridWidth.maxWidth;
     final usable = math.min(width - pad * 2, maxWidth);
+    // Larger text needs wider cards; past a point two no longer fit a phone.
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final fewest = textScale >= _oneColumnTextScale ? 1 : 2;
     final columns = _listMode
         ? 1
-        : (usable / density.targetWidth).floor().clamp(2, density.maxColumns);
+        : (usable / (density.targetWidth * math.max(1, textScale)))
+              .floor()
+              .clamp(fewest, density.maxColumns);
     return (pad: pad, maxWidth: maxWidth, columns: columns);
   }
 
@@ -330,7 +341,7 @@ extension _HomeBody on _HomeScreenState {
                   key: const ValueKey('empty'),
                   child: _emptyState(view),
                 )
-              : SizedBox(key: const ValueKey('gap'), height: bottomGap),
+              : _BottomGap(key: const ValueKey('gap'), height: bottomGap),
         ),
       ),
     ];
@@ -397,4 +408,15 @@ extension _HomeBody on _HomeScreenState {
         );
     }
   }
+}
+
+/// Room under the last card: [height], and the home indicator's own.
+class _BottomGap extends StatelessWidget {
+  final double height;
+
+  const _BottomGap({super.key, required this.height});
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: height + MediaQuery.viewPaddingOf(context).bottom);
 }

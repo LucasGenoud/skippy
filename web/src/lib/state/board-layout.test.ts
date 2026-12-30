@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeNote, type Note, type Stage } from "@/lib/models/note";
-import {
-  boardHasNoStages,
-  boardPositionsForInsertion,
-  boardPositionsForReorder,
-  buildBoard,
-  columnTitle,
-  hiddenCount,
-  UNASSIGNED_PREVIEW_LIMIT,
-} from "./board-layout";
+import { boardPositionsForInsertion, boardPositionsForReorder, buildBoard, columnTitle, UNASSIGNED_PREVIEW_LIMIT } from "./board-layout";
 
 // Ported from `app/test/board_test.dart`.
 
@@ -66,14 +58,10 @@ describe("buildBoard", () => {
     const capped = buildBoard({ notes: many, stages: [] });
     const column = capped.columns[0];
     expect(column?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT);
-    expect(column && hiddenCount(column)).toBe(5);
-    expect(
-      buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] &&
-        hiddenCount(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0] as never),
-    ).toBe(0);
+    expect(column?.totalCount).toBe(UNASSIGNED_PREVIEW_LIMIT + 5);
+    expect(buildBoard({ notes: many, stages: [], showAllUnassigned: true }).columns[0]?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT + 5);
     const staged = many.map((n) => ({ ...n, stageId: "s" }));
     expect(buildBoard({ notes: staged, stages: [stage("s", 1)] }).columns[1]?.notes.length).toBe(UNASSIGNED_PREVIEW_LIMIT + 5);
-    expect(boardHasNoStages(capped)).toBe(true);
   });
 });
 

@@ -2084,8 +2084,8 @@ export interface Messages {
   readonly moveNotesToColumn: (count: number) => string;
   /** Playback is not supported on this platform yet. The recording is saved and plays on the phone, macOS and web apps. */
   readonly playbackUnsupported: string;
-  /** Audio failed: {error} */
-  readonly audioFailed: (error: string) => string;
+  /** Couldn't play this recording. This device may not support its format. */
+  readonly audioFailed: string;
   /** Skippy logo */
   readonly skippyLogo: string;
   /** All done */

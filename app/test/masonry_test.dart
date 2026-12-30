@@ -143,6 +143,51 @@ void main() {
     expect(mounted.last, greaterThan(mounted.first + 3));
   });
 
+  testWidgets('a grid pulled onto the screen from below builds its cards', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final above = ValueNotifier<double>(3000);
+    addTearDown(above.dispose);
+    final notes = [
+      for (var i = 0; i < 4; i++) serverNote('n$i', title: 'Card $i'),
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: CustomScrollView(
+            controller: controller,
+            slivers: [
+              SliverToBoxAdapter(
+                child: ValueListenableBuilder(
+                  valueListenable: above,
+                  builder: (_, height, _) => SizedBox(height: height),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: AnimatedMasonry(
+                  notes: notes,
+                  columns: 2,
+                  scrollController: controller,
+                  itemBuilder: (_, note) =>
+                      SizedBox(height: 40, child: Text(note.title)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Card 0'), findsNothing);
+
+    // What a pinned grid does when its cards shrink: no scroll, no rebuild.
+    above.value = 100;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Card '), findsNWidgets(4));
+  });
+
   testWidgets('cards are visible immediately on opening and switching views', (
     tester,
   ) async {

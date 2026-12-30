@@ -432,9 +432,10 @@ class _JournalViewState extends State<JournalView> {
                 SizedBox(
                   width: kCalendarPaneWidth,
                   child: ListView(
-                    padding: const EdgeInsets.only(
+                    padding: EdgeInsets.only(
                       top: kSpaceSm,
-                      bottom: kSpaceLg,
+                      bottom:
+                          kSpaceLg + MediaQuery.viewPaddingOf(context).bottom,
                     ),
                     children: [
                       _calendar(CalendarHeader.shown),

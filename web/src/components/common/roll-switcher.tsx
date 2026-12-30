@@ -89,9 +89,14 @@ function IncomingSlot({ className, children }: { className?: string; children: R
     if (node === null) {
       return;
     }
-    const measure = () => setWidth(node.getBoundingClientRect().width);
-    measure();
-    const observer = new ResizeObserver(measure);
+    // Laid-out widths: the box on screen is smaller while a dialog zooms in.
+    setWidth(node.offsetWidth);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries.at(-1);
+      if (entry) {
+        setWidth(entry.contentRect.width);
+      }
+    });
     observer.observe(node);
     return () => observer.disconnect();
   }, []);

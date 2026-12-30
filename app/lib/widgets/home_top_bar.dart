@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -213,9 +215,20 @@ class HomeTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    // One switcher drives selection mode both ways: the selection bar's
-    // actions drop in on entry and lift back out on exit, and the browsing
-    // bar fades in behind them as they leave.
+    // The bar keeps its height, so its text stops growing where a line would
+    // no longer fit.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _maxTextScale,
+      child: _modeSwitcher(context, scheme),
+    );
+  }
+
+  static const double _maxTextScale = 1.6;
+
+  /// One switcher drives selection mode both ways: the selection bar's
+  /// actions drop in on entry and lift back out on exit, and the browsing
+  /// bar fades in behind them as they leave.
+  Widget _modeSwitcher(BuildContext context, ColorScheme scheme) {
     return AnimatedSwitcher(
       duration: Motion.reduced(context) ? Duration.zero : Motion.base,
       layoutBuilder: (current, previous) =>
@@ -236,7 +249,11 @@ class HomeTopBar extends StatelessWidget {
           key: _selectingKey,
           child: _selectionBar(context, scheme, selection),
         ),
-        null => KeyedSubtree(key: _browsingKey, child: _browsingBar(context)),
+        null => KeyedSubtree(
+          key: _browsingKey,
+          // Its own context, below the capped text size.
+          child: Builder(builder: _browsingBar),
+        ),
       },
     );
   }
@@ -507,6 +524,18 @@ class HomeTopBar extends StatelessWidget {
   /// (chat, layout, avatar) live inside it; while typing they give way to
   /// clear + semantic-search. Sort/theme/settings tuck into the avatar menu,
   /// and branding lives in the drawer.
+  /// Fills the pill's height around one line of text, so the whole pill takes
+  /// the tap.
+  static double _narrowFieldPadding(BuildContext context) {
+    const pillBorder = 1;
+    const inside = barHeight - 2 * (_narrowPillInset + pillBorder);
+    final style = Theme.of(context).textTheme.bodyLarge!;
+    final line =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+        (style.height ?? 1);
+    return math.max(0, (inside - line) / 2);
+  }
+
   Widget _narrowBar(BuildContext context, ColorScheme scheme) {
     final chatAvailable = _chatAvailable(context);
 
@@ -538,10 +567,13 @@ class HomeTopBar extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyLarge,
                 decoration: InputDecoration(
                   hintText: context.l10n.searchYourNotes,
+                  hintMaxLines: 1,
                   hintStyle: TextStyle(color: scheme.onSurfaceVariant),
                   border: InputBorder.none,
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: _narrowFieldPadding(context),
+                  ),
                 ),
               ),
             ),

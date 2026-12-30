@@ -88,7 +88,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
   bool _advancing = false;
   double _position = 0;
   double _duration = 0;
-  String? _error;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -108,13 +108,11 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
         (_) {},
         onError: (Object e, StackTrace st) {
           debugPrint('AudioPlayerBar playback error: $e');
-          if (mounted) setState(() => _error = '$e');
+          if (mounted) setState(() => _failed = true);
         },
       ),
     );
-    _subs.add(
-      _player.durationStream.listen(_updateDuration),
-    );
+    _subs.add(_player.durationStream.listen(_updateDuration));
     _subs.add(
       _player.playerStateStream.listen((s) {
         if (!mounted) return;
@@ -135,11 +133,11 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
         .setUrl(widget.url)
         .then((duration) {
           _updateDuration(duration);
-          if (mounted) setState(() => _error = null);
+          if (mounted) setState(() => _failed = false);
         })
         .catchError((Object e) {
           debugPrint('AudioPlayerBar setUrl error: $e');
-          if (mounted) setState(() => _error = '$e');
+          if (mounted) setState(() => _failed = true);
           return null;
         });
   }
@@ -176,7 +174,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    if (_error != null) {
+    if (_failed) {
       return Container(
         padding: const EdgeInsets.symmetric(
           horizontal: kSpaceMd,
@@ -192,7 +190,7 @@ class _AudioPlayerBarState extends State<_NativeAudioPlayerBar> {
             const SizedBox(width: kSpaceSm),
             Expanded(
               child: Text(
-                L10n.current.audioFailed('$_error'),
+                L10n.current.audioFailed,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onErrorContainer),

@@ -12,7 +12,7 @@ import {
   plainInlineImages,
   remapInlineImages,
 } from "./inline-images";
-import { continueMarkdownList, taskCount, toggleTask, wrapMarkdownSelection, type TextValue } from "./markdown-editing";
+import { continueMarkdownList, wrapMarkdownSelection, type TextValue } from "./markdown-editing";
 
 // Ported from `app/test/bookmark_test.dart`, `inline_images_test.dart`,
 // `checklist_suggestions_test.dart` and `markdown_editing_test.dart`.
@@ -148,13 +148,5 @@ describe("markdown editing", () => {
     const twice = wrapMarkdownSelection(once, { text: "very ***", selectionStart: 7, selectionEnd: 7 });
     expect(twice.text).toBe("very **urgent**");
     expect(wrapMarkdownSelection(before, { text: "very x", selectionStart: 6, selectionEnd: 6 }).text).toBe("very x");
-  });
-
-  it("ticks tasks by their position in the preview, skipping code", () => {
-    const source = "## Trip\n- [ ] flights\n```\n- [ ] code\n```\n* [x] hotel";
-    expect(taskCount(source)).toBe(2);
-    expect(toggleTask(source, 0)).toBe("## Trip\n- [x] flights\n```\n- [ ] code\n```\n* [x] hotel");
-    expect(toggleTask(source, 1)).toBe("## Trip\n- [ ] flights\n```\n- [ ] code\n```\n* [ ] hotel");
-    expect(toggleTask(source, 5)).toBe(source);
   });
 });

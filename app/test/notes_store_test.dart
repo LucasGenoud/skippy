@@ -550,6 +550,26 @@ void main() {
   });
 
   group('views and search', () {
+    test('empties the trash in one local step', () async {
+      api.notes['keep'] = serverNote('keep');
+      api.notes['t1'] = serverNote('t1', trashed: true);
+      api.notes['t2'] = serverNote('t2', trashed: true);
+      await store.load();
+
+      final heldAtNotify = <int>[];
+      void record() => heldAtNotify.add(
+        ['keep', 't1', 't2'].where((id) => store.noteById(id) != null).length,
+      );
+      store.addListener(record);
+      store.emptyTrash();
+      store.removeListener(record);
+
+      expect(heldAtNotify, isNot(contains(2)));
+      expect(store.noteById('keep'), isNotNull);
+      await settle();
+      expect(api.notes.keys, ['keep']);
+    });
+
     test('views filter correctly and trash only shows own notes', () async {
       api.notes['mine'] = serverNote('mine', title: 'mine', trashed: true);
       api.notes['shared-trashed'] = serverNote(

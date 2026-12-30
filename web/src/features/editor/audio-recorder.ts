@@ -1,8 +1,8 @@
 // Microphone capture with the browser's MediaRecorder, plus a live input
 // level for the recording UI (`audio_recorder_web.dart`).
 
-/** Containers in order of preference: Chrome/Firefox give webm/opus, Safari mp4. */
-const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+import { recordingMime } from "@/lib/util/recording-mime";
+
 const FALLBACK_MIME = "audio/webm";
 const METER_INTERVAL_MS = 55;
 const FFT_SIZE = 256;
@@ -11,10 +11,6 @@ const LEVEL_DIVISOR = 160;
 
 export function audioRecordingSupported(): boolean {
   return typeof window !== "undefined" && typeof window.MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
-}
-
-function pickRecordingMime(isSupported: (mime: string) => boolean): string {
-  return MIME_CANDIDATES.find((candidate) => isSupported(candidate)) ?? "";
 }
 
 /** The average of [data] as a 0..1 level. */
@@ -48,7 +44,7 @@ export class AudioRecorder {
   async start(): Promise<void> {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     this.stream = stream;
-    this.mime = pickRecordingMime((m) => MediaRecorder.isTypeSupported(m));
+    this.mime = recordingMime((m) => MediaRecorder.isTypeSupported(m));
     this.chunks = [];
     const recorder = this.mime ? new MediaRecorder(stream, { mimeType: this.mime }) : new MediaRecorder(stream);
     recorder.ondataavailable = (event) => {

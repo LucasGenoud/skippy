@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { L10n } from "@/lib/i18n";
+import type { Messages } from "@/lib/i18n";
 import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 
 // A tiny client router over `window.history`. The static export serves one
@@ -10,77 +10,55 @@ import { passwordResetToken, publicShareToken } from "@/lib/util/public-route";
 // whatever precedes the first recognised segment, and it is kept on navigate.
 
 /** The settings pages, as `SettingsPage` in `widgets/settings/settings_pages.dart`. */
-// Titles are getters so they follow the shown language.
+// A title takes the shown strings, so a component re-renders with them.
 export const SETTINGS_PAGES = [
   {
     id: "account",
-    get title(): string {
-      return L10n.current.settingsAccount;
-    },
+    title: (t: Messages): string => t.settingsAccount,
   },
   {
     id: "appearance",
-    get title(): string {
-      return L10n.current.settingsAppearance;
-    },
+    title: (t: Messages): string => t.settingsAppearance,
   },
   {
     id: "reminders",
-    get title(): string {
-      return L10n.current.settingsReminders;
-    },
+    title: (t: Messages): string => t.settingsReminders,
   },
   {
     id: "ai",
-    get title(): string {
-      return L10n.current.settingsAi;
-    },
+    title: (t: Messages): string => t.settingsAi,
   },
   {
     id: "ai-provider",
     parent: "ai",
-    get title(): string {
-      return L10n.current.llmProvider;
-    },
+    title: (t: Messages): string => t.llmProvider,
   },
   {
     id: "ai-search",
     parent: "ai",
-    get title(): string {
-      return L10n.current.settingsSemanticSearch;
-    },
+    title: (t: Messages): string => t.settingsSemanticSearch,
   },
   {
     id: "ai-transcription",
     parent: "ai",
-    get title(): string {
-      return L10n.current.settingsVoiceTranscription;
-    },
+    title: (t: Messages): string => t.settingsVoiceTranscription,
   },
   {
     id: "ai-assistants",
     parent: "ai",
-    get title(): string {
-      return L10n.current.assistantAccess;
-    },
+    title: (t: Messages): string => t.assistantAccess,
   },
   {
     id: "sharing",
-    get title(): string {
-      return L10n.current.settingsSharing;
-    },
+    title: (t: Messages): string => t.settingsSharing,
   },
   {
     id: "data",
-    get title(): string {
-      return L10n.current.settingsData;
-    },
+    title: (t: Messages): string => t.settingsData,
   },
   {
     id: "about",
-    get title(): string {
-      return L10n.current.settingsAbout;
-    },
+    title: (t: Messages): string => t.settingsAbout,
   },
 ] as const;
 export type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
@@ -272,7 +250,7 @@ export function navigate(to: string | Route, options: { replace?: boolean } = {}
 }
 
 /** Go back one entry (closing an open note opened by navigate). */
-export function back(): void {
+function back(): void {
   if (typeof window !== "undefined") {
     window.history.back();
   }

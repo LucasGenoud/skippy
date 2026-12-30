@@ -19,11 +19,12 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { L10n, useT, type Messages } from "@/lib/i18n";
 import type { Stage } from "@/lib/models/note";
-import { boardExitsFor, listIdentityEqual, useActiveCollection, useNotesController, useSettings, useSettingsController, useStages } from "@/lib/store";
+import { boardExitsFor, useActiveCollection, useNotesController, useSettings, useSettingsController, useStages } from "@/lib/store";
 import { ACCENT_PRESETS } from "@/lib/theme/accent";
 import { DURATION, EASE, TRANSITION, cssEase, transitionFor } from "@/lib/theme/motion";
 import { hexToRgb, isDarkColor } from "@/lib/theme/color";
 import { normalizeHex } from "@/lib/theme/palette";
+import { listEqual } from "@/lib/util/list";
 
 // Manage the board's columns: add, rename, recolour, reorder, remove, plus the
 // Archive and Trash drop columns. Parallel to the label editor rather than
@@ -179,7 +180,7 @@ function StageManager() {
   const stages = useStages();
   const collection = useActiveCollection();
   const collectionId = collection?.id ?? null;
-  const exits = useSettings((s) => boardExitsFor(s, collectionId), listIdentityEqual);
+  const exits = useSettings((s) => boardExitsFor(s, collectionId), listEqual);
   const [editor, setEditor] = useState<EditorTarget>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const sensors = useSensors(

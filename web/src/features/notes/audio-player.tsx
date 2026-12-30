@@ -32,7 +32,7 @@ interface AudioPlayerProps {
 }
 
 /** "m:ss". */
-export function formatClock(seconds: number): string {
+function formatClock(seconds: number): string {
   const total = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
@@ -63,7 +63,7 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [failure, setFailure] = useState<{ attachmentId: string; message: string } | null>(null);
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [rate, setRate] = useState<(typeof PLAYBACK_RATES)[number]>(PLAYBACK_RATES[0]);
   // The card fetches nothing until played; the editor at once.
   const [armed, setArmed] = useState(variant === "editor");
@@ -76,7 +76,7 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
       return;
     }
     setPlaying(false);
-    setFailure({ attachmentId, message: error instanceof Error ? error.message : "" });
+    setFailedId(attachmentId);
   };
 
   const ensureAudio = (): HTMLAudioElement | null => {
@@ -201,7 +201,7 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
       return;
     }
     if (audio.paused) {
-      setFailure(null);
+      setFailedId(null);
       if (audio.error && url) {
         audio.src = url;
       }
@@ -289,9 +289,9 @@ export const AudioPlayer = memo(function AudioPlayer({ noteId, attachmentId, var
       >
         {rate}×
       </button>
-      {failure?.attachmentId === attachmentId && (
+      {failedId === attachmentId && (
         <span role="alert" className="w-full px-1 pb-0.5 text-xs text-error">
-          {failure.message ? t.audioFailed(failure.message) : t.somethingWentWrong}
+          {t.audioFailed}
         </span>
       )}
     </div>

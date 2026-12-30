@@ -18,8 +18,34 @@ function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root
   );
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+/** Keys that move focus from control to control. */
+const isMoveKey = (key: string): boolean => key === "Tab" || key.startsWith("Arrow");
+
+/** Whether the last input was one of them, so focus went where someone sent it. */
+let movingFocus = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("keydown", (event) => (movingFocus = isMoveKey(event.key)), true);
+  window.addEventListener("pointerdown", () => (movingFocus = false), true);
+}
+
+/**
+ * Radix opens a tooltip on any focus, including the one a dialog gives its
+ * first control or a closing menu gives back. The tooltip would then cover
+ * the dialog unasked and take the next Escape.
+ */
+function TooltipTrigger({ onFocus, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onFocus={(event) => {
+        onFocus?.(event);
+        if (!movingFocus) {
+          event.preventDefault();
+        }
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({ className, sideOffset = 6, children, ...props }: React.ComponentProps<typeof TooltipPrimitive.Content>) {

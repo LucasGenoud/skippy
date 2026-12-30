@@ -25,6 +25,18 @@ String inlineImageToken(String attachmentId, {String alt = ''}) =>
     '![${alt.replaceAll(_altUnsafe, ' ').trim()}]'
     '($kInlineImageScheme:$attachmentId)';
 
+/// A picture alone on its line, with more text on the next.
+final RegExp _imageLine = RegExp(
+  '^(${_imagePattern.pattern})[ \\t]*\\n(?=\\S)',
+  multiLine: true,
+);
+
+/// [text] with a picture alone on its line made a paragraph of its own. The
+/// renderer draws the line break after it as a space, which would indent the
+/// text below.
+String separateInlineImages(String text) =>
+    text.replaceAllMapped(_imageLine, (m) => '${m.group(1)}\n\n');
+
 /// Ids of the attachments [text] places inline.
 Set<String> inlineImageIds(String text) => {
   for (final match in _imagePattern.allMatches(text)) match.group(2)!,

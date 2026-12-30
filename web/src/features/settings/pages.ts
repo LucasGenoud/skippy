@@ -35,7 +35,7 @@ export const PAGE_ICONS: Record<SettingsPageId, LucideIcon> = {
   about: Info,
 };
 
-export const pageTitle = (page: SettingsPageId): string => SETTINGS_PAGES.find((p) => p.id === page)?.title ?? L10n.current.settings;
+export const pageTitle = (page: SettingsPageId, t: Messages): string => SETTINGS_PAGES.find((p) => p.id === page)?.title(t) ?? t.settings;
 
 /** The summary for every page but Account, from the settings state. */
 export function settingsSummary(page: Exclude<IndexPageId, "account">, s: SettingsState, t: Messages = L10n.current): string {

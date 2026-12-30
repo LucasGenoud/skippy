@@ -47,6 +47,7 @@ import { DURATION } from "@/lib/theme/motion";
 import { LinkSummaryIndicator } from "@/features/notes/link-summary-indicator";
 import { StateCrossFade } from "@/components/common/motion-kit";
 import { useBrightness } from "@/lib/theme/use-brightness";
+import { listEqual } from "@/lib/util/list";
 import { dragHasFiles } from "@/lib/browser/data-transfer";
 import { ChecklistEditor } from "./checklist/checklist-editor";
 import { DrawingCanvas } from "./drawing/drawing-canvas";
@@ -101,10 +102,6 @@ export interface EditorBodyHandle {
   opened(): void;
 }
 
-function labelsEqual(a: readonly Label[], b: readonly Label[]): boolean {
-  return a.length === b.length && a.every((l, i) => l === b[i]);
-}
-
 /** The notes [note] links to, each once, with its live title where it is reachable. */
 function outgoingLinks(note: Note, liveTitle: (id: string) => string | null): LinkedNoteRef[] {
   const out: LinkedNoteRef[] = [];
@@ -130,7 +127,7 @@ function useNoteLabels(noteId: string): readonly Label[] {
       }
       return s.labels.filter((l) => n.labelIds.includes(l.id)).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
     },
-    labelsEqual,
+    listEqual,
     [noteId],
   );
 }

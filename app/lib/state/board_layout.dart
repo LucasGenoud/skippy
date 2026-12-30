@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+
 import '../l10n/l10n.dart';
 import '../models/note.dart';
 import '../util/search_query.dart';
@@ -152,7 +154,7 @@ Map<String, double>? boardPositionsForReorder({
   final afterIds = [for (final note in afterPeers) note.id];
   if (beforeIds.length != afterIds.length ||
       !beforeIds.toSet().containsAll(afterIds) ||
-      _sameOrder(beforeIds, afterIds)) {
+      listEquals(beforeIds, afterIds)) {
     return null;
   }
   return _positionsOf(moved, afterPeers);
@@ -201,14 +203,6 @@ Map<String, double>? _positionsOf(Note moved, List<Note> orderedPeers) {
       if (placed[i].id == moved.id || placed[i].stagePosition != positions[i])
         placed[i].id: positions[i],
   };
-}
-
-bool _sameOrder(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 /// The board shows live notes only. Archived and trashed ones have left the

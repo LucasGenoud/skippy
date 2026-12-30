@@ -1,5 +1,6 @@
 import type { Note, Stage } from "@/lib/models/note";
 import { boardPositionsForInsertion, boardPositionsForReorder, type Board } from "@/lib/state/board-layout";
+import { listEqual } from "@/lib/util/list";
 
 // Pure rules behind dragging on the board: which column a card is in while it
 // is carried, what a drop writes, and which drops are allowed. Ported from the
@@ -30,13 +31,9 @@ export function columnIdsEqual(a: readonly ColumnIds[], b: readonly ColumnIds[])
     (a.length === b.length &&
       a.every((col, i) => {
         const other = b[i];
-        return other !== undefined && col.stage === other.stage && col.totalCount === other.totalCount && sameIds(col.ids, other.ids);
+        return other !== undefined && col.stage === other.stage && col.totalCount === other.totalCount && listEqual(col.ids, other.ids);
       }))
   );
-}
-
-function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b[i]);
 }
 
 /** What a drag carries: the whole selection when the card is in it, else the card. */

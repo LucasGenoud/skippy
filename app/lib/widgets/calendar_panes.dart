@@ -82,7 +82,12 @@ class CalendarSectionList extends StatelessWidget {
       backgroundColor: scheme.surfaceContainerHigh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(gutter, 0, gutter, kFabClearance),
+        padding: EdgeInsets.fromLTRB(
+          gutter,
+          0,
+          gutter,
+          kFabClearance + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
           Align(
             alignment: panes == CalendarPanes.one

@@ -6347,8 +6347,8 @@ abstract class AppLocalizations {
   /// No description provided for @audioFailed.
   ///
   /// In en, this message translates to:
-  /// **'Audio failed: {error}'**
-  String audioFailed(String error);
+  /// **'Couldn\'t play this recording. This device may not support its format.'**
+  String get audioFailed;
 
   /// No description provided for @skippyLogo.
   ///

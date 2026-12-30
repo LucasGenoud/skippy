@@ -365,6 +365,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
       savedLocations: settings.savedLocations,
       locationMonitored: LocationGeofences.supported,
       use24hTime: settings.use24hTime,
+      firstWeekday: settings.firstWeekday,
     );
     if (!mounted || selection == null) return;
     if (selection.locationId != null) {

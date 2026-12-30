@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "cn";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 
 /** Rows that collapse when revoked and grow in when added, instead of jumping. */
 export function RevocableList<T>({ items, keyOf, children }: { items: readonly T[]; keyOf: (item: T) => string; children: (item: T) => ReactNode }) {
@@ -13,14 +13,7 @@ export function RevocableList<T>({ items, keyOf, children }: { items: readonly T
     <ul className="flex flex-col">
       <AnimatePresence initial={false}>
         {items.map((item) => (
-          <motion.li
-            key={keyOf(item)}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={transition}
-            className="overflow-hidden"
-          >
+          <motion.li key={keyOf(item)} {...FOLD} transition={transition} className="overflow-hidden">
             {children(item)}
           </motion.li>
         ))}

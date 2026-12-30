@@ -14,6 +14,7 @@ import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { LinkPreviewCard } from "@/features/notes/link-preview-card";
 import { useT } from "@/lib/i18n";
 import { NoteLabelPicker } from "../label-picker";
+import { firstWeekday, useSettings } from "@/lib/store";
 
 // What sits under the note's text: reminder and label chips, and previews of
 // the links it holds (`_metaChips`, `_linkPreviews` in editor_screen.dart).
@@ -58,6 +59,7 @@ function ReminderChip({
   onRemove(): void;
 }) {
   const t = useT();
+  const weekStart = useSettings(firstWeekday);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -73,6 +75,7 @@ function ReminderChip({
             title={t.setReminder}
             value={reminder}
             use24h={use24h}
+            weekStartsOn={weekStart}
             {...placeOptions}
             onChange={(value) => {
               onReminder(value);

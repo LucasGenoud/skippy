@@ -18,8 +18,8 @@ import { bookmarkOf } from "@/lib/state/bookmark";
 import { Drawing } from "@/lib/state/drawing";
 import { mosaicImages } from "@/lib/state/inline-images";
 import { Tracker } from "@/lib/state/tracker";
-import { useNotesController, usePlaceReminder } from "@/lib/store";
-import { TRANSITION } from "@/lib/theme/motion";
+import { reminderLabel, useNotesController, usePlaceReminder, useSettings } from "@/lib/store";
+import { FOLD, TRANSITION } from "@/lib/theme/motion";
 import { highlightSegments } from "@/lib/util/highlight";
 
 import { linkPreviewUrls, noteLinkText } from "@/lib/state/note-preview-links";
@@ -70,6 +70,8 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
   const t = useT();
   const notes = useNotesController();
   const wide = useMinWidth(WIDE_METADATA_FROM);
+  const use24hTime = useSettings((s) => s.use24hTime);
+  const dateFormat = useSettings((s) => s.dateFormat);
   const showLabelsInBody = !reserveActions;
   const checklist = note.kind === "checklist" ? checklistPreview(note.items) : null;
   const images = mosaicImages(note.kind, note.content, note.attachments);
@@ -179,7 +181,9 @@ export const NoteCardContent = memo(function NoteCardContent({ note, query, rese
       {hasFooter ? (
         <div className={cn("flex flex-wrap items-center gap-1.5 px-4", hasTextBlock || images.length > 0 ? "pt-3" : "pt-4", tailPad)}>
           {hasProgress && checklist ? <ProgressRing done={checklist.checkedCount} total={checklist.visible.length} /> : null}
-          {note.reminderAt ? <ReminderChip at={note.reminderAt} repeat={note.reminderRepeat} /> : null}
+          {note.reminderAt ? (
+            <ReminderChip at={note.reminderAt} repeat={note.reminderRepeat} label={reminderLabel(note.reminderAt, { use24hTime, dateFormat })} />
+          ) : null}
           {placeLabel ? (
             <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-md bg-on-surface/8 px-2 py-chip text-2xs font-medium text-on-surface-variant">
               <MapPin aria-hidden className="size-[13px] shrink-0" />
@@ -303,14 +307,7 @@ function ChecklistRows({ note, rows, hidden }: { note: Note; rows: readonly Chec
         {rows.map((item) => (
           // No layout animation: it measures every row on every render. The
           // leaving row's own height collapsing moves the ones below.
-          <motion.div
-            key={item.id}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={TRANSITION.base}
-            className="overflow-hidden"
-          >
+          <motion.div key={item.id} {...FOLD} transition={TRANSITION.base} className="overflow-hidden">
             <CardChecklistRow item={item} canToggle={canToggle} onCheck={check} />
           </motion.div>
         ))}

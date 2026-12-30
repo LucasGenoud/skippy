@@ -37,3 +37,38 @@ class RenderMeasureSize extends RenderProxyBox {
     }
   }
 }
+
+/// Reports when the child is painted somewhere new. A grid below another one
+/// moves when that one grows or shrinks, without being laid out or scrolled.
+class PaintMoveListener extends SingleChildRenderObjectWidget {
+  final VoidCallback onMove;
+  const PaintMoveListener({super.key, required this.onMove, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderPaintMoveListener(onMove);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    covariant RenderPaintMoveListener renderObject,
+  ) {
+    renderObject.onMove = onMove;
+  }
+}
+
+class RenderPaintMoveListener extends RenderProxyBox {
+  VoidCallback onMove;
+  Offset? _painted;
+
+  RenderPaintMoveListener(this.onMove);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_painted != offset) {
+      _painted = offset;
+      onMove();
+    }
+    super.paint(context, offset);
+  }
+}

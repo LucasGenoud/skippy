@@ -133,35 +133,38 @@ export function HomeFabs() {
 
   return (
     <div ref={root} onKeyDown={onArrow} className="pointer-events-none flex flex-col items-end gap-2">
-      <AnimatePresence>
-        {open
-          ? kinds.map((entry, i) => {
-              const fromButton = kinds.length - 1 - i;
-              return (
-                <motion.button
-                  key={entry.kind}
-                  type="button"
-                  onClick={(event) => pick(entry.kind, event.currentTarget)}
-                  className="pointer-events-auto inline-flex h-12 items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 text-sm font-semibold text-on-surface shadow-raised outline-none transition-colors duration-150 ease-standard hover:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_6%)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    transition: { duration: DURATION.base / 1000, ease: EASE.emphasized, delay: reduced ? 0 : fromButton * STAGGER_S },
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: reduced ? 0 : 12,
-                    transition: { duration: DURATION.fast / 1000, ease: EASE.standard, delay: reduced ? 0 : i * STAGGER_S * 0.5 },
-                  }}
-                >
-                  <entry.icon aria-hidden className="size-[18px] text-on-surface-variant" />
-                  {entry.label(t)}
-                </motion.button>
-              );
-            })
-          : null}
-      </AnimatePresence>
+      {/* A short window (a phone on its side) sets the kinds side by side. */}
+      <div className="flex flex-col items-end gap-2 [@media(max-height:560px)]:grid [@media(max-height:560px)]:grid-cols-2 [@media(max-height:560px)]:justify-items-end">
+        <AnimatePresence>
+          {open
+            ? kinds.map((entry, i) => {
+                const fromButton = kinds.length - 1 - i;
+                return (
+                  <motion.button
+                    key={entry.kind}
+                    type="button"
+                    onClick={(event) => pick(entry.kind, event.currentTarget)}
+                    className="pointer-events-auto inline-flex h-12 items-center gap-3 rounded-md border border-outline-variant bg-surface px-4 text-sm font-semibold text-on-surface shadow-raised outline-none transition-colors duration-150 ease-standard hover:bg-[color-mix(in_srgb,var(--surface),var(--on-surface)_6%)] focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition: { duration: DURATION.base / 1000, ease: EASE.emphasized, delay: reduced ? 0 : fromButton * STAGGER_S },
+                    }}
+                    exit={{
+                      opacity: 0,
+                      y: reduced ? 0 : 12,
+                      transition: { duration: DURATION.fast / 1000, ease: EASE.standard, delay: reduced ? 0 : i * STAGGER_S * 0.5 },
+                    }}
+                  >
+                    <entry.icon aria-hidden className="size-[18px] text-on-surface-variant" />
+                    {entry.label(t)}
+                  </motion.button>
+                );
+              })
+            : null}
+        </AnimatePresence>
+      </div>
       <Tooltip>
         <TooltipTrigger asChild>
           <motion.button

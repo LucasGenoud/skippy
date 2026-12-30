@@ -1233,7 +1233,10 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PaintMoveListener(onMove: _scheduleViewportUpdate, child: _grid(context));
+
+  Widget _grid(BuildContext context) {
     // Cards still leaving play out even when none stay.
     if (widget.notes.isEmpty && _departing.isEmpty) {
       return const SizedBox.shrink();

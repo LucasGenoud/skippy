@@ -3929,9 +3929,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Playback is not supported on this platform yet. The recording is saved and plays on the phone, macOS and web apps.';
 
   @override
-  String audioFailed(String error) {
-    return 'Audio failed: $error';
-  }
+  String get audioFailed =>
+      'Couldn\'t play this recording. This device may not support its format.';
 
   @override
   String get skippyLogo => 'Skippy logo';

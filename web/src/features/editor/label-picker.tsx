@@ -7,9 +7,9 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { IconButton } from "@/components/common/icon-button";
-import type { Label, Note } from "@/lib/models/note";
+import type { Label } from "@/lib/models/note";
 import { useT } from "@/lib/i18n";
-import { useLabels, useLabelsForNote, useNotesController, useNotesSelector } from "@/lib/store";
+import { useLabels, useLabelsForNote, useNotesByIds, useNotesController } from "@/lib/store";
 import { LabelIcon, labelStyle } from "@/lib/theme/label-style";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
@@ -21,10 +21,6 @@ import { useOptionalShellDialogs } from "@/features/shell/shell-dialogs";
 // Each row has one mark, the label's own tinted icon; a tick on the right says
 // it is on. Labels already on the note come first, in the order they had when
 // the list opened, so ticking one never makes the rows jump.
-
-function notesEqual(a: readonly Note[], b: readonly Note[]): boolean {
-  return a.length === b.length && a.every((n, i) => n === b[i]);
-}
 
 /** The small tinted square leading a label row (`LabelGlyph`). */
 function LabelGlyph({ label }: { label: Label }) {
@@ -90,7 +86,7 @@ export function LabelList({
   const reduced = useReducedMotion();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  const notes = useNotesSelector((s) => noteIds.map((id) => s.notes[id]).filter((n): n is Note => n !== undefined), notesEqual, [noteIds.join("|")]);
+  const notes = useNotesByIds(noteIds);
   // What was on when the list opened leads it, and stays put while ticking.
   const [ledBy] = useState(() => new Set(notes.length > 0 ? labels.filter((l) => notes.every((n) => n.labelIds.includes(l.id))).map((l) => l.id) : []));
   // Names are unique across the workspace, so a label limited to another

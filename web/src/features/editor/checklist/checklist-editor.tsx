@@ -9,13 +9,14 @@ import { AllDoneBurst } from "@/components/common/all-done-burst";
 import type { ReminderValue } from "@/components/common/reminder-picker";
 import type { ChecklistItem, ItemReminder } from "@/lib/models/note";
 import { canShiftDepth, removeItem, reopenWhereWritten } from "@/lib/state/checklist-tree";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { listEqual } from "@/lib/util/list";
 import { rowsForOneScreen } from "../lib/deferred";
 import { CheckedHeader } from "./checked-header";
 import { ChecklistComposer } from "./checklist-composer";
 import { ChecklistRow, Suggestions, fitHeight, type RowActions } from "./checklist-row";
 import { useChecklistDrag, SortableRow } from "./checklist-drag";
-import { CHECKLIST_LAYOUT, NO_IDS, NO_SECTIONS, checkedVariants, rowVariants, sameIds, type Sections } from "./checklist-motion";
+import { CHECKLIST_LAYOUT, NO_IDS, NO_SECTIONS, checkedVariants, rowVariants, type Sections } from "./checklist-motion";
 import { INDENT_STEP, activeTexts, blockFor, checkedRows, completesList, cycleIndex, matchingRows, rowKeyAction, uncheckedIds } from "./checklist-view";
 import { useCelebration, useTickSettling } from "./use-tick-settling";
 
@@ -391,7 +392,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
   const rowTransition = transitionFor(TRANSITION.base, reduced);
   const layoutMode = landing || drag ? false : "position";
   const shownChecked = showChecked ? checked.map((i) => i.id) : NO_IDS;
-  if (!sameIds(sections.open, visibleOrder) || !sameIds(sections.checked, shownChecked)) {
+  if (!listEqual(sections.open, visibleOrder) || !listEqual(sections.checked, shownChecked)) {
     setSections({ open: visibleOrder, checked: shownChecked, wasOpen: new Set(sections.open), wasChecked: new Set(sections.checked) });
   }
   const openIds = new Set(visibleOrder);
@@ -526,15 +527,7 @@ export function ChecklistEditor(props: ChecklistEditorProps) {
 
         <AnimatePresence initial={false} custom={openIds}>
           {checked.length > 0 ? (
-            <motion.div
-              key="checked-header"
-              layout={layoutMode}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={rowTransition}
-              className="overflow-hidden"
-            >
+            <motion.div key="checked-header" layout={layoutMode} {...FOLD} transition={rowTransition} className="overflow-hidden">
               <CheckedHeader
                 count={checked.length}
                 expanded={showChecked}

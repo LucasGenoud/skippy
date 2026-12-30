@@ -15,6 +15,7 @@ import '../state/note_collection.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
+import '../util/app_menu.dart';
 import '../util/launch_action.dart';
 import '../util/motion.dart';
 import '../util/platform.dart';
@@ -56,6 +57,7 @@ import '../widgets/skeleton.dart';
 import '../widgets/small_spinner.dart';
 import '../widgets/view_swap.dart';
 import 'editor_screen.dart';
+import 'settings_screen.dart';
 
 part 'home_screen_banners.dart';
 part 'home_screen_body.dart';
@@ -124,12 +126,28 @@ class _HomeScreenState extends State<HomeScreen> {
     debugLabel: 'home-shortcuts',
   );
 
+  final ValueNotifier<bool> _drawerOpen = ValueNotifier(false);
+
+  bool _menuSettingsOpen = false;
+
+  /// Preferences in the Mac's menu bar, which stays within reach of whatever
+  /// is open, Settings included.
+  Future<void> _openMenuSettings() async {
+    if (_menuSettingsOpen) {
+      return;
+    }
+    _menuSettingsOpen = true;
+    await Navigator.of(context).push(SettingsScreen.route());
+    _menuSettingsOpen = false;
+  }
+
   @override
   void initState() {
     super.initState();
     snackBottomClearance = _snackClearance;
     FocusManager.instance.addListener(_reclaimFocus);
     widget.newNoteRequest?.addListener(_takeNewNoteRequest);
+    onMenuSettings(_openMenuSettings);
     // A request that arrived before this screen existed, on a cold start.
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeNewNoteRequest());
   }
@@ -267,8 +285,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     FocusManager.instance.removeListener(_reclaimFocus);
     widget.newNoteRequest?.removeListener(_takeNewNoteRequest);
+    onMenuSettings(null);
     _stopAwaitingLoad();
     _semanticDebounce?.cancel();
+    _drawerOpen.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _pageFocus.dispose();
@@ -366,6 +386,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _clearSearch();
   }
+
+  /// Back undoes what sits over the notes before it leaves the app. Android
+  /// asks beforehand whether it will, and an open drawer alone does not say.
+  Widget _backScope({required Widget child}) => ValueListenableBuilder(
+    valueListenable: _drawerOpen,
+    builder: (context, drawerOpen, child) => PopScope(
+      canPop: !drawerOpen && !_selectionMode && _query.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          return;
+        }
+        if (drawerOpen) {
+          _scaffoldKey.currentState?.closeDrawer();
+          return;
+        }
+        _escape();
+      },
+      child: child!,
+    ),
+    child: child,
+  );
 
   void _clearSearch() {
     _searchController.clear();
@@ -676,7 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
       gridWidth: settings.gridWidth,
     );
 
-    return Shortcuts(
+    final page = Shortcuts(
       shortcuts: _homeShortcuts,
       child: Actions(
         actions: _shortcutActions(store),
@@ -691,6 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _pageFocus.requestFocus,
               child: Scaffold(
                 key: _scaffoldKey,
+                onDrawerChanged: (open) => _drawerOpen.value = open,
                 drawer: AppDrawer(selection: _selection, onSelect: _selectView),
                 // The note-creation FABs live inside the body (not the
                 // Scaffold's floatingActionButton slot) so a floating SnackBar
@@ -706,10 +748,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: hairlineColor(Theme.of(context).colorScheme),
                     ),
                     Expanded(
-                      // Home-indicator and landscape-notch insets; the top one
-                      // is already consumed by the bar above.
+                      // Landscape-notch insets. The top one is consumed by the
+                      // bar above; at the bottom, lists run on under the home
+                      // indicator and leave it room at their end.
                       child: SafeArea(
                         top: false,
+                        bottom: false,
                         child: Row(
                           children: [
                             if (ScreenWidth.isAtLeast(context, kWideBreakpoint))
@@ -727,7 +771,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                     child: _viewSwitcher(store, view),
                                   ),
                                   if (store.activeCollection != null)
-                                    Positioned.fill(child: _newNoteButton()),
+                                    Positioned.fill(
+                                      child: SafeArea(
+                                        top: false,
+                                        child: _newNoteButton(),
+                                      ),
+                                    ),
                                   _selectionPill(store, view),
                                 ],
                               ),
@@ -744,6 +793,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    return _backScope(child: page);
   }
 
   /// The semantic results for the open view: the server's ranking, put
@@ -945,7 +995,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Positioned(
       left: kSpaceLg,
       right: kSpaceLg,
-      bottom: kSpaceLg,
+      bottom: kSpaceLg + MediaQuery.viewPaddingOf(context).bottom,
       child: Center(
         child: AnimatedSwitcher(
           duration: reduced ? Duration.zero : Motion.base,

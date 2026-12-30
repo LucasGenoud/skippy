@@ -6,39 +6,26 @@
 // family they never picked. loadFont() fetches all four weights first and only
 // then switches --font-app, so text reflows once, into the finished face.
 
-type AppFontId = "system" | "inter" | "nunito" | "lora" | "jetBrainsMono";
+import { APP_FONTS, type AppFont } from "@/lib/store/settings-options";
 
-export interface AppFont {
-  id: AppFontId;
-  label: string;
-  /** The @font-face family, or null for the platform's own UI font. */
-  family: string | null;
-}
-
-export const APP_FONTS: readonly AppFont[] = [
-  { id: "system", label: "System default", family: null },
-  { id: "inter", label: "Inter", family: "Inter" },
-  { id: "nunito", label: "Nunito", family: "Nunito" },
-  { id: "lora", label: "Lora", family: "Lora" },
-  { id: "jetBrainsMono", label: "JetBrains Mono", family: "JetBrainsMono" },
-];
+type FontOption = (typeof APP_FONTS)[number];
 
 // One file per weight the interface draws in.
 const WEIGHTS = [400, 500, 600, 700] as const;
 const SYSTEM_STACK = "var(--font-system)";
 const FONT_VARIABLE = "--font-app";
 
-const loading = new Map<AppFontId, Promise<boolean>>();
+const loading = new Map<AppFont, Promise<boolean>>();
 // The most recent request; a slower earlier load must not overwrite it.
-let latest: AppFontId | null = null;
+let latest: AppFont | null = null;
 
 /** The font for a stored id; unknown ids read as the system font. */
-export function appFont(id: string | null | undefined): AppFont {
-  return APP_FONTS.find((font) => font.id === id) ?? (APP_FONTS[0] as AppFont);
+export function appFont(id: string | null | undefined): FontOption {
+  return APP_FONTS.find((font) => font.id === id) ?? APP_FONTS[0];
 }
 
 /** The CSS font-family value for a font. */
-export function fontStack(font: AppFont): string {
+export function fontStack(font: FontOption): string {
   return font.family ? `"${font.family}", ${SYSTEM_STACK}` : SYSTEM_STACK;
 }
 

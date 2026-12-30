@@ -32,7 +32,7 @@ import { makeNote, type NoteKind } from "@/lib/models/note";
 import { convertNoteKind } from "@/lib/state/note-conversion";
 import { useHasTemplates, useNotesController, useSettings, useSettingsController } from "@/lib/store";
 import { LayoutTemplate } from "@/lib/theme/material-icons";
-import { TRANSITION } from "@/lib/theme/motion";
+import { POP, TRANSITION } from "@/lib/theme/motion";
 import { noteColor } from "@/lib/theme/palette";
 import { newId } from "@/lib/util/id";
 import { FadingPattern, StateCrossFade, useFollowHeight } from "@/components/common/motion-kit";
@@ -465,25 +465,11 @@ export function QuickAddBar({ labelIds }: { labelIds: readonly string[] }) {
                   ) : null}
                   <AnimatePresence initial={false} mode="popLayout">
                     {uploading ? (
-                      <motion.span
-                        key="spin"
-                        className="inline-flex size-9 items-center justify-center"
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                        transition={TRANSITION.fast}
-                      >
+                      <motion.span key="spin" className="inline-flex size-9 items-center justify-center" {...POP} transition={TRANSITION.fast}>
                         <Spinner className="size-[18px]" />
                       </motion.span>
                     ) : (
-                      <motion.span
-                        key="image"
-                        className="inline-flex"
-                        initial={{ opacity: 0, scale: 0.6 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.6 }}
-                        transition={TRANSITION.fast}
-                      >
+                      <motion.span key="image" className="inline-flex" {...POP} transition={TRANSITION.fast}>
                         <IconButton label={t.newNoteWithImage} icon={<ImagePlus />} onClick={() => void quickImageNote()} />
                       </motion.span>
                     )}

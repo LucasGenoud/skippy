@@ -7,6 +7,7 @@ class MainFlutterWindow: NSWindow {
   /// works. The size the window first opens at lives in MainMenu.xib.
   private static let minimumSize = NSSize(width: 480, height: 540)
   private static let frameName = "SkippyMainWindow"
+  private var menuChannel: FlutterMethodChannel?
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -29,8 +30,20 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     MainFlutterWindow.registerClipboard(
       messenger: flutterViewController.engine.binaryMessenger)
+    menuChannel = FlutterMethodChannel(
+      name: "skippy/menu", binaryMessenger: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
+  }
+
+  /// Preferences in the menu bar. Beeps while no one is signed in, when there
+  /// are no settings to open.
+  @IBAction func openSettings(_ sender: Any?) {
+    menuChannel?.invokeMethod("openSettings", arguments: nil) { reply in
+      if (reply as? NSObject) === FlutterMethodNotImplemented {
+        NSSound.beep()
+      }
+    }
   }
 
   /// Puts a PNG the app hands over on the pasteboard, for "Copy image".

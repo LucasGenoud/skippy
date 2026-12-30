@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { makeWorkspace } from "@/lib/models/workspace";
 import { MemoryKeyValueStore } from "@/lib/state/local-cache";
+import { setLocaleForTests } from "@/lib/i18n";
+import { en } from "@/lib/i18n/generated/en";
+import { fr } from "@/lib/i18n/generated/fr";
 import { getRoute, useRoute } from "@/lib/router";
 import { AuthStore } from "@/lib/store/auth-store";
 import { MemoryPrefs } from "@/tests/helpers";
@@ -221,4 +224,17 @@ it("lists each workspace's settings beside the account's", async () => {
   const name = session.notes.workspaceById("w-default")!.name;
   await act(async () => fireEvent.click(screen.getByRole("button", { name })));
   expect(window.location.pathname).toBe("/workspaces/w-default/settings");
+});
+
+it("renames its pages with the language", async () => {
+  wide = true;
+  window.history.replaceState(null, "", "/settings/appearance");
+  mount();
+  try {
+    act(() => setLocaleForTests("fr", fr));
+    expect(screen.getByRole("button", { name: fr.settingsReminders })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: fr.settingsAppearance })).toBeTruthy();
+  } finally {
+    act(() => setLocaleForTests("en", en));
+  }
 });

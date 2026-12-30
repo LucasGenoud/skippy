@@ -13,7 +13,7 @@ import { NoteLabelPicker } from "@/features/editor/label-picker";
 import { useT } from "@/lib/i18n";
 import { hasReminder, isNoteEmpty, type Note } from "@/lib/models/note";
 import { setNotePlaceReminder, setNoteTimeReminder } from "@/features/reminders/reminder-editing";
-import { useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
+import { firstWeekday, useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
 import type { NotePatternId } from "@/lib/theme/patterns";
 
 import { filesWithinLimit, openFromTemplate, toggleArchive, uploadFiles } from "../note-actions";
@@ -42,6 +42,7 @@ export const CardActions = memo(function CardActions({
   const use24h = useSettings((s) => s.use24hTime);
   const settings = useSettingsController();
   const places = useSettings((s) => s.savedLocations);
+  const weekStart = useSettings(firstWeekday);
   const { reminder: place } = usePlaceReminder(note.id);
   const brightness = useBrightness();
   const [colorOpen, setColorOpen] = useState(false);
@@ -108,6 +109,7 @@ export const CardActions = memo(function CardActions({
                   title={t.setReminder}
                   value={note.reminderAt ? { at: note.reminderAt, repeat: note.reminderRepeat ?? undefined } : null}
                   use24h={use24h}
+                  weekStartsOn={weekStart}
                   places={places}
                   place={place}
                   onChange={(value) => {

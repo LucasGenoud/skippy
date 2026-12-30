@@ -8,7 +8,7 @@ import { cn } from "cn";
 import { useT } from "@/lib/i18n";
 import type { ChecklistItem } from "@/lib/models/note";
 import { shiftDepth } from "@/lib/state/checklist-tree";
-import { TRANSITION } from "@/lib/theme/motion";
+import { FOLD, TRANSITION } from "@/lib/theme/motion";
 import { newId } from "@/lib/util/id";
 
 /** Indent per nesting level in the composer. */
@@ -97,14 +97,7 @@ export function QuickAddChecklist({
     <div className="flex flex-col py-1">
       <AnimatePresence initial={false}>
         {items.map((item) => (
-          <motion.div
-            key={item.id}
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={TRANSITION.base}
-            className="overflow-hidden"
-          >
+          <motion.div key={item.id} {...FOLD} transition={TRANSITION.base} className="overflow-hidden">
             <div className="group/row flex items-center gap-2.5 py-1" style={{ paddingLeft: item.depth * DEPTH_INDENT }}>
               <button
                 type="button"

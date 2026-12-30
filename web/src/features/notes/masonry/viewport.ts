@@ -17,8 +17,8 @@ interface ViewportBounds {
 /**
  * Where the screen is, in grid coordinates: measured on mount (before the
  * first paint, one read for the whole grid), then on any scroll (captured at
- * the document, so a nested scroller counts) and resize, once a frame. Null
- * until measured.
+ * the document, so a nested scroller counts), resize, and change of height
+ * around the grid, once a frame. Null until measured.
  */
 export function useViewportBounds(
   containerRef: RefObject<HTMLElement | null>,
@@ -51,7 +51,15 @@ export function useViewportBounds(
     measure();
     document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", onScroll);
+    // What sits above the grid can grow or shrink with no scroll, moving it;
+    // the boxes around both then change height.
+    const around = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onScroll);
+    const root = scrollRoot?.current ?? null;
+    for (let box = containerRef.current?.parentElement; box && box !== root; box = box.parentElement) {
+      around?.observe(box);
+    }
     return () => {
+      around?.disconnect();
       document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", onScroll);
       if (frameId !== null) {

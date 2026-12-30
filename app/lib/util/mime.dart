@@ -78,6 +78,26 @@ String _stampedFileName(String prefix, String mime, DateTime? at) {
   return '$prefix-$stamp${ext == null ? '' : '.$ext'}';
 }
 
+/// Containers a browser recording is made in, best first. AAC in mp4 plays
+/// everywhere; iPhones cannot open webm.
+const List<String> _recordingMimes = [
+  'audio/mp4;codecs=mp4a.40.2',
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/ogg;codecs=opus',
+  'audio/mp4',
+];
+
+/// The first of them the browser records; empty lets it choose.
+String recordingMime(bool Function(String mime) isSupported) {
+  for (final candidate in _recordingMimes) {
+    if (isSupported(candidate)) {
+      return candidate;
+    }
+  }
+  return '';
+}
+
 String formatBytes(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';

@@ -188,20 +188,25 @@ extension NotesStoreOrganizing on NotesStore {
     });
   }
 
-  void deleteForever(String id) {
-    _saveDebounce.remove(id)?.cancel();
-    _notes.removeWhere((n) => n.id == id);
-    final wasDraft = _drafts.remove(id);
-    notifyListeners();
-    if (!wasDraft) _enqueue(PendingOp(PendingOpKind.delete, id: id));
-  }
+  void deleteForever(String id) => _deleteNotes({id});
 
-  void emptyTrash() {
-    for (final n
-        in _notes
-            .where((n) => n.trashed && n.isOwnedBy(currentUserId))
-            .toList()) {
-      deleteForever(n.id);
+  void emptyTrash() => _deleteNotes({
+    for (final n in _notes)
+      if (n.trashed && n.isOwnedBy(currentUserId)) n.id,
+  });
+
+  void _deleteNotes(Set<String> ids) {
+    _notes.removeWhere((n) => ids.contains(n.id));
+    final saved = <String>[];
+    for (final id in ids) {
+      _saveDebounce.remove(id)?.cancel();
+      if (!_drafts.remove(id)) {
+        saved.add(id);
+      }
+    }
+    notifyListeners();
+    for (final id in saved) {
+      _enqueue(PendingOp(PendingOpKind.delete, id: id));
     }
   }
 

@@ -39,6 +39,7 @@ Future<bool> editNoteReminder(
     savedLocations: settings.savedLocations,
     locationMonitored: LocationGeofences.supported,
     use24hTime: settings.use24hTime,
+    firstWeekday: settings.firstWeekday,
   );
   if (!context.mounted || selection == null) {
     return false;
@@ -95,13 +96,15 @@ Future<bool> editItemReminder(
   required String itemId,
 }) async {
   final store = context.read<NotesStore>();
+  final settings = context.read<SettingsStore>();
   final current = store.noteById(noteId)?.reminderForItem(itemId);
   final selection = await ReminderPicker.show(
     context,
     current: current?.at,
     currentRepeat: current?.repeat,
     subject: ReminderSubject.item,
-    use24hTime: context.read<SettingsStore>().use24hTime,
+    use24hTime: settings.use24hTime,
+    firstWeekday: settings.firstWeekday,
   );
   if (!context.mounted || selection == null) {
     return false;

@@ -7,14 +7,7 @@ import 'package:web/web.dart' as web;
 /// string straight to the Blob lets the browser handle UTF-8 encoding.
 void downloadTextFile(String filename, String content, String mime) {
   final blob = web.Blob([content.toJS].toJS, web.BlobPropertyBag(type: mime));
-  final url = web.URL.createObjectURL(blob);
-  final anchor = web.HTMLAnchorElement()
-    ..href = url
-    ..download = filename;
-  web.document.body!.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  web.URL.revokeObjectURL(url);
+  _saveBlob(blob, filename);
 }
 
 /// Save in-memory binary data through the same browser download path.
@@ -24,14 +17,7 @@ Future<void> downloadBytesFile(
   String mime,
 ) async {
   final blob = web.Blob([bytes.toJS].toJS, web.BlobPropertyBag(type: mime));
-  final url = web.URL.createObjectURL(blob);
-  final anchor = web.HTMLAnchorElement()
-    ..href = url
-    ..download = filename;
-  web.document.body!.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  web.URL.revokeObjectURL(url);
+  _saveBlob(blob, filename);
 }
 
 /// Fetch [url] and save the bytes as [filename]. Going through a Blob (rather
@@ -40,12 +26,17 @@ Future<void> downloadBytesFile(
 Future<void> downloadUrl(String url, String filename) async {
   final response = await web.window.fetch(url.toJS).toDart;
   final blob = await response.blob().toDart;
-  final objectUrl = web.URL.createObjectURL(blob);
+  _saveBlob(blob, filename);
+}
+
+/// Clicks a throwaway link to [blob], which the browser saves as [filename].
+void _saveBlob(web.Blob blob, String filename) {
+  final url = web.URL.createObjectURL(blob);
   final anchor = web.HTMLAnchorElement()
-    ..href = objectUrl
+    ..href = url
     ..download = filename;
   web.document.body!.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  web.URL.revokeObjectURL(objectUrl);
+  web.URL.revokeObjectURL(url);
 }

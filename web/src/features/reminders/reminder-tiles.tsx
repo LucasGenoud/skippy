@@ -42,8 +42,18 @@ import {
   type PlaceReminder,
   type ReminderOccurrence,
 } from "@/lib/state/reminder-agenda";
-import { formatClock, reminderLabel, resolveNoteColor, useNote, useNotesController, usePlaceReminder, useSettings, useSettingsController } from "@/lib/store";
-import { DURATION, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import {
+  firstWeekday,
+  formatClock,
+  reminderLabel,
+  resolveNoteColor,
+  useNote,
+  useNotesController,
+  usePlaceReminder,
+  useSettings,
+  useSettingsController,
+} from "@/lib/store";
+import { DURATION, FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { displayFill } from "@/lib/theme/palette";
 
 import { completeReminder, removePlaceReminder, removeReminder, rescheduleReminder, setNotePlaceReminder, setNoteTimeReminder } from "./reminder-editing";
@@ -85,11 +95,13 @@ export function ReminderGroupHeader({
   trailing?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-9 items-baseline gap-2 px-2 pt-4 pb-2">
-      <h3 className={cn("text-sm font-semibold", highlighted ? "text-primary" : "text-on-surface")}>{title}</h3>
-      <span className="min-w-0 flex-1 truncate text-xs text-on-surface-variant">{subtitle}</span>
-      {count !== null && count !== undefined ? <span className="text-xs text-on-surface-variant tabular-nums">{count}</span> : null}
-      {trailing ? <span className="flex items-center self-center">{trailing}</span> : null}
+    <div className="flex min-h-9 items-center gap-2 px-2 pt-4 pb-2">
+      <div className="flex min-w-0 flex-1 items-baseline gap-2">
+        <h3 className={cn("text-sm font-semibold", highlighted ? "text-primary" : "text-on-surface")}>{title}</h3>
+        <span className="min-w-0 flex-1 truncate text-xs text-on-surface-variant">{subtitle}</span>
+        {count !== null && count !== undefined ? <span className="text-xs text-on-surface-variant tabular-nums">{count}</span> : null}
+      </div>
+      {trailing}
     </div>
   );
 }
@@ -171,13 +183,7 @@ function TileShell({
   const open = (element: HTMLElement): void => openNote(noteId, element);
 
   return (
-    <motion.div
-      initial={{ height: 0, opacity: 0 }}
-      animate={{ height: "auto", opacity: 1 }}
-      exit={{ height: 0, opacity: 0 }}
-      transition={transitionFor(TRANSITION.base, reduced)}
-      className="overflow-hidden"
-    >
+    <motion.div {...FOLD} transition={transitionFor(TRANSITION.base, reduced)} className="overflow-hidden">
       <div
         ref={drag?.setNodeRef}
         {...drag?.attributes}
@@ -416,6 +422,7 @@ function ReminderDialog({
 }) {
   const t = useT();
   const use24h = useSettings((s) => s.use24hTime);
+  const weekStart = useSettings(firstWeekday);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -423,7 +430,7 @@ function ReminderDialog({
           <DialogTitle className="truncate">{title}</DialogTitle>
           <DialogDescription>{t.editReminder}</DialogDescription>
         </DialogHeader>
-        {open ? <ReminderPicker subject={subject} value={value} onChange={onChange} use24h={use24h} {...placeOptions} /> : null}
+        {open ? <ReminderPicker subject={subject} value={value} onChange={onChange} use24h={use24h} weekStartsOn={weekStart} {...placeOptions} /> : null}
       </DialogContent>
     </Dialog>
   );

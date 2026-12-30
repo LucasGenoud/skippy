@@ -28,6 +28,7 @@ import {
   useElsewhere,
   useNotesController,
   useNotesLoading,
+  useLabel,
   useNotesSelector,
   useSavedViews,
   useSemanticActive,
@@ -35,7 +36,7 @@ import {
   useViewSelection,
   useVisibleNoteIds,
 } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { FOLD, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useTitledBar } from "./responsive";
 import { useNewNote, useOpenDestination } from "./shell-actions";
 import { useShellDialogs } from "./shell-dialogs";
@@ -51,9 +52,7 @@ export function ViewHeader() {
   const selection = useViewSelection();
   const titled = useTitledBar();
   const views = useSavedViews();
-  const label = useNotesSelector((s) => (selection.labelId ? (s.labels.find((l) => l.id === selection.labelId)?.name ?? null) : null), Object.is, [
-    selection.labelId,
-  ]);
+  const label = useLabel(selection.labelId)?.name ?? null;
   const reduced = useReducedMotion();
 
   let header: { key: string; title?: string; subtitle?: string; trailing?: React.ReactNode } | null = null;
@@ -85,13 +84,7 @@ export function ViewHeader() {
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {header ? (
-        <motion.div
-          key={header.key}
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={{ opacity: 0, height: 0 }}
-          transition={transitionFor(TRANSITION.base, reduced)}
-        >
+        <motion.div key={header.key} {...FOLD} transition={transitionFor(TRANSITION.base, reduced)}>
           <PageHeader title={header.title} subtitle={header.subtitle} trailing={header.trailing} />
         </motion.div>
       ) : null}
@@ -163,14 +156,7 @@ export function OfflineBanner() {
   return (
     <AnimatePresence initial={false}>
       {offline ? (
-        <motion.div
-          key="offline"
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={transitionFor(TRANSITION.base, reduced)}
-          className="overflow-hidden"
-        >
+        <motion.div key="offline" {...FOLD} transition={transitionFor(TRANSITION.base, reduced)} className="overflow-hidden">
           <div role="status" className="mt-2 flex items-center gap-3 rounded-md bg-surface-container-highest px-4 py-1.5">
             <CloudOff aria-hidden className="size-5 shrink-0 text-on-surface-variant" />
             <p className="min-w-0 flex-1 text-xs text-on-surface-variant">{t.offlineBanner}</p>

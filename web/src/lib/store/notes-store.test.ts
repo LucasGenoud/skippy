@@ -73,6 +73,21 @@ describe("optimistic mutations", () => {
     expect(api.notes.get("n1")).toMatchObject({ pinned: true, archived: false });
   });
 
+  it("empties the trash in one local step, then deletes each saved note", async () => {
+    api.seedNote({ id: "keep" });
+    api.seedNote({ id: "t1", trashed: true });
+    api.seedNote({ id: "t2", trashed: true });
+    await store.load();
+    const seen: number[] = [];
+    const unsubscribe = store.store.subscribe((s) => seen.push(s.order.length));
+    store.emptyTrash();
+    unsubscribe();
+    expect(store.state.order).toEqual(["keep"]);
+    expect(seen).not.toContain(2);
+    await settle();
+    expect([...api.notes.keys()]).toEqual(["keep"]);
+  });
+
   it("reorder renumbers positions like the server will", async () => {
     api.seedNote({ id: "a", position: 1 });
     api.seedNote({ id: "b", position: 2 });

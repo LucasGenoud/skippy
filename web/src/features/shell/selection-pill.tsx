@@ -34,7 +34,7 @@ import { AssigneeChoices } from "@/features/notes/assignee";
 import { MoveToStageChoices, moveToStageTitle } from "@/features/board/move-to-stage-dialog";
 import { useT } from "@/lib/i18n";
 import { useBoard, useUi, useUiController, useVisibleNoteIds } from "@/lib/store";
-import { TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { useTitledBar } from "./responsive";
 import { allSelected } from "./selection-rules";
 import { BulkColorChoices, BulkShareForm, MoveToCollectionChoices, MoveToWorkspaceChoices, useShareTitle } from "./bulk-dialogs";
@@ -455,14 +455,7 @@ function Swap({ id, children }: { id: string; children: ReactNode }) {
   return (
     <span className="relative inline-flex">
       <AnimatePresence initial={false} mode="popLayout">
-        <motion.span
-          key={id}
-          className="inline-flex"
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={transitionFor(TRANSITION.fast, reduced)}
-        >
+        <motion.span key={id} className="inline-flex" {...POP} transition={transitionFor(TRANSITION.fast, reduced)}>
           {children}
         </motion.span>
       </AnimatePresence>

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import '../util/mime.dart';
+
 /// Whether microphone capture is available on this platform (web only).
 const bool audioRecordingSupported = true;
 
@@ -37,7 +39,9 @@ class AudioRecorder {
         .getUserMedia(web.MediaStreamConstraints(audio: true.toJS))
         .toDart;
     _stream = stream;
-    _mime = _pickMime();
+    // Interop members cannot be torn off.
+    // ignore: unnecessary_lambdas
+    _mime = recordingMime((mime) => web.MediaRecorder.isTypeSupported(mime));
     _chunks.clear();
 
     final recorder = _mime.isEmpty
@@ -53,20 +57,6 @@ class AudioRecorder {
 
     _startMeter(stream);
     recorder.start();
-  }
-
-  /// The first container the browser actually supports (Chrome/Firefox emit
-  /// webm/opus, Safari mp4); empty string = let the browser choose.
-  static String _pickMime() {
-    for (final candidate in const [
-      'audio/webm;codecs=opus',
-      'audio/webm',
-      'audio/ogg;codecs=opus',
-      'audio/mp4',
-    ]) {
-      if (web.MediaRecorder.isTypeSupported(candidate)) return candidate;
-    }
-    return '';
   }
 
   void _startMeter(web.MediaStream stream) {

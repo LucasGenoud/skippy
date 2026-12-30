@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skippy/widgets/audio_player.dart';
 
@@ -37,4 +38,31 @@ void main() {
     expect(find.byType(AnimatedIcon), findsNothing);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('a clip that fails to load says so in plain words', (
+    tester,
+  ) async {
+    // What an iPhone answers for a webm clip.
+    const channel = MethodChannel('com.ryanheise.just_audio.methods');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'init'
+          ? throw PlatformException(code: '-11828', message: 'Cannot Open')
+          : <Object?, Object?>{},
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.pumpWidget(player());
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Cannot Open'), findsNothing);
+    expect(find.textContaining("Couldn't play this recording"), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

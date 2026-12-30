@@ -14,6 +14,7 @@ import {
 } from "@/lib/state/note-collection";
 import { scheduledReminders, type ReminderOccurrence } from "@/lib/state/reminder-agenda";
 import { filtersOnly, parseSearchQuery, queryMatches, queryText, searchContext } from "@/lib/util/search-query";
+import { listEqual } from "@/lib/util/list";
 import type { NotesState } from "./notes-store";
 import { isWorkspaceWide, selectionForDestination, type UiState } from "./ui-store";
 
@@ -218,7 +219,12 @@ export function elsewhereOf(notes: NotesState, ui: UiState, currentUserId: strin
     if (id === null || scopeContains(here, note)) {
       continue;
     }
-    byCollection.set(id, [...(byCollection.get(id) ?? []), note.id]);
+    const ids = byCollection.get(id);
+    if (ids) {
+      ids.push(note.id);
+    } else {
+      byCollection.set(id, [note.id]);
+    }
   }
   return workspace.collections.flatMap((collection) => {
     const ids = byCollection.get(collection.id);
@@ -227,7 +233,7 @@ export function elsewhereOf(notes: NotesState, ui: UiState, currentUserId: strin
 }
 
 export function elsewhereEqual(a: readonly ElsewhereGroup[], b: readonly ElsewhereGroup[]): boolean {
-  return a.length === b.length && a.every((group, i) => group.collection === b[i]?.collection && idsEqual(group.ids, b[i]?.ids ?? []));
+  return a.length === b.length && a.every((group, i) => group.collection === b[i]?.collection && listEqual(group.ids, b[i]?.ids ?? []));
 }
 
 export function sectionIds(sections: NoteSections): SectionIds {
@@ -287,12 +293,8 @@ export function composeLabelIdsOf(ui: UiState): readonly string[] {
 
 // -- equality -----------------------------------------------------------------
 
-export function idsEqual(a: readonly string[], b: readonly string[]): boolean {
-  return a === b || (a.length === b.length && a.every((id, i) => id === b[i]));
-}
-
 export function sectionIdsEqual(a: SectionIds, b: SectionIds): boolean {
-  return idsEqual(a.pinned, b.pinned) && idsEqual(a.others, b.others);
+  return listEqual(a.pinned, b.pinned) && listEqual(a.others, b.others);
 }
 
 /** Same columns (by stage identity) holding the same note objects. */
@@ -310,10 +312,6 @@ export function boardsEqual(a: Board, b: Board): boolean {
       col.notes.every((n, j) => n === other.notes[j])
     );
   });
-}
-
-export function listIdentityEqual<T>(a: readonly T[], b: readonly T[]): boolean {
-  return a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
 }
 
 /** Occurrence lists equal when each entry has the same note, item, time and flags. */
