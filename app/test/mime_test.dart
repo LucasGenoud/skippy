@@ -82,4 +82,19 @@ void main() {
       );
     });
   });
+
+  group('recordingMime', () {
+    test('prefers AAC in mp4, which every client plays', () {
+      expect(recordingMime((_) => true), 'audio/mp4;codecs=mp4a.40.2');
+    });
+
+    test('falls back to webm where the browser cannot encode AAC', () {
+      // Such a browser's plain mp4 holds Opus, which iPhones do not open.
+      expect(
+        recordingMime((mime) => !mime.contains('mp4a')),
+        'audio/webm;codecs=opus',
+      );
+      expect(recordingMime((_) => false), '');
+    });
+  });
 }

@@ -3989,9 +3989,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'La lecture n\'est pas encore prise en charge sur cette plateforme. L\'enregistrement est conservé et se lit sur les applications mobile, macOS et web.';
 
   @override
-  String audioFailed(String error) {
-    return 'Échec audio : $error';
-  }
+  String get audioFailed =>
+      'Impossible de lire cet enregistrement. Son format n\'est peut-être pas pris en charge sur cet appareil.';
 
   @override
   String get skippyLogo => 'Logo de Skippy';

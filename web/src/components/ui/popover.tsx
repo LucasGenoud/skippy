@@ -70,14 +70,25 @@ function PopoverContent(props: React.ComponentProps<typeof PopoverPrimitive.Cont
   );
 }
 
+/** Kept between a popover and the edges of the window. */
+const EDGE_GAP_PX = 8;
+
 /** The surface itself: mounted only while the popover shows, so a closed one listens to nothing. */
-function PopoverSurface({ className, align = "center", sideOffset = 4, onClickCapture, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+function PopoverSurface({
+  className,
+  align = "center",
+  sideOffset = 4,
+  collisionPadding = EDGE_GAP_PX,
+  onClickCapture,
+  ...props
+}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   const markInside = useCloseUnderModal();
   return (
     <PopoverPrimitive.Content
       data-slot="popover-content"
       align={align}
       sideOffset={sideOffset}
+      collisionPadding={collisionPadding}
       className={cn("z-50 w-72 origin-(--radix-popover-content-transform-origin) p-4 outline-hidden", floatingSurface, floatingMotion, className)}
       onClickCapture={(event) => {
         markInside();

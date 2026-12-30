@@ -37,17 +37,6 @@ export function reminderPresets(now: Date): ReminderPreset[] {
   ];
 }
 
-/** "Nov 12, 9:00 AM"; the year only when it is not this one. */
-export function formatWhen(at: Date, { now, use24h }: { now?: Date; use24h?: boolean } = {}): string {
-  const sameYear = at.getFullYear() === (now ?? new Date()).getFullYear();
-  const date = at.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: sameYear ? undefined : "numeric",
-  });
-  return `${date}, ${formatClock(at, use24h)}`;
-}
-
 /** "Fri, Dec 4, 9:00 AM", as the picker names a moment (`formatMediumDate`). */
 export function formatMediumWhen(at: Date, use24h?: boolean): string {
   const date = at.toLocaleDateString(L10n.locale, { weekday: "short", month: "short", day: "numeric" });
@@ -55,8 +44,8 @@ export function formatMediumWhen(at: Date, use24h?: boolean): string {
 }
 
 /** "9:00 AM" or "09:00". */
-export function formatClock(at: Date, use24h?: boolean): string {
-  return at.toLocaleTimeString(undefined, {
+function formatClock(at: Date, use24h?: boolean): string {
+  return at.toLocaleTimeString(L10n.locale, {
     hour: use24h ? "2-digit" : "numeric",
     minute: "2-digit",
     hour12: use24h === undefined ? undefined : !use24h,

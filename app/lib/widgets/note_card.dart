@@ -116,6 +116,9 @@ class NoteTile extends StatefulWidget {
 class _NoteTileState extends State<NoteTile> {
   bool _hovered = false;
   bool _menuOpen = false;
+
+  /// Where a right click asked for the menu, until it closes.
+  Offset? _menuAt;
   bool _reminderPickerOpen = false;
 
   /// The desktop editor is standing in for this card while it is open.
@@ -368,6 +371,12 @@ class _NoteTileState extends State<NoteTile> {
     );
     Widget closedCard(VoidCallback open) => InkWell(
       borderRadius: kCardBorderRadius,
+      onSecondaryTapUp: desktopActions && !kIsWeb
+          ? (details) => setState(() {
+              _menuOpen = true;
+              _menuAt = details.globalPosition;
+            })
+          : null,
       onTap: () {
         if (_selectionModeNow) {
           widget.onSelectionChanged?.call(!widget.selected);
@@ -421,7 +430,11 @@ class _NoteTileState extends State<NoteTile> {
                       onArchive: _archive,
                       onDuplicate: _duplicate,
                       onMenuOpened: () => setState(() => _menuOpen = true),
-                      onMenuClosed: () => setState(() => _menuOpen = false),
+                      menuAt: _menuAt,
+                      onMenuClosed: () => setState(() {
+                        _menuOpen = false;
+                        _menuAt = null;
+                      }),
                     )
                   // Keyed: the default transition keys on its child, and two
                   // unkeyed children would cut the exit short.

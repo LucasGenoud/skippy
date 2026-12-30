@@ -102,6 +102,12 @@ describe("RemindersView", () => {
     expect(screen.getByText("Every time I arrive")).toBeTruthy();
   });
 
+  it("marks the open tab on a phone", async () => {
+    await renderView();
+    expect(screen.getByRole("tab", { name: "Agenda" }).getAttribute("data-state")).toBe("active");
+    expect(screen.getByRole("tab", { name: "Calendar" }).getAttribute("data-state")).toBe("inactive");
+  });
+
   it("ticks off a checklist row's reminder from its row", async () => {
     api.seedNote({
       id: "list",

@@ -50,7 +50,7 @@ export function TrackerEditor({ tracker, today, onChange }: { tracker: Tracker; 
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <CrossFade stateKey={tracker.style}>
+      <CrossFade stateKey={tracker.style} fit="slot" className="justify-items-center">
         {tracker.style === "count" ? (
           <CountView tracker={tracker} today={today} onChange={onChange} />
         ) : (

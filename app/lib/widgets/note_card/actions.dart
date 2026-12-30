@@ -21,6 +21,9 @@ class _NoteActions extends StatelessWidget {
   final VoidCallback onImage;
   final VoidCallback onArchive;
   final VoidCallback onDuplicate;
+
+  /// Opens the menu here, in global coordinates, once set.
+  final Offset? menuAt;
   final VoidCallback onMenuOpened;
   final VoidCallback onMenuClosed;
 
@@ -32,6 +35,7 @@ class _NoteActions extends StatelessWidget {
     required this.onImage,
     required this.onArchive,
     required this.onDuplicate,
+    required this.menuAt,
     required this.onMenuOpened,
     required this.onMenuClosed,
   });
@@ -150,11 +154,17 @@ class _NoteActions extends StatelessWidget {
           MenuAnchor(
             onOpen: onMenuOpened,
             onClose: onMenuClosed,
-            builder: (context, controller, child) => _button(
-              icon: Icons.more_vert,
-              tooltip: context.l10n.moreNoteOptions,
-              color: scheme.onSurfaceVariant,
-              onPressed: controller.isOpen ? controller.close : controller.open,
+            builder: (context, controller, child) => _MenuOpener(
+              controller: controller,
+              openAt: menuAt,
+              child: _button(
+                icon: Icons.more_vert,
+                tooltip: context.l10n.moreNoteOptions,
+                color: scheme.onSurfaceVariant,
+                onPressed: controller.isOpen
+                    ? controller.close
+                    : controller.open,
+              ),
             ),
             menuChildren: [
               if (can.canRewrite) ...[
@@ -269,4 +279,55 @@ class _NoteActions extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens [controller]'s menu at a point given from outside, for a right click
+/// anywhere on the card.
+class _MenuOpener extends StatefulWidget {
+  final MenuController controller;
+
+  /// In global coordinates.
+  final Offset? openAt;
+  final Widget child;
+
+  const _MenuOpener({
+    required this.controller,
+    required this.openAt,
+    required this.child,
+  });
+
+  @override
+  State<_MenuOpener> createState() => _MenuOpenerState();
+}
+
+class _MenuOpenerState extends State<_MenuOpener> {
+  @override
+  void initState() {
+    super.initState();
+    _openWhenAsked(null);
+  }
+
+  @override
+  void didUpdateWidget(_MenuOpener oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _openWhenAsked(oldWidget.openAt);
+  }
+
+  void _openWhenAsked(Offset? before) {
+    final at = widget.openAt;
+    if (at == null || at == before) {
+      return;
+    }
+    // The anchor has no place on screen before its first layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      final anchor = context.findRenderObject()! as RenderBox;
+      widget.controller.open(position: anchor.globalToLocal(at));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

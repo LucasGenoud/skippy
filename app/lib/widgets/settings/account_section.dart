@@ -10,6 +10,7 @@ import '../../util/snack.dart';
 import '../form_dialog.dart';
 import '../form_error_banner.dart';
 import '../pick_image.dart';
+import '../row_aligned_field.dart';
 import '../small_spinner.dart';
 import '../user_avatar.dart';
 
@@ -17,6 +18,8 @@ enum _AccountField { name, email, password }
 
 class AccountSection extends StatelessWidget {
   const AccountSection({super.key});
+
+  static const double _avatarRadius = 20;
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +30,11 @@ class AccountSection extends StatelessWidget {
     return Column(
       children: [
         ListTile(
+          horizontalTitleGap: avatarTitleGap(_avatarRadius),
           leading: UserAvatar(
             userId: user.id,
             version: user.avatar,
+            radius: _avatarRadius,
             backgroundColor: scheme.primaryContainer,
             foregroundColor: scheme.onPrimaryContainer,
             fallback: name.isEmpty

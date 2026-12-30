@@ -23,6 +23,7 @@ class AppDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Drawer(
     child: SafeArea(
+      bottom: false,
       child: AppSidebar(
         inDrawer: true,
         isOpen: true,
@@ -238,7 +239,10 @@ class _AppSidebarState extends State<AppSidebar> {
         width: isOpen ? 268 : 72,
         child: ClipRect(
           child: ListView(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: EdgeInsets.only(
+              top: kSpaceMd,
+              bottom: kSpaceMd + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             children: [
               Stack(
                 key: _stackKey,

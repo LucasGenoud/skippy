@@ -59,8 +59,8 @@ export function AiPage() {
 }
 
 function FeatureRow({ page, status }: { page: SettingsPageId; status: React.ReactNode }) {
-  useT(); // the page names follow the language
-  return <SettingsRow icon={PAGE_ICONS[page]} title={pageTitle(page)} subtitle={status} onClick={() => openSettingsPage(page)} />;
+  const t = useT();
+  return <SettingsRow icon={PAGE_ICONS[page]} title={pageTitle(page, t)} subtitle={status} onClick={() => openSettingsPage(page)} />;
 }
 
 function AssistantsRow() {

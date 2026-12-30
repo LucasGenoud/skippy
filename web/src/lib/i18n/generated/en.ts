@@ -1045,7 +1045,7 @@ export const en: Messages = {
   summarizingLinkEllipsis: "Summarizing link…",
   moveNotesToColumn: (count) => "Move " + String(count) + " notes to column",
   playbackUnsupported: "Playback is not supported on this platform yet. The recording is saved and plays on the phone, macOS and web apps.",
-  audioFailed: (error) => "Audio failed: " + String(error),
+  audioFailed: "Couldn't play this recording. This device may not support its format.",
   skippyLogo: "Skippy logo",
   allDone: "All done",
   somethingWentWrong: "Something went wrong. Try again in a moment.",

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { ArrowLeft, CalendarDays, Check, Clock, LooksOne, MapPin, Repeat, Smartphone, Trash2 } from "@/lib/theme/material-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { enUS } from "react-day-picker/locale/en-US";
+import { fr } from "react-day-picker/locale/fr";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -10,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Segmented } from "@/components/common/segmented";
-import { useT } from "@/lib/i18n";
+import { L10n, useT } from "@/lib/i18n";
 import { LOCATION_TRIGGERS, type LocationReminder, type LocationTrigger, type SavedLocation } from "@/lib/models";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 
@@ -43,6 +45,7 @@ export interface PlaceOptions {
   readonly onPlace: (choice: PlaceChoice) => void;
 }
 
+const CALENDAR_LOCALES = { en: enUS, fr };
 const WEEKEND = { dayOfWeek: [0, 6] };
 const MAX_YEARS_AHEAD = 5;
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -64,6 +67,7 @@ export function ReminderPicker({
   onChange,
   now: nowProp,
   use24h,
+  weekStartsOn,
   title,
   places = [],
   place = null,
@@ -76,6 +80,8 @@ export function ReminderPicker({
   /** The moment presets count from. Defaults to when the picker opened. */
   now?: Date;
   use24h?: boolean;
+  /** The day the calendar opens its weeks on (`firstWeekday`). */
+  weekStartsOn: 0 | 1;
   /** Heads it where the surface around it has no title of its own (a popover). */
   title?: string;
   places?: readonly SavedLocation[];
@@ -156,6 +162,8 @@ export function ReminderPicker({
       </div>
       <Calendar
         mode="single"
+        locale={CALENDAR_LOCALES[L10n.locale]}
+        weekStartsOn={weekStartsOn}
         selected={custom}
         defaultMonth={custom}
         required

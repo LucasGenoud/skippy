@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'state/text_color.dart';
 import 'util/page_slide.dart';
@@ -404,12 +405,20 @@ Color boardColumnColor(ColorScheme scheme) =>
 Color boardColumnBorderColor(ColorScheme scheme) =>
     _neutralLike(scheme, _Neutral.troughBorder);
 
-/// [role] in the canvas's hue and saturation.
+/// [role] in the canvas's hue and saturation. Its lightness follows how far
+/// the canvas is between dark and light, so it fades with the theme;
+/// `brightness` would flip it halfway.
 Color _neutralLike(ColorScheme scheme, _Neutral role) {
-  final light = scheme.brightness == Brightness.light;
-  return HSLColor.fromColor(
-    scheme.surfaceDim,
-  ).withLightness(light ? role.light : role.dark).toColor();
+  const canvas = _Neutral.canvas;
+  final ground = HSLColor.fromColor(scheme.surfaceDim);
+  final light =
+      ((ground.lightness - canvas.dark) / (canvas.light - canvas.dark)).clamp(
+        0.0,
+        1.0,
+      );
+  return ground
+      .withLightness(role.dark + (role.light - role.dark) * light)
+      .toColor();
 }
 
 /// How much accent a wash carries over [ColorScheme.surface]: the selected
@@ -486,6 +495,13 @@ Color _onAccent(Color fill) {
       ? ink
       : Colors.white;
 }
+
+/// Status bar icons legible over a [brightness] theme.
+SystemUiOverlayStyle statusBarStyle(Brightness brightness) =>
+    (brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
 
 ThemeData buildTheme(
   Brightness brightness, {
@@ -565,6 +581,9 @@ ThemeData buildTheme(
     // paper everywhere instead of dissolving into the background on some
     // screens and not others.
     appBarTheme: base.appBarTheme.copyWith(
+      // Set, not derived: an app bar guesses it from its own background, and
+      // a transparent one (the editor's) reads as black.
+      systemOverlayStyle: statusBarStyle(scheme.brightness),
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,

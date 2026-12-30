@@ -40,6 +40,7 @@ MarkdownStyleSheet noteMarkdownStyle(ThemeData theme, {TextStyle? body}) {
   final size = (p?.fontSize ?? 14) * _codeScale;
   return MarkdownStyleSheet.fromTheme(theme).copyWith(
     p: p,
+    a: TextStyle(color: scheme.primary),
     code: TextStyle(
       fontFamily: _codeFamily,
       fontFamilyFallback: _codeFallback,
@@ -54,6 +55,21 @@ MarkdownStyleSheet noteMarkdownStyle(ThemeData theme, {TextStyle? body}) {
       border: Border(left: BorderSide(color: scheme.outlineVariant, width: 3)),
     ),
     blockquotePadding: const EdgeInsets.only(left: kSpaceMd),
+  );
+}
+
+/// [noteMarkdownStyle] on a card, where headings stay within the title's size.
+MarkdownStyleSheet cardMarkdownStyle(ThemeData theme) {
+  final body = theme.textTheme.bodyMedium?.copyWith(height: 1.45);
+  TextStyle? heading(double size) =>
+      body?.copyWith(fontSize: size, fontWeight: FontWeight.w600);
+  return noteMarkdownStyle(theme, body: body).copyWith(
+    h1: heading(16),
+    h2: heading(15),
+    h3: heading(14),
+    h4: heading(14),
+    h5: heading(14),
+    h6: heading(14),
   );
 }
 

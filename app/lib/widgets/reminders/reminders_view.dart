@@ -188,9 +188,10 @@ class _RemindersViewState extends State<RemindersView> {
                 SizedBox(
                   width: kCalendarPaneWidth,
                   child: ListView(
-                    padding: const EdgeInsets.only(
+                    padding: EdgeInsets.only(
                       top: kSpaceSm,
-                      bottom: kSpaceLg,
+                      bottom:
+                          kSpaceLg + MediaQuery.viewPaddingOf(context).bottom,
                     ),
                     children: [
                       CalendarCard(

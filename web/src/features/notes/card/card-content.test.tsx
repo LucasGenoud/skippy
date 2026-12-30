@@ -60,9 +60,9 @@ it("shows a rejected audio playback and clears the error on retry", async () => 
     render(inSession(<AudioPlayer noteId="audio" attachmentId="a1" variant="card" />));
     expect(load).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Play" }));
-    expect(await screen.findByText("Audio failed: Recording unavailable")).toBeTruthy();
+    expect(await screen.findByText(/Couldn't play this recording/)).toBeTruthy();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Play" })));
-    expect(screen.queryByText(/Audio failed/)).toBeNull();
+    expect(screen.queryByText(/Couldn't play this recording/)).toBeNull();
     expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy();
   } finally {
     cleanup();
@@ -222,4 +222,13 @@ it("steps the playback speed through 1x, 1.5x and 2x", async () => {
     pause.mockRestore();
     load.mockRestore();
   }
+});
+
+it("writes a card's reminder in the chosen date and time format", async () => {
+  api.seedNote({ id: "rent", title: "Pay rent", reminderAt: new Date(2031, 4, 3, 18, 30) });
+  await session.notes.refresh();
+  session.settings.setDateFormat("numericEU");
+  session.settings.setUse24hTime(true);
+  render(inSession(<NoteCard noteId="rent" variant="grid" />));
+  expect(screen.getByText("03.05.2031, 18:30")).toBeTruthy();
 });

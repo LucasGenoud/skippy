@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { L10n, useT } from "@/lib/i18n";
 import { transcribesAudioIn, useAiIn, useNotesController, useSettings, useUi } from "@/lib/store";
+import { recordingMime } from "@/lib/util/recording-mime";
 
 // A focused recording modal for an audio note (`RecordingSheet`): a live level
 // meter and a running timer. Stop saves the clip as a new note; Cancel or
@@ -15,14 +16,6 @@ import { transcribesAudioIn, useAiIn, useNotesController, useSettings, useUi } f
 
 const BAR_COUNT = 32;
 const TICK_MS = 200;
-const PREFERRED_MIME = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
-
-function pickMime(): string | undefined {
-  if (typeof MediaRecorder === "undefined") {
-    return undefined;
-  }
-  return PREFERRED_MIME.find((m) => MediaRecorder.isTypeSupported(m));
-}
 
 /** "1:05" from milliseconds. */
 function formatElapsed(ms: number): string {
@@ -70,7 +63,7 @@ export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolea
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
-      const mime = pickMime();
+      const mime = recordingMime((m) => MediaRecorder.isTypeSupported(m));
       const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       recorder.current = rec;
       chunks.current = [];

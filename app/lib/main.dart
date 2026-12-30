@@ -432,11 +432,7 @@ class _SkippyAppState extends State<SkippyApp> {
               // AnimatedTheme, so brightness already reflects `themeMode`) on
               // every build, including the one BackgroundGuard's onForeground
               // triggers after a resume.
-              value:
-                  (Theme.of(context).brightness == Brightness.dark
-                          ? SystemUiOverlayStyle.light
-                          : SystemUiOverlayStyle.dark)
-                      .copyWith(statusBarColor: Colors.transparent),
+              value: statusBarStyle(Theme.of(context).brightness),
               child: BackgroundGuard(
                 onBackground: () => _store?.flushForBackground(),
                 onForeground: () {

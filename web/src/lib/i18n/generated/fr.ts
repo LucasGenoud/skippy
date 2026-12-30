@@ -1045,7 +1045,7 @@ export const fr: Messages = {
   summarizingLinkEllipsis: "Résumé du lien…",
   moveNotesToColumn: (count) => "Déplacer " + String(count) + " notes vers une colonne",
   playbackUnsupported: "La lecture n'est pas encore prise en charge sur cette plateforme. L'enregistrement est conservé et se lit sur les applications mobile, macOS et web.",
-  audioFailed: (error) => "Échec audio : " + String(error),
+  audioFailed: "Impossible de lire cet enregistrement. Son format n'est peut-être pas pris en charge sur cet appareil.",
   skippyLogo: "Logo de Skippy",
   allDone: "Tout est fait",
   somethingWentWrong: "Un problème est survenu. Réessayez dans un instant.",

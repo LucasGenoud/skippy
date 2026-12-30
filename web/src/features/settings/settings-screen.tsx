@@ -78,7 +78,7 @@ export function SettingsScreen({ page }: { page?: SettingsPageId }) {
 
   // Beside the index a nested page has its own way back, which Escape takes.
   const nested = wide && layout.page !== null && settingsParent(layout.page) !== null;
-  const title = phonePage && layout.page ? pageTitle(layout.page) : t.settings;
+  const title = phonePage && layout.page ? pageTitle(layout.page, t) : t.settings;
   return (
     <div className="flex h-dvh flex-col bg-surface text-on-surface">
       <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-2">
@@ -146,6 +146,7 @@ function PhoneStack({ page }: { page: SettingsPageId | null }) {
  * (`StateCrossFade`): both share the slot while the old one fades out.
  */
 function PageView({ page, titled }: { page: SettingsPageId; titled: boolean }) {
+  const t = useT();
   const reduced = useReducedMotion();
   const parent = settingsParent(page);
   const Body = PAGE_BODIES[page];
@@ -160,7 +161,7 @@ function PageView({ page, titled }: { page: SettingsPageId; titled: boolean }) {
           transition={transitionFor(TRANSITION.fast, reduced)}
           className={cn("w-full max-w-[640px] px-4 pb-8 [grid-area:1/1]", titled ? "pl-6" : "mx-auto")}
         >
-          {titled ? <PageHeader leading={parent ? <BackTo page={parent} /> : undefined} title={pageTitle(page)} /> : null}
+          {titled ? <PageHeader leading={parent ? <BackTo page={parent} /> : undefined} title={pageTitle(page, t)} /> : null}
           <Body />
         </motion.div>
       </AnimatePresence>
@@ -193,7 +194,7 @@ function NarrowIndex() {
         </li>
         {INDEX_PAGES.filter((p) => p.id !== "account").map((p) => (
           <li key={p.id} className="first-of-type:pt-2">
-            <IndexButton page={p.id as IndexPageId} title={p.title} />
+            <IndexButton page={p.id as IndexPageId} title={p.title(t)} />
           </li>
         ))}
       </ul>
@@ -267,7 +268,7 @@ function IndexButton({ page, title, avatar }: { page: IndexPageId; title: string
  * the highlight the way choosing a collection does.
  */
 function WideIndex({ selected }: { selected: SettingsPageId | null }) {
-  useT(); // the page names follow the language
+  const t = useT();
   return (
     <>
       <WashSection selected={selected} rows={INDEX_PAGES.map((p) => p.id).join(",")}>
@@ -295,7 +296,7 @@ function WideIndex({ selected }: { selected: SettingsPageId | null }) {
                       active ? "text-on-secondary-container" : "text-on-surface-variant",
                     )}
                   />
-                  {p.title}
+                  {p.title(t)}
                 </button>
               </li>
             );

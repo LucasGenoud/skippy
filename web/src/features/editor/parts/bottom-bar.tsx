@@ -18,6 +18,7 @@ import type { PaletteEntry } from "@/lib/theme/palette";
 import { useAfterFrames } from "../lib/deferred";
 import { useMinWidth } from "@/hooks/use-media-query";
 import { NoteLabelPicker } from "../label-picker";
+import { firstWeekday, useSettings } from "@/lib/store";
 
 // The editor's bottom strip (`editor_bottom_bar.dart`): what goes into the
 // note on the left, the edited stamp in the middle, undo and redo on the
@@ -64,6 +65,7 @@ const ROOMY_BAR_MIN_WIDTH = 360;
 
 function Bar(props: BottomBarProps) {
   const t = useT();
+  const weekStart = useSettings(firstWeekday);
   const [reminderOpen, setReminderOpen] = useState(false);
   const veryNarrow = !useMinWidth(ROOMY_BAR_MIN_WIDTH);
   const live = !props.trashed;
@@ -104,6 +106,7 @@ function Bar(props: BottomBarProps) {
                   title={t.setReminder}
                   value={props.reminder}
                   use24h={props.use24h}
+                  weekStartsOn={weekStart}
                   {...props.placeOptions}
                   onChange={(value) => {
                     props.onReminder(value);

@@ -68,7 +68,7 @@ it("commits measured card heights before the next paint, through one observer", 
   expect(grid.style.height).toBe(`${ESTIMATED_CARD_HEIGHT * 2 + SPACING}px`);
 
   // Every card reports to one shared observer, in one callback.
-  const cardObservers = observers.filter((o) => o.elements.length > 0 && !o.elements.includes(grid));
+  const cardObservers = observers.filter((o) => o.elements.some((e) => e !== grid && grid.contains(e)));
   expect(cardObservers).toHaveLength(1);
   const [observer] = cardObservers;
   observer!.callback(observer!.elements.map((element) => entry(element, 300)));

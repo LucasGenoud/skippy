@@ -542,7 +542,7 @@ class PublicNoteCard extends StatelessWidget {
                     )
                   else if (note.kind == NoteKind.markdown)
                     MarkdownBody(
-                      data: note.content,
+                      data: separateInlineImages(note.content),
                       shrinkWrap: true,
                       selectable: false,
                       styleSheet: noteMarkdownStyle(theme),

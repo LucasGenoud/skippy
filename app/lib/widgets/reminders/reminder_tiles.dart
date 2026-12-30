@@ -98,26 +98,33 @@ class ReminderGroupHeader extends StatelessWidget {
       // Inset like the grid's section labels.
       padding: EdgeInsets.fromLTRB(kSpaceSm, kSpaceLg, kSpaceSm, bottomGap),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
         children: [
-          Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              color: highlighted ? scheme.primary : scheme.onSurface,
-            ),
-          ),
-          const SizedBox(width: kSpaceSm),
           Expanded(
-            child: Text(
-              subtitle ?? '',
-              style: muted,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: highlighted ? scheme.primary : scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: kSpaceSm),
+                Expanded(
+                  child: Text(
+                    subtitle ?? '',
+                    style: muted,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (count != null) Text('$count', style: muted),
+              ],
             ),
           ),
-          if (count != null) Text('$count', style: muted),
+          // Outside the text's baseline, which a button has none of.
           ?trailing,
         ],
       ),

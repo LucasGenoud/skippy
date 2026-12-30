@@ -16,27 +16,33 @@ class MenuLabel extends StatelessWidget {
 
   const MenuLabel(this.label, {super.key, this.hint, this.color});
 
+  static const double _maxLabelWidth = 180;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hint = this.hint;
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: color == null ? null : TextStyle(color: color),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Flexible(
-          // Short of room, the label keeps the larger share.
-          flex: hint == null ? 1 : 3,
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: color == null ? null : TextStyle(color: color),
+        // Beside a hint the label takes the width it needs, up to a cap, and
+        // the hint gets all that is left.
+        if (hint == null)
+          Flexible(child: text)
+        else
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxLabelWidth),
+            child: text,
           ),
-        ),
         if (hint != null) ...[
           const SizedBox(width: kSpaceSm),
           Flexible(
-            flex: 2,
             child: Text(
               hint,
               maxLines: 1,
@@ -88,7 +94,9 @@ class MenuRow extends StatelessWidget {
                 ),
         ),
         const SizedBox(width: kSpaceMd),
-        Flexible(child: MenuLabel(label, hint: hint, color: color)),
+        Flexible(
+          child: MenuLabel(label, hint: hint, color: color),
+        ),
       ],
     );
   }

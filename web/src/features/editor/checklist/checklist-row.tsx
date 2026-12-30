@@ -16,6 +16,7 @@ import { DURATION, EASE, flourish } from "@/lib/theme/motion";
 import { useT } from "@/lib/i18n";
 import { GrowingTextarea, syncGrow } from "../parts/growing-textarea";
 import { INDENT_STEP } from "./checklist-view";
+import { firstWeekday, reminderLabel, useSettings } from "@/lib/store";
 
 // One checklist row and the composer that writes the next one
 // (`animated_checklist.dart`, `checklist_row_input.dart`). The text field is
@@ -192,6 +193,7 @@ function ReminderButton({
   children: ReactNode;
 }) {
   const t = useT();
+  const weekStart = useSettings(firstWeekday);
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -202,6 +204,7 @@ function ReminderButton({
           subject="item"
           value={reminder ? { at: reminder.at, repeat: reminder.repeat ?? undefined } : null}
           use24h={use24h}
+          weekStartsOn={weekStart}
           onChange={(value) => {
             onChange(value);
             setOpen(false);
@@ -250,6 +253,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
     sortableStyle,
     carried,
   } = props;
+  const dateFormat = useSettings((s) => s.dateFormat);
   const t = useT();
   const field = useRef<HTMLTextAreaElement>(null);
   const canRemind = !readOnly && !item.done;
@@ -270,6 +274,7 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
   }, [match]);
 
   const depth = item.depth + depthPreview;
+  const reminderWhen = reminder ? reminderLabel(reminder.at, { use24hTime: use24h, dateFormat }) : "";
   return (
     <div ref={setSortableNode} style={sortableStyle} data-dragging-row={dragging || undefined} className={cn("relative", dragging && "z-20")}>
       <div style={{ paddingLeft: Math.max(0, depth) * INDENT_STEP }} className="transition-[padding] duration-150 ease-standard">
@@ -333,10 +338,10 @@ export const ChecklistRow = memo(function ChecklistRow(props: ChecklistRowProps)
               <span className="pt-1.5">
                 {canRemind ? (
                   <ReminderButton reminder={reminder} use24h={use24h} onChange={(v) => actions.setReminder(item, v)}>
-                    <ReminderChip at={reminder.at} repeat={reminder.repeat} onClick={() => undefined} />
+                    <ReminderChip at={reminder.at} repeat={reminder.repeat} label={reminderWhen} onClick={() => undefined} />
                   </ReminderButton>
                 ) : (
-                  <ReminderChip at={reminder.at} repeat={reminder.repeat} />
+                  <ReminderChip at={reminder.at} repeat={reminder.repeat} label={reminderWhen} />
                 )}
               </span>
             ) : null}

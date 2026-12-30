@@ -13,6 +13,7 @@ import 'confirm_dialog.dart';
 import 'drag_reorder_list.dart';
 import 'form_dialog.dart';
 import 'glyph_picker.dart';
+import 'row_aligned_field.dart';
 import 'staggered_entrance.dart';
 
 /// A small colour dot with the label's icon inside, the shared leading glyph
@@ -236,19 +237,17 @@ class _LabelsSheetState extends State<LabelsSheet> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
-                kModalInset,
+                kSpaceLg,
                 kModalHeaderGap,
-                kModalInset,
+                kSpaceLg,
                 kSpaceSm,
               ),
               child: TextField(
                 controller: _controller,
                 autofocus: false,
-                decoration: InputDecoration(
-                  hintText: context.l10n.enterLabelName,
-                  isDense: true,
-                  prefixIcon: Icon(Icons.search, size: 20),
-                  border: UnderlineInputBorder(),
+                decoration: rowAlignedFieldDecoration(
+                  hint: context.l10n.enterLabelName,
+                  icon: Icons.search,
                 ),
                 onChanged: (v) => setState(() => _query = v),
               ),

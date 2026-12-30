@@ -131,6 +131,7 @@ class ReminderPicker {
     /// where the reminder will actually arrive.
     bool locationMonitored = false,
     required bool use24hTime,
+    int firstWeekday = DateTime.monday,
     ReminderSubject subject = ReminderSubject.note,
     DateTime Function()? clock,
   }) {
@@ -145,6 +146,7 @@ class ReminderPicker {
       subject: subject,
       now: now,
       use24hTime: use24hTime,
+      firstWeekday: firstWeekday,
       inDialog: !narrow,
     );
     // The same shell every other picker arrives in, rather than a second one
@@ -171,6 +173,7 @@ class _ReminderSheet extends StatefulWidget {
   final ReminderSubject subject;
   final DateTime now;
   final bool use24hTime;
+  final int firstWeekday;
 
   /// Whether this is the wide layout's dialog rather than the phone's bottom
   /// sheet: no drag handle above it to pad around, and room for a calendar.
@@ -185,6 +188,7 @@ class _ReminderSheet extends StatefulWidget {
     required this.subject,
     required this.now,
     required this.use24hTime,
+    required this.firstWeekday,
     required this.inDialog,
   });
 
@@ -387,27 +391,41 @@ class _ReminderSheetState extends State<_ReminderSheet> {
           label: Text(context.l10n.atTime(_timeLabel(_customValue))),
         ),
         const SizedBox(height: kSpaceXs),
-        CalendarDatePicker(
-          key: const ValueKey('custom-reminder-calendar'),
-          initialDate: _customValue,
-          firstDate: DateTime(
-            widget.now.year,
-            widget.now.month,
-            widget.now.day,
+        Localizations.override(
+          context: context,
+          locale: _calendarLocale(context),
+          child: CalendarDatePicker(
+            key: const ValueKey('custom-reminder-calendar'),
+            initialDate: _customValue,
+            firstDate: DateTime(
+              widget.now.year,
+              widget.now.month,
+              widget.now.day,
+            ),
+            lastDate: widget.now.add(const Duration(days: 365 * 5)),
+            onDateChanged: (date) => setState(() {
+              _customValue = DateTime(
+                date.year,
+                date.month,
+                date.day,
+                _customValue.hour,
+                _customValue.minute,
+              );
+            }),
           ),
-          lastDate: widget.now.add(const Duration(days: 365 * 5)),
-          onDateChanged: (date) => setState(() {
-            _customValue = DateTime(
-              date.year,
-              date.month,
-              date.day,
-              _customValue.hour,
-              _customValue.minute,
-            );
-          }),
         ),
       ],
     );
+  }
+
+  /// The interface's language as spoken where weeks open on the chosen day:
+  /// Material's calendar takes that day from the country alone.
+  Locale _calendarLocale(BuildContext context) {
+    final sunday = widget.firstWeekday == DateTime.sunday;
+    return switch (Localizations.localeOf(context).languageCode) {
+      'fr' => Locale('fr', sunday ? 'CA' : null),
+      _ => Locale('en', sunday ? 'US' : 'GB'),
+    };
   }
 
   Widget _customContent(ThemeData theme, ColorScheme scheme) {

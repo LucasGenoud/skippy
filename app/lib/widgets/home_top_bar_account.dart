@@ -8,6 +8,10 @@ class _UserAvatarMenu extends StatelessWidget {
 
   const _UserAvatarMenu({this.onShareView, required this.sortable});
 
+  /// Wider than Material's 280, which cut the hints short.
+  static const double _menuMinWidth = 112;
+  static const double _menuMaxWidth = 360;
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthStore>();
@@ -42,6 +46,10 @@ class _UserAvatarMenu extends StatelessWidget {
     return PopupMenuButton<String>(
       popUpAnimationStyle: Motion.menuFor(context),
       offset: const Offset(0, 48),
+      constraints: const BoxConstraints(
+        minWidth: _menuMinWidth,
+        maxWidth: _menuMaxWidth,
+      ),
       tooltip:
           '${name.isEmpty ? context.l10n.settingsAccount : name}, ${cacheFailure != null
               ? context.l10n.offlineStorageAttentionLower

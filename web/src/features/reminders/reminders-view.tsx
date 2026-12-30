@@ -186,11 +186,10 @@ export function RemindersView() {
 function ModeTab({ value, label, icon }: { value: Mode; label: string; icon: ReactNode }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <TabsTrigger value={value} aria-label={label} className="px-2">
-          {icon}
-        </TabsTrigger>
-      </TooltipTrigger>
+      {/* The tab outside: both name a `data-state`, and the tab's is the one drawn. */}
+      <TabsTrigger value={value} aria-label={label} className="px-2" asChild>
+        <TooltipTrigger>{icon}</TooltipTrigger>
+      </TabsTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );

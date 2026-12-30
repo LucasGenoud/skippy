@@ -2397,14 +2397,7 @@
     }
   },
   "playbackUnsupported": "Playback is not supported on this platform yet. The recording is saved and plays on the phone, macOS and web apps.",
-  "audioFailed": "Audio failed: {error}",
-  "@audioFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "audioFailed": "Couldn't play this recording. This device may not support its format.",
   "skippyLogo": "Skippy logo",
   "allDone": "All done",
   "somethingWentWrong": "Something went wrong. Try again in a moment.",

@@ -550,11 +550,8 @@ class _MarkdownPreviewState extends State<_MarkdownPreview> {
       _builtAttachments = widget.attachments;
       _builtTheme = theme;
       _built = MarkdownBody(
-        data: widget.content,
-        styleSheet: noteMarkdownStyle(
-          theme,
-          body: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-        ),
+        data: separateInlineImages(widget.content),
+        styleSheet: cardMarkdownStyle(theme),
         builders: noteMarkdownBuilders(CodeBlockMode.preview),
         inlineSyntaxes: noteInlineSyntaxes,
         imageBuilder: inlineImageBuilder(
@@ -786,12 +783,8 @@ class _LocationReminderChip extends StatelessWidget {
   const _LocationReminderChip({required this.label});
 
   @override
-  Widget build(BuildContext context) => Chip(
-    avatar: const Icon(Icons.location_on_outlined, size: 15),
-    label: Text(label),
-    visualDensity: VisualDensity.compact,
-    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  );
+  Widget build(BuildContext context) =>
+      ReminderPill(icon: Icons.location_on_outlined, label: label);
 }
 
 /// Non-image attachments show as a compact paperclip chip on the card.
