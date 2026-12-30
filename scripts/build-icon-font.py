@@ -17,6 +17,7 @@ GRID = 24
 UNITS_PER_EM = 960
 SCALE = UNITS_PER_EM // GRID
 FAMILY = "SkippyIcons"
+STYLE = "Regular"
 OUT = Path(__file__).resolve().parent.parent / "app/assets/icons/SkippyIcons.ttf"
 
 # The Markdown mark: a 2 unit frame, a blocky M and a down arrow.
@@ -74,7 +75,15 @@ def main():
     fb.setupGlyf(glyphs)
     fb.setupHorizontalMetrics({name: (UNITS_PER_EM, 0) for name in names})
     fb.setupHorizontalHeader(ascent=UNITS_PER_EM, descent=0)
-    fb.setupNameTable({"familyName": FAMILY, "styleName": "Regular"})
+    # App Store validation refuses a font without its full and PostScript names.
+    fb.setupNameTable({
+        "familyName": FAMILY,
+        "styleName": STYLE,
+        "uniqueFontIdentifier": f"{FAMILY}-{STYLE}",
+        "fullName": f"{FAMILY} {STYLE}",
+        "version": "Version 1.000",
+        "psName": f"{FAMILY}-{STYLE}",
+    })
     fb.setupOS2(sTypoAscender=UNITS_PER_EM, sTypoDescender=0, usWinAscent=UNITS_PER_EM, usWinDescent=0)
     fb.setupPost()
     OUT.parent.mkdir(parents=True, exist_ok=True)
