@@ -8,6 +8,7 @@ import 'package:skippy/api/api_client.dart';
 import 'package:skippy/l10n/app_localizations.dart';
 import 'package:skippy/models/note.dart';
 import 'package:skippy/models/saved_location.dart';
+import 'package:skippy/screens/editor_screen.dart';
 import 'package:skippy/screens/settings_screen.dart';
 import 'package:skippy/state/auth_store.dart';
 import 'package:skippy/state/inline_images.dart';
@@ -200,6 +201,43 @@ void main() {
     }
     await flushTimers(tester);
   });
+
+  testWidgets('keys typed fast open one editor, not one over the other', (
+    tester,
+  ) async {
+    viewport(tester, const Size(1200, 900));
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN, character: 'n');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyT, character: 't');
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorScreen, skipOffstage: false), findsOneWidget);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('Ctrl+K reaches search after an editor closes', (tester) async {
+    viewport(tester, const Size(1200, 900));
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyC, character: 'c');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Hello');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(EditorScreen), findsNothing);
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(focused.findAncestorWidgetOfExactType<HomeTopBar>(), isNotNull);
+    expect(focused.findAncestorStateOfType<EditableTextState>(), isNotNull);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets(
     'a card heading stays under the title and links take the accent',
@@ -429,6 +467,44 @@ void main() {
     expect(separateInlineImages('see $picture\nAfter'), 'see $picture\nAfter');
   });
 
+  testWidgets('the offline banner keeps clear of search results', (
+    tester,
+  ) async {
+    viewport(tester, const Size(1024, 720));
+    api.notes['n1'] = serverNote('n1', title: 'Dentist');
+    store.dispose();
+    store = NotesStore(
+      api: api,
+      currentUserId: 'u-me',
+      offlineGrace: Duration.zero,
+    );
+    await store.load();
+    api.failWith = Exception('connection refused');
+    await store.refresh();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField).first, 'dentist');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    final banner = find.ancestor(
+      of: find.text('Retry'),
+      matching: find.byWidgetPredicate(
+        (w) => w is DecoratedBox && w.decoration is BoxDecoration,
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.byType(NoteTile)).dy -
+          tester.getBottomLeft(banner.first).dy,
+      greaterThanOrEqualTo(kSpaceSm),
+    );
+
+    // Back online, so no reconnect attempt outlives the test.
+    api.failWith = null;
+    await store.retryNow();
+    await flushTimers(tester);
+  });
+
   testWidgets('the picture row lines up with the rows under it', (
     tester,
   ) async {
@@ -444,6 +520,11 @@ void main() {
     expect(
       tester.getTopLeft(find.text('Picture')).dx,
       tester.getTopLeft(find.text('Name')).dx,
+    );
+    expect(
+      tester.getTopLeft(find.text('Picture')).dx -
+          tester.getTopRight(find.byType(UserAvatar)).dx,
+      greaterThanOrEqualTo(kSpaceSm),
     );
   });
 }

@@ -63,10 +63,14 @@ class _ShortcutHelpIntent extends _HomeIntent {
 /// field. A disabled action leaves the key event unhandled, which is what
 /// lets the character reach the field instead of being swallowed.
 class _HomeAction<T extends _HomeIntent> extends CallbackAction<T> {
-  _HomeAction({required super.onInvoke});
+  _HomeAction({required this.onTop, required super.onInvoke});
+
+  /// Whether nothing covers the home screen. A page just opened takes the keys
+  /// a moment later, and those typed meanwhile must not open another.
+  final bool Function() onTop;
 
   @override
-  bool isEnabled(T intent) => intent.whileTyping || !_editingText;
+  bool isEnabled(T intent) => onTop() && (intent.whileTyping || !_editingText);
 
   static bool get _editingText =>
       FocusManager.instance.primaryFocus?.context
