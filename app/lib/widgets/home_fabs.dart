@@ -222,43 +222,36 @@ class _NewNoteFabsState extends State<NewNoteFabs>
       return const SizedBox.shrink();
     }
 
-    return TapRegion(
+    final menu = TapRegion(
       onTapOutside: (_) => _setOpen(false),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // A short window (a phone on its side) scrolls the kinds rather
-          // than overflowing, anchored on the button. Unclipped, so their
-          // shadows still show; folded, drags pass through to the grid.
+          // A short window (a phone on its side) carries the kinds on in a
+          // second column beside the first. Folded, drags pass through to
+          // the grid.
           Flexible(
             child: IgnorePointer(
               ignoring: !_open,
               child: ExcludeSemantics(
                 excluding: !_open,
-                child: SingleChildScrollView(
-                  reverse: true,
-                  clipBehavior: Clip.none,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < kinds.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: kSpaceSm),
-                          child: _unfolding(
-                            kinds.length - 1 - i,
-                            kinds.length,
-                            kinds[i],
-                          ),
-                        ),
-                    ],
-                  ),
+                // Filled upwards from the button, then leftwards.
+                child: Wrap(
+                  direction: Axis.vertical,
+                  verticalDirection: VerticalDirection.up,
+                  textDirection: TextDirection.rtl,
+                  spacing: kSpaceSm,
+                  runSpacing: kSpaceSm,
+                  children: [
+                    for (final (i, kind) in kinds.reversed.indexed)
+                      _unfolding(i, kinds.length, kind),
+                  ],
                 ),
               ),
             ),
           ),
-          const SizedBox(height: kSpaceXs),
+          const SizedBox(height: kSpaceMd),
           Tooltip(
             message: _open
                 ? context.l10n.close
@@ -297,6 +290,12 @@ class _NewNoteFabsState extends State<NewNoteFabs>
           ),
         ],
       ),
+    );
+    // Back folds the menu rather than leaving the app.
+    return PopScope(
+      canPop: !_open,
+      onPopInvokedWithResult: (_, _) => _setOpen(false),
+      child: menu,
     );
   }
 }

@@ -126,6 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
     debugLabel: 'home-shortcuts',
   );
 
+  final ValueNotifier<bool> _drawerOpen = ValueNotifier(false);
+
   bool _menuSettingsOpen = false;
 
   /// Preferences in the Mac's menu bar, which stays within reach of whatever
@@ -286,6 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
     onMenuSettings(null);
     _stopAwaitingLoad();
     _semanticDebounce?.cancel();
+    _drawerOpen.dispose();
     _searchController.dispose();
     _searchFocus.dispose();
     _pageFocus.dispose();
@@ -383,6 +386,27 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     _clearSearch();
   }
+
+  /// Back undoes what sits over the notes before it leaves the app. Android
+  /// asks beforehand whether it will, and an open drawer alone does not say.
+  Widget _backScope({required Widget child}) => ValueListenableBuilder(
+    valueListenable: _drawerOpen,
+    builder: (context, drawerOpen, child) => PopScope(
+      canPop: !drawerOpen && !_selectionMode && _query.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) {
+          return;
+        }
+        if (drawerOpen) {
+          _scaffoldKey.currentState?.closeDrawer();
+          return;
+        }
+        _escape();
+      },
+      child: child!,
+    ),
+    child: child,
+  );
 
   void _clearSearch() {
     _searchController.clear();
@@ -693,7 +717,7 @@ class _HomeScreenState extends State<HomeScreen> {
       gridWidth: settings.gridWidth,
     );
 
-    return Shortcuts(
+    final page = Shortcuts(
       shortcuts: _homeShortcuts,
       child: Actions(
         actions: _shortcutActions(store),
@@ -708,6 +732,7 @@ class _HomeScreenState extends State<HomeScreen> {
               onTap: _pageFocus.requestFocus,
               child: Scaffold(
                 key: _scaffoldKey,
+                onDrawerChanged: (open) => _drawerOpen.value = open,
                 drawer: AppDrawer(selection: _selection, onSelect: _selectView),
                 // The note-creation FABs live inside the body (not the
                 // Scaffold's floatingActionButton slot) so a floating SnackBar
@@ -768,6 +793,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    return _backScope(child: page);
   }
 
   /// The semantic results for the open view: the server's ranking, put

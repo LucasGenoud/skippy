@@ -14,6 +14,9 @@ import 'package:skippy/state/inline_images.dart';
 import 'package:skippy/state/notes_store.dart';
 import 'package:skippy/state/settings_store.dart';
 import 'package:skippy/theme.dart';
+import 'package:skippy/widgets/app_drawer.dart';
+import 'package:skippy/widgets/home_fabs.dart';
+import 'package:skippy/widgets/home_top_bar.dart';
 import 'package:skippy/widgets/labels_sheet.dart';
 import 'package:skippy/widgets/note_card.dart';
 import 'package:skippy/widgets/reminder_picker.dart';
@@ -122,6 +125,81 @@ void main() {
     expect(find.byType(SettingsScreen, skipOffstage: false), findsOneWidget);
     await flushTimers(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('Back on Android undoes the open menu, selection or search', (
+    tester,
+  ) async {
+    viewport(tester, const Size(390, 844));
+    // What the system asks before it closes the app on Back.
+    bool? takesBack;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          takesBack = call.arguments as bool;
+        }
+        return null;
+      },
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    api.notes['n1'] = serverNote('n1', title: 'Card');
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+    expect(takesBack, isNot(true));
+
+    Future<void> back() async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    expect(takesBack, isTrue, reason: 'side menu');
+    await back();
+    expect(find.byType(AppDrawer), findsNothing);
+    expect(takesBack, isFalse);
+
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+    expect(takesBack, isTrue, reason: 'new note menu');
+    await back();
+    expect(takesBack, isFalse);
+
+    await tester.longPress(find.text('Card'));
+    await tester.pumpAndSettle();
+    expect(takesBack, isTrue, reason: 'selection');
+    await back();
+    expect(takesBack, isFalse);
+
+    await tester.enterText(find.byType(TextField).first, 'zebra');
+    await tester.pumpAndSettle();
+    expect(takesBack, isTrue, reason: 'search');
+    await back();
+    expect(find.text('Card'), findsOneWidget);
+    expect(takesBack, isFalse);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the new note menu stays below the top bar on a phone held '
+      'sideways', (tester) async {
+    viewport(tester, const Size(844, 390));
+    await store.load();
+    await tester.pumpWidget(homeApp(store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.add).last);
+    await tester.pumpAndSettle();
+
+    final bar = tester.getRect(find.byType(HomeTopBar));
+    for (final kind in ['Note', 'Checklist', 'Markdown', 'Drawing', 'Audio']) {
+      final entry = find
+          .descendant(of: find.byType(NewNoteFabs), matching: find.text(kind))
+          .hitTestable();
+      expect(entry, findsOneWidget, reason: kind);
+      expect(tester.getRect(entry).top, greaterThan(bar.bottom), reason: kind);
+    }
+    await flushTimers(tester);
+  });
 
   testWidgets(
     'a card heading stays under the title and links take the accent',
