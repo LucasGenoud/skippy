@@ -47,15 +47,17 @@ extension _HomeSearch on _HomeScreenState {
     _rebuild(() => _semanticBusy = true);
     _semanticDebounce = Timer(const Duration(milliseconds: 350), () async {
       final query = _semanticText;
+      final store = context.read<NotesStore>();
+      final workspaceId = store.activeWorkspaceId;
       try {
-        final notes = await context.read<NotesStore>().semanticSearch(query);
+        final notes = await store.semanticSearch(query);
         if (!mounted || _semanticText != query) return;
         _rebuild(() => _semanticIds = [for (final n in notes) n.id]);
       } on ApiException catch (e) {
         if (!mounted) return;
         if (e.statusCode == 503) {
           _rebuild(() {
-            _semanticAvailable = false;
+            _semanticRefusedIn = workspaceId;
             _semanticIds = null;
           });
           showAppSnack(L10n.current.semanticSearchDisabled);

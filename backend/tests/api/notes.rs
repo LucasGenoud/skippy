@@ -499,7 +499,7 @@ async fn failed_blob_cleanup_is_persisted_and_retried() {
         fail_deletes: AtomicBool::new(false),
     });
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );

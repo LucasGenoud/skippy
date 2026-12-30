@@ -6,7 +6,7 @@ import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "@/lib/them
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";
-import { semanticSearchAvailable, useSession, useSettings, useUi, useUiController } from "@/lib/store";
+import { useSemanticSearch, useSession, useSettings, useUi, useUiController } from "@/lib/store";
 import { TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { querySegments } from "./search-rules";
 import { useShellDialogs } from "./shell-dialogs";
@@ -39,10 +39,10 @@ export function SearchField({
   const dialogs = useShellDialogs();
   const query = useUi((s) => s.query);
   const focusRequest = useUi((s) => s.searchFocusRequest);
-  const semanticOffered = useUi((s) => s.semantic.available);
+  const semanticOffered = useUi((s) => s.semantic.refusedIn === null || s.semantic.refusedIn !== s.activeWorkspaceId);
   const semanticBusy = useUi((s) => s.semantic.busy);
   const ranking = useSettings((s) => s.semanticRanking);
-  const capable = useSettings(semanticSearchAvailable);
+  const capable = useSemanticSearch();
   const input = useRef<HTMLInputElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const [focused, setFocused] = useState(false);

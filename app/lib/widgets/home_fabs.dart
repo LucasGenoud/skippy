@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
 import '../models/note.dart';
+import '../models/workspace.dart';
 import '../screens/editor_screen.dart';
 import '../state/notes_store.dart';
 import '../state/settings_store.dart';
@@ -173,6 +174,10 @@ class _NewNoteFabsState extends State<NewNoteFabs>
       (s) => s.templates.isNotEmpty,
     );
 
+    final ai = context.select<NotesStore, WorkspaceAi>(
+      (s) => s.aiIn(s.activeWorkspaceId),
+    );
+
     // Top to bottom, so the kind nearest the button is the last one here.
     final kinds = [
       if (forNotes && hasTemplates)
@@ -180,7 +185,7 @@ class _NewNoteFabsState extends State<NewNoteFabs>
       if (forNotes && offers(NoteKind.audio))
         _AudioNoteFab(
           labelIds: widget.labelIds,
-          transcriptionAvailable: settings.transcribesAudio,
+          transcriptionAvailable: settings.transcribesAudioIn(ai),
           onRecord: () => _setOpen(false),
         ),
       if (offers(NoteKind.tracker))

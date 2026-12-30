@@ -72,6 +72,9 @@ pub(super) fn workspace_from_row(row: &SqliteRow) -> Workspace {
             chat: row.get::<i64, _>("ai_chat") != 0,
             writing: row.get::<i64, _>("ai_writing") != 0,
             assistant_access: row.get::<i64, _>("assistant_access") != 0,
+            search: row.get::<i64, _>("ai_search") != 0,
+            transcription: row.get::<i64, _>("ai_transcription") != 0,
+            image_text: row.get::<i64, _>("ai_image_text") != 0,
         },
     }
 }

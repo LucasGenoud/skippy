@@ -1,3 +1,4 @@
+import type { ServiceFeature } from "@/lib/models/workspace";
 import type {
   AccountUpdate,
   Api,
@@ -119,6 +120,7 @@ export class FakeApi implements Api {
   readonly semanticQueries: string[] = [];
   reindexStatus: ReindexStatus = { running: false, done: 0, total: 0 };
   llmTestOk = true;
+  lastServiceTest: { service: ServiceFeature; settings: Record<string, string> } | null = null;
   notifyTestOk = true;
   lastNotifyTestConfig: Record<string, string> | null = null;
   chatScript: ChatEvent[] = [{ type: "sources", notes: [] }, { type: "delta", text: "Hello " }, { type: "delta", text: "there." }, { type: "done" }];
@@ -960,8 +962,8 @@ export class FakeApi implements Api {
   fetchSearchStats(): Promise<SearchStats> {
     return this.run("fetchSearchStats", () =>
       this.capabilities.semanticSearch
-        ? { enabled: true, model: "fake-embedder", dimensions: 8, totalNotes: this.notes.size, indexedNotes: this.notes.size }
-        : { enabled: false, model: "", dimensions: 0, totalNotes: 0, indexedNotes: 0 },
+        ? { enabled: true, model: "fake-embedder", dimensions: 8, totalNotes: this.notes.size, indexedNotes: this.notes.size, error: null }
+        : { enabled: false, model: "", dimensions: 0, totalNotes: 0, indexedNotes: 0, error: null },
     );
   }
 
@@ -1018,6 +1020,13 @@ export class FakeApi implements Api {
 
   testLlm(): Promise<ProbeResult> {
     return this.run("testLlm", () => ({ ok: this.llmTestOk, error: this.llmTestOk ? null : "connection refused" }));
+  }
+
+  testService(service: ServiceFeature, settings: Readonly<Record<string, string>>): Promise<ProbeResult> {
+    return this.run("testService", () => {
+      this.lastServiceTest = { service, settings: { ...settings } };
+      return { ok: true, error: null };
+    });
   }
 
   testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult> {

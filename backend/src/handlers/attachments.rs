@@ -74,18 +74,24 @@ pub async fn upload_attachment(
         }
         // An audio clip dropped onto an audio note kicks off transcription:
         // mark pending now (synchronously, so any refetch sees it) and run
-        // Whisper in the background. No-op when transcription is disabled
-        // on the server or turned off by the person recording.
-        if state.transcribe.is_some()
-            && record.kind == KIND_AUDIO
+        // the speech service in the background. No-op when the workspace has
+        // none or the person recording turned it off.
+        if record.kind == KIND_AUDIO
             && attachment.mime.starts_with("audio/")
             && wants_transcription(&state, &user_id).await?
+            && let Some(transcriber) = state.transcriber_for(&record.workspace_id).await?
         {
             state
                 .repo
                 .set_transcript(&id, TRANSCRIPT_PENDING, None)
                 .await?;
-            state.transcribe_later(&id, &attachment.id, &attachment.filename, &user_id);
+            state.transcribe_later(
+                transcriber,
+                &id,
+                &attachment.id,
+                &attachment.filename,
+                &user_id,
+            );
         }
         // A picture is read for text in the background so it can be found
         // later by the words in it. No-op when OCR is disabled or the format
@@ -124,16 +130,16 @@ pub async fn transcribe_note(
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
     require_participant(&state, &id, &user_id).await?;
-    if state.transcribe.is_none() {
-        return Err(ApiError::Unavailable(
-            "audio transcription is not enabled on this server",
-        ));
-    }
     let view = state
         .repo
         .note_view(&id, &user_id)
         .await?
         .ok_or(ApiError::NotFound)?;
+    let Some(transcriber) = state.transcriber_for(&view.note.workspace_id).await? else {
+        return Err(ApiError::Unavailable(
+            "transcription is not set up for this workspace",
+        ));
+    };
     let clip = view
         .attachments
         .into_iter()
@@ -144,7 +150,7 @@ pub async fn transcribe_note(
         .repo
         .set_transcript(&id, TRANSCRIPT_PENDING, None)
         .await?;
-    state.transcribe_later(&id, &clip.id, &clip.filename, &user_id);
+    state.transcribe_later(transcriber, &id, &clip.id, &clip.filename, &user_id);
     state.notify_note(&id).await;
     Ok(StatusCode::ACCEPTED)
 }

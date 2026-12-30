@@ -17,6 +17,7 @@ mod outbound;
 pub mod rate_limit;
 pub mod repeat;
 pub mod search;
+pub mod services;
 pub mod store;
 pub mod telemetry;
 pub mod text_color;
@@ -48,9 +49,13 @@ pub const SERVER_VERSION: &str = match option_env!("SERVER_VERSION") {
     _ => concat!(env!("CARGO_PKG_VERSION"), "-dev+local"),
 };
 
-/// How many images may be at the OCR service at once (see
+/// How many images of one workspace may be at its OCR service at once (see
 /// [`AppState::ocr_slots`]).
 const MAX_CONCURRENT_OCR: usize = 2;
+
+/// How many unread images one pass hands to OCR. This bounds how long a
+/// backlog keeps a service busy, not how much memory it costs.
+pub const OCR_BACKLOG_LIMIT: u32 = 500;
 
 /// Progress of a per-user "re-run embeddings" job. `done` counts notes
 /// embedded so far out of `total`; the job is finished once they are equal.
@@ -74,16 +79,21 @@ pub struct AppState {
     /// Attachment blob storage, local disk or S3, chosen in `main` from
     /// `STORAGE`.
     pub files: Arc<dyn FileStore>,
-    /// Present when semantic search is enabled.
+    /// The vector index and the models behind it. Whether a workspace is
+    /// searched by meaning is its owner's configuration, see
+    /// `handlers::workspace_services`.
     pub search: Option<Arc<search::SearchService>>,
-    /// Present when audio transcription (Whisper) is enabled.
+    /// The server's own speech service, for workspaces whose owner has none.
     pub transcribe: Option<Arc<dyn transcribe::Transcriber>>,
-    /// Present when image text recognition (OCR) is enabled.
+    /// The server's own OCR service, for workspaces whose owner has none.
     pub ocr: Option<Arc<dyn ocr::ImageOcr>>,
-    /// Ceiling on OCR jobs in flight. Recognition is fire-and-forget, one task
-    /// per uploaded image, so a startup backfill would otherwise hand a small
-    /// self-hosted container every picture in the installation at once.
-    pub ocr_slots: Arc<tokio::sync::Semaphore>,
+    /// Builds clients for the services accounts set up themselves.
+    pub connector: Arc<dyn services::ServiceConnector>,
+    /// workspace_id -> ceiling on its OCR jobs in flight. Recognition is
+    /// fire-and-forget, one task per image, so a backfill would otherwise hand
+    /// a small container every picture at once. Kept apart so one owner's slow
+    /// service never holds up another's.
+    pub ocr_slots: Arc<Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>>,
     /// Always present, LLM availability is per-user configuration (endpoint,
     /// key, model in the user's settings document), not server wiring.
     pub llm: Arc<dyn llm::Llm>,
@@ -146,7 +156,8 @@ impl AppState {
             search: None,
             transcribe: None,
             ocr: None,
-            ocr_slots: Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT_OCR)),
+            connector: Arc::new(services::HttpServices),
+            ocr_slots: Arc::default(),
             llm: Arc::new(llm::OpenAiCompatLlm::default()),
             notifiers: Arc::new(notify::default_connectors(
                 &config::ManagedSettings::default(),
@@ -184,6 +195,11 @@ impl AppState {
 
     pub fn with_ocr(mut self, service: Arc<dyn ocr::ImageOcr>) -> Self {
         self.ocr = Some(service);
+        self
+    }
+
+    pub fn with_connector(mut self, connector: Arc<dyn services::ServiceConnector>) -> Self {
+        self.connector = connector;
         self
     }
 
@@ -368,6 +384,7 @@ pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<Header
             axum::routing::patch(handlers::update_stage).delete(handlers::delete_stage),
         )
         .route("/llm/test", post(handlers::llm_test))
+        .route("/services/test", post(handlers::service_test))
         .route("/notify/test", post(handlers::notify_test))
         .route(
             "/tokens",

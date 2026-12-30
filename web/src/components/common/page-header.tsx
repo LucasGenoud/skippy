@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { cn } from "cn";
 import type { RollDirection } from "@/lib/theme/motion";
 
 import { RollingText } from "./roll-switcher";
@@ -18,18 +19,22 @@ import { RollingText } from "./roll-switcher";
  * time (`subtitleRoll`).
  */
 export function PageHeader({
+  leading,
   title,
   subtitle,
   subtitleRoll = "up",
   trailing,
 }: {
+  /** Before the title: a back button, on a page inside another. */
+  leading?: ReactNode;
   title?: string;
   subtitle?: string;
   subtitleRoll?: RollDirection;
   trailing?: ReactNode;
 }) {
   return (
-    <header className="flex items-center gap-3 pt-4 pb-1 pl-2">
+    <header className={cn("flex items-center pt-4 pb-1", leading ? "gap-1" : "gap-3 pl-2")}>
+      {leading}
       <div className="min-w-0 flex-1">
         {title ? <h1 className="truncate text-2xl leading-8 font-semibold tracking-tight text-on-surface">{title}</h1> : null}
         {subtitle ? (

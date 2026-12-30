@@ -71,7 +71,14 @@ volumes:
 
 Then run `docker compose up -d` and open <http://localhost:8787>.
 
+Transcription, search by meaning, text in pictures and AI are set up in the
+app, under Settings, AI & search. Each account brings its own services, and
+they run in the workspaces it owns; see
+[Voice, search and AI](mkdocs-material/docs/services.md).
+
 ### With transcription and image text
+
+To run Whisper and Tesseract yourself, for every account on the server:
 
 The setup below is the repository's `docker-compose.simple.yml`. It runs:
 
@@ -104,6 +111,7 @@ services:
       OCR_URL: http://tesseract:8884
       OCR_LANGUAGES: ${OCR_LANGUAGES:-eng}
       STORAGE: disk
+      TRUSTED_SERVICE_HOSTS: ${TRUSTED_SERVICE_HOSTS:-}
       ALLOW_PRIVATE_USER_ENDPOINTS: ${ALLOW_PRIVATE_USER_ENDPOINTS:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -173,10 +181,10 @@ docker compose up -d
 Create an account on the sign-in page; the first start waits a minute or two
 for Whisper to load. Notes, accounts, and attachments live in the `app_data`
 volume, so they survive updates and restarts. Each person can turn automatic
-transcription off in Settings, AI & search.
+transcription off in Settings, AI & search, Voice transcription.
 
 Every `${...}` value is optional and read from a `.env` file next to the
-Compose file; leave it out to keep that feature off. For example, to serve
+Compose file. For example, to serve
 Skippy at a public address, read French and English in pictures, and add an
 AI provider:
 
@@ -199,17 +207,18 @@ LLM_MODEL=gpt-4o-mini
 
 Skippy backs everything up each night to the `backups` folder next to the
 Compose file. Copy that folder somewhere else too; see
-[Backups](mkdocs-material/docs/setup.md#backups) to restore one.
+[Backups](mkdocs-material/docs/backups.md) to restore one.
 
 For Garage and S3-compatible attachment storage, see
-[Set up Skippy](mkdocs-material/docs/setup.md). The repository has all three as
+[Attachments in S3 or Garage](mkdocs-material/docs/storage.md). The repository has all three as
 `docker-compose.yml`, `docker-compose.simple.yml`, and `docker-compose.all.yml`.
 
 ## Configuration
 
 The defaults work for a local deployment. Everything else is an environment
 variable on the `server` service; the repository's Compose files read most of
-them from `.env`. Leave one unset to keep its feature off.
+them from `.env`. The search, voice and image text ones set a default for the
+whole server, which an account can replace with its own service in the app.
 
 | Category | Variables | Sets up |
 | --- | --- | --- |
@@ -221,11 +230,11 @@ them from `.env`. Leave one unset to keep its feature off.
 | Image text | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
 | Attachment storage | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Disk or S3 |
 | Backups | `BACKUP_*` | Nightly backups |
-| Private network | `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |
+| Private network | `TRUSTED_SERVICE_HOSTS`, `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What the server may connect to |
 | Server | `ADDR`, `DB`, `WEB` | Paths and listen address |
 
 Secret values stay in the server environment and are never returned to the
-client. See [Environment variables](mkdocs-material/docs/setup.md#environment-variables)
+client. See [Configuration](mkdocs-material/docs/configuration.md)
 for every variable, its default, and whether `.env` sets it.
 
 ## Mobile installation
@@ -288,6 +297,7 @@ Authenticated JSON endpoints live under `/api`. The main groups are:
 
 - `/auth`, `/workspaces`, `/notes`, `/labels`, `/stages`, and collections
 - `/search`, `/chat`, `/settings`, `/unfurl`, and `/ws`
+- `/services/test` to try a transcription, search, or image text service
 - `/notes/{id}/versions`, `/notes/{id}/attachments`, and item reminders
 - `/health` and `/capabilities` for service status
 - `/auth/me/avatar` and `/users/{id}/avatar` for profile pictures

@@ -318,21 +318,21 @@ async fn search_notes(state: &AppState, reach: Reach<'_>, args: &Value) -> Outco
     // Meaning first, when the server can: the vector index only nominates
     // candidates, and `views` is what this account may actually read.
     let mut hits: Vec<&NoteView> = Vec::new();
-    if let Some(search) = &state.search {
-        let workspace_ids: Vec<String> = views
-            .iter()
-            .map(|v| v.note.workspace_id.clone())
-            .collect::<HashSet<_>>()
-            .into_iter()
-            .collect();
-        let found = search
-            .search(&workspace_ids, query, limit * SEARCH_OVERFETCH)
-            .await
-            .unwrap_or_default();
-        for (id, _) in found {
-            if let Some(view) = views.iter().find(|v| v.note.id == id) {
-                hits.push(view);
-            }
+    let workspace_ids: Vec<String> = views
+        .iter()
+        .map(|v| v.note.workspace_id.clone())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let found = state
+        .search_notes(&workspace_ids, query, limit * SEARCH_OVERFETCH)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    for (id, _) in found {
+        if let Some(view) = views.iter().find(|v| v.note.id == id) {
+            hits.push(view);
         }
     }
 

@@ -17,6 +17,6 @@ export function useLeavingWorkspace(workspaceId: string): Workspace | null {
   if (workspace !== null && workspace !== last) {
     setLast(workspace);
   }
-  const shownHere = (route.name === "workspaceSettings" || route.name === "workspaceStats") && route.workspaceId === workspaceId;
+  const shownHere = "workspaceId" in route && route.workspaceId === workspaceId;
   return workspace ?? (shownHere ? null : last);
 }

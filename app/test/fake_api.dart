@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:skippy/api/api_client.dart';
+import 'package:skippy/models/account_service.dart';
 import 'package:skippy/models/api_token.dart';
 import 'package:skippy/models/chat.dart';
 import 'package:skippy/models/collection.dart';
@@ -1264,6 +1265,24 @@ class FakeApi implements Api {
     'testLlm',
     () => (ok: llmTestOk, error: llmTestOk ? null : 'connection refused'),
   );
+
+  /// Result of [testService]; tests flip this to exercise the failure path.
+  bool serviceTestOk = true;
+
+  /// What the most recent [testService] call was given.
+  (AccountService, Map<String, String>)? lastServiceTest;
+
+  @override
+  Future<({bool ok, String? error})> testService(
+    AccountService service,
+    Map<String, String> settings,
+  ) => _run('testService', () {
+    lastServiceTest = (service, settings);
+    return (
+      ok: serviceTestOk,
+      error: serviceTestOk ? null : 'connection refused',
+    );
+  });
 
   /// Result of [testNotify]; tests flip this to exercise the failure path.
   bool notifyTestOk = true;

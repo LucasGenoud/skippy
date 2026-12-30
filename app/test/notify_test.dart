@@ -187,7 +187,7 @@ void main() {
       api.notifyTestOk = false;
       await tester.tap(sendTest);
       await tester.pumpAndSettle();
-      expect(find.text('ntfy: boom'), findsOneWidget);
+      expect(find.text('Test failed: ntfy: boom'), findsOneWidget);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

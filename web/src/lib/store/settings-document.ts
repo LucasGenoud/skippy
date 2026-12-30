@@ -11,6 +11,7 @@ import {
   type SavedLocation,
 } from "@/lib/models";
 import { appLanguageFromWire } from "@/lib/i18n";
+import { SERVICE_SETTINGS_KEYS } from "@/lib/models/account-service";
 import { NOTE_KINDS, type NoteKind } from "@/lib/models/note";
 import type { PaletteEntry } from "@/lib/theme/palette";
 import { asArray, asObject, type JsonObject } from "@/lib/util/json";
@@ -62,6 +63,7 @@ export function readSettingsDoc(s: SettingsState, json: JsonObject): SettingsSta
   for (const key of NOTIFY_FIELD_KEYS) {
     notifyValues[key] = trimmed(key);
   }
+  const serviceValues = Object.fromEntries(SERVICE_SETTINGS_KEYS.map((key) => [key, trimmed(key)]));
   const llmBaseUrl = trimmed("llm_base_url");
   const llmApiKey = trimmed("llm_api_key");
   const llmModel = trimmed("llm_model");
@@ -96,6 +98,7 @@ export function readSettingsDoc(s: SettingsState, json: JsonObject): SettingsSta
     semanticSearchEnabled: json.semantic_search !== false,
     semanticRanking: json.semantic_ranking === true,
     showCheckedItems: json.show_checked_items === true,
+    serviceValues,
     llmBaseUrl,
     llmApiKey,
     llmModel,
@@ -151,6 +154,9 @@ export function writeSettingsDoc(s: SettingsState, ownManagedValues: Readonly<Re
     llm_chat_organize: s.llmChatOrganizeEnabled,
     chat_read_only: s.chatReadOnly,
   };
+  for (const key of SERVICE_SETTINGS_KEYS) {
+    doc[key] = s.serviceValues[key] ?? "";
+  }
   // Every notify key appears, or a save from here would erase it.
   for (const key of NOTIFY_FIELD_KEYS) {
     doc[key] = s.notifyValues[key] ?? "";

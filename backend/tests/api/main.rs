@@ -24,6 +24,7 @@ mod ocr;
 mod password_reset;
 mod rewrite;
 mod search;
+mod services;
 mod settings;
 mod share_links;
 mod sharing;

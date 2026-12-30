@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../api/api_client.dart';
 import '../l10n/l10n.dart';
+import '../models/account_service.dart';
 import '../models/note.dart';
 import '../models/notify_channels.dart';
 import '../models/saved_location.dart';
+import '../models/workspace.dart';
 import '../theme.dart';
 import '../util/app_fonts.dart';
 
@@ -302,14 +304,11 @@ class SettingsStore extends ChangeNotifier {
   /// offline with the defaults, which say nothing about what the user chose.
   bool fetched = false;
 
-  // Optional server-backed features. Semantic search has a user toggle;
-  // transcription is reported separately because recording and playing audio
-  // notes must remain available even while Whisper is offline.
+  // Services this server provides to every workspace. An account can bring
+  // its own instead ([serviceValues]), so what a workspace really has is on
+  // its [WorkspaceAi].
   bool semanticSearchCapable = false;
   bool audioTranscriptionCapable = false;
-  // Whether the server reads uploaded pictures for text. There is no user
-  // toggle: recognition is a property of the server, and the text it produces
-  // only ever widens what search finds.
   bool imageOcrCapable = false;
   String? serverVersion;
   bool semanticSearchEnabled = true;
@@ -324,13 +323,32 @@ class SettingsStore extends ChangeNotifier {
   /// made in any checklist, so folding the section away keeps it folded.
   bool showCheckedItems = false;
 
-  bool get semanticSearchAvailable =>
-      semanticSearchCapable && semanticSearchEnabled;
+  /// The account's own services, by settings-document key.
+  Map<String, String> serviceValues = {};
+
+  bool serverHas(AccountService service) => switch (service) {
+    AccountService.search => semanticSearchCapable,
+    AccountService.transcription => audioTranscriptionCapable,
+    AccountService.imageText => imageOcrCapable,
+  };
+
+  /// Whether a workspace with [ai] is searched by meaning. A server older
+  /// than per-account services only reports what it provides itself.
+  bool searchReadyIn(WorkspaceAi ai) =>
+      ai.switches.search && (ai.searchReady || semanticSearchCapable);
+
+  bool transcriptionReadyIn(WorkspaceAi ai) =>
+      ai.switches.transcription &&
+      (ai.transcriptionReady || audioTranscriptionCapable);
+
+  bool semanticSearchIn(WorkspaceAi ai) =>
+      semanticSearchEnabled && searchReadyIn(ai);
 
   /// Whether a new recording is transcribed without asking. Read by the
   /// server from `transcribe_audio`; retrying a clip still transcribes it.
   bool transcribeAudio = true;
-  bool get transcribesAudio => audioTranscriptionCapable && transcribeAudio;
+  bool transcribesAudioIn(WorkspaceAi ai) =>
+      transcribeAudio && transcriptionReadyIn(ai);
 
   // LLM integration (OpenAI-compatible endpoint; Ollama works via its /v1
   // API). Unlike the features above there is no server capability: each user
@@ -599,6 +617,10 @@ class SettingsStore extends ChangeNotifier {
       for (final key in kNotifyFieldKeys)
         key: ((json[key] as String?) ?? '').trim(),
     };
+    serviceValues = {
+      for (final key in AccountService.settingsKeys)
+        key: ((json[key] as String?) ?? '').trim(),
+    };
     _ownManagedValues = {
       'llm_base_url': llmBaseUrl,
       'llm_api_key': llmApiKey,
@@ -682,6 +704,8 @@ class SettingsStore extends ChangeNotifier {
     'llm_chat_edit': llmChatEditEnabled,
     'llm_chat_organize': llmChatOrganizeEnabled,
     'chat_read_only': chatReadOnly,
+    for (final key in AccountService.settingsKeys)
+      key: serviceValues[key] ?? '',
     // toJson rebuilds the whole settings document, so every notify key must
     // appear here or a save from this device would erase it.
     for (final key in kNotifyFieldKeys) key: notifyValues[key] ?? '',
@@ -813,6 +837,15 @@ class SettingsStore extends ChangeNotifier {
     llmApiKey = apiKey.trim();
     llmModel = model.trim();
   });
+
+  /// Change one service's keys, leaving the others' alone.
+  void setServiceValues(Map<String, String> values) => _mutate(
+    () => serviceValues = {
+      ...serviceValues,
+      for (final entry in values.entries) entry.key: entry.value.trim(),
+    },
+  );
+
   void setLinkSummarySettings({
     required bool automatically,
     required UrlSummaryLength length,

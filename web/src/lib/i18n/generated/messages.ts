@@ -34,7 +34,7 @@ export interface Messages {
   readonly settingsPush: string;
   /** {count, plural, =1{1 place} other{{count} places}} */
   readonly settingsPlacesCount: (count: number) => string;
-  /** Not delivered anywhere yet */
+  /** No notification channel configured */
   readonly settingsRemindersNowhere: string;
   /** Provider: {model} */
   readonly settingsAiProvider: (model: string) => string;
@@ -108,21 +108,17 @@ export interface Messages {
   readonly settingsSearch: string;
   /** Semantic search */
   readonly settingsSemanticSearch: string;
-  /** Search your notes by meaning, not just keywords */
+  /** Search notes by meaning as well as by keyword */
   readonly settingsSemanticSearchHint: string;
-  /** Audio notes */
-  readonly settingsAudioNotes: string;
-  /** Transcribe recordings */
+  /** Automatic transcription */
   readonly settingsTranscribeRecordings: string;
-  /** Whisper writes out each new audio note */
+  /** Transcribe new audio notes automatically */
   readonly settingsTranscribeRecordingsHint: string;
-  /** Your AI provider */
-  readonly settingsYourAiProvider: string;
-  /** Runs labeling, chat, and editing in the workspaces you own, for everyone in them. Each workspace turns these on or off in its own settings. */
+  /** Used for labeling, chat and editing in all workspaces you own. These features can be turned off in each workspace's settings. */
   readonly settingsYourAiProviderHint: string;
-  /** A workspace's owner decides whether assistants can reach its notes. */
+  /** Assistant access is controlled by the owner of each workspace. */
   readonly settingsAssistantAccessHint: string;
-  /** Not set up on this server */
+  /** Not configured on this server */
   readonly settingsNotSetUpHere: string;
   /** Client version */
   readonly settingsClientVersion: string;
@@ -132,42 +128,74 @@ export interface Messages {
   readonly settingsUnavailable: string;
   /** This server */
   readonly settingsThisServer: string;
-  /** Finds notes by meaning */
+  /** Search notes by meaning */
   readonly settingsFindsByMeaning: string;
   /** Voice transcription */
   readonly settingsVoiceTranscription: string;
-  /** Whisper transcribes audio notes */
+  /** Transcribe audio notes */
   readonly settingsWhisperTranscribes: string;
-  /** Not set up: audio notes record and play without a transcript */
+  /** Not configured on this server */
   readonly settingsNoTranscription: string;
-  /** Text in images */
+  /** Text recognition (OCR) */
   readonly settingsTextInImages: string;
-  /** Words in pictures are read so search can find them */
+  /** Include text from images in search results */
   readonly settingsTextInImagesHint: string;
   /** Keyboard shortcuts */
   readonly settingsKeyboardShortcuts: string;
   /** Also opens with ? on the notes screen */
   readonly settingsKeyboardShortcutsHint: string;
-  /** labeling */
-  readonly aiFeatureLabeling: string;
-  /** chat */
-  readonly aiFeatureChat: string;
-  /** editing */
-  readonly aiFeatureEditing: string;
-  /** AI is off here */
-  readonly settingsAiOffHere: string;
-  /** On: {features} */
-  readonly settingsAiOn: (features: string) => string;
-  /** AI in {workspace} */
-  readonly settingsAiIn: (workspace: string) => string;
   /** Font */
   readonly settingsFont: string;
   /** Language */
   readonly settingsLanguage: string;
   /** Device language */
   readonly settingsLanguageDevice: string;
-  /** Not available on this server */
-  readonly settingsNotAvailableHere: string;
+  /** Workspaces */
+  readonly settingsWorkspaces: string;
+  /** AI and services */
+  readonly aiAndServices: string;
+  /** All features allowed */
+  readonly aiAllFeaturesOn: string;
+  /** {on, plural, =0{No features allowed} =1{1 of {total} features allowed} other{{on} of {total} features allowed}} */
+  readonly aiFeaturesOn: (on: number, total: number) => string;
+  /** Embedding service */
+  readonly serviceSearch: string;
+  /** Transcription service */
+  readonly serviceTranscription: string;
+  /** OCR service */
+  readonly serviceImageText: string;
+  /** Custom service ({host}) */
+  readonly serviceYours: (host: string) => string;
+  /** Provided by the server */
+  readonly serviceFromServer: string;
+  /** Not configured */
+  readonly serviceNotSetUp: string;
+  /** This service is used in all workspaces you own. Its URL and API key are not visible to members. */
+  readonly serviceIntro: string;
+  /** The server provides a default service. Enter a URL to use a different one in the workspaces you own. */
+  readonly serviceIntroServer: string;
+  /** OpenAI-compatible */
+  readonly serviceOpenAi: string;
+  /** Optional */
+  readonly serviceApiKeyHint: string;
+  /** Default: bge-m3. Changing the model re-indexes all notes. */
+  readonly serviceSearchModelHint: string;
+  /** OpenAI-compatible transcription endpoint, including /v1 */
+  readonly serviceSpeechUrlHint: string;
+  /** Whisper ASR web service URL */
+  readonly serviceWhisperUrlHint: string;
+  /** Tesseract server URL */
+  readonly serviceImageTextUrlHint: string;
+  /** Languages */
+  readonly serviceLanguages: string;
+  /** Tesseract language codes separated by +. Example: eng+fra */
+  readonly serviceLanguagesHint: string;
+  /** No service configured */
+  readonly serviceNeeded: string;
+  /** Not configured by {owner} */
+  readonly workspaceNoService: (owner: string) => string;
+  /** Not configured. Go to Settings > AI & search. */
+  readonly workspaceNoServiceYours: string;
   /** {key, select, red{Red} orange{Orange} yellow{Yellow} green{Green} teal{Teal} blue{Blue} purple{Purple} pink{Pink} gray{Gray} other{Color}} */
   readonly colorName: (key: string) => string;
   /** Custom */
@@ -334,8 +362,10 @@ export interface Messages {
   readonly paletteDarkShade: string;
   /** could not reach the server */
   readonly probeUnreachable: string;
-  /** failed */
+  /** Test failed */
   readonly probeFailed: string;
+  /** Test failed: {error} */
+  readonly probeFailedWith: (error: string) => string;
   /** Managed by the server */
   readonly managedByServer: string;
   /** Zoom in */
@@ -350,6 +380,8 @@ export interface Messages {
   readonly embedFailed: string;
   /** Loading index stats… */
   readonly embedLoading: string;
+  /** Could not connect to the embedding service. Check its configuration. */
+  readonly embedUnreachable: string;
   /** Index diagnostics are unavailable. */
   readonly embedUnavailable: string;
   /** Model */
@@ -380,21 +412,23 @@ export interface Messages {
   readonly deviceRemindersOff: string;
   /** This device can only ring for reminders it already knows about. A reminder you set on another device arrives the next time Skippy syncs here, so if this app stays closed until after it was due, it will not ring. Add a notification channel above for delivery that does not depend on this device. */
   readonly deviceRemindersCaveat: string;
-  /** Not configured, works with Ollama or any OpenAI-compatible API */
+  /** Not configured. Supports Ollama and OpenAI-compatible APIs. */
   readonly llmNotConfigured: string;
   /** AI provider */
   readonly llmProvider: string;
+  /** Server and model */
+  readonly llmConnection: string;
   /** AI behavior */
   readonly llmBehavior: string;
-  /** Default prompt and allowed note changes */
+  /** Default instructions and allowed changes */
   readonly llmBehaviorDefault: string;
-  /** Custom prompt and allowed note changes */
+  /** Custom instructions and allowed changes */
   readonly llmBehaviorCustom: string;
   /** AI rewrite tasks */
   readonly llmRewriteTasks: string;
-  /** Format transcripts */
+  /** Transcript formatting */
   readonly llmTranscriptTask: string;
-  /** Runs a rewrite task on each new recording in the workspaces you own */
+  /** Rewrite task applied to new recordings */
   readonly llmTranscriptTaskHint: string;
   /** Off */
   readonly llmTranscriptTaskOff: string;
@@ -560,7 +594,7 @@ export interface Messages {
   readonly loading: string;
   /** Try again */
   readonly tryAgain: string;
-  /** Let an AI assistant such as Claude search and read your notes, and change them if you allow it. */
+  /** Allow AI assistants such as Claude to access your notes */
   readonly assistantAccessHint: string;
   /** {count, plural, =1{1 token can reach your notes} other{{count} tokens can reach your notes}} */
   readonly tokensLive: (count: number) => string;
@@ -582,21 +616,21 @@ export interface Messages {
   readonly tokenNewTitle: string;
   /** Claude on my laptop */
   readonly tokenNameExample: string;
-  /** What it may do */
+  /** Permissions */
   readonly tokenWhatItMayDo: string;
-  /** Where */
+  /** Workspaces */
   readonly tokenWhere: string;
   /** All workspaces */
   readonly allWorkspaces: string;
   /** Search, list and read notes in {where}. */
   readonly tokenReadHint: (where: string) => string;
-  /** Also create notes, add to them and edit them. It cannot archive, move or delete anything. */
+  /** Read access, plus creating and editing notes. Archiving, moving and deleting are not allowed. */
   readonly tokenWriteHint: string;
   /** Create */
   readonly create: string;
   /** Token created */
   readonly tokenCreated: string;
-  /** Copy the token now. It is not shown again; if it is lost, revoke it and create another. */
+  /** Copy this token now. It will not be shown again. If it is lost, revoke it and create a new one. */
   readonly tokenCopyNow: string;
   /** Token */
   readonly token: string;
@@ -614,7 +648,7 @@ export interface Messages {
   readonly tokenScopeWrite: string;
   /** Full control */
   readonly tokenScopeManage: string;
-  /** Also archive, move, delete and restore notes. Deleted notes go to the trash. */
+  /** Read and write access, plus archiving, moving, deleting and restoring notes. Deleted notes are moved to the trash. */
   readonly tokenManageHint: string;
   /** Change access */
   readonly tokenChangeScope: string;
@@ -622,8 +656,6 @@ export interface Messages {
   readonly tokenUpdated: string;
   /** Couldn't update the token */
   readonly tokenUpdateFailed: string;
-  /** Assistants */
-  readonly settingsAssistants: string;
   /** Couldn't copy. Select the text and copy it instead. */
   readonly copyFailed: string;
   /** Note */
@@ -836,7 +868,7 @@ export interface Messages {
   readonly settings: string;
   /** Couldn't save the recording */
   readonly recordingSaveFailed: string;
-  /** Semantic search is not enabled on this server */
+  /** Semantic search is not configured for this workspace */
   readonly semanticSearchDisabled: string;
   /** Anyone with the link can read every live note in "{name}", including notes other members wrote. Archived and trashed notes stay private. */
   readonly publicScopeNotes: (name: string) => string;
@@ -962,9 +994,9 @@ export interface Messages {
   readonly deleteWorkspace: string;
   /** Its notes stay with everyone else */
   readonly leaveWorkspaceHint: string;
-  /** Your default workspace */
+  /** Default workspace */
   readonly defaultWorkspace: string;
-  /** It can't be deleted, so notes always have a home */
+  /** Cannot be deleted */
   readonly defaultWorkspaceHint: string;
   /** Deleted "{name}" */
   readonly deletedThing: (name: string) => string;
@@ -1662,37 +1694,37 @@ export interface Messages {
   readonly addPersonByEmail: string;
   /** The owner */
   readonly theOwner: string;
-  /** Runs on your AI provider, for everyone here */
+  /** Uses your AI provider for all members */
   readonly aiRunsOnYours: string;
   /** Runs on {owner}'s AI provider */
   readonly aiRunsOnOwners: (owner: string) => string;
-  /** Needs your AI provider */
+  /** No AI provider configured */
   readonly aiNeedsYours: string;
-  /** {owner} hasn't set up an AI provider */
+  /** No AI provider configured by {owner} */
   readonly aiOwnerNoProvider: (owner: string) => string;
   /** AI in this workspace */
   readonly aiInThisWorkspace: string;
-  /** Set up your AI provider */
+  /** Configure AI provider */
   readonly aiSetUpProvider: string;
   /** Automatic labeling */
   readonly aiAutoLabeling: string;
-  /** Apply this workspace's labels to new and edited notes */
+  /** Apply workspace labels to new and edited notes */
   readonly aiAutoLabelingHint: string;
   /** Notes chat */
   readonly aiNotesChat: string;
-  /** Ask questions about these notes */
+  /** Ask questions about the notes in this workspace */
   readonly aiNotesChatHint: string;
-  /** Needs semantic search on this server */
+  /** Requires semantic search */
   readonly aiNeedsSemantic: string;
   /** AI note editing */
   readonly aiNoteEditing: string;
-  /** Cleanup and rewrite actions in each note's menu */
+  /** Correction and rewrite actions in the note menu */
   readonly aiNoteEditingHint: string;
-  /** Members' access tokens can read and add to these notes */
+  /** Allow access tokens to read and edit notes */
   readonly aiAssistantHint: string;
-  /** These apply to everyone in this workspace. */
+  /** These settings apply to all workspace members. */
   readonly aiAppliesToEveryone: string;
-  /** Only {owner} can change these. */
+  /** Only {owner} can change these settings. */
   readonly aiOnlyOwnerChanges: (owner: string) => string;
   /** On */
   readonly on: string;
@@ -2290,7 +2322,7 @@ export interface Messages {
   readonly chatMessage: string;
   /** Conversation */
   readonly chatConversation: string;
-  /** Chat needs semantic search, which this server doesn't have set up. */
+  /** Chat requires semantic search, which is not configured for this workspace. */
   readonly chatNoSearch: string;
   /** AI chat is turned off in this workspace. */
   readonly chatOffOwner: string;
@@ -2336,9 +2368,9 @@ export interface Messages {
   readonly chatNewNotesIn: (place: string) => string;
   /** Searched: {place} */
   readonly chatSearched: (place: string) => string;
-  /** Including any you join later */
+  /** Includes workspaces you join later */
   readonly tokenAllWorkspacesHint: string;
-  /** Choose at least one workspace. */
+  /** Select at least one workspace. */
   readonly tokenPickWorkspace: string;
   /** {count, plural, =1{1 workspace} other{{count} workspaces}} */
   readonly tokenWorkspaceCount: (count: number) => string;

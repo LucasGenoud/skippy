@@ -1,3 +1,4 @@
+import { L10n } from "@/lib/i18n";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { CollectionLayout } from "@/lib/models/workspace";
 import { destinationsEqual, type Destination } from "@/lib/state/notes-cache-doc";
@@ -19,8 +20,8 @@ export interface SemanticState {
   readonly ids: readonly string[] | null;
   /** A ranking request is on its way. */
   readonly busy: boolean;
-  /** False once the server answered 503 (semantic search disabled). */
-  readonly available: boolean;
+  /** The workspace the server refused to search by meaning (503). */
+  readonly refusedIn: string | null;
 }
 
 export interface UiState {
@@ -58,7 +59,7 @@ const INITIAL_UI_STATE: UiState = {
   sortOverrides: {},
   selectedIds: [],
   searchFocusRequest: 0,
-  semantic: { ids: null, busy: false, available: true },
+  semantic: { ids: null, busy: false, refusedIn: null },
   sidebarOpen: true,
 };
 
@@ -243,7 +244,7 @@ export class UiController {
     }
     const deps = this.deps;
     const semantic = this.state.semantic;
-    if (!deps || !deps.semanticWanted() || !semantic.available || this.semanticText() === "") {
+    if (!deps || !deps.semanticWanted() || (semantic.refusedIn !== null && semantic.refusedIn === this.state.activeWorkspaceId) || this.semanticText() === "") {
       if (semantic.ids !== null || semantic.busy) {
         this.set({ semantic: { ...semantic, ids: null, busy: false } });
       }
@@ -258,6 +259,7 @@ export class UiController {
 
   private async runSemantic(deps: UiDependencies): Promise<void> {
     const query = this.semanticText();
+    const workspaceId = this.state.activeWorkspaceId;
     try {
       const ids = await deps.semanticSearch(query);
       if (this.semanticText() !== query) {
@@ -267,8 +269,8 @@ export class UiController {
     } catch (error) {
       const status = (error as { statusCode?: unknown }).statusCode;
       if (status === HTTP_SERVICE_UNAVAILABLE) {
-        this.set({ semantic: { ids: null, busy: false, available: false } });
-        deps.notify?.("Semantic search is not enabled on this server");
+        this.set({ semantic: { ids: null, busy: false, refusedIn: workspaceId } });
+        deps.notify?.(L10n.current.semanticSearchDisabled);
       }
       // A network hiccup keeps whatever results we had.
     } finally {

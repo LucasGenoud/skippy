@@ -1,3 +1,4 @@
+import type { ServiceFeature, WorkspaceAi } from "@/lib/models/workspace";
 import {
   channelConfiguredIn,
   DEFAULT_REWRITE_TASKS,
@@ -79,12 +80,17 @@ export interface SettingsState {
   /** The chat screen's own switch: answer only, never change notes. Personal. */
   readonly chatReadOnly: boolean;
 
-  // Server capabilities (from /api/capabilities, not persisted).
+  // Services this server provides to every workspace (from /api/capabilities,
+  // not persisted). An account can bring its own instead ([serviceValues]), so
+  // what a workspace really has is on its [WorkspaceAi].
   readonly semanticSearchCapable: boolean;
   readonly audioTranscriptionCapable: boolean;
   readonly imageOcrCapable: boolean;
   readonly passwordResetCapable: boolean;
   readonly serverVersion: string | null;
+
+  /** The account's own services, by settings-document key. */
+  readonly serviceValues: Readonly<Record<string, string>>;
 
   readonly semanticSearchEnabled: boolean;
   /** The live "rank by meaning" toggle in search. */
@@ -142,6 +148,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   imageOcrCapable: false,
   passwordResetCapable: false,
   serverVersion: null,
+  serviceValues: {},
   semanticSearchEnabled: true,
   semanticRanking: false,
   showCheckedItems: false,
@@ -166,7 +173,13 @@ export const DEFAULT_SETTINGS: SettingsState = {
 
 // Derived facts, as functions of the state so selectors can use them.
 
-export const semanticSearchAvailable = (s: SettingsState): boolean => s.semanticSearchCapable && s.semanticSearchEnabled;
+/** Whether this server provides [service] to workspaces whose owner brings none. */
+export const serverHas = (s: SettingsState, service: ServiceFeature): boolean =>
+  ({ search: s.semanticSearchCapable, transcription: s.audioTranscriptionCapable, imageText: s.imageOcrCapable })[service];
+/** Whether [service] runs in a workspace with [ai]. A server older than per-account services only reports what it provides itself. */
+export const serviceRunsIn = (s: SettingsState, ai: WorkspaceAi, service: ServiceFeature): boolean =>
+  ai.switches[service] && (ai.services[service] || serverHas(s, service));
+export const semanticSearchIn = (s: SettingsState, ai: WorkspaceAi): boolean => s.semanticSearchEnabled && serviceRunsIn(s, ai, "search");
 export const llmConfigured = (s: SettingsState): boolean => s.llmBaseUrl !== "" && s.llmModel !== "";
 export const isManaged = (s: SettingsState, key: string): boolean => key in s.managed;
 export const notifyConfigured = (s: SettingsState): boolean => NOTIFY_CHANNELS.some((c) => channelConfiguredIn(c, s.notifyValues));
@@ -175,8 +188,8 @@ export const configuredNotifyChannels = (s: SettingsState): string[] =>
 export const boardExitsFor = (s: SettingsState, collectionId: string | null | undefined): readonly BoardExit[] =>
   collectionId ? (s.boardExitColumns[collectionId] ?? []) : [];
 
-/** A new recording is transcribed: the server can, and the person has not turned it off. */
-export const transcribesAudio = (s: SettingsState): boolean => s.audioTranscriptionCapable && s.transcribeAudio;
+/** A new recording is transcribed: the workspace can, and the person has not turned it off. */
+export const transcribesAudioIn = (s: SettingsState, ai: WorkspaceAi): boolean => s.transcribeAudio && serviceRunsIn(s, ai, "transcription");
 /** Whether the new-note buttons and shortcuts offer [kind]. */
 export const offersKind = (s: SettingsState, kind: NoteKind): boolean => !s.hiddenNoteKinds.includes(kind);
 

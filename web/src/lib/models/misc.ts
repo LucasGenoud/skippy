@@ -129,6 +129,8 @@ export interface SearchStats {
   readonly dimensions: number;
   readonly totalNotes: number;
   readonly indexedNotes: number;
+  /** Why the model cannot be reached, when it cannot. */
+  readonly error: string | null;
 }
 
 const DISABLED_SEARCH_STATS: SearchStats = {
@@ -137,6 +139,7 @@ const DISABLED_SEARCH_STATS: SearchStats = {
   dimensions: 0,
   totalNotes: 0,
   indexedNotes: 0,
+  error: null,
 };
 
 export function parseSearchStats(json: unknown): SearchStats {
@@ -150,6 +153,7 @@ export function parseSearchStats(json: unknown): SearchStats {
     dimensions: Math.trunc(num(map.dimensions)),
     totalNotes: Math.trunc(num(map.total_notes)),
     indexedNotes: Math.trunc(num(map.indexed_notes)),
+    error: typeof map.error === "string" ? map.error : null,
   };
 }
 

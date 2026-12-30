@@ -23,7 +23,7 @@ import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import {
-  semanticSearchAvailable,
+  useSemanticSearch,
   useActiveLayout,
   useElsewhere,
   useNotesController,
@@ -31,7 +31,6 @@ import {
   useNotesSelector,
   useSavedViews,
   useSemanticActive,
-  useSettings,
   useUi,
   useViewSelection,
   useVisibleNoteIds,
@@ -213,7 +212,7 @@ export function ViewEmptyState() {
   const query = useUi((s) => s.query);
   const semanticActive = useSemanticActive();
   const rankedPending = useUi((s) => s.semantic.busy && s.semantic.ids === null);
-  const ranking = useSettings(semanticSearchAvailable);
+  const ranking = useSemanticSearch();
   const newNote = useNewNote();
   const open = useOpenDestination();
 

@@ -166,9 +166,9 @@ pub struct Workspace {
 }
 
 /// What AI a workspace allows. Only the owner flips these, and every member
-/// gets the same AI there, run on the owner's provider. `enabled` gates the
-/// three features without overwriting them, so turning AI back on restores
-/// what was on before.
+/// gets the same AI there, run on the owner's provider. `enabled` gates
+/// labeling, chat and writing without overwriting them, so turning AI back on
+/// restores what was on before. The services stand on their own.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct AiSwitches {
     pub enabled: bool,
@@ -177,6 +177,11 @@ pub struct AiSwitches {
     pub writing: bool,
     /// Whether personal access tokens (MCP) may read and write its notes.
     pub assistant_access: bool,
+    /// Search by meaning.
+    pub search: bool,
+    pub transcription: bool,
+    /// Reading the text in pictures.
+    pub image_text: bool,
 }
 
 impl Default for AiSwitches {
@@ -187,6 +192,9 @@ impl Default for AiSwitches {
             chat: true,
             writing: true,
             assistant_access: true,
+            search: true,
+            transcription: true,
+            image_text: true,
         }
     }
 }
@@ -199,6 +207,9 @@ pub struct AiSwitchesPatch {
     pub chat: Option<bool>,
     pub writing: Option<bool>,
     pub assistant_access: Option<bool>,
+    pub search: Option<bool>,
+    pub transcription: Option<bool>,
+    pub image_text: Option<bool>,
 }
 
 /// A workspace's AI as its members' clients see it: the switches in effect
@@ -209,7 +220,18 @@ pub struct AiSwitchesPatch {
 pub struct WorkspaceAiView {
     #[serde(flatten)]
     pub switches: AiSwitches,
+    #[serde(flatten)]
+    pub owner: OwnerAiView,
+}
+
+/// What an owner has set up, or the server provides, as far as a member's
+/// client is told.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct OwnerAiView {
     pub provider_ready: bool,
+    pub search_ready: bool,
+    pub transcription_ready: bool,
+    pub image_text_ready: bool,
     pub rewrite_tasks: Vec<RewriteTaskName>,
 }
 

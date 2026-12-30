@@ -335,7 +335,7 @@ mod tests {
             .await
             .expect_err("a private address the operator did not choose");
         assert!(
-            format!("{error:#}").contains("private service endpoints"),
+            format!("{error:#}").contains("does not allow private addresses"),
             "{error:#}"
         );
     }

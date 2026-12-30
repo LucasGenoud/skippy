@@ -14,7 +14,7 @@ import { DURATION } from "@/lib/theme/motion";
 import { busiestMonth, checklistProgress, formatStatBytes, statsEmpty, type WorkspaceStats } from "@/lib/util/workspace-stats";
 import { SettingsSection } from "@/components/common/settings-rows";
 import { Breakdown, FactRow, MonthChart, seriesColor, StatCard } from "./stats-charts";
-import { WorkspacePage } from "./workspace-settings-screen";
+import { WorkspacePage } from "./workspace-page";
 import { useLeavingWorkspace } from "./use-leaving-workspace";
 
 const KIND_LABELS: Record<NoteKind, (t: Messages) => string> = {

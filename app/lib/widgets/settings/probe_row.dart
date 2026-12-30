@@ -74,7 +74,11 @@ class ProbeRow extends StatelessWidget {
                         child: Text(
                           result.ok
                               ? successText
-                              : (result.error ?? context.l10n.probeFailed),
+                              : switch (result.error) {
+                                  final String error =>
+                                    context.l10n.probeFailedWith(error),
+                                  null => context.l10n.probeFailed,
+                                },
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodySmall

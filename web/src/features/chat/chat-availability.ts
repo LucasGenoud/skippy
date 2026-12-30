@@ -2,25 +2,25 @@ import { L10n } from "@/lib/i18n";
 import { switchesAllow, type WorkspaceAi } from "@/lib/models/workspace";
 
 // Whether notes chat can run over a workspace (`HomeTopBar._chatAvailable`):
-// it needs the server's retrieval, and the workspace to allow chat on a
-// provider from its owner. The reason decides what the screen says instead.
+// the workspace has to be searched by meaning, and to allow chat on a provider
+// from its owner. The reason decides what the screen says instead.
 
 export type ChatAvailability =
   /** Settings have not loaded yet: say nothing either way. */
   | "unknown"
   | "ready"
-  /** The server has no semantic search to retrieve notes with. */
+  /** The workspace has no semantic search to retrieve notes with. */
   | "noSearch"
   /** The workspace's owner switched AI or chat off. */
   | "switchedOff"
   /** Chat is on, but the owner has no AI provider. */
   | "noProvider";
 
-export function chatAvailability(input: { settingsLoaded: boolean; semanticSearchCapable: boolean; ai: WorkspaceAi }): ChatAvailability {
+export function chatAvailability(input: { settingsLoaded: boolean; searchReady: boolean; ai: WorkspaceAi }): ChatAvailability {
   if (!input.settingsLoaded) {
     return "unknown";
   }
-  if (!input.semanticSearchCapable) {
+  if (!input.searchReady) {
     return "noSearch";
   }
   if (!switchesAllow(input.ai.switches, "chat")) {

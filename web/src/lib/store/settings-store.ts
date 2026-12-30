@@ -254,6 +254,12 @@ export class SettingsStore {
     this.mutate(() => ({ llmBaseUrl: config.baseUrl.trim(), llmApiKey: config.apiKey.trim(), llmModel: config.model.trim() }));
   }
 
+  /** Change one service's keys, leaving the others' alone. */
+  setServiceValues(values: Readonly<Record<string, string>>): void {
+    const trimmed = Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value.trim()]));
+    this.mutate((s) => ({ serviceValues: { ...s.serviceValues, ...trimmed } }));
+  }
+
   setLinkSummarySettings(options: { automatically: boolean; length: UrlSummaryLength }): void {
     this.mutate(() => ({ autoSummarizeLinks: options.automatically, linkSummaryLength: options.length }));
   }

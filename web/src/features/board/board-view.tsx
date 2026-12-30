@@ -33,7 +33,7 @@ import {
   boardOf,
   boardExitsFor,
   listIdentityEqual,
-  semanticSearchAvailable,
+  useRankByMeaning,
   useActiveCollection,
   useActiveSort,
   useNav,
@@ -105,7 +105,7 @@ const MOUSE_DISTANCE_PX = 6;
 /** Columns as ids, so a card's change re-renders the card, not the board. */
 function useBoardColumns(showAll: boolean): ColumnIds[] {
   const { userId } = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useNav((notes, ui) => columnIdsOf(boardOf(notes, ui, userId, ranking, showAll)), columnIdsEqual, [ranking, showAll]);
 }
 

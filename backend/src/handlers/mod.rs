@@ -26,6 +26,7 @@ mod tokens;
 mod unfurl;
 mod versions;
 mod workspace_ai;
+mod workspace_services;
 mod workspaces;
 pub use workspaces::{delete_smart_view, put_smart_view};
 mod writing;
@@ -44,7 +45,7 @@ pub use notes::{
     apply_note_update, create_note, create_note_for_user, delete_note, get_note, list_notes,
     purge_old_trash, purge_trash, reorder_notes, set_item_reminder, update_note,
 };
-pub use probes::{llm_test, notify_test};
+pub use probes::{llm_test, notify_test, service_test};
 pub use search::{reindex_search, reindex_status, search_stats, semantic_search};
 pub use settings::{get_settings, put_settings};
 pub use share_links::{create_share_link, delete_share_link, list_share_links, public_share};
@@ -203,14 +204,13 @@ pub async fn health(State(state): State<AppState>) -> Json<serde_json::Value> {
     }
 }
 
-/// Which optional, service-backed features this server has enabled. The client
-/// uses it to show or hide semantic search, to decide whether audio notes are
-/// transcribed, and to say whether uploaded images are read for text.
+/// Which optional services this server provides to accounts that set up none
+/// of their own. What a workspace really has is on its `WorkspaceView.ai`.
 /// Recording and playing audio notes does not require an optional service.
 /// Unauthenticated, like [`health`]: it leaks nothing user-specific.
 pub async fn capabilities(State(state): State<AppState>) -> Json<serde_json::Value> {
     Json(serde_json::json!({
-        "semantic_search": state.search.is_some(),
+        "semantic_search": state.search.as_ref().is_some_and(|s| s.has_server_model()),
         "audio_transcription": state.transcribe.is_some(),
         "image_ocr": state.ocr.is_some(),
         // Whether the login screen should offer "Forgot password?": the server

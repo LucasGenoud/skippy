@@ -6,7 +6,7 @@ import { showAppSnack } from "@/components/common/snack";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { L10n, useT } from "@/lib/i18n";
-import { transcribesAudio, useNotesController, useSettings } from "@/lib/store";
+import { transcribesAudioIn, useAiIn, useNotesController, useSettings, useUi } from "@/lib/store";
 
 // A focused recording modal for an audio note (`RecordingSheet`): a live level
 // meter and a running timer. Stop saves the clip as a new note; Cancel or
@@ -35,8 +35,9 @@ function formatElapsed(ms: number): string {
 export function RecordingDialog({ open, onOpenChange, labelIds }: { open: boolean; onOpenChange(open: boolean): void; labelIds: readonly string[] }) {
   const t = useT();
   const notes = useNotesController();
-  // Asked for only when the server offers it and the user has not turned it off.
-  const transcription = useSettings(transcribesAudio);
+  // Asked for only when the workspace has it and the user has not turned it off.
+  const ai = useAiIn(useUi((s) => s.activeWorkspaceId));
+  const transcription = useSettings((s) => transcribesAudioIn(s, ai));
   const [error, setError] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => Array.from({ length: BAR_COUNT }, () => 0));

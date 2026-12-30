@@ -202,7 +202,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final transcriptionAvailable = context
         .read<SettingsStore>()
-        .transcribesAudio;
+        .transcribesAudioIn(store.aiIn(store.activeWorkspaceId));
     final labelIds = _composeLabelIds;
     final clip = await RecordingSheet.show(context);
     if (clip == null) {
@@ -253,7 +253,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // Semantic search: ranked ids from the server, refreshed as you type. The
   // on/off preference is persisted in settings so it survives an app restart.
   bool get _semantic => context.read<SettingsStore>().semanticRanking;
-  bool _semanticAvailable = true;
+
+  /// The workspace whose server refused to search by meaning.
+  String? _semanticRefusedIn;
   List<String>? _semanticIds;
   bool _semanticBusy = false;
   Timer? _semanticDebounce;
@@ -600,9 +602,10 @@ class _HomeScreenState extends State<HomeScreen> {
         offline: s.offline,
       ),
     );
+    final ai = store.aiIn(store.activeWorkspaceId);
     final settings = context.select(
       (SettingsStore s) => (
-        semanticSearchAvailable: s.semanticSearchAvailable,
+        semanticSearchAvailable: s.semanticSearchIn(ai),
         semanticRanking: s.semanticRanking,
         gridDensity: s.gridDensity,
         gridWidth: s.gridWidth,
@@ -610,10 +613,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _listMode = store.activeCollection?.layout == 'list';
     final collectionView = !_selection.view.spansWorkspace;
-    // Only offer semantic search when the server supports it and the user
+    // Only offer semantic search when the workspace has it and the user
     // hasn't turned it off.
     final semanticAvailable =
-        _semanticAvailable && settings.semanticSearchAvailable;
+        _semanticRefusedIn != store.activeWorkspaceId &&
+        settings.semanticSearchAvailable;
     final searching = _query.trim().isNotEmpty;
     // Semantic mode replaces keyword *ranking* with the server's, not the
     // query's filters: `label:work sourdough` still has to mean notes labelled

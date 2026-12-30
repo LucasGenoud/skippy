@@ -81,10 +81,16 @@ export function EmbeddingStats() {
       ) : (
         <>
           <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-sm">
-            <dt className="text-on-surface-variant">{t.embedModel}</dt>
-            <dd className="font-medium break-all text-on-surface">{load.value.model}</dd>
-            <dt className="text-on-surface-variant">{t.embedDimensions}</dt>
-            <dd className="font-medium text-on-surface">{load.value.dimensions}</dd>
+            {load.value.error !== null ? (
+              <dd className="col-span-2 text-error">{t.embedUnreachable}</dd>
+            ) : (
+              <>
+                <dt className="text-on-surface-variant">{t.embedModel}</dt>
+                <dd className="font-medium break-all text-on-surface">{load.value.model}</dd>
+                <dt className="text-on-surface-variant">{t.embedDimensions}</dt>
+                <dd className="font-medium text-on-surface">{load.value.dimensions}</dd>
+              </>
+            )}
             <dt className="text-on-surface-variant">{t.embedNotesEmbedded}</dt>
             <dd className="text-on-surface">
               <span className="font-medium tabular-nums">

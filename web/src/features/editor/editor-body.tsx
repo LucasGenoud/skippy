@@ -32,6 +32,8 @@ import {
   usePlaceReminder,
   useSettings,
   useSettingsController,
+  useAiIn,
+  serviceRunsIn,
 } from "@/lib/store";
 import { navigate } from "@/lib/router";
 import { Drawing } from "@/lib/state/drawing";
@@ -178,7 +180,8 @@ export function EditorBody({
   const { reminder: place, location: placeLocation } = usePlaceReminder(noteId);
   const brightness = useBrightness();
   const backlinkIds = useBacklinkIds(noteId);
-  const transcriptionCapable = useSettings((s) => s.audioTranscriptionCapable);
+  const ai = useAiIn(note?.workspaceId);
+  const transcriptionCapable = useSettings((s) => serviceRunsIn(s, ai, "transcription"));
   const labels = useNoteLabels(noteId);
 
   const title = useRef<HTMLTextAreaElement>(null);

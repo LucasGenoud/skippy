@@ -1,3 +1,5 @@
+import { SERVICE_WIRE } from "@/lib/models/account-service";
+import type { ServiceFeature } from "@/lib/models/workspace";
 import {
   aiSwitchesToJson,
   collectionToJson,
@@ -632,6 +634,11 @@ export class HttpApi implements Api {
 
   async testLlm(config: { baseUrl: string; apiKey: string; model: string }): Promise<ProbeResult> {
     const map = asObject(await this.http.post("/llm/test", { base_url: config.baseUrl, api_key: config.apiKey, model: config.model })) ?? {};
+    return { ok: map.ok === true, error: typeof map.error === "string" ? map.error : null };
+  }
+
+  async testService(service: ServiceFeature, settings: Readonly<Record<string, string>>): Promise<ProbeResult> {
+    const map = asObject(await this.http.post("/services/test", { service: SERVICE_WIRE[service], settings }, { deadline: "ai" })) ?? {};
     return { ok: map.ok === true, error: typeof map.error === "string" ? map.error : null };
   }
 

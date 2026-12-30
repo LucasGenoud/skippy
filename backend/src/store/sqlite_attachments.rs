@@ -79,14 +79,20 @@ impl SqliteRepository {
             .collect())
     }
 
-    pub async fn attachments_awaiting_ocr(&self, limit: u32) -> RepoResult<Vec<OcrJob>> {
+    pub async fn attachments_awaiting_ocr(
+        &self,
+        workspace_id: &str,
+        limit: u32,
+    ) -> RepoResult<Vec<OcrJob>> {
         let rows = sqlx::query(
             "SELECT a.id, a.note_id, a.mime, a.filename FROM attachments a
-             WHERE a.mime LIKE 'image/%'
+             JOIN notes n ON n.id = a.note_id
+             WHERE n.workspace_id = ? AND a.mime LIKE 'image/%'
                AND NOT EXISTS (SELECT 1 FROM attachment_ocr o WHERE o.attachment_id = a.id)
              ORDER BY a.created_at
              LIMIT ?",
         )
+        .bind(workspace_id)
         .bind(limit)
         .fetch_all(&self.pool)
         .await?;

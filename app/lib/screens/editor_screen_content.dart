@@ -384,14 +384,14 @@ extension _EditorContent on _EditorScreenState {
   }
 
   /// Whether the menu offers to run Whisper again: an editable audio note
-  /// with a clip, on a server that transcribes, not already transcribing.
+  /// with a clip, in a workspace that transcribes, not already transcribing.
   bool _canTranscribe(Note? note, NoteAvailability can) {
     if (note == null || note.trashed || !can.canEdit) {
       return false;
     }
     return note.audioClip != null &&
         !note.transcribing &&
-        _settings.audioTranscriptionCapable;
+        _settings.transcriptionReadyIn(_store.aiIn(note.workspaceId));
   }
 
   /// Audio note: the clip player on top, then the transcript, a live

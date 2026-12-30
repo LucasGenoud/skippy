@@ -158,7 +158,7 @@ use super::*;
             .await
             .expect_err("private host");
         assert!(
-            format!("{error:#}").contains("private service endpoints"),
+            format!("{error:#}").contains("does not allow private addresses"),
             "{error:#}"
         );
     }

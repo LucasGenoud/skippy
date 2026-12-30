@@ -66,7 +66,7 @@ async fn chat_request(state: AppState, request: Value) -> Vec<Value> {
 async fn chat_route_model_query_drives_retrieval() {
     let (llm, calls) = FakeLlm::new_seq(&[r#"{"search": "buy groceries bread"}"#, "Bread it is."]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -136,7 +136,7 @@ async fn chat_route_model_query_drives_retrieval() {
 async fn chat_live_authorizes_stale_index_hits_after_revocation() {
     let (llm, calls) = FakeLlm::new_seq(&[r#"{"search": "classified zephyr"}"#, "Nothing found."]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -178,10 +178,7 @@ async fn chat_live_authorizes_stale_index_hits_after_revocation() {
             .unwrap()
     );
     let stale = state
-        .search
-        .as_ref()
-        .unwrap()
-        .search(
+        .search_notes(
             &[state
                 .repo
                 .note_record(note_id)
@@ -193,6 +190,7 @@ async fn chat_live_authorizes_stale_index_hits_after_revocation() {
             8,
         )
         .await
+        .unwrap()
         .unwrap();
     assert!(stale.iter().any(|(id, _)| id == note_id));
 
@@ -219,7 +217,7 @@ async fn chat_live_authorizes_stale_index_hits_after_revocation() {
 async fn chat_route_direct_skips_retrieval_and_sources() {
     let (llm, calls) = FakeLlm::new_seq(&[r#"{"search": null}"#, "You're welcome!"]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -285,7 +283,7 @@ async fn chat_route_direct_skips_retrieval_and_sources() {
 async fn chat_retrieval_follows_the_conversation_not_just_the_last_message() {
     let (llm, calls) = FakeLlm::new("Bread it is.");
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -360,7 +358,7 @@ async fn chat_write_creates_a_new_note() {
         r#"{"action":"create","kind":"checklist","title":"Groceries","items":["bread","milk"]}"#,
     ]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -429,7 +427,7 @@ async fn chat_write_appends_to_an_existing_note() {
         r#"{"action":"append","note_id":"g1","items":["potatoes"]}"#,
     ]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -489,7 +487,7 @@ async fn chat_updates_note_properties_and_returns_an_undo_patch() {
         r##"{"action":"update","note_id":"plan","title":"Launch plan","color":"#ff0000","archived":true}"##,
     ]);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -535,7 +533,7 @@ async fn chat_in_a_workspace_runs_on_its_owners_provider() {
     let (llm, _) = FakeLlm::new_seq(&[r#"{"search": null}"#, "Hello."]);
     let configs = llm.configs();
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );
@@ -593,7 +591,7 @@ async fn chat_in_a_workspace_runs_on_its_owners_provider() {
 async fn chat_state(replies: &[&str]) -> (AppState, LlmCalls) {
     let (llm, calls) = FakeLlm::new_seq(replies);
     let index = Arc::new(
-        SqliteVectorIndex::connect(":memory:", HASH_EMBED_DIMS, "hash-test:64")
+        SqliteVectorIndex::connect(":memory:")
             .await
             .unwrap(),
     );

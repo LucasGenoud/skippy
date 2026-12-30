@@ -128,6 +128,7 @@ it("lists assistant tokens under AI and changes what one may do", async () => {
   window.history.replaceState(null, "", "/settings/ai");
   mount();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "AI & search" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Assistant access/ })));
   expect(await screen.findByText("Agent")).toBeTruthy();
 
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change access" })));
@@ -147,6 +148,7 @@ it("limits a token to several workspaces", async () => {
   window.history.replaceState(null, "", "/settings/ai");
   mount();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "AI & search" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Assistant access/ })));
   await screen.findByText("Agent");
 
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Change access" })));
@@ -159,4 +161,64 @@ it("limits a token to several workspaces", async () => {
 
   expect([...api.apiTokens.values()][0]?.workspaceIds).toEqual(["w-work", "w-side"]);
   expect(await screen.findByText(/Only Work, Side/)).toBeTruthy();
+});
+
+it("tests a speech service, then saves it", async () => {
+  await session.settings.load();
+  window.history.replaceState(null, "", "/settings/ai-transcription");
+  mount();
+  fireEvent.click(screen.getByText("Transcription service"));
+  fireEvent.change(screen.getByLabelText("Server URL"), { target: { value: "http://speech/v1" } });
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
+  // An OpenAI-compatible service needs a model; Whisper has neither key nor model.
+  expect(save().disabled).toBe(true);
+  fireEvent.click(screen.getByRole("radio", { name: "Whisper" }));
+  expect(screen.queryByLabelText("Model")).toBeNull();
+
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Test connection" })));
+  expect(screen.getByText("Connected")).toBeTruthy();
+  expect(api.lastServiceTest).toEqual({ service: "transcription", settings: { transcribe_url: "http://speech/v1", transcribe_type: "whisper" } });
+
+  await act(async () => fireEvent.click(save()));
+  expect(session.settings.state.serviceValues.transcribe_type).toBe("whisper");
+  expect(screen.getByText("Custom service (speech)")).toBeTruthy();
+});
+
+it("opens a feature's page and goes back up to the list", async () => {
+  wide = true;
+  window.history.replaceState(null, "", "/settings/ai");
+  mount();
+  const index = screen.getByRole("navigation", { name: "Settings" });
+  expect(screen.queryByRole("switch")).toBeNull();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Voice transcription/ })));
+  expect(window.location.pathname).toBe("/settings/ai-transcription");
+  expect(screen.getByRole("switch", { name: /Automatic transcription/ })).toBeTruthy();
+  // The index still marks the page it sits in.
+  expect(index.querySelector('[aria-current="page"]')?.textContent).toContain("AI & search");
+  // Escape presses the page's one way up, not the screen's.
+  const ways = document.querySelectorAll<HTMLButtonElement>("[data-page-back]");
+  expect(ways.length).toBe(1);
+  await act(async () => fireEvent.click(ways[0]!));
+  expect(window.location.pathname).toBe("/settings/ai");
+});
+
+it("keeps the list under a feature's page on a phone", async () => {
+  wide = false;
+  window.history.replaceState(null, "", "/settings/ai-search");
+  mount();
+  expect(screen.getByRole("heading", { name: "Semantic search" })).toBeTruthy();
+  await act(async () => fireEvent.click(document.querySelector<HTMLButtonElement>("[data-page-back]")!));
+  expect(window.location.pathname).toBe("/settings/ai");
+  await act(async () => fireEvent.click(document.querySelector<HTMLButtonElement>("[data-page-back]")!));
+  expect(window.location.pathname).toBe("/settings");
+});
+
+it("lists each workspace's settings beside the account's", async () => {
+  wide = false;
+  await session.notes.load();
+  window.history.replaceState(null, "", "/settings");
+  mount();
+  const name = session.notes.workspaceById("w-default")!.name;
+  await act(async () => fireEvent.click(screen.getByRole("button", { name })));
+  expect(window.location.pathname).toBe("/workspaces/w-default/settings");
 });

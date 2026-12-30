@@ -154,7 +154,7 @@ export function semanticActiveOf(notes: NotesState, ui: UiState, rankingWanted: 
   const view = viewSelectionOf(notes, ui).view;
   return (
     rankingWanted &&
-    ui.semantic.available &&
+    (ui.semantic.refusedIn === null || ui.semantic.refusedIn !== ui.activeWorkspaceId) &&
     queryText(parseSearchQuery(effectiveQueryOf(notes, ui))).trim() !== "" &&
     (view === "notes" || view === "all" || view === "board")
   );

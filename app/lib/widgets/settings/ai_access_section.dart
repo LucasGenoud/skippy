@@ -32,6 +32,65 @@ String _reachLabel(List<String> ids, List<Workspace> workspaces) {
   ].join(', ');
 }
 
+/// The row that opens [AiAccessSection]'s page: how many tokens there are,
+/// counted again once that page closes. Offline it says what they are for.
+class AiAccessTile extends StatefulWidget {
+  final IconData icon;
+
+  /// Opens the page; completes once it closes.
+  final Future<void> Function() onOpen;
+
+  const AiAccessTile({super.key, required this.icon, required this.onOpen});
+
+  @override
+  State<AiAccessTile> createState() => _AiAccessTileState();
+}
+
+class _AiAccessTileState extends State<AiAccessTile> {
+  int _count = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final tokens = await context.read<SettingsStore>().api.fetchApiTokens();
+      if (mounted) {
+        setState(() => _count = tokens.length);
+      }
+    } catch (_) {
+      // The page itself reports the failure, with a retry.
+    }
+  }
+
+  Future<void> _open() async {
+    await widget.onOpen();
+    if (mounted) {
+      await _load();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      leading: Icon(widget.icon),
+      title: Text(l10n.assistantAccess),
+      subtitle: StateCrossFade(
+        state: _count == 0,
+        child: Text(
+          _count == 0 ? l10n.assistantAccessHint : l10n.tokensLive(_count),
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: _open,
+    );
+  }
+}
+
 /// Personal access tokens, which let an AI assistant reach these notes over
 /// MCP. Each one is created here, shown once, and revocable here.
 class AiAccessSection extends StatefulWidget {

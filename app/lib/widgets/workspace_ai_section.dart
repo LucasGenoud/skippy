@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
+import '../models/account_service.dart';
 import '../models/workspace.dart';
 import '../screens/settings_screen.dart';
 import '../state/notes_store.dart';
@@ -16,6 +17,9 @@ import 'settings/managed_note.dart';
 ///     Automatic labeling            [on]   ┐
 ///     Notes chat                    [on]   ├ live only while AI is on
 ///     AI note editing               [on]   ┘
+///   Semantic search                 [on]   ┐
+///   Voice transcription             [on]   ├ the owner's services
+///   Text in images                  [on]   ┘
 ///   Assistant access (MCP)          [on]   tokens, not the provider
 /// ```
 class WorkspaceAiSection extends StatelessWidget {
@@ -61,6 +65,15 @@ class WorkspaceAiSection extends StatelessWidget {
           : context.l10n.aiOwnerNoProvider(ownerName);
     }
 
+    String service(AccountService service, AiFeature feature, String hint) {
+      if (ai.ready(feature) || settings.serverHas(service)) {
+        return hint;
+      }
+      return isOwner
+          ? context.l10n.workspaceNoServiceYours
+          : context.l10n.workspaceNoService(ownerName);
+    }
+
     // A member reads what is in effect; the switches are the owner's.
     final readOnly = !isOwner;
     return Column(
@@ -81,7 +94,7 @@ class WorkspaceAiSection extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(
               context,
-            ).push(SettingsScreen.route(page: SettingsPage.ai)),
+            ).push(SettingsScreen.route(page: SettingsPage.aiProvider)),
           ),
         _AiRow(
           icon: Icons.label_outline,
@@ -101,7 +114,7 @@ class WorkspaceAiSection extends StatelessWidget {
         _AiRow(
           icon: Icons.forum_outlined,
           title: context.l10n.aiNotesChat,
-          subtitle: settings.semanticSearchCapable
+          subtitle: settings.searchReadyIn(ai)
               ? context.l10n.aiNotesChatHint
               : context.l10n.aiNeedsSemantic,
           indent: true,
@@ -124,6 +137,42 @@ class WorkspaceAiSection extends StatelessWidget {
             'llm_writing',
             (v) => switches.copyWith(writing: v),
           ),
+        ),
+        _AiRow(
+          icon: Icons.manage_search,
+          title: context.l10n.settingsSemanticSearch,
+          subtitle: service(
+            AccountService.search,
+            AiFeature.search,
+            context.l10n.settingsFindsByMeaning,
+          ),
+          readOnly: readOnly,
+          value: switches.search,
+          onChanged: (value) => set(switches.copyWith(search: value)),
+        ),
+        _AiRow(
+          icon: Icons.mic_none,
+          title: context.l10n.settingsVoiceTranscription,
+          subtitle: service(
+            AccountService.transcription,
+            AiFeature.transcription,
+            context.l10n.settingsWhisperTranscribes,
+          ),
+          readOnly: readOnly,
+          value: switches.transcription,
+          onChanged: (value) => set(switches.copyWith(transcription: value)),
+        ),
+        _AiRow(
+          icon: Icons.image_search_outlined,
+          title: context.l10n.settingsTextInImages,
+          subtitle: service(
+            AccountService.imageText,
+            AiFeature.imageText,
+            context.l10n.settingsTextInImagesHint,
+          ),
+          readOnly: readOnly,
+          value: switches.imageText,
+          onChanged: (value) => set(switches.copyWith(imageText: value)),
         ),
         _AiRow(
           icon: Icons.smart_toy_outlined,

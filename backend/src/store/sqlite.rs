@@ -346,8 +346,9 @@ impl SqliteRepository {
         let result = sqlx::query(
             "INSERT OR IGNORE INTO workspaces
                 (id, owner_id, name, notes_enabled, board_enabled, is_default, created_at,
-                 ai_enabled, ai_labeling, ai_chat, ai_writing, assistant_access)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 ai_enabled, ai_labeling, ai_chat, ai_writing, assistant_access,
+                 ai_search, ai_transcription, ai_image_text)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(&workspace.id)
         .bind(&workspace.owner_id)
@@ -361,6 +362,9 @@ impl SqliteRepository {
         .bind(workspace.ai.chat as i64)
         .bind(workspace.ai.writing as i64)
         .bind(workspace.ai.assistant_access as i64)
+        .bind(workspace.ai.search as i64)
+        .bind(workspace.ai.transcription as i64)
+        .bind(workspace.ai.image_text as i64)
         .execute(&self.pool)
         .await?;
         if result.rows_affected() == 0 {
@@ -375,7 +379,8 @@ impl SqliteRepository {
         let result = sqlx::query(
             "UPDATE workspaces
              SET name = ?, notes_enabled = ?, board_enabled = ?, ai_enabled = ?,
-                 ai_labeling = ?, ai_chat = ?, ai_writing = ?, assistant_access = ?
+                 ai_labeling = ?, ai_chat = ?, ai_writing = ?, assistant_access = ?,
+                 ai_search = ?, ai_transcription = ?, ai_image_text = ?
              WHERE id = ?",
         )
         .bind(&workspace.name)
@@ -386,6 +391,9 @@ impl SqliteRepository {
         .bind(workspace.ai.chat as i64)
         .bind(workspace.ai.writing as i64)
         .bind(workspace.ai.assistant_access as i64)
+        .bind(workspace.ai.search as i64)
+        .bind(workspace.ai.transcription as i64)
+        .bind(workspace.ai.image_text as i64)
         .bind(&workspace.id)
         .execute(&self.pool)
         .await?;
@@ -827,11 +835,30 @@ impl SqliteRepository {
         Ok(purged)
     }
 
-    pub async fn all_note_ids(&self) -> RepoResult<Vec<String>> {
-        let rows = sqlx::query("SELECT id FROM notes")
+    pub async fn note_ids_in_workspace(&self, workspace_id: &str) -> RepoResult<Vec<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT id FROM notes WHERE workspace_id = ?")
+                .bind(workspace_id)
+                .fetch_all(&self.pool)
+                .await?,
+        )
+    }
+
+    pub async fn workspace_ids(&self) -> RepoResult<Vec<String>> {
+        Ok(sqlx::query_scalar("SELECT id FROM workspaces")
             .fetch_all(&self.pool)
-            .await?;
-        Ok(rows.iter().map(|r| r.get("id")).collect())
+            .await?)
+    }
+
+    pub async fn owned_workspace_ids(&self, owner_id: &str) -> RepoResult<Vec<String>> {
+        Ok(
+            sqlx::query_scalar(
+                "SELECT id FROM workspaces WHERE owner_id = ? ORDER BY is_default DESC",
+            )
+            .bind(owner_id)
+            .fetch_all(&self.pool)
+            .await?,
+        )
     }
 
     // -- version history ----------------------------------------------------

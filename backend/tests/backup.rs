@@ -155,7 +155,7 @@ async fn the_search_index_survives_a_backup() {
     let server = Server::new();
     server.seed().await;
     let path = server.db.to_str().unwrap();
-    drop(SqliteVectorIndex::connect(path, 4, "fake:4").await.unwrap());
+    drop(SqliteVectorIndex::connect(path).await.unwrap());
     server
         .sql("CREATE VIRTUAL TABLE note_vec_x USING vec0(embedding float[4])")
         .await;

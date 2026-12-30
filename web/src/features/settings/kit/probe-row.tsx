@@ -52,7 +52,7 @@ export function ProbeRow({
           {result === null ? null : (
             <span className={result.ok ? "flex items-start gap-1.5 text-xs text-on-surface-variant" : "flex items-start gap-1.5 text-xs text-error"}>
               {result.ok ? <CircleCheck aria-hidden className="size-4 shrink-0 text-primary" /> : <CircleAlert aria-hidden className="size-4 shrink-0" />}
-              <span className="line-clamp-3">{result.ok ? successText : (result.error ?? t.probeFailed)}</span>
+              <span className="line-clamp-3">{result.ok ? successText : result.error ? t.probeFailedWith(result.error) : t.probeFailed}</span>
             </span>
           )}
         </CrossFade>

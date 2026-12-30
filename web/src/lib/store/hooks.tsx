@@ -47,7 +47,7 @@ import {
 import type { Session } from "./session";
 import type { LocationReminder, SavedLocation } from "@/lib/models/saved-location";
 import type { SettingsStore } from "./settings-store";
-import { locationReminderForNote, savedLocationById, semanticSearchAvailable, type SettingsState } from "./settings-state";
+import { locationReminderForNote, savedLocationById, semanticSearchIn, type SettingsState } from "./settings-state";
 import type { UiController, UiState } from "./ui-store";
 import { useStorePairSelector, useStoreSelector } from "./use-store";
 
@@ -137,10 +137,22 @@ export function useNote(id: string | null | undefined): Note | null {
   return useNotesSelector((s) => (id ? (s.notes[id] ?? null) : null), Object.is, [id]);
 }
 
+/** Whether the open workspace is searched by meaning, for someone who left that on. */
+export function useSemanticSearch(): boolean {
+  const ai = useAiIn(useUi((s) => s.activeWorkspaceId));
+  return useSettings((s) => semanticSearchIn(s, ai));
+}
+
+/** The same, with the search box's own "rank by meaning" on. */
+export function useRankByMeaning(): boolean {
+  const available = useSemanticSearch();
+  return useSettings((s) => s.semanticRanking) && available;
+}
+
 /** Pinned and other note ids for the current destination, search, sort and ranking. */
 export function useVisibleNoteIds(): SectionIds {
   const session = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useStorePairSelector(
     session.notes.store,
     session.ui.store,
@@ -153,14 +165,14 @@ export function useVisibleNoteIds(): SectionIds {
 /** What the search also finds in the workspace's other collections. */
 export function useElsewhere(): readonly ElsewhereGroup[] {
   const session = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useStorePairSelector(session.notes.store, session.ui.store, (notes, ui) => elsewhereOf(notes, ui, session.userId, ranking), elsewhereEqual, [ranking]);
 }
 
 /** The active collection's board for the current search. */
 export function useBoard(showAllUnassigned = false): Board {
   const { userId } = useSession();
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useNav((notes, ui) => boardOf(notes, ui, userId, ranking, showAllUnassigned), boardsEqual, [ranking, showAllUnassigned]);
 }
 
@@ -314,7 +326,7 @@ export function useHighlightQuery(): string {
 
 /** Whether semantic ranking is shaping the current view. */
 export function useSemanticActive(): boolean {
-  const ranking = useSettings((s) => semanticSearchAvailable(s) && s.semanticRanking);
+  const ranking = useRankByMeaning();
   return useNav((notes, ui) => semanticActiveOf(notes, ui, ranking), Object.is, [ranking]);
 }
 

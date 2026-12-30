@@ -478,11 +478,9 @@ async fn deleting_a_workspace_permanently_removes_every_note_and_attachment() {
     assert!(!versions_before.as_array().unwrap().is_empty());
     settle_index().await;
     let hits = app_state
-        .search
-        .as_ref()
-        .unwrap()
-        .search(std::slice::from_ref(&work), "keep", 20)
+        .search_notes(std::slice::from_ref(&work), "keep", 20)
         .await
+        .unwrap()
         .unwrap();
     assert!(hits.iter().any(|(id, _)| id == adas_id));
 
@@ -516,15 +514,10 @@ async fn deleting_a_workspace_permanently_removes_every_note_and_attachment() {
     assert!(app_state.files.read(attachment_id).await.is_none());
 
     settle_index().await;
-    let hits = app_state
-        .search
-        .as_ref()
-        .unwrap()
-        .search(std::slice::from_ref(&work), "keep", 20)
-        .await
-        .unwrap();
-    assert!(hits.iter().all(|(id, _)| id != adas_id));
-    assert!(hits.iter().all(|(id, _)| id != bobs_id));
+    let search = app_state.search.as_ref().unwrap();
+    let indexed = search.indexed_note_ids().await.unwrap();
+    assert!(!indexed.contains(adas_id));
+    assert!(!indexed.contains(bobs_id));
 }
 
 #[tokio::test]

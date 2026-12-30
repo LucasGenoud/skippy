@@ -224,12 +224,12 @@ describe("availability", () => {
   const ready = { ...NO_WORKSPACE_AI, providerReady: true };
 
   it("needs settings, server search, the chat switch and a provider, in that order", () => {
-    expect(chatAvailability({ settingsLoaded: false, semanticSearchCapable: false, ai: NO_WORKSPACE_AI })).toBe("unknown");
-    expect(chatAvailability({ settingsLoaded: true, semanticSearchCapable: false, ai: ready })).toBe("noSearch");
+    expect(chatAvailability({ settingsLoaded: false, searchReady: false, ai: NO_WORKSPACE_AI })).toBe("unknown");
+    expect(chatAvailability({ settingsLoaded: true, searchReady: false, ai: ready })).toBe("noSearch");
     const off = { ...ready, switches: { ...DEFAULT_AI_SWITCHES, enabled: false } };
-    expect(chatAvailability({ settingsLoaded: true, semanticSearchCapable: true, ai: off })).toBe("switchedOff");
-    expect(chatAvailability({ settingsLoaded: true, semanticSearchCapable: true, ai: NO_WORKSPACE_AI })).toBe("noProvider");
-    expect(chatAvailability({ settingsLoaded: true, semanticSearchCapable: true, ai: ready })).toBe("ready");
+    expect(chatAvailability({ settingsLoaded: true, searchReady: true, ai: off })).toBe("switchedOff");
+    expect(chatAvailability({ settingsLoaded: true, searchReady: true, ai: NO_WORKSPACE_AI })).toBe("noProvider");
+    expect(chatAvailability({ settingsLoaded: true, searchReady: true, ai: ready })).toBe("ready");
   });
 
   it("tells an owner what to fix and a member who can", () => {

@@ -67,7 +67,8 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get settingsRemindersNowhere => 'Envoyés nulle part pour l\'instant';
+  String get settingsRemindersNowhere =>
+      'Aucun canal de notification configuré';
 
   @override
   String settingsAiProvider(String model) {
@@ -192,28 +193,22 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsSemanticSearchHint =>
-      'Cherchez vos notes par le sens, pas seulement par mots-clés';
+      'Rechercher les notes par le sens en plus des mots-clés';
 
   @override
-  String get settingsAudioNotes => 'Notes audio';
-
-  @override
-  String get settingsTranscribeRecordings => 'Transcrire les enregistrements';
+  String get settingsTranscribeRecordings => 'Transcription automatique';
 
   @override
   String get settingsTranscribeRecordingsHint =>
-      'Whisper retranscrit chaque nouvelle note audio';
-
-  @override
-  String get settingsYourAiProvider => 'Votre fournisseur d\'IA';
+      'Transcrire automatiquement les nouvelles notes audio';
 
   @override
   String get settingsYourAiProviderHint =>
-      'Assure l\'étiquetage, le chat et la rédaction dans les espaces de travail qui vous appartiennent, pour tous leurs membres. Chaque espace les active ou les désactive dans ses propres réglages.';
+      'Utilisé pour l\'étiquetage, le chat et la rédaction dans tous les espaces de travail dont vous êtes propriétaire. Ces fonctionnalités peuvent être désactivées dans les réglages de chaque espace.';
 
   @override
   String get settingsAssistantAccessHint =>
-      'Le propriétaire d\'un espace de travail décide si les assistants peuvent accéder à ses notes.';
+      'L\'accès des assistants est contrôlé par le propriétaire de chaque espace de travail.';
 
   @override
   String get settingsNotSetUpHere => 'Non configuré sur ce serveur';
@@ -231,24 +226,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsThisServer => 'Ce serveur';
 
   @override
-  String get settingsFindsByMeaning => 'Trouve les notes par leur sens';
+  String get settingsFindsByMeaning => 'Rechercher les notes par le sens';
 
   @override
   String get settingsVoiceTranscription => 'Transcription vocale';
 
   @override
-  String get settingsWhisperTranscribes => 'Whisper transcrit les notes audio';
+  String get settingsWhisperTranscribes => 'Transcrire les notes audio';
 
   @override
-  String get settingsNoTranscription =>
-      'Non configuré : les notes audio s\'enregistrent et se lisent sans transcription';
+  String get settingsNoTranscription => 'Non configuré sur ce serveur';
 
   @override
-  String get settingsTextInImages => 'Texte dans les images';
+  String get settingsTextInImages => 'Reconnaissance de texte (OCR)';
 
   @override
   String get settingsTextInImagesHint =>
-      'Les mots présents dans les images sont lus pour que la recherche les trouve';
+      'Inclure le texte des images dans les résultats de recherche';
 
   @override
   String get settingsKeyboardShortcuts => 'Raccourcis clavier';
@@ -256,28 +250,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsKeyboardShortcutsHint =>
       'S\'ouvre aussi avec ? sur l\'écran des notes';
-
-  @override
-  String get aiFeatureLabeling => 'étiquetage';
-
-  @override
-  String get aiFeatureChat => 'chat';
-
-  @override
-  String get aiFeatureEditing => 'rédaction';
-
-  @override
-  String get settingsAiOffHere => 'L\'IA est désactivée ici';
-
-  @override
-  String settingsAiOn(String features) {
-    return 'Activé : $features';
-  }
-
-  @override
-  String settingsAiIn(String workspace) {
-    return 'IA dans $workspace';
-  }
 
   @override
   String get settingsFont => 'Police';
@@ -289,7 +261,92 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsLanguageDevice => 'Langue de l\'appareil';
 
   @override
-  String get settingsNotAvailableHere => 'Non disponible sur ce serveur';
+  String get settingsWorkspaces => 'Espaces de travail';
+
+  @override
+  String get aiAndServices => 'IA et services';
+
+  @override
+  String get aiAllFeaturesOn => 'Toutes les fonctionnalités autorisées';
+
+  @override
+  String aiFeaturesOn(int on, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      on,
+      locale: localeName,
+      other: '$on fonctionnalités autorisées sur $total',
+      one: '1 fonctionnalité autorisée sur $total',
+      zero: 'Aucune fonctionnalité autorisée',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serviceSearch => 'Service d\'embeddings';
+
+  @override
+  String get serviceTranscription => 'Service de transcription';
+
+  @override
+  String get serviceImageText => 'Service OCR';
+
+  @override
+  String serviceYours(String host) {
+    return 'Service personnalisé ($host)';
+  }
+
+  @override
+  String get serviceFromServer => 'Fourni par le serveur';
+
+  @override
+  String get serviceNotSetUp => 'Non configuré';
+
+  @override
+  String get serviceIntro =>
+      'Ce service est utilisé dans tous les espaces de travail dont vous êtes propriétaire. Son URL et sa clé d\'API ne sont pas visibles par les membres.';
+
+  @override
+  String get serviceIntroServer =>
+      'Le serveur fournit un service par défaut. Saisissez une URL pour en utiliser un autre dans les espaces de travail dont vous êtes propriétaire.';
+
+  @override
+  String get serviceOpenAi => 'Compatible OpenAI';
+
+  @override
+  String get serviceApiKeyHint => 'Facultatif';
+
+  @override
+  String get serviceSearchModelHint =>
+      'Par défaut : bge-m3. Le changement de modèle entraîne la réindexation de toutes les notes.';
+
+  @override
+  String get serviceSpeechUrlHint =>
+      'Point d\'accès de transcription compatible OpenAI, avec /v1';
+
+  @override
+  String get serviceWhisperUrlHint => 'URL du service web Whisper ASR';
+
+  @override
+  String get serviceImageTextUrlHint => 'URL du serveur Tesseract';
+
+  @override
+  String get serviceLanguages => 'Langues';
+
+  @override
+  String get serviceLanguagesHint =>
+      'Codes de langue Tesseract séparés par +. Exemple : eng+fra';
+
+  @override
+  String get serviceNeeded => 'Aucun service configuré';
+
+  @override
+  String workspaceNoService(String owner) {
+    return 'Non configuré par $owner';
+  }
+
+  @override
+  String get workspaceNoServiceYours =>
+      'Non configuré. Accédez à Réglages > IA et recherche.';
 
   @override
   String colorName(String key) {
@@ -576,7 +633,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get probeUnreachable => 'serveur injoignable';
 
   @override
-  String get probeFailed => 'échec';
+  String get probeFailed => 'Échec du test';
+
+  @override
+  String probeFailedWith(String error) {
+    return 'Échec du test : $error';
+  }
 
   @override
   String get managedByServer => 'Géré par le serveur';
@@ -606,6 +668,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get embedLoading => 'Chargement des statistiques de l\'index…';
+
+  @override
+  String get embedUnreachable =>
+      'Connexion au service d\'embeddings impossible. Vérifiez sa configuration.';
 
   @override
   String get embedUnavailable =>
@@ -661,31 +727,34 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get llmNotConfigured =>
-      'Non configuré, compatible avec Ollama ou toute API compatible OpenAI';
+      'Non configuré. Compatible avec Ollama et les API de type OpenAI.';
 
   @override
   String get llmProvider => 'Fournisseur d\'IA';
+
+  @override
+  String get llmConnection => 'Serveur et modèle';
 
   @override
   String get llmBehavior => 'Comportement de l\'IA';
 
   @override
   String get llmBehaviorDefault =>
-      'Consigne par défaut et modifications autorisées';
+      'Instructions par défaut et modifications autorisées';
 
   @override
   String get llmBehaviorCustom =>
-      'Consigne personnalisée et modifications autorisées';
+      'Instructions personnalisées et modifications autorisées';
 
   @override
   String get llmRewriteTasks => 'Tâches de réécriture IA';
 
   @override
-  String get llmTranscriptTask => 'Mettre en forme les transcriptions';
+  String get llmTranscriptTask => 'Mise en forme';
 
   @override
   String get llmTranscriptTaskHint =>
-      'Applique une tâche de réécriture à chaque nouvel enregistrement dans les espaces de travail qui vous appartiennent';
+      'Tâche de réécriture appliquée aux nouveaux enregistrements';
 
   @override
   String get llmTranscriptTaskOff => 'Désactivé';
@@ -1053,7 +1122,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get assistantAccessHint =>
-      'Laissez un assistant IA comme Claude chercher et lire vos notes, et les modifier si vous l\'autorisez.';
+      'Autoriser des assistants IA, comme Claude, à accéder à vos notes';
 
   @override
   String tokensLive(int count) {
@@ -1098,22 +1167,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get tokenNameExample => 'Claude sur mon ordinateur';
 
   @override
-  String get tokenWhatItMayDo => 'Ce qu\'il peut faire';
+  String get tokenWhatItMayDo => 'Autorisations';
 
   @override
-  String get tokenWhere => 'Où';
+  String get tokenWhere => 'Espaces de travail';
 
   @override
   String get allWorkspaces => 'Tous les espaces de travail';
 
   @override
   String tokenReadHint(String where) {
-    return 'Chercher, lister et lire les notes dans $where.';
+    return 'Rechercher, lister et lire les notes dans $where.';
   }
 
   @override
   String get tokenWriteHint =>
-      'Aussi créer des notes, les compléter et les modifier. Il ne peut rien archiver, déplacer ni supprimer.';
+      'Lecture, création et modification des notes. L\'archivage, le déplacement et la suppression ne sont pas autorisés.';
 
   @override
   String get create => 'Créer';
@@ -1123,7 +1192,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tokenCopyNow =>
-      'Copiez le jeton maintenant. Il ne sera plus affiché ; s\'il est perdu, révoquez-le et créez-en un autre.';
+      'Copiez ce jeton maintenant. Il ne sera plus affiché. En cas de perte, révoquez-le et créez-en un nouveau.';
 
   @override
   String get token => 'Jeton';
@@ -1156,7 +1225,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tokenManageHint =>
-      'Aussi archiver, déplacer, supprimer et restaurer des notes. Les notes supprimées vont dans la corbeille.';
+      'Lecture, écriture, archivage, déplacement, suppression et restauration des notes. Les notes supprimées sont placées dans la corbeille.';
 
   @override
   String get tokenChangeScope => 'Modifier l\'accès';
@@ -1166,9 +1235,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tokenUpdateFailed => 'Impossible de mettre à jour le jeton';
-
-  @override
-  String get settingsAssistants => 'Assistants';
 
   @override
   String get copyFailed =>
@@ -1549,7 +1615,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get semanticSearchDisabled =>
-      'La recherche sémantique n\'est pas activée sur ce serveur';
+      'La recherche sémantique n\'est pas configurée pour cet espace de travail';
 
   @override
   String publicScopeNotes(String name) {
@@ -1779,11 +1845,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get leaveWorkspaceHint => 'Ses notes restent aux autres membres';
 
   @override
-  String get defaultWorkspace => 'Votre espace de travail par défaut';
+  String get defaultWorkspace => 'Espace de travail par défaut';
 
   @override
-  String get defaultWorkspaceHint =>
-      'Il ne peut pas être supprimé, pour que les notes aient toujours un endroit où aller';
+  String get defaultWorkspaceHint => 'Suppression impossible';
 
   @override
   String deletedThing(String name) {
@@ -3196,7 +3261,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiRunsOnYours =>
-      'Utilise votre fournisseur d\'IA, pour tous les membres';
+      'Utilise votre fournisseur d\'IA pour tous les membres';
 
   @override
   String aiRunsOnOwners(String owner) {
@@ -3204,50 +3269,50 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get aiNeedsYours => 'Nécessite votre fournisseur d\'IA';
+  String get aiNeedsYours => 'Aucun fournisseur d\'IA configuré';
 
   @override
   String aiOwnerNoProvider(String owner) {
-    return '$owner n\'a pas configuré de fournisseur d\'IA';
+    return 'Aucun fournisseur d\'IA configuré par $owner';
   }
 
   @override
   String get aiInThisWorkspace => 'IA dans cet espace de travail';
 
   @override
-  String get aiSetUpProvider => 'Configurer votre fournisseur d\'IA';
+  String get aiSetUpProvider => 'Configurer le fournisseur d\'IA';
 
   @override
   String get aiAutoLabeling => 'Étiquetage automatique';
 
   @override
   String get aiAutoLabelingHint =>
-      'Appliquer les étiquettes de cet espace aux notes nouvelles et modifiées';
+      'Appliquer les étiquettes de l\'espace de travail aux notes créées ou modifiées';
 
   @override
   String get aiNotesChat => 'Chat avec les notes';
 
   @override
-  String get aiNotesChatHint => 'Poser des questions sur ces notes';
+  String get aiNotesChatHint =>
+      'Poser des questions sur les notes de cet espace de travail';
 
   @override
-  String get aiNeedsSemantic =>
-      'Nécessite la recherche sémantique sur ce serveur';
+  String get aiNeedsSemantic => 'Nécessite la recherche sémantique';
 
   @override
-  String get aiNoteEditing => 'Rédaction IA';
+  String get aiNoteEditing => 'Rédaction assistée par IA';
 
   @override
   String get aiNoteEditingHint =>
-      'Actions de nettoyage et de réécriture dans le menu de chaque note';
+      'Actions de correction et de réécriture dans le menu des notes';
 
   @override
   String get aiAssistantHint =>
-      'Les jetons des membres peuvent lire ces notes et y ajouter du contenu';
+      'Autoriser les jetons d\'accès à lire et à modifier les notes';
 
   @override
   String get aiAppliesToEveryone =>
-      'Ces réglages s\'appliquent à tous les membres de cet espace.';
+      'Ces réglages s\'appliquent à tous les membres de l\'espace de travail.';
 
   @override
   String aiOnlyOwnerChanges(String owner) {
@@ -4358,7 +4423,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get chatNoSearch =>
-      'Le chat a besoin de la recherche sémantique, qui n\'est pas configurée sur ce serveur.';
+      'Le chat nécessite la recherche sémantique, qui n\'est pas configurée pour cet espace de travail.';
 
   @override
   String get chatOffOwner =>
@@ -4448,10 +4513,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get tokenAllWorkspacesHint =>
-      'Y compris ceux que vous rejoindrez plus tard';
+      'Inclut les espaces de travail rejoints ultérieurement';
 
   @override
-  String get tokenPickWorkspace => 'Choisissez au moins un espace de travail.';
+  String get tokenPickWorkspace =>
+      'Sélectionnez au moins un espace de travail.';
 
   @override
   String tokenWorkspaceCount(int count) {

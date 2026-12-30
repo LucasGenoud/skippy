@@ -8,6 +8,7 @@
 
 use std::collections::HashSet;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use anyhow::{Context, bail};
@@ -39,6 +40,50 @@ pub(crate) fn allow_private_user_endpoints() -> bool {
     )
 }
 
+/// `TRUSTED_SERVICE_HOSTS`: private hosts the operator lets people enter as
+/// their own services, `host` or `host:port`, separated by commas.
+fn is_trusted_host(host: &str, port: u16) -> bool {
+    static TRUSTED: OnceLock<String> = OnceLock::new();
+    let list = TRUSTED.get_or_init(|| std::env::var("TRUSTED_SERVICE_HOSTS").unwrap_or_default());
+    trusts(list, host, port)
+}
+
+fn trusts(list: &str, host: &str, port: u16) -> bool {
+    let host = host.to_ascii_lowercase();
+    let with_port = format!("{host}:{port}");
+    list.split(',')
+        .map(|entry| entry.trim().to_ascii_lowercase())
+        .any(|entry| !entry.is_empty() && (entry == host || entry == with_port))
+}
+
+/// Shown to whoever typed the address, so it says what would allow it.
+const PRIVATE_REFUSED: &str = "this server does not allow private addresses; \
+     its administrator can add this one to TRUSTED_SERVICE_HOSTS";
+
+/// Who chose a service's address, which decides what it may reach.
+pub(crate) enum HttpAccess {
+    /// The operator, through the environment: any address, over one client.
+    Operator(reqwest::Client),
+    /// An account, in its settings: checked and DNS-pinned on every request.
+    Account,
+}
+
+impl HttpAccess {
+    pub(crate) async fn post(&self, url: &str) -> anyhow::Result<reqwest::RequestBuilder> {
+        match self {
+            Self::Operator(client) => Ok(client.post(url)),
+            Self::Account => {
+                let target = resolve_http_url(url, allow_private_user_endpoints()).await?;
+                let client = target
+                    .client_builder()
+                    .connect_timeout(CONNECT_TIMEOUT)
+                    .build()?;
+                Ok(client.post(target.url))
+            }
+        }
+    }
+}
+
 /// Apply the private-endpoint policy to a bare host/port pair, for protocols
 /// that are not HTTP (SMTP). Resolution here is a **policy gate**, not the
 /// pinned-resolver guarantee [`resolve_http_url`] gives: the caller's own
@@ -55,11 +100,11 @@ pub(crate) async fn ensure_allowed_host(
     if host.is_empty() {
         bail!("mail server has no host");
     }
-    if allow_private {
+    if allow_private || is_trusted_host(&host, port) {
         return Ok(());
     }
     if host == "localhost" || host.ends_with(".localhost") {
-        bail!("private service endpoints are disabled by the server");
+        bail!(PRIVATE_REFUSED);
     }
     let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
         .await
@@ -69,7 +114,7 @@ pub(crate) async fn ensure_allowed_host(
         bail!("mail server host did not resolve");
     }
     if addrs.iter().any(|addr| ip_is_blocked(addr.ip())) {
-        bail!("private service endpoints are disabled by the server");
+        bail!(PRIVATE_REFUSED);
     }
     Ok(())
 }
@@ -90,12 +135,13 @@ pub(crate) async fn resolve_http_url(
         .filter(|host| !host.is_empty())
         .context("endpoint has no host")?
         .to_ascii_lowercase();
-    if !allow_private && (host == "localhost" || host.ends_with(".localhost")) {
-        bail!("private service endpoints are disabled by the server");
-    }
     let port = url
         .port_or_known_default()
         .context("endpoint has no usable port")?;
+    let allow_private = allow_private || is_trusted_host(&host, port);
+    if !allow_private && (host == "localhost" || host.ends_with(".localhost")) {
+        bail!(PRIVATE_REFUSED);
+    }
     let mut seen = HashSet::new();
     let addrs: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
         .await
@@ -106,7 +152,7 @@ pub(crate) async fn resolve_http_url(
         bail!("endpoint host did not resolve");
     }
     if !allow_private && addrs.iter().any(|addr| ip_is_blocked(addr.ip())) {
-        bail!("private service endpoints are disabled by the server");
+        bail!(PRIVATE_REFUSED);
     }
     Ok(ResolvedHttpUrl { url, host, addrs })
 }
@@ -206,6 +252,18 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(allowed.url.as_str(), "http://127.0.0.1:8080/v1");
+    }
+
+    #[test]
+    fn a_trusted_host_is_matched_whole_and_by_port_when_given() {
+        let list = "whisper:9000, Ollama ,192.168.1.5";
+        assert!(trusts(list, "whisper", 9000));
+        assert!(!trusts(list, "whisper", 22));
+        assert!(trusts(list, "ollama", 11434));
+        assert!(trusts(list, "192.168.1.5", 80));
+        assert!(!trusts(list, "192.168.1.50", 80));
+        assert!(!trusts(list, "evil-ollama", 11434));
+        assert!(!trusts("", "", 80));
     }
 
     #[tokio::test]

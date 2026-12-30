@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/l10n.dart';
-import '../models/workspace.dart' show AiFeature;
+import '../models/workspace.dart' show AiFeature, WorkspaceAi;
 import '../screens/chat_screen.dart';
 import '../screens/settings_screen.dart';
 import '../state/auth_store.dart';
@@ -199,13 +199,15 @@ class HomeTopBar extends StatelessWidget {
   /// The wide bar's search field: room for a query and several filter terms.
   static const double _searchWidth = 560;
 
-  /// Notes chat needs the server's retrieval, and the open workspace to allow
-  /// chat with a provider from its owner.
-  static bool _chatAvailable(BuildContext context) =>
-      context.select<SettingsStore, bool>((s) => s.semanticSearchCapable) &&
-      context.select<NotesStore, bool>(
-        (s) => s.aiIn(s.activeWorkspaceId).allows(AiFeature.chat),
-      );
+  /// Notes chat needs the open workspace to be searched by meaning, and to
+  /// allow chat with a provider from its owner.
+  static bool _chatAvailable(BuildContext context) {
+    final ai = context.select<NotesStore, WorkspaceAi>(
+      (s) => s.aiIn(s.activeWorkspaceId),
+    );
+    return ai.allows(AiFeature.chat) &&
+        context.select<SettingsStore, bool>((s) => s.searchReadyIn(ai));
+  }
 
   @override
   Widget build(BuildContext context) {

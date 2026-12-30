@@ -149,6 +149,23 @@ pub(super) async fn migrate_workspace_ai(pool: &SqlitePool) -> anyhow::Result<()
     Ok(())
 }
 
+/// Workspaces gained a switch for each outside service, all starting on.
+pub(super) async fn migrate_workspace_services(pool: &SqlitePool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    for column in ["ai_search", "ai_transcription", "ai_image_text"] {
+        if table_has_column(&mut tx, "workspaces", column).await? {
+            continue;
+        }
+        sqlx::query(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE workspaces ADD COLUMN {column} INTEGER NOT NULL DEFAULT 1 CHECK ({column} IN (0, 1))"
+        )))
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// The note kinds the `kind` checks on `notes` and `note_versions` allow.
 /// `SCHEMA` spells the same list; [`migrate_note_kinds`] brings an older
 /// database's checks up to it.
