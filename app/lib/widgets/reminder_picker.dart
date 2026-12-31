@@ -6,6 +6,7 @@ import '../models/note.dart';
 import '../models/saved_location.dart';
 import '../theme.dart';
 import '../util/motion.dart';
+import 'animated_swap.dart';
 import 'form_dialog.dart';
 import 'repeat_field.dart';
 
@@ -540,10 +541,8 @@ class _ReminderSheetState extends State<_ReminderSheet> {
         onChanged: (value) => setState(() => _repeat = value),
       ),
       const SizedBox(height: kSpaceLg),
-      AnimatedSwitcher(
-        duration: Motion.base,
-        switchInCurve: Motion.emphasized,
-        switchOutCurve: Motion.standard,
+      AnimatedSwap(
+        state: _showCustom,
         child: _showCustom
             ? _customContent(theme, scheme)
             : _quickContent(theme, scheme, reminderPresets(widget.now)),
@@ -715,21 +714,25 @@ class _ReminderSheetState extends State<_ReminderSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_offersPlace) _kindSwitch(),
-        AnimatedSize(
-          duration: Motion.base,
-          curve: Motion.emphasized,
-          alignment: Alignment.topCenter,
-          child: AnimatedSwitcher(
-            duration: Motion.base,
-            switchInCurve: Motion.emphasized,
-            switchOutCurve: Motion.standard,
-            child: _kind == _ReminderKind.time
-                ? _timePane(theme, scheme)
-                : _placePane(theme, scheme),
-          ),
+        AnimatedSwap(
+          state: _kind,
+          child: _kind == _ReminderKind.time
+              ? _timePane(theme, scheme)
+              : _placePane(theme, scheme),
         ),
       ],
     );
+
+    // Opens and closes with the pane above it, on the same beat, so the sheet
+    // makes one move.
+    final footer = AnimatedSwap(
+      state: (_kind, _showCustom, _keepsTime),
+      child: actions == null
+          ? const SizedBox(width: double.infinity)
+          : ModalFooter(stacked: true, children: [actions]),
+    );
+    final bodyPadding = modalBodyPadding(hasFooter: actions != null);
+    final resize = Motion.reduced(context) ? Duration.zero : Motion.base;
 
     // A sheet grows with what is in it and is dragged around by its own
     // handle, so its actions ride along at the bottom of the content. A
@@ -744,12 +747,13 @@ class _ReminderSheetState extends State<_ReminderSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
-              Padding(
-                padding: modalBodyPadding(hasFooter: actions != null),
+              AnimatedPadding(
+                duration: resize,
+                curve: Motion.emphasized,
+                padding: bodyPadding,
                 child: body,
               ),
-              if (actions != null)
-                ModalFooter(stacked: true, children: [actions]),
+              footer,
             ],
           ),
         ),
@@ -762,11 +766,15 @@ class _ReminderSheetState extends State<_ReminderSheet> {
         header,
         Flexible(
           child: SingleChildScrollView(
-            padding: modalBodyPadding(hasFooter: actions != null),
-            child: body,
+            child: AnimatedPadding(
+              duration: resize,
+              curve: Motion.emphasized,
+              padding: bodyPadding,
+              child: body,
+            ),
           ),
         ),
-        if (actions != null) ModalFooter(stacked: true, children: [actions]),
+        footer,
       ],
     );
   }

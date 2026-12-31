@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
 import '../util/server_address.dart';
+import '../widgets/animated_swap.dart';
 import '../widgets/auth_page.dart';
 import '../widgets/form_dialog.dart';
 import '../widgets/form_error_banner.dart';
@@ -499,32 +500,22 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
     return AuthPage(
-      form: AnimatedSize(
-        duration: Motion.base,
-        curve: Motion.emphasized,
+      form: AnimatedSwap(
+        state: _pane,
         alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: Motion.base,
-          switchInCurve: Motion.standard,
-          switchOutCurve: Motion.standard,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.topCenter,
-            children: [...previous, ?current],
+        child: switch (_pane) {
+          _Pane.signIn => signIn,
+          _Pane.servers => _ServerStep(
+            key: const ValueKey(_Pane.servers),
+            activeUrl: auth.activeUrl,
+            savedUrls: auth.savedUrls,
+            findServer: auth.findServer,
+            onSelect: (url) => _useServer(auth.setActiveUrl, url),
+            onAdd: (url) => _useServer(auth.addUrl, url),
+            onRemove: auth.removeUrl,
+            onBack: () => _showPane(_Pane.signIn),
           ),
-          child: switch (_pane) {
-            _Pane.signIn => signIn,
-            _Pane.servers => _ServerStep(
-              key: const ValueKey(_Pane.servers),
-              activeUrl: auth.activeUrl,
-              savedUrls: auth.savedUrls,
-              findServer: auth.findServer,
-              onSelect: (url) => _useServer(auth.setActiveUrl, url),
-              onAdd: (url) => _useServer(auth.addUrl, url),
-              onRemove: auth.removeUrl,
-              onBack: () => _showPane(_Pane.signIn),
-            ),
-          },
-        ),
+        },
       ),
     );
   }

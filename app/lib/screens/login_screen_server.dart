@@ -33,28 +33,23 @@ class _ServerStatusRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final unreachable = reachability == _Reachability.unreachable;
-    return AnimatedSize(
-      duration: Motion.base,
-      curve: Motion.emphasized,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: Motion.fast,
-        child: unreachable
-            ? _UnreachableBanner(
-                key: const ValueKey('unreachable'),
-                url: url,
-                busy: busy,
-                onChange: onChange,
-                onRetry: onRetry,
-              )
-            : _ActiveServer(
-                key: const ValueKey('active'),
-                url: url,
-                reachability: reachability,
-                busy: busy,
-                onChange: onChange,
-              ),
-      ),
+    return AnimatedSwap(
+      state: unreachable,
+      child: unreachable
+          ? _UnreachableBanner(
+              key: const ValueKey('unreachable'),
+              url: url,
+              busy: busy,
+              onChange: onChange,
+              onRetry: onRetry,
+            )
+          : _ActiveServer(
+              key: const ValueKey('active'),
+              url: url,
+              reachability: reachability,
+              busy: busy,
+              onChange: onChange,
+            ),
     );
   }
 }

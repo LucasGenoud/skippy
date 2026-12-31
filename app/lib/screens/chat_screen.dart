@@ -12,6 +12,7 @@ import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/linkify.dart';
 import '../util/motion.dart';
+import '../widgets/animated_reveal.dart';
 import '../widgets/chat_reach_button.dart';
 import '../widgets/note_markdown.dart';
 import '../widgets/small_spinner.dart';
@@ -617,20 +618,7 @@ class _Bubble extends StatelessWidget {
     required bool visible,
     required Widget child,
   }) {
-    return AnimatedSize(
-      duration: Motion.base,
-      curve: Motion.standard,
-      alignment: Alignment.topLeft,
-      child: AnimatedSwitcher(
-        duration: Motion.base,
-        switchInCurve: Motion.standard,
-        switchOutCurve: Motion.standard,
-        child: KeyedSubtree(
-          key: ValueKey(visible),
-          child: visible ? child : const SizedBox.shrink(),
-        ),
-      ),
-    );
+    return AnimatedReveal(child: visible ? child : null);
   }
 }
 

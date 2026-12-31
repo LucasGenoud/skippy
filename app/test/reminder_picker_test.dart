@@ -6,6 +6,8 @@ import 'package:skippy/models/saved_location.dart';
 import 'package:skippy/widgets/reminder_picker.dart';
 import 'package:skippy/widgets/repeat_field.dart';
 
+import 'smooth.dart';
+
 void main() {
   group('reminderPresets', () {
     test('offers predictable quick reminder times', () {
@@ -41,6 +43,7 @@ void main() {
       ReminderRepeat? currentRepeat,
       ReminderSubject subject = ReminderSubject.note,
       bool use24hTime = true,
+      List<SavedLocation> savedLocations = const [],
       ValueChanged<ReminderSelection?>? onResult,
     }) async {
       await tester.pumpWidget(
@@ -54,6 +57,7 @@ void main() {
                     current: current,
                     currentRepeat: currentRepeat,
                     subject: subject,
+                    savedLocations: savedLocations,
                     use24hTime: use24hTime,
                     clock: () => now,
                   );
@@ -68,6 +72,45 @@ void main() {
       await tester.tap(find.text('Open reminder'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('every option resizes the sheet in one move', (tester) async {
+      tester.view.physicalSize = phoneSize;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpPicker(
+        tester,
+        savedLocations: const [
+          SavedLocation(
+            id: 'home',
+            name: 'Home',
+            latitude: 1,
+            longitude: 1,
+            radiusMeters: 100,
+          ),
+        ],
+      );
+      final title = find.text('Set reminder');
+      Future<void> pickRepeat(String name) async {
+        await tester.tap(find.byKey(const ValueKey('reminder-repeat')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(name).last);
+      }
+
+      await tester.tap(find.text('At a place'));
+      await expectOneMove(tester, title);
+      await tester.tap(find.text('At a time'));
+      await expectOneMove(tester, title);
+
+      await tester.tap(find.byKey(const ValueKey('custom-reminder-toggle')));
+      await expectOneMove(tester, title);
+      await tester.tap(find.byKey(const ValueKey('custom-reminder-toggle')));
+      await expectOneMove(tester, title);
+
+      await pickRepeat('Every week');
+      await expectOneMove(tester, title);
+      await pickRepeat('Does not repeat');
+      await expectOneMove(tester, title);
+    });
 
     testWidgets('uses one sheet and applies a quick preset', (tester) async {
       tester.view.physicalSize = phoneSize;

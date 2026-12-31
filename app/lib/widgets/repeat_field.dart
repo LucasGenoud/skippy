@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../models/reminder_repeat.dart';
 import '../theme.dart';
-import '../util/motion.dart';
+import 'animated_reveal.dart';
 import 'app_icon_button.dart';
 
 /// What a reminder is on. Ticking a checklist row removes its reminder, so
@@ -201,6 +201,12 @@ class _RepeatFieldState extends State<RepeatField> {
     );
   }
 
+  /// A row that opens and closes takes the gap above it along.
+  Widget _spaced(Widget row) => Padding(
+    padding: const EdgeInsets.only(top: kSpaceMd),
+    child: row,
+  );
+
   @override
   Widget build(BuildContext context) {
     final repeat = widget.value;
@@ -209,44 +215,17 @@ class _RepeatFieldState extends State<RepeatField> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _choices(),
-        _Reveal(
+        AnimatedReveal(
           child: hasInterval && _choice == _RepeatChoice.custom
-              ? _interval(repeat)
+              ? _spaced(_interval(repeat))
               : null,
         ),
-        _Reveal(
+        AnimatedReveal(
           child: hasInterval && widget.subject == ReminderSubject.note
-              ? _startsFrom(repeat)
+              ? _spaced(_startsFrom(repeat))
               : null,
         ),
       ],
-    );
-  }
-}
-
-/// Opens and closes a row of the form, with the gap above it.
-class _Reveal extends StatelessWidget {
-  final Widget? child;
-
-  const _Reveal({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final child = this.child;
-    return AnimatedSize(
-      duration: Motion.base,
-      curve: Motion.emphasized,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: Motion.fast,
-        child: child == null
-            ? const SizedBox(key: ValueKey('hidden'), width: double.infinity)
-            : Padding(
-                key: const ValueKey('shown'),
-                padding: const EdgeInsets.only(top: kSpaceMd),
-                child: child,
-              ),
-      ),
     );
   }
 }

@@ -21,6 +21,7 @@ import '../util/skippy_icons.dart';
 import '../util/snack.dart';
 import 'animated_presence.dart';
 import 'animated_reveal.dart';
+import 'animated_swap.dart';
 import 'app_logo.dart';
 import 'checklist/animated_checklist.dart';
 import 'chip_row.dart';
@@ -723,8 +724,9 @@ class _QuickAddBarState extends State<QuickAddBar> {
               ),
               // Converting between text and a checklist cross-fades the
               // body; files, chips and the toolbar grow in and out.
-              StateCrossFade(
+              AnimatedSwap(
                 state: _kind == NoteKind.checklist,
+                inPlace: InPlaceResize.follow,
                 child: _composerBody(context),
               ),
               AnimatedReveal(child: _pendingFiles(context)),

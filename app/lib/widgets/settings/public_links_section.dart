@@ -6,11 +6,10 @@ import '../../l10n/l10n.dart';
 import '../../models/share_link.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
-import '../../util/motion.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
+import '../animated_swap.dart';
 import '../confirm_dialog.dart';
-import '../state_cross_fade.dart';
 
 /// Every public link this account has published, with a way to take each one
 /// down.
@@ -105,15 +104,10 @@ class _PublicLinksSectionState extends State<PublicLinksSection> {
   Widget build(BuildContext context) {
     // Loading, failing, and emptying out swap one surface for another; the
     // section grows or shrinks to fit rather than jumping.
-    return AnimatedSize(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      curve: Motion.emphasized,
+    return AnimatedSwap(
       alignment: Alignment.topCenter,
-      child: StateCrossFade(
-        alignment: Alignment.topCenter,
-        state: (_loading, _error != null, _liveCount == 0),
-        child: _content(context),
-      ),
+      state: (_loading, _error != null, _liveCount == 0),
+      child: _content(context),
     );
   }
 

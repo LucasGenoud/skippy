@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
 import '../util/motion.dart';
+import 'animated_swap.dart';
 import 'screen_width.dart';
 
 /// Phone-sized viewport, matching the breakpoint the home screen uses.
@@ -540,9 +541,8 @@ class AppDialog extends StatelessWidget {
         : const EdgeInsets.fromLTRB(kModalInset, kSpaceLg, kModalInset, 0),
     // A dialog grows and shrinks with what it holds (a spinner giving way to a
     // form, an error line appearing) instead of jumping to the new size.
-    content: AnimatedSize(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      curve: Motion.emphasized,
+    content: AnimatedSwap(
+      state: null,
       alignment: Alignment.topCenter,
       child: content,
     ),

@@ -11,6 +11,7 @@ import '../state/version_diff.dart';
 import '../theme.dart';
 import '../util/motion.dart';
 import '../util/snack.dart';
+import '../widgets/animated_swap.dart';
 import '../widgets/checklist/check_mark.dart';
 import '../widgets/confirm_dialog.dart';
 import '../widgets/drawing/drawing_painter.dart';
@@ -372,16 +373,11 @@ class _VersionCard extends StatelessWidget {
   Widget _body(BuildContext context, Widget Function(Widget) inset) {
     final before = this.before;
     final changes = before != null && canDiff(before, after);
-    return AnimatedSize(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      curve: Motion.emphasized,
-      alignment: Alignment.topCenter,
-      child: StateCrossFade(
-        state: changes,
-        child: changes
-            ? VersionChanges(before: before, after: after, inset: _cardInset)
-            : inset(_preview(context)),
-      ),
+    return AnimatedSwap(
+      state: changes,
+      child: changes
+          ? VersionChanges(before: before, after: after, inset: _cardInset)
+          : inset(_preview(context)),
     );
   }
 

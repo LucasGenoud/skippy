@@ -22,6 +22,7 @@ import '../util/platform.dart';
 import '../util/search_query.dart';
 import '../util/snack.dart';
 import '../widgets/animated_presence.dart';
+import '../widgets/animated_reveal.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/assignee.dart';
 import '../widgets/board/board_view.dart';

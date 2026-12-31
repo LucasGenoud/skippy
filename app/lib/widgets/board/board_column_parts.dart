@@ -47,17 +47,10 @@ class _AppearWhen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration = Motion.reduced(context) ? Duration.zero : Motion.base;
-    return AnimatedSize(
-      duration: duration,
-      curve: Motion.emphasized,
+    return AnimatedSwap(
+      state: visible,
       alignment: Alignment.centerRight,
-      child: AnimatedSwitcher(
-        duration: duration,
-        switchInCurve: Motion.standard,
-        switchOutCurve: Motion.standard,
-        child: visible ? child : const SizedBox.shrink(),
-      ),
+      child: visible ? child : const SizedBox.shrink(),
     );
   }
 }
@@ -110,13 +103,10 @@ class _SelectColumnButton extends StatelessWidget {
         ),
         // The label resizes the button, so the width eases while the words
         // cross-fade.
-        child: AnimatedSize(
-          duration: duration,
-          curve: Motion.standard,
-          child: AnimatedSwitcher(
-            duration: duration,
-            child: Text(label, key: ValueKey(label)),
-          ),
+        child: AnimatedSwap(
+          state: label,
+          alignment: Alignment.center,
+          child: Text(label),
         ),
       ),
     );

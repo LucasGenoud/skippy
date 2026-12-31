@@ -33,6 +33,7 @@ import '../util/snack.dart';
 import '../util/widget_payload.dart';
 import '../widgets/animated_presence.dart';
 import '../widgets/animated_reveal.dart';
+import '../widgets/animated_swap.dart';
 import '../widgets/app_icon_button.dart';
 import '../widgets/assignee.dart';
 import '../widgets/audio_player.dart';
@@ -960,8 +961,9 @@ class _EditorScreenState extends State<EditorScreen> {
         _titleField(trashed: trashed),
         // Turning a note into a checklist (or back) cross-fades the body.
         // Text and markdown share one field, so they are one state.
-        StateCrossFade(
+        AnimatedSwap(
           state: _kind == NoteKind.markdown ? NoteKind.text : _kind,
+          inPlace: InPlaceResize.follow,
           child: _contentEditor(trashed: trashed, query: query),
         ),
         AnimatedReveal(

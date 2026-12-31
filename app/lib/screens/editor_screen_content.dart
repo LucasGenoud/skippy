@@ -202,8 +202,9 @@ extension _EditorContent on _EditorScreenState {
     }
     if (_kind == NoteKind.markdown) {
       // Source and preview cross-fade in place rather than cutting over.
-      return StateCrossFade(
+      return AnimatedSwap(
         state: _previewMarkdown,
+        inPlace: InPlaceResize.follow,
         child: _previewMarkdown
             ? _markdownPreview(trashed: trashed)
             : _textEditor(trashed: trashed, query: query),

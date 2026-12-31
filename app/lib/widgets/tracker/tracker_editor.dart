@@ -6,8 +6,8 @@ import '../../state/settings_store.dart';
 import '../../state/tracker.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../animated_swap.dart';
 import '../roll_switcher.dart';
-import '../state_cross_fade.dart';
 
 /// The big counter button and its smaller undo neighbour.
 const double _plusSize = 72;
@@ -55,7 +55,7 @@ class TrackerEditor extends StatelessWidget {
           ),
         ),
         const SizedBox(height: kSpaceLg),
-        StateCrossFade(
+        AnimatedSwap(
           state: tracker.style,
           child: switch (tracker.style) {
             TrackerStyle.count => _CountView(
