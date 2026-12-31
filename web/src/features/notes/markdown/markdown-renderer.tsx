@@ -15,7 +15,7 @@ import { parseTints, type TextTints } from "@/lib/state/text-color";
 import { useOptionalSession } from "@/lib/store";
 import { safeLinkHref } from "@/lib/util/linkify";
 
-import { knownAspect } from "../card/note-image";
+import { knownAspect, learnAspect } from "../card/note-image";
 
 import { CodeBlock } from "./code-block";
 import type { NoteMarkdownProps } from "./note-markdown";
@@ -203,7 +203,9 @@ function InlineNoteImage({ attachment, url, alt }: { attachment: Attachment; url
         onLoad={(event) => {
           const image = event.currentTarget;
           if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-            setAspect(image.naturalWidth / image.naturalHeight);
+            const ratio = image.naturalWidth / image.naturalHeight;
+            learnAspect(attachment.id, ratio);
+            setAspect(ratio);
           }
           setLoaded(true);
         }}

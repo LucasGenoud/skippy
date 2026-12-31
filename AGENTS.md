@@ -208,6 +208,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/state/sync_retry_policy.dart`, `workspace_reconciliation.dart`: focused retry and workspace-state rules extracted from `NotesStore`.
 - `app/lib/state/settings_store.dart`: defaults, JSON persistence, managed settings, capabilities, and setting mutations.
 - `app/lib/state/local_cache.dart`: per-user cached notes and persisted pending operations.
+- `app/lib/state/picture_shapes.dart`: each note picture's width over height, kept on the device so an opened note lays out at its final height (web: `features/notes/card/note-image.tsx`).
 - `app/lib/state/link_preview_cache.dart`: in-memory/client preview cache and fetch coalescing.
 - `app/lib/state/avatar_cache.dart`, `widgets/user_avatar.dart`, `util/avatar_image.dart`: profile pictures, fetched once per version, drawn over the initial, and cropped to a small square before upload.
 - `app/lib/state/share_intake*.dart`: Android/iOS share-sheet payload intake with platform stubs.

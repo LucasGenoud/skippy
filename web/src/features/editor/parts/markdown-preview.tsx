@@ -11,14 +11,15 @@ import { markdownHead } from "../lib/markdown-head";
 import { ImageViewer } from "./image-viewer";
 
 // A markdown note rendered (`_markdownPreview`). Its own pictures, written as
-// `![alt](attachment:id)`, are drawn where they stand: the renderer is given
-// their signed addresses, and a tap on one opens the viewer. While the editor
-// opens only the first screen is rendered ("head"); the whole note follows.
+// `![alt](attachment:id)`, are drawn where they stand: the renderer
+// holds their room while they load, and a tap on one opens the viewer. While
+// the editor opens only the first screen is rendered ("head"); the whole note
+// follows.
 
 /** A rendered line's height (`leading-relaxed` on 16px), to size the first screen. */
 const LINE_PX = 26;
 
-const INLINE_IMAGE = new RegExp(`(!\\[[^\\]\\n]*\\]\\()${INLINE_IMAGE_SCHEME}:([0-9A-Za-z-]+)\\)`, "g");
+const INLINE_IMAGE = new RegExp(`!\\[[^\\]\\n]*\\]\\(${INLINE_IMAGE_SCHEME}:([0-9A-Za-z-]+)\\)`, "g");
 
 export const MarkdownPreview = memo(function MarkdownPreview({
   source,
@@ -37,19 +38,10 @@ export const MarkdownPreview = memo(function MarkdownPreview({
   const [lines] = useState(() => rowsForOneScreen(LINE_PX));
   const [viewing, setViewing] = useState<number | null>(null);
   const shown = extent === "full" ? source : markdownHead(source, lines);
-  const { text, placed } = useMemo(() => {
+  const placed = useMemo(() => {
     const byId = new Map(attachments.map((a) => [a.id, a]));
-    const images: Attachment[] = [];
-    const resolved = shown.replace(INLINE_IMAGE, (whole: string, head: string, id: string) => {
-      const attachment = byId.get(id);
-      if (!attachment) {
-        return whole;
-      }
-      images.push(attachment);
-      return `${head}<${urlOf(attachment)}>)`;
-    });
-    return { text: resolved, placed: images };
-  }, [shown, attachments, urlOf]);
+    return Array.from(shown.matchAll(INLINE_IMAGE), (match) => byId.get(match[1]!)).filter((a) => a !== undefined);
+  }, [shown, attachments]);
 
   if (source.trim() === "") {
     return <p className="text-base text-on-surface-variant italic">{t.nothingToPreview}</p>;
@@ -70,7 +62,7 @@ export const MarkdownPreview = memo(function MarkdownPreview({
       }}
       className="[&_img]:cursor-zoom-in"
     >
-      <NoteMarkdown source={text} variant="editor" onToggleTask={onToggleTask} />
+      <NoteMarkdown source={shown} variant="editor" attachments={attachments} onToggleTask={onToggleTask} />
       <ImageViewer images={placed} index={viewing} urlOf={urlOf} onClose={() => setViewing(null)} />
     </div>
   );
