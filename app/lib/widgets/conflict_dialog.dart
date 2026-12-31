@@ -7,7 +7,7 @@ import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../state/version_diff.dart';
 import '../theme.dart';
-import '../util/motion.dart';
+import 'animated_swap.dart';
 import 'form_dialog.dart';
 import 'small_spinner.dart';
 import 'version_changes.dart';
@@ -77,10 +77,7 @@ class _ConflictDialogState extends State<ConflictDialog> {
     return FormDialog(
       title: Text(l10n.conflictTitle),
       width: kDialogWidth,
-      content: AnimatedSwitcher(
-        duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-        child: _body(context),
-      ),
+      content: AnimatedSwap(state: (_failed, ready), child: _body(context)),
       actions: [
         TextButton(
           onPressed: choose(ConflictChoice.both),

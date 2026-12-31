@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 
+import '../state/picture_shapes.dart';
 import '../util/motion.dart';
 
 /// Where a mosaic is drawn, which decides its gaps, caps and arrangement.
@@ -35,30 +36,6 @@ const double _minSingleHeight = 48;
 // The box a lead picture is decoded into just to learn its shape: enough
 // pixels for an accurate ratio, far fewer than the full photo.
 const int _probeBox = 256;
-
-/// Every lead picture's shape seen so far, by provider.
-///
-/// A mosaic mounts afresh whenever its card or editor does (opening a note,
-/// switching to a board). Without this it would lay out at an estimate and
-/// then resize once the picture decoded again.
-final _KnownAspects _knownAspects = _KnownAspects();
-
-class _KnownAspects {
-  static const int _cap = 400;
-  final Map<ImageProvider, double> _byProvider = {};
-
-  double? operator [](ImageProvider provider) => _byProvider[provider];
-
-  void remember(ImageProvider provider, double aspect) {
-    // Re-inserted to the end, so the oldest falls off first.
-    _byProvider
-      ..remove(provider)
-      ..[provider] = aspect;
-    if (_byProvider.length > _cap) {
-      _byProvider.remove(_byProvider.keys.first);
-    }
-  }
-}
 
 /// Arranges [count] tiles across [width].
 ///
@@ -312,7 +289,7 @@ class _ImageMosaicState extends State<ImageMosaic>
     }
 
     // Seen before: take its shape now rather than decoding it again.
-    final known = _knownAspects[provider];
+    final known = PictureShapes.instance.of(provider);
     if (known != null) {
       _detach();
       _stream = null;
@@ -346,7 +323,7 @@ class _ImageMosaicState extends State<ImageMosaic>
       }
 
       final aspect = width / height;
-      _knownAspects.remember(provider, aspect);
+      PictureShapes.instance.learn(provider, aspect);
       if (aspect == _aspect) {
         return;
       }

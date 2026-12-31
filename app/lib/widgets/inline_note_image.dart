@@ -5,10 +5,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../models/note.dart';
 import '../state/inline_images.dart';
+import '../state/picture_shapes.dart';
 import '../theme.dart';
 import '../util/attachment_image.dart';
 import '../util/motion.dart';
 import '../util/note_image.dart';
+import 'animated_swap.dart';
 
 /// Draws the pictures a markdown note places in its text: its own
 /// attachments by id, and plain web images as the renderer always has.
@@ -42,7 +44,10 @@ Widget _webImage(Uri uri) {
 
 /// One attachment drawn at its own shape, as wide as the text, under a
 /// height cap so a tall screenshot does not take over the note.
-class InlineNoteImage extends StatelessWidget {
+///
+/// A picture seen before on this device has its room from the first frame
+/// ([PictureShapes]). A new one starts as a placeholder and resizes once.
+class InlineNoteImage extends StatefulWidget {
   final Attachment attachment;
   final String url;
 
@@ -52,30 +57,123 @@ class InlineNoteImage extends StatelessWidget {
     required this.url,
   });
 
+  @override
+  State<InlineNoteImage> createState() => _InlineNoteImageState();
+}
+
+class _InlineNoteImageState extends State<InlineNoteImage> {
   static const double _maxHeight = 480;
 
-  /// Room held for the picture until it decodes, so text below it moves
-  /// once, smoothly, rather than jumping from nothing.
+  /// Room held for a picture never seen before, until its shape is known.
   static const double _placeholderHeight = 120;
+
+  /// The height a known shape is described at; [_FitShape] scales it.
+  static const double _shapeHeight = 1000;
 
   /// About a wide editor's text column, in logical pixels; the decoder
   /// needs no more.
   static const double _decodeWidth = 640;
   static const int _maxDecode = 1280;
 
+  double? _shape;
+  bool _failed = false;
+  ImageStream? _stream;
+  late final ImageStreamListener _listener = ImageStreamListener(
+    _onPicture,
+    onError: (_, _) => _update(() => _failed = true),
+  );
+
+  /// The stream is answering while it is being asked, inside a build.
+  bool _asking = false;
+
+  bool get _isSvg => isSvgAttachment(widget.attachment);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _findShape();
+  }
+
+  @override
+  void didUpdateWidget(InlineNoteImage old) {
+    super.didUpdateWidget(old);
+    if (old.attachment.id != widget.attachment.id) {
+      _shape = null;
+      _failed = false;
+    }
+    if (old.url != widget.url) {
+      _failed = false;
+    }
+    _findShape();
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    super.dispose();
+  }
+
+  /// Takes the shape remembered for this picture, or waits for the picture.
+  void _findShape() {
+    _stream?.removeListener(_listener);
+    _stream = null;
+    _shape ??= PictureShapes.instance.ofAttachment(widget.attachment.id);
+    if (_shape != null || _failed || _isSvg) {
+      return;
+    }
+
+    _asking = true;
+    _stream = _picture.resolve(createLocalImageConfiguration(context))
+      ..addListener(_listener);
+    _asking = false;
+  }
+
+  void _onPicture(ImageInfo info, bool _) {
+    final shape = info.image.width / info.image.height;
+    info.dispose();
+    PictureShapes.instance.learnAttachment(widget.attachment.id, shape);
+    _update(() => _shape = shape);
+  }
+
+  void _update(VoidCallback change) {
+    if (_asking) {
+      change();
+    } else if (mounted) {
+      setState(change);
+    }
+  }
+
+  ImageProvider get _picture {
+    final pixels = MediaQuery.devicePixelRatioOf(context) * _decodeWidth;
+    return ResizeImage.resizeIfNeeded(
+      pixels.round().clamp(0, _maxDecode),
+      null,
+      AttachmentImage(attachmentId: widget.attachment.id, url: widget.url),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final shape = _shape;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: kSpaceXs),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: _maxHeight),
-        child: AnimatedSize(
-          duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-          curve: Motion.standard,
-          alignment: Alignment.topCenter,
-          child: isSvgAttachment(attachment)
-              ? _framed(_svg())
-              : _raster(context),
+        child: AnimatedSwap(
+          state: (widget.attachment.id, shape != null, _failed),
+          fade: Motion.base,
+          child: switch (shape) {
+            final double shape => _framed(_shaped(shape)),
+            null when _failed => const _MissingImage(),
+            null when _isSvg => _framed(
+              _svg(placeholder: _placeholder),
+              onShape: (shape) => PictureShapes.instance.learnAttachment(
+                widget.attachment.id,
+                shape,
+              ),
+            ),
+            null => _placeholder(context),
+          },
         ),
       ),
     );
@@ -83,10 +181,11 @@ class InlineNoteImage extends StatelessWidget {
 
   /// Corners and edge drawn on the picture itself, on the text's left, even
   /// where the height cap leaves it narrower than the text.
-  Widget _framed(Widget picture) => Align(
+  Widget _framed(Widget picture, {ValueChanged<double>? onShape}) => Align(
     alignment: Alignment.topLeft,
     heightFactor: 1,
     child: _FitShape(
+      onShape: onShape,
       child: ClipRRect(
         borderRadius: kBorderRadius,
         child: PictureEdge(borderRadius: kBorderRadius, child: picture),
@@ -94,42 +193,31 @@ class InlineNoteImage extends StatelessWidget {
     ),
   );
 
-  Widget _svg() => SvgPicture.network(
-    url,
-    fit: BoxFit.contain,
-    placeholderBuilder: _placeholder,
+  /// A box of the picture's shape, which the picture fades into. It keeps
+  /// its room when the picture cannot be loaded.
+  Widget _shaped(double shape) => SizedBox(
+    width: shape * _shapeHeight,
+    height: _shapeHeight,
+    child: ColoredBox(
+      color: NoteImage.placeholderOf(context),
+      child: _isSvg
+          ? _svg(placeholder: (_) => const SizedBox.shrink())
+          : Image(
+              image: _picture,
+              fit: BoxFit.contain,
+              semanticLabel: widget.attachment.filename,
+              frameBuilder: Motion.fadeInFrame,
+              errorBuilder: (context, _, _) =>
+                  const Center(child: _MissingImage()),
+            ),
+    ),
   );
 
-  Widget _raster(BuildContext context) {
-    final pixels = MediaQuery.devicePixelRatioOf(context) * _decodeWidth;
-    return Image(
-      image: ResizeImage.resizeIfNeeded(
-        pixels.round().clamp(0, _maxDecode),
-        null,
-        AttachmentImage(attachmentId: attachment.id, url: url),
-      ),
-      fit: BoxFit.contain,
-      semanticLabel: attachment.filename,
-      // The placeholder cross-fades into the picture while [AnimatedSize]
-      // above eases the height between them.
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-        final loaded = frame != null || wasSynchronouslyLoaded;
-        return AnimatedSwitcher(
-          duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-          child: loaded
-              ? KeyedSubtree(
-                  key: const ValueKey('image'),
-                  child: _framed(child),
-                )
-              : KeyedSubtree(
-                  key: const ValueKey('placeholder'),
-                  child: _placeholder(context),
-                ),
-        );
-      },
-      errorBuilder: (context, _, _) => const _MissingImage(),
-    );
-  }
+  Widget _svg({required WidgetBuilder placeholder}) => SvgPicture.network(
+    widget.url,
+    fit: BoxFit.contain,
+    placeholderBuilder: placeholder,
+  );
 
   Widget _placeholder(BuildContext context) => ClipRRect(
     borderRadius: kBorderRadius,
@@ -145,17 +233,34 @@ class InlineNoteImage extends StatelessWidget {
 /// picture fills the text's width or stops at the height cap, with no empty
 /// room beside it.
 class _FitShape extends SingleChildRenderObjectWidget {
-  const _FitShape({required Widget super.child});
+  /// Told the child's width over height, once it has one.
+  final ValueChanged<double>? onShape;
+
+  const _FitShape({required this.onShape, required Widget super.child});
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderFitShape();
+  _RenderFitShape createRenderObject(BuildContext context) =>
+      _RenderFitShape(onShape);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFitShape renderObject) {
+    renderObject.onShape = onShape;
+  }
 }
 
 class _RenderFitShape extends RenderProxyBox {
-  Size _fit(BoxConstraints constraints) {
+  ValueChanged<double>? onShape;
+
+  _RenderFitShape(this.onShape);
+
+  Size? _natural() {
     final natural = child!.getDryLayout(const BoxConstraints());
+    return natural.isFinite && !natural.isEmpty ? natural : null;
+  }
+
+  Size _fit(BoxConstraints constraints, Size? natural) {
     // A placeholder has no shape of its own: it takes the width there is.
-    if (!natural.isFinite || natural.isEmpty) {
+    if (natural == null) {
       return child!.getDryLayout(constraints);
     }
     return constraints.constrain(
@@ -164,11 +269,16 @@ class _RenderFitShape extends RenderProxyBox {
   }
 
   @override
-  Size computeDryLayout(BoxConstraints constraints) => _fit(constraints);
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _fit(constraints, _natural());
 
   @override
   void performLayout() {
-    size = _fit(constraints);
+    final natural = _natural();
+    if (natural != null) {
+      onShape?.call(natural.width / natural.height);
+    }
+    size = _fit(constraints, natural);
     child!.layout(BoxConstraints.tight(size));
   }
 }

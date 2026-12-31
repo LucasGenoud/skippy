@@ -208,6 +208,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/state/sync_retry_policy.dart`, `workspace_reconciliation.dart`: focused retry and workspace-state rules extracted from `NotesStore`.
 - `app/lib/state/settings_store.dart`: defaults, JSON persistence, managed settings, capabilities, and setting mutations.
 - `app/lib/state/local_cache.dart`: per-user cached notes and persisted pending operations.
+- `app/lib/state/picture_shapes.dart`: each note picture's width over height, kept on the device so an opened note lays out at its final height (web: `features/notes/card/note-image.tsx`).
 - `app/lib/state/link_preview_cache.dart`: in-memory/client preview cache and fetch coalescing.
 - `app/lib/state/avatar_cache.dart`, `widgets/user_avatar.dart`, `util/avatar_image.dart`: profile pictures, fetched once per version, drawn over the initial, and cropped to a small square before upload.
 - `app/lib/state/share_intake*.dart`: Android/iOS share-sheet payload intake with platform stubs.
@@ -232,6 +233,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/template_picker.dart`: the sheet of templates a note is started from (web: `features/notes/template-picker.tsx`).
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
+- `app/lib/widgets/animated_swap.dart`: a slot whose content changes size (`AnimatedReveal` for one that comes and goes). Never put an `AnimatedSwitcher` in an `AnimatedSize`: it stalls, then jumps. `design_tokens_test.dart` checks, and `test/smooth.dart` tests a tap frame by frame.
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
 - `app/lib/widgets/repeat_field.dart`: the repeat choice in the reminder picker (web: `components/common/repeat-field.tsx`).
 - `app/lib/widgets/elsewhere.dart`: search matches in the workspace's other collections (web: `features/notes/elsewhere.tsx`).

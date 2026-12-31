@@ -101,6 +101,21 @@ describe("inline pictures", () => {
     expect(images).toHaveLength(1);
     expect(images[0]!.getAttribute("src")).toBe(session.notes.fileUrl(PICTURE));
   });
+
+  it("gives a picture seen before its real room at once", async () => {
+    open("pic");
+    await settle();
+    const image = document.querySelector("img")!;
+    expect(image.parentElement!.style.height).not.toBe("");
+    Object.defineProperties(image, { naturalWidth: { value: 300 }, naturalHeight: { value: 100 } });
+    fireEvent.load(image);
+    cleanup();
+
+    open("pic");
+    await settle();
+    // No placeholder height: the box takes the picture's shape (jsdom drops aspect-ratio itself).
+    expect(document.querySelector("img")!.parentElement!.style.height).toBe("");
+  });
 });
 
 describe("full screen", () => {

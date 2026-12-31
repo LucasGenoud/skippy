@@ -6,10 +6,10 @@ import '../l10n/l10n.dart';
 import '../models/share_link.dart';
 import '../theme.dart';
 import '../util/snack.dart';
+import 'animated_swap.dart';
 import 'confirm_dialog.dart';
 import 'form_dialog.dart';
 import 'form_error_banner.dart';
-import 'state_cross_fade.dart';
 
 /// What a [PublicLinkDialog] publishes: one target, plus the words to describe
 /// it. Built by the caller because only it knows whether "this" is a note, the
@@ -305,7 +305,7 @@ class _PublicLinkDialogState extends State<PublicLinkDialog> {
             ),
           ),
           const SizedBox(height: kSpaceLg),
-          StateCrossFade(state: (_loading, link == null), child: _body(link)),
+          AnimatedSwap(state: (_loading, link == null), child: _body(link)),
           AnimatedFormError(
             message: _error,
             padding: const EdgeInsets.only(top: 12),

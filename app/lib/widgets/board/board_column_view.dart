@@ -9,6 +9,7 @@ import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../../util/motion.dart';
+import '../animated_swap.dart';
 import '../form_dialog.dart';
 import '../masonry.dart';
 import '../note_card.dart';

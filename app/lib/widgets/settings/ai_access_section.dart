@@ -9,9 +9,9 @@ import '../../models/workspace.dart';
 import '../../state/notes_store.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
-import '../../util/motion.dart';
 import '../../util/snack.dart';
 import '../animated_reveal.dart';
+import '../animated_swap.dart';
 import '../confirm_dialog.dart';
 import '../form_dialog.dart';
 import '../state_cross_fade.dart';
@@ -225,15 +225,10 @@ class _AiAccessSectionState extends State<AiAccessSection> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      curve: Motion.emphasized,
+    return AnimatedSwap(
       alignment: Alignment.topCenter,
-      child: StateCrossFade(
-        alignment: Alignment.topCenter,
-        state: (_loading, _error != null),
-        child: _content(context),
-      ),
+      state: (_loading, _error != null),
+      child: _content(context),
     );
   }
 

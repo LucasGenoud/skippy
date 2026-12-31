@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../api/api_client.dart';
 import '../l10n/l10n.dart';
 import '../theme.dart';
-import '../util/motion.dart';
 import '../util/network_error.dart';
+import '../widgets/animated_swap.dart';
 import '../widgets/auth_page.dart';
 import '../widgets/form_error_banner.dart';
 import '../widgets/login_field.dart';
@@ -115,16 +115,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final theme = Theme.of(context);
     final changedFor = _changedFor;
     return AuthPage(
-      form: AnimatedSize(
-        duration: Motion.base,
-        curve: Motion.standard,
+      form: AnimatedSwap(
+        state: changedFor == null,
         alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: Motion.base,
-          switchInCurve: Motion.standard,
-          switchOutCurve: Motion.standard,
-          child: changedFor == null ? _form(theme) : _done(theme, changedFor),
-        ),
+        child: changedFor == null ? _form(theme) : _done(theme, changedFor),
       ),
     );
   }

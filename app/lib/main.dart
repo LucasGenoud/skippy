@@ -21,6 +21,7 @@ import 'state/link_preview_cache.dart';
 import 'state/local_cache.dart';
 import 'state/location_reminder_scheduler.dart';
 import 'state/notes_store.dart';
+import 'state/picture_shapes.dart';
 import 'state/reminder_scheduler.dart';
 import 'state/settings_store.dart';
 import 'state/share_intake.dart';
@@ -111,6 +112,7 @@ class _SkippyAppState extends State<SkippyApp> {
   void initState() {
     super.initState();
     _auth.addListener(_onAuthChanged);
+    unawaited(PictureShapes.instance.load());
     // Taken before anything awaits, so the address bar is cleaned up at once.
     final ssoReturn = takeSsoReturn();
     _auth.loadSavedUrls().then((_) async {

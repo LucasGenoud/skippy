@@ -26,6 +26,19 @@ final RegExp _duration = RegExp(
   r'(?:const\s+)?Duration\(',
 );
 
+final RegExp _swapInSize = RegExp(r'\bAnimatedSize\(');
+final RegExp _switcher = RegExp(r'\b(?:AnimatedSwitcher|StateCrossFade)\(');
+
+/// Resizes that are deliberately not one [AnimatedSwap].
+const Set<String> _ownsItsResize = {
+  // The grid's cards leave in place and may paint past it.
+  'lib/screens/home_screen.dart',
+  // Closing is instant, on purpose.
+  'lib/widgets/quick_add_bar.dart',
+  // No tap swaps it: a note becomes a bookmark by being edited.
+  'lib/widgets/note_card/content.dart',
+};
+
 List<File> _sources() =>
     Directory('lib')
         .listSync(recursive: true)
@@ -99,5 +112,29 @@ void main() {
       }
     }
     expect(offenders, isEmpty, reason: 'use a Motion token');
+  });
+
+  test('a slot that swaps and resizes uses AnimatedSwap', () {
+    final offenders = <String>[];
+    for (final file in _sources()) {
+      if (_ownsItsResize.contains(file.path)) {
+        continue;
+      }
+
+      final source = file.readAsStringSync();
+      for (final match in _swapInSize.allMatches(source)) {
+        final arguments = _arguments(source, match.end);
+        if (_switcher.hasMatch(arguments)) {
+          offenders.add('${file.path}:${_line(source, match.start)}');
+        }
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'an AnimatedSwitcher in an AnimatedSize stalls, then jumps, when '
+          'it shrinks: use AnimatedSwap or AnimatedReveal',
+    );
   });
 }

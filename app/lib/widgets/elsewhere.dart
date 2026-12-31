@@ -5,7 +5,7 @@ import '../models/collection.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/label_style.dart';
-import '../util/motion.dart';
+import 'animated_reveal.dart';
 
 // A search looks in the open collection first. These say what it found in the
 // others: a heading per collection under the grid, or one line over a board or
@@ -72,17 +72,7 @@ class ElsewhereBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: Motion.base,
-      curve: Motion.emphasized,
-      alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(
-        duration: Motion.fast,
-        child: count == 0
-            ? const SizedBox(key: ValueKey('none'), width: double.infinity)
-            : _bar(context),
-      ),
-    );
+    return AnimatedReveal(child: count == 0 ? null : _bar(context));
   }
 
   Widget _bar(BuildContext context) {

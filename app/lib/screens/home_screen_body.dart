@@ -174,18 +174,8 @@ extension _HomeBody on _HomeScreenState {
   /// instead of jolting the grid below it.
   Widget _offlineBannerSliver(NotesStore store) {
     return SliverToBoxAdapter(
-      child: AnimatedSize(
-        duration: Motion.base,
-        curve: Motion.emphasized,
-        alignment: Alignment.topCenter,
-        child: AnimatedSwitcher(
-          duration: Motion.base,
-          switchInCurve: Motion.standard,
-          switchOutCurve: Motion.standard,
-          child: store.offline
-              ? _OfflineBanner(onRetry: store.retryNow)
-              : const SizedBox(width: double.infinity),
-        ),
+      child: AnimatedReveal(
+        child: store.offline ? _OfflineBanner(onRetry: store.retryNow) : null,
       ),
     );
   }

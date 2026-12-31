@@ -8,7 +8,7 @@ import '../state/notes_store.dart';
 import '../state/settings_store.dart';
 import '../theme.dart';
 import '../util/label_style.dart';
-import '../util/motion.dart';
+import 'animated_swap.dart';
 import 'form_dialog.dart';
 import 'note_actions.dart';
 
@@ -121,7 +121,6 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
     }
 
     final tabbed = widget.targets.length > 1;
-    final duration = Motion.reduced(context) ? Duration.zero : Motion.base;
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -161,26 +160,16 @@ class _MoveNoteSheetState extends State<MoveNoteSheet> {
             // The list grows or shrinks to the tab's length rather than
             // jumping, and the destinations cross-fade.
             Flexible(
-              child: AnimatedSize(
-                duration: duration,
-                curve: Motion.emphasized,
+              child: AnimatedSwap(
+                state: _target,
                 alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: duration,
-                  switchInCurve: Motion.standard,
-                  switchOutCurve: Motion.standard,
-                  layoutBuilder: (current, previous) => Stack(
-                    alignment: Alignment.topCenter,
-                    children: [...previous, ?current],
-                  ),
-                  child: SingleChildScrollView(
-                    key: ValueKey(_target),
-                    padding: const EdgeInsets.only(bottom: kSpaceSm),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: _destinations(context, store, notes),
-                    ),
+                child: SingleChildScrollView(
+                  key: ValueKey(_target),
+                  padding: const EdgeInsets.only(bottom: kSpaceSm),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: _destinations(context, store, notes),
                   ),
                 ),
               ),

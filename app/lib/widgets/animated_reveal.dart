@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../util/motion.dart';
-import 'state_cross_fade.dart';
+import 'animated_swap.dart';
 
 /// Shows [child], or nothing when it is null, growing and fading in and out
 /// rather than pushing what sits below it in a single frame.
@@ -16,14 +15,9 @@ class AnimatedReveal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      curve: Motion.emphasized,
-      alignment: AlignmentDirectional.topStart,
-      child: StateCrossFade(
-        state: child != null,
-        child: child ?? const SizedBox.shrink(),
-      ),
+    return AnimatedSwap(
+      state: child != null,
+      child: child ?? const SizedBox.shrink(),
     );
   }
 }
