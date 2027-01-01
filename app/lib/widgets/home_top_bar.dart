@@ -907,13 +907,14 @@ Widget _fadeScale({required Widget child}) {
 
 /// Fades one row of controls into another of a different width. Both rows stay
 /// put against the end of the bar: centred, the narrower one would sit off its
-/// place and jump once the other left. The old row is mostly gone before the
-/// new one shows, since the two share the same spots.
+/// place and jump once the other left. The old row is gone before the new one
+/// shows: they share the same spots, and two icons in one spot read as a
+/// stutter.
 Widget _swapControls({required Widget child}) {
   return AnimatedSwitcher(
     duration: Motion.base,
-    switchInCurve: const Interval(0.35, 1, curve: Motion.standard),
-    switchOutCurve: const Interval(0.35, 1, curve: Motion.accelerate),
+    switchInCurve: const Interval(0.4, 1, curve: Motion.standard),
+    switchOutCurve: const Interval(0.6, 1, curve: Motion.accelerate),
     layoutBuilder: (current, previous) => Stack(
       alignment: AlignmentDirectional.centerEnd,
       children: [...previous, ?current],

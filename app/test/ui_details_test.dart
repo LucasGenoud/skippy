@@ -582,4 +582,53 @@ void main() {
       await flushTimers(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
   }
+
+  testWidgets('the phone search bar never draws two sets of icons at once', (
+    tester,
+  ) async {
+    viewport(tester, const Size(402, 874));
+    api.workspaces['w-default'] = api.workspaces['w-default']!.copyWith(
+      ai: const WorkspaceAi(providerReady: true, searchReady: true),
+    );
+    final settings = SettingsStore(api: api);
+    await settings.load();
+    await store.load();
+    await tester.pumpWidget(homeApp(store, settings: settings));
+    await tester.pumpAndSettle();
+
+    double shown(IconData icon) {
+      final found = find.byIcon(icon);
+      if (found.evaluate().isEmpty) {
+        return 0;
+      }
+      return tester
+          .widgetList<FadeTransition>(
+            find.ancestor(of: found, matching: find.byType(FadeTransition)),
+          )
+          .fold(1, (opacity, fade) => opacity * fade.opacity.value);
+    }
+
+    Future<void> watchSwap() async {
+      await tester.pump();
+      for (var elapsed = 0; elapsed < 256; elapsed += 16) {
+        final idle = shown(Icons.forum_outlined);
+        final searching = shown(Icons.tune);
+        expect(
+          idle < searching ? idle : searching,
+          lessThan(0.01),
+          reason: 'at ${elapsed}ms: idle $idle, searching $searching',
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byType(TextField).first);
+    await watchSwap();
+    expect(shown(Icons.tune), 1);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await watchSwap();
+    expect(shown(Icons.forum_outlined), 1);
+    await flushTimers(tester);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }
