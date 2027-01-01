@@ -418,8 +418,8 @@ class _NoteTileState extends State<NoteTile> {
             height: 40,
             child: AnimatedSwitcher(
               duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
-              switchInCurve: Motion.standard,
-              switchOutCurve: Motion.standard,
+              switchInCurve: Motion.swapIn,
+              switchOutCurve: Motion.swapOut,
               child: desktopActions && actionsVisible
                   ? _NoteActions(
                       note: note,
@@ -739,8 +739,8 @@ class _SelectionButton extends StatelessWidget {
                   customBorder: const CircleBorder(),
                   child: AnimatedSwitcher(
                     duration: Motion.fast,
-                    switchInCurve: Motion.pop,
-                    switchOutCurve: Motion.accelerate,
+                    switchInCurve: Motion.swapInPop,
+                    switchOutCurve: Motion.swapOut,
                     child: selected
                         ? Icon(
                             Icons.check,

@@ -1010,8 +1010,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: AnimatedSwitcher(
           duration: reduced ? Duration.zero : Motion.base,
           reverseDuration: reduced ? Duration.zero : Motion.fast,
-          switchInCurve: Motion.emphasized,
-          switchOutCurve: Motion.accelerate,
+          switchInCurve: Motion.swapInSurface,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: SlideTransition(
@@ -1155,8 +1155,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: AnimatedSwitcher(
                 duration: reduced ? Duration.zero : Motion.base,
                 reverseDuration: reduced ? Duration.zero : Motion.fast,
-                switchInCurve: Motion.emphasized,
-                switchOutCurve: Motion.standard,
+                switchInCurve: Motion.swapInSurface,
+                switchOutCurve: Motion.swapOut,
                 transitionBuilder: (child, animation) => AnimatedBuilder(
                   animation: animation,
                   child: child,

@@ -323,8 +323,8 @@ extension _HomeBody on _HomeScreenState {
           reverseDuration: Motion.reduced(context)
               ? Duration.zero
               : Motion.fast,
-          switchInCurve: Motion.emphasized,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapInSurface,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: Motion.viewSwap,
           child: sections.isEmpty && !elsewhere
               ? KeyedSubtree(

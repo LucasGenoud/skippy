@@ -435,8 +435,8 @@ class _FilterCycleChip extends StatelessWidget {
         maxWidth: _markSize,
         child: AnimatedSwitcher(
           duration: duration,
-          switchInCurve: Motion.pop,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapInPop,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: ScaleTransition(scale: animation, child: child),

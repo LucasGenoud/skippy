@@ -345,8 +345,8 @@ extension on _LabelsSheetState {
       // The mark pops in place rather than switching between two frames.
       trailing: AnimatedSwitcher(
         duration: Motion.fast,
-        switchInCurve: Motion.pop,
-        switchOutCurve: Motion.standard,
+        switchInCurve: Motion.swapInPop,
+        switchOutCurve: Motion.swapOut,
         transitionBuilder: (child, animation) =>
             ScaleTransition(scale: animation, child: child),
         child: mark,

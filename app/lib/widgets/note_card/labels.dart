@@ -64,7 +64,7 @@ class _NoteFooterLabels extends StatelessWidget {
         key: ValueKey('note-footer-labels-${note.id}'),
         opacity: visible ? 1 : 0,
         duration: Motion.fast,
-        curve: Motion.standard,
+        curve: visible ? Motion.swapIn : Motion.swapOut.flipped,
         child: IgnorePointer(
           child: LayoutBuilder(
             builder: (context, constraints) {

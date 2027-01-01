@@ -14,8 +14,8 @@ class PinIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
-    switchInCurve: Motion.pop,
-    switchOutCurve: Motion.accelerate,
+    switchInCurve: Motion.swapInPop,
+    switchOutCurve: Motion.swapOut,
     transitionBuilder: (child, animation) =>
         ScaleTransition(scale: animation, child: child),
     child: Icon(

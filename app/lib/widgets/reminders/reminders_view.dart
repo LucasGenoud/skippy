@@ -635,14 +635,15 @@ class _EarlierActions extends StatelessWidget {
       children: [
         AnimatedSwitcher(
           duration: Motion.fast,
-          switchInCurve: Motion.standard,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapIn,
+          switchOutCurve: Motion.swapOut,
           child: expanded
               ? TextButton(
+                  key: const ValueKey('clear'),
                   onPressed: onClear,
                   child: Text(context.l10n.clearAll),
                 )
-              : const SizedBox.shrink(),
+              : const SizedBox.shrink(key: ValueKey('no-clear')),
         ),
         IconButton(
           tooltip: expanded
@@ -670,8 +671,8 @@ class _Fade extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-    switchInCurve: Motion.standard,
-    switchOutCurve: Motion.standard,
+    switchInCurve: Motion.swapIn,
+    switchOutCurve: Motion.swapOut,
     layoutBuilder: (current, previous) => Stack(
       alignment: Alignment.topCenter,
       children: [...previous, ?current],

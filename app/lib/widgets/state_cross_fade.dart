@@ -25,8 +25,8 @@ class StateCrossFade extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
     duration: Motion.reduced(context) ? Duration.zero : duration,
-    switchInCurve: Motion.standard,
-    switchOutCurve: Motion.standard,
+    switchInCurve: Motion.swapIn,
+    switchOutCurve: Motion.swapOut,
     layoutBuilder: (current, previous) =>
         Stack(alignment: alignment, children: [...previous, ?current]),
     child: KeyedSubtree(key: ValueKey(state), child: child),

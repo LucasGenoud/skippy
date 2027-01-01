@@ -559,6 +559,7 @@ class _QuickAddBarState extends State<QuickAddBar> {
                   alignment: Alignment.topCenter,
                   // Cross-fade bar <-> composer while the size animates, so the
                   // expansion reads as one motion instead of a hard content swap.
+                  // May overlap: the old side leaves at once.
                   child: AnimatedSwitcher(
                     duration: Motion.base,
                     reverseDuration: Duration.zero,

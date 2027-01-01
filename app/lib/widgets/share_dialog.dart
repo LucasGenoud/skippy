@@ -175,8 +175,8 @@ class _ShareDialogState extends State<ShareDialog> {
                   const SizedBox(width: kSpaceSm),
                   AnimatedSwitcher(
                     duration: Motion.fast,
-                    switchInCurve: Motion.standard,
-                    switchOutCurve: Motion.standard,
+                    switchInCurve: Motion.swapIn,
+                    switchOutCurve: Motion.swapOut,
                     transitionBuilder: (child, animation) => FadeTransition(
                       opacity: animation,
                       child: ScaleTransition(scale: animation, child: child),

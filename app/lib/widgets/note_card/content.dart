@@ -628,6 +628,7 @@ class _ChecklistRow extends StatelessWidget {
                   // Checking an item pops the box and fades the text toward
                   // its done color, instead of both flipping on the same
                   // frame.
+                  // May overlap: one checkbox filling in.
                   child: AnimatedSwitcher(
                     duration: Motion.fast,
                     switchInCurve: Motion.pop,

@@ -848,7 +848,7 @@ void main() {
           location: tester.getCenter(find.byType(NoteTile)),
         );
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 90));
         expect(opacity(), inExclusiveRange(0, 1));
         await tester.pumpAndSettle();
         expect(opacity(), 1);
@@ -856,7 +856,7 @@ void main() {
         final card = tester.getRect(find.byType(NoteTile));
         await mouse.moveTo(card.bottomRight + const Offset(20, 20));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 30));
         expect(actions, findsOneWidget);
         expect(opacity(), inExclusiveRange(0, 1));
         await tester.pumpAndSettle();

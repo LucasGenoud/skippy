@@ -56,8 +56,8 @@ class ColorDot extends StatelessWidget {
         ),
         child: AnimatedSwitcher(
           duration: Motion.fast,
-          switchInCurve: Motion.pop,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapInPop,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: (child, animation) =>
               ScaleTransition(scale: animation, child: child),
           child: selected
@@ -195,8 +195,8 @@ class IconGrid extends StatelessWidget {
       // place rather than shifting the row along.
       AnimatedSwitcher(
         duration: Motion.fast,
-        switchInCurve: Motion.pop,
-        switchOutCurve: Motion.standard,
+        switchInCurve: Motion.swapInPop,
+        switchOutCurve: Motion.swapOut,
         layoutBuilder: (current, previous) =>
             Stack(fit: StackFit.expand, children: [...previous, ?current]),
         transitionBuilder: (child, animation) => FadeTransition(
@@ -442,8 +442,8 @@ class _IconBrowserState extends State<IconBrowser> {
         Expanded(
           child: AnimatedSwitcher(
             duration: Motion.fast,
-            switchInCurve: Motion.standard,
-            switchOutCurve: Motion.standard,
+            switchInCurve: Motion.swapIn,
+            switchOutCurve: Motion.swapOut,
             layoutBuilder: (current, previous) => Stack(
               alignment: Alignment.topCenter,
               children: [...previous, ?current],
@@ -588,8 +588,8 @@ class _SearchField extends StatelessWidget {
         prefixIcon: const Icon(Icons.search, size: kCompactIconSize),
         suffixIcon: AnimatedSwitcher(
           duration: Motion.fast,
-          switchInCurve: Motion.pop,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapInPop,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: (child, animation) =>
               ScaleTransition(scale: animation, child: child),
           child: empty

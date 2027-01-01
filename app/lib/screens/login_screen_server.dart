@@ -385,6 +385,8 @@ class _ServerStepState extends State<_ServerStep> {
         const SizedBox(height: kSpaceSm),
         AnimatedSwitcher(
           duration: Motion.fast,
+          switchInCurve: Motion.swapIn,
+          switchOutCurve: Motion.swapOut,
           layoutBuilder: (current, previous) => Stack(
             alignment: Alignment.topLeft,
             children: [...previous, ?current],

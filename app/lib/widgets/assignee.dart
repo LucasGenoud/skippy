@@ -38,8 +38,8 @@ class AssigneeAvatar extends StatelessWidget {
     final person = this.person;
     return AnimatedSwitcher(
       duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-      switchInCurve: Motion.pop,
-      switchOutCurve: Motion.standard,
+      switchInCurve: Motion.swapInPop,
+      switchOutCurve: Motion.swapOut,
       transitionBuilder: (child, animation) => FadeTransition(
         opacity: animation.drive(_fade),
         child: ScaleTransition(scale: animation, child: child),

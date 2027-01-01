@@ -24,7 +24,7 @@ class _FooterAssignee extends StatelessWidget {
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
       duration: Motion.fast,
-      curve: Motion.standard,
+      curve: visible ? Motion.swapIn : Motion.swapOut.flipped,
       child: IgnorePointer(
         ignoring: !visible,
         child: Center(child: _CardAssignee(note: note)),

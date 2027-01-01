@@ -236,8 +236,8 @@ class _PatternSwatch extends StatelessWidget {
             child: Center(
               child: AnimatedSwitcher(
                 duration: Motion.fast,
-                switchInCurve: Motion.pop,
-                switchOutCurve: Motion.standard,
+                switchInCurve: Motion.swapInPop,
+                switchOutCurve: Motion.swapOut,
                 transitionBuilder: (child, animation) =>
                     ScaleTransition(scale: animation, child: child),
                 child: selected
@@ -305,8 +305,8 @@ class _ColorDot extends StatelessWidget {
           // The check pops in with a small overshoot when a color is picked.
           child: AnimatedSwitcher(
             duration: Motion.fast,
-            switchInCurve: Motion.pop,
-            switchOutCurve: Motion.standard,
+            switchInCurve: Motion.swapInPop,
+            switchOutCurve: Motion.swapOut,
             transitionBuilder: (child, animation) =>
                 ScaleTransition(scale: animation, child: child),
             child: fill == null && !selected

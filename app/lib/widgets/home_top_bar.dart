@@ -225,12 +225,19 @@ class HomeTopBar extends StatelessWidget {
 
   static const double _maxTextScale = 1.6;
 
+  /// Share of [Motion.base] the browsing bar waits for the selection bar to
+  /// leave, which takes [Motion.fast].
+  static const double _browsingDelay = 0.625;
+
   /// One switcher drives selection mode both ways: the selection bar's
   /// actions drop in on entry and lift back out on exit, and the browsing
-  /// bar fades in behind them as they leave.
+  /// bar fades in once they have left.
   Widget _modeSwitcher(BuildContext context, ColorScheme scheme) {
+    final reduced = Motion.reduced(context);
+    // May overlap: each side times its own controls below.
     return AnimatedSwitcher(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.base,
+      duration: reduced ? Duration.zero : Motion.base,
+      reverseDuration: reduced ? Duration.zero : Motion.fast,
       layoutBuilder: (current, previous) =>
           Stack(fit: StackFit.passthrough, children: [...previous, ?current]),
       transitionBuilder: (child, animation) {
@@ -239,7 +246,9 @@ class HomeTopBar extends StatelessWidget {
         }
         return FadeTransition(
           opacity: animation.drive(
-            CurveTween(curve: const Interval(0.4, 1, curve: Motion.standard)),
+            CurveTween(
+              curve: const Interval(_browsingDelay, 1, curve: Motion.standard),
+            ),
           ),
           child: child,
         );
@@ -417,8 +426,8 @@ class HomeTopBar extends StatelessWidget {
                 // day/night metaphor without slowing the switch down.
                 icon: AnimatedSwitcher(
                   duration: Motion.base,
-                  switchInCurve: Motion.standard,
-                  switchOutCurve: Motion.standard,
+                  switchInCurve: Motion.swapIn,
+                  switchOutCurve: Motion.swapOut,
                   transitionBuilder: (child, animation) => RotationTransition(
                     turns: Tween<double>(
                       begin: 0.85,
@@ -895,8 +904,8 @@ class _SelectionBar extends StatelessWidget {
 Widget _fadeScale({required Widget child}) {
   return AnimatedSwitcher(
     duration: Motion.fast,
-    switchInCurve: Motion.standard,
-    switchOutCurve: Motion.standard,
+    switchInCurve: Motion.swapIn,
+    switchOutCurve: Motion.swapOut,
     transitionBuilder: (child, animation) => FadeTransition(
       opacity: animation,
       child: ScaleTransition(scale: animation, child: child),
@@ -907,14 +916,13 @@ Widget _fadeScale({required Widget child}) {
 
 /// Fades one row of controls into another of a different width. Both rows stay
 /// put against the end of the bar: centred, the narrower one would sit off its
-/// place and jump once the other left. The old row is gone before the new one
-/// shows: they share the same spots, and two icons in one spot read as a
-/// stutter.
+/// place and jump once the other left. They share the same spots, so one is
+/// gone before the other shows (see [Motion.swapOut]).
 Widget _swapControls({required Widget child}) {
   return AnimatedSwitcher(
     duration: Motion.base,
-    switchInCurve: const Interval(0.4, 1, curve: Motion.standard),
-    switchOutCurve: const Interval(0.6, 1, curve: Motion.accelerate),
+    switchInCurve: Motion.swapIn,
+    switchOutCurve: Motion.swapOut,
     layoutBuilder: (current, previous) => Stack(
       alignment: AlignmentDirectional.centerEnd,
       children: [...previous, ?current],

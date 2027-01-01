@@ -252,8 +252,8 @@ class _HabitViewState extends State<_HabitView> {
         ClipRect(
           child: AnimatedSwitcher(
             duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-            switchInCurve: Motion.emphasized,
-            switchOutCurve: Motion.accelerate,
+            switchInCurve: Motion.swapIn,
+            switchOutCurve: Motion.swapOut,
             transitionBuilder: (child, animation) {
               final incoming = child.key == ValueKey(_month);
               final from = (_forward == incoming) ? 0.25 : -0.25;

@@ -372,8 +372,8 @@ class _PillButtonFace extends StatelessWidget {
 /// Pops between two states of one control's icon, told apart by [key].
 Widget _swap(Key key, Widget child) => AnimatedSwitcher(
   duration: Motion.fast,
-  switchInCurve: Motion.standard,
-  switchOutCurve: Motion.standard,
+  switchInCurve: Motion.swapIn,
+  switchOutCurve: Motion.swapOut,
   transitionBuilder: (child, animation) => FadeTransition(
     opacity: animation,
     child: ScaleTransition(scale: animation, child: child),
