@@ -79,6 +79,7 @@ class RollSwitcher extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // May overlap: the two sides move apart.
     final switcher = AnimatedSwitcher(
       duration: Motion.reduced(context) ? Duration.zero : Motion.base,
       layoutBuilder: (current, previous) => switch (sizing) {

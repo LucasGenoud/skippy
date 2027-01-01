@@ -39,6 +39,13 @@ const Set<String> _ownsItsResize = {
   'lib/widgets/note_card/content.dart',
 };
 
+final RegExp _bareSwitcher = RegExp(r'\bAnimatedSwitcher\(');
+final RegExp _swapIn = RegExp(r'switchInCurve:\s*Motion\.swapIn');
+final RegExp _swapOut = RegExp(r'switchOutCurve:\s*Motion\.swapOut\b');
+
+/// Above a switcher whose two sides may show at once, followed by why.
+const String _mayOverlap = '// May overlap: ';
+
 List<File> _sources() =>
     Directory('lib')
         .listSync(recursive: true)
@@ -135,6 +142,32 @@ void main() {
       reason:
           'an AnimatedSwitcher in an AnimatedSize stalls, then jumps, when '
           'it shrinks: use AnimatedSwap or AnimatedReveal',
+    );
+  });
+
+  test('a swap hides the old content before it shows the new', () {
+    final offenders = <String>[];
+    for (final file in _sources()) {
+      final source = file.readAsStringSync();
+      for (final match in _bareSwitcher.allMatches(source)) {
+        final above = source.substring(0, match.start).split('\n');
+        if (above.length > 1 && above[above.length - 2].contains(_mayOverlap)) {
+          continue;
+        }
+
+        final arguments = _arguments(source, match.end);
+        if (!_swapIn.hasMatch(arguments) || !_swapOut.hasMatch(arguments)) {
+          offenders.add('${file.path}:${_line(source, match.start)}');
+        }
+      }
+    }
+    expect(
+      offenders,
+      isEmpty,
+      reason:
+          'two things drawn in one spot read as a stutter: use a '
+          'Motion.swapIn curve with Motion.swapOut, or say why not in a '
+          '"$_mayOverlap" comment',
     );
   });
 }

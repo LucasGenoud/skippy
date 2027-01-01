@@ -488,38 +488,42 @@ class _SkippyAppState extends State<SkippyApp> {
                   builder: (context, auth, _) {
                     final store = _store;
                     final configuring = _configuringWidgetId;
-                    return AnimatedSwitcher(
-                      duration: Motion.slow,
-                      switchInCurve: Motion.standard,
-                      switchOutCurve: Motion.standard,
-                      child: switch (auth.status) {
-                        AuthStatus.restoring => const Scaffold(
-                          body: Center(child: CircularProgressIndicator()),
-                        ),
-                        AuthStatus.signedOut => LoginScreen(
-                          initialEmail: _resetEmail,
-                        ),
-                        AuthStatus.signedIn =>
-                          store == null
-                              ? const Scaffold(
-                                  body: Center(
-                                    child: CircularProgressIndicator(),
+                    // The ground every screen sits on, seen between two.
+                    return ColoredBox(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      child: AnimatedSwitcher(
+                        duration: Motion.slow,
+                        switchInCurve: Motion.swapIn,
+                        switchOutCurve: Motion.swapOut,
+                        child: switch (auth.status) {
+                          AuthStatus.restoring => const Scaffold(
+                            body: Center(child: CircularProgressIndicator()),
+                          ),
+                          AuthStatus.signedOut => LoginScreen(
+                            initialEmail: _resetEmail,
+                          ),
+                          AuthStatus.signedIn =>
+                            store == null
+                                ? const Scaffold(
+                                    body: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  )
+                                // Answering the launcher takes precedence over the
+                                // grid: it is holding a half-created widget until we do.
+                                : configuring != null
+                                ? WidgetConfigScreen(
+                                    widgetId: configuring,
+                                    widgets: _homeWidgets,
+                                  )
+                                : HomeScreen(
+                                    key: ValueKey(
+                                      '${_api.baseUrl}:${store.currentUserId}',
+                                    ),
+                                    newNoteRequest: _newNoteRequest,
                                   ),
-                                )
-                              // Answering the launcher takes precedence over the
-                              // grid: it is holding a half-created widget until we do.
-                              : configuring != null
-                              ? WidgetConfigScreen(
-                                  widgetId: configuring,
-                                  widgets: _homeWidgets,
-                                )
-                              : HomeScreen(
-                                  key: ValueKey(
-                                    '${_api.baseUrl}:${store.currentUserId}',
-                                  ),
-                                  newNoteRequest: _newNoteRequest,
-                                ),
-                      },
+                        },
+                      ),
                     );
                   },
                 ),

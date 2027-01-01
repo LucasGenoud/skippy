@@ -102,6 +102,38 @@ it("keeps the phone account button available when it receives focus", () => {
   }
 });
 
+it("fades the phone bar's icons out before the search ones show", async () => {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  try {
+    renderShell();
+    const box = screen.getByRole("searchbox");
+    const slot = box.parentElement!.parentElement!.lastElementChild!;
+    const opacities = (): number[] => [...slot.children].map((child) => Number((child as HTMLElement).style.opacity || 1));
+
+    act(() => box.focus());
+    const overlaps: number[] = [];
+    await waitFor(
+      () => {
+        if (slot.children.length > 1) {
+          overlaps.push(Math.min(...opacities()));
+        }
+        expect(slot.children.length).toBe(1);
+      },
+      { interval: 8 },
+    );
+
+    expect(overlaps.length).toBeGreaterThan(3);
+    expect(Math.max(...overlaps)).toBeLessThan(0.25);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it("Escape leaves selection mode before it clears the search", () => {
   renderShell();
   act(() => {

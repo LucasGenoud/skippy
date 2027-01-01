@@ -63,6 +63,42 @@ class Motion {
   /// The checkbox tick's springy settle, the one place a bounce is wanted.
   static const Curve flourish = Curves.elasticOut;
 
+  /// The curves of one thing replacing another in the same spot, such as an
+  /// `AnimatedSwitcher`'s two sides. The old one is gone before the new one
+  /// shows: two things drawn in one spot read as a stutter.
+  ///
+  /// ```text
+  ///   old  |== fades ==|
+  ///   new              |==== fades in ====|
+  ///        0          40%               100%
+  /// ```
+  ///
+  /// [swapOut] runs in reverse, as `switchOutCurve` does. To hide something
+  /// with an animation that runs forward, pass `swapOut.flipped`.
+  static const Curve swapOut = Interval(1 - _swapPoint, 1, curve: accelerate);
+  static const Curve swapIn = Interval(_swapPoint, 1, curve: standard);
+
+  /// [swapIn] for a small glyph, landing as [pop] does.
+  static const Curve swapInPop = Interval(_swapPoint, 1, curve: pop);
+
+  /// [swapIn] for a surface that arrives over [base] while the old one leaves
+  /// over [fast], so it can start sooner.
+  static const Curve swapInSurface = Interval(
+    _swapPoint * _fastShare,
+    1,
+    curve: emphasized,
+  );
+
+  /// How long something leaving over [fast] on [swapOut] still shows, for
+  /// arrivals timed by hand: 40% of 150ms.
+  static const Duration swapLead = Duration(milliseconds: 60);
+
+  /// Share of a swap after which the old content is gone.
+  static const double _swapPoint = 0.4;
+
+  /// [fast] as a share of [base].
+  static const double _fastShare = 150 / 240;
+
   /// For motion that can be retargeted or handed off from a finger: a moving
   /// card, a released note. A tween restarted midway jumps in speed; a spring
   /// starts from the speed it already has. Critically damped, so it never
@@ -133,14 +169,11 @@ class Motion {
   /// How far a view's notes rise when they replace another view's.
   static const double viewSlide = 12;
 
-  /// Share of its entrance an incoming view waits before showing, so it
-  /// arrives as the outgoing one is nearly gone.
-  static const double _viewEnterDelay = 0.35;
-
   /// An [AnimatedSwitcher.transitionBuilder] for one set of notes replacing
-  /// another, a fade through: the old set fades out where it is, and the new
-  /// one fades in a beat later as it rises into place. Sliding the old set
-  /// down while the new one rose dragged two grids through each other.
+  /// another, a fade through: the old set fades out where it is, then the new
+  /// one fades in as it rises into place. Goes with [swapInSurface] and
+  /// [swapOut]. Sliding the old set down while the new one rose dragged two
+  /// grids through each other.
   ///
   /// The outgoing child runs this same builder with the animation reversed,
   /// which is how it is told apart. Both directions build the same widget
@@ -166,21 +199,15 @@ class Motion {
         },
       );
 
-  /// A view [t] of the way into place: hidden for the first beat, then
-  /// fading in as it finishes rising from [viewSlide] below.
-  static Widget viewEnter(double t, Widget child) {
-    final shown = ((t - _viewEnterDelay) / (1 - _viewEnterDelay)).clamp(
-      0.0,
-      1.0,
-    );
-    return Opacity(
-      opacity: shown,
-      child: Transform.translate(
-        offset: Offset(0, (1 - t) * viewSlide),
-        child: child,
-      ),
-    );
-  }
+  /// A view [t] of the way into place, fading in as it rises from [viewSlide]
+  /// below.
+  static Widget viewEnter(double t, Widget child) => Opacity(
+    opacity: t,
+    child: Transform.translate(
+      offset: Offset(0, (1 - t) * viewSlide),
+      child: child,
+    ),
+  );
 
   /// True when the OS "reduce motion" accessibility setting is on. Callers skip
   /// or shorten decorative animation so the app stays comfortable to use.

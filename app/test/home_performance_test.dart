@@ -436,7 +436,7 @@ void main() {
       await flushTimers(tester);
     });
 
-    testWidgets('the outgoing grid fades out while the new one fades in', (
+    testWidgets('the outgoing grid fades out before the new one fades in', (
       tester,
     ) async {
       desktopWindow(tester);
@@ -447,14 +447,17 @@ void main() {
 
       store.selectCollection(ideas);
       await tester.pump();
-      // The new grid waits a beat before it shows.
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 30));
       double opacityOf(String text) => tester
           .widgetList<Opacity>(
             find.ancestor(of: find.text(text), matching: find.byType(Opacity)),
           )
           .fold(1.0, (value, fade) => value * fade.opacity);
       expect(opacityOf('General 0'), inExclusiveRange(0, 1));
+      expect(opacityOf('Idea 0'), 0);
+
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(opacityOf('General 0'), 0);
       expect(opacityOf('Idea 0'), inExclusiveRange(0, 1));
 
       await tester.pumpAndSettle();

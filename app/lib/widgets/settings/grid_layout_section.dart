@@ -136,8 +136,8 @@ class _GridPreview extends StatelessWidget {
             // can never overflow the row (which a fixed card width would).
             child: AnimatedSwitcher(
               duration: Motion.base,
-              switchInCurve: Motion.standard,
-              switchOutCurve: Motion.standard,
+              switchInCurve: Motion.swapIn,
+              switchOutCurve: Motion.swapOut,
               child: Row(
                 key: ValueKey(columns),
                 crossAxisAlignment: CrossAxisAlignment.start,

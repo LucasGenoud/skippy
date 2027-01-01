@@ -723,12 +723,12 @@ class _EditorScreenState extends State<EditorScreen> {
   }
 
   /// Fades one state of the app bar's slot into the next in place, pinned to
-  /// [alignment] so neither side drifts while the two overlap.
+  /// [alignment] so neither side drifts.
   Widget _barCrossFade(Widget child, {required AlignmentGeometry alignment}) =>
       AnimatedSwitcher(
         duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
-        switchInCurve: Motion.standard,
-        switchOutCurve: Motion.standard,
+        switchInCurve: Motion.swapIn,
+        switchOutCurve: Motion.swapOut,
         layoutBuilder: (current, previous) =>
             Stack(alignment: alignment, children: [...previous, ?current]),
         child: child,

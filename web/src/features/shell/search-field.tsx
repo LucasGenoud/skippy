@@ -1,17 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "motion/react";
 import { LoaderCircle, Search, SlidersHorizontal, Sparkles, X } from "@/lib/theme/material-icons";
 import { cn } from "cn";
 import { IconButton } from "@/components/common/icon-button";
 import { useT } from "@/lib/i18n";
 import { useSemanticSearch, useSession, useSettings, useUi, useUiController } from "@/lib/store";
-import { POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
+import { DURATION, EASE, POP, TRANSITION, transitionFor } from "@/lib/theme/motion";
 import { querySegments } from "./search-rules";
 import { useShellDialogs } from "./shell-dialogs";
 
 const BLUR_SETTLE_MS = 120;
+
+/** Share of the swap the new icons wait: both sets sit in the same spots, so the old must be nearly gone. */
+const SWAP_ENTER_DELAY = 0.35;
+
+const SWAP_ENTER = {
+  duration: (DURATION.base * (1 - SWAP_ENTER_DELAY)) / 1000,
+  delay: (DURATION.base * SWAP_ENTER_DELAY) / 1000,
+  ease: [...EASE.standard],
+} satisfies Transition;
 
 /**
  * The search box: the query as typed, with its `label:`/`is:` operators
@@ -49,6 +58,7 @@ export function SearchField({
   const blurTimer = useRef<number | null>(null);
   const reduced = useReducedMotion();
   const fade = transitionFor(TRANSITION.fast, reduced);
+  const swapIn = transitionFor(SWAP_ENTER, reduced);
 
   // Each request (the "/" key, Cmd K, the filter sheet closing) takes focus.
   useEffect(() => {
@@ -74,7 +84,8 @@ export function SearchField({
   const showSearchControls = variant === "wide" || focused || searching;
 
   const controls = (
-    <span className="flex shrink-0 items-center">
+    // On the phone bar, each icon is centred where the chat or avatar button was.
+    <span className={cn("flex shrink-0 items-center", variant === "compact" && "gap-2.5 pr-2.5")}>
       <AnimatePresence initial={false}>
         {searching ? (
           <motion.span key="clear" {...POP} transition={fade}>
@@ -189,9 +200,8 @@ export function SearchField({
               key="search"
               className="[grid-area:1/1] flex items-center"
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={fade}
+              animate={{ opacity: 1, transition: swapIn }}
+              exit={{ opacity: 0, transition: fade }}
             >
               {controls}
             </motion.span>
@@ -200,9 +210,8 @@ export function SearchField({
               key="idle"
               className="[grid-area:1/1] flex items-center"
               initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={fade}
+              animate={{ opacity: 1, transition: swapIn }}
+              exit={{ opacity: 0, transition: fade }}
             >
               {idleControls}
             </motion.span>

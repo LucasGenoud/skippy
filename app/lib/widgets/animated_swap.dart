@@ -67,8 +67,8 @@ class _AnimatedSwapState extends State<AnimatedSwap>
       inPlace: widget.inPlace,
       child: AnimatedSwitcher(
         duration: reduced ? Duration.zero : widget.fade,
-        switchInCurve: Motion.standard,
-        switchOutCurve: Motion.standard,
+        switchInCurve: Motion.swapIn,
+        switchOutCurve: Motion.swapOut,
         layoutBuilder: _layout,
         child: KeyedSubtree(key: ValueKey(widget.state), child: widget.child),
       ),

@@ -255,8 +255,8 @@ class _BoardColumnViewState extends State<BoardColumnView> {
         active: candidate.isNotEmpty,
         child: AnimatedSwitcher(
           duration: Motion.reduced(context) ? Duration.zero : Motion.base,
-          switchInCurve: Motion.standard,
-          switchOutCurve: Motion.standard,
+          switchInCurve: Motion.swapIn,
+          switchOutCurve: Motion.swapOut,
           transitionBuilder: (child, animation) =>
               widget.onToggleCollapsed != null &&
                   child.key == const ValueKey('expanded')

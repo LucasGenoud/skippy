@@ -87,8 +87,8 @@ class _OfflineBannerState extends State<_OfflineBanner> {
             onPressed: _retrying ? null : _retry,
             child: AnimatedSwitcher(
               duration: Motion.fast,
-              switchInCurve: Motion.standard,
-              switchOutCurve: Motion.standard,
+              switchInCurve: Motion.swapIn,
+              switchOutCurve: Motion.swapOut,
               transitionBuilder: (child, animation) => FadeTransition(
                 opacity: animation,
                 child: ScaleTransition(scale: animation, child: child),

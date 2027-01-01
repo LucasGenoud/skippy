@@ -234,6 +234,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `app/lib/widgets/page_header.dart`: the title block a destination opens with (Reminders, Archive, Trash). Small-caps group labels use `sectionLabelStyle` in `theme.dart`.
 - `app/lib/widgets/row_aligned_field.dart`: puts a text field or an avatar row among list rows on the rows' icon and title columns (`rowAlignedFieldDecoration`, `avatarTitleGap`).
 - `app/lib/widgets/animated_swap.dart`: a slot whose content changes size (`AnimatedReveal` for one that comes and goes). Never put an `AnimatedSwitcher` in an `AnimatedSize`: it stalls, then jumps. `design_tokens_test.dart` checks, and `test/smooth.dart` tests a tap frame by frame.
+- Two things swapping in one spot never show at once: every `AnimatedSwitcher` takes a `Motion.swapIn*` curve with `Motion.swapOut`, or says why not in a `// May overlap:` comment above it. `design_tokens_test.dart` checks, and `swap_overlap_test.dart` measures the shared widgets.
 - `app/lib/widgets/small_spinner.dart`, `confirm_dialog.dart`, `chip_row.dart`, `opens_note.dart`, `auth_page.dart`, `calendar_panes.dart`: small shared pieces (busy spinner, yes/no dialog, chip row, morph-to-editor wrapper, signed-out page frame, calendar-beside-list layout). Reuse them before writing another.
 - `app/lib/widgets/repeat_field.dart`: the repeat choice in the reminder picker (web: `components/common/repeat-field.tsx`).
 - `app/lib/widgets/elsewhere.dart`: search matches in the workspace's other collections (web: `features/notes/elsewhere.tsx`).

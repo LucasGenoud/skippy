@@ -32,6 +32,10 @@ void main() {
     final second = find.text('Second');
     final firstStart = tester.getTopLeft(first);
     final secondStart = tester.getTopLeft(second);
+    // The grid being replaced leaves first.
+    await tester.pump(Motion.swapLead);
+    expect(tester.getTopLeft(first).dy, firstStart.dy);
+
     await tester.pump(const Duration(milliseconds: 16));
     expect(tester.getTopLeft(first).dx, firstStart.dx);
     expect(tester.getTopLeft(second).dx, secondStart.dx);

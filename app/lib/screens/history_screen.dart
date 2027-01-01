@@ -334,8 +334,8 @@ class _VersionCard extends StatelessWidget {
                     ),
                     child: AnimatedSwitcher(
                       duration: Motion.fast,
-                      switchInCurve: Motion.standard,
-                      switchOutCurve: Motion.standard,
+                      switchInCurve: Motion.swapIn,
+                      switchOutCurve: Motion.swapOut,
                       transitionBuilder: (child, animation) => FadeTransition(
                         opacity: animation,
                         child: ScaleTransition(scale: animation, child: child),

@@ -383,7 +383,9 @@ class _MarkdownToolbarState extends State<MarkdownToolbar> {
                         child: AnimatedOpacity(
                           opacity: picking == null ? 1 : 0,
                           duration: reduced ? Duration.zero : Motion.fast,
-                          curve: Motion.standard,
+                          curve: picking == null
+                              ? Motion.swapIn
+                              : Motion.swapOut.flipped,
                           child: _row(actions, width),
                         ),
                       ),

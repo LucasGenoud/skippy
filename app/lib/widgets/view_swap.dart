@@ -92,7 +92,7 @@ class _ViewSwapState extends State<ViewSwap> {
                 key: ValueKey('leaving-$_swaps'),
                 tween: Tween(begin: 1, end: 0),
                 duration: Motion.fast,
-                curve: Motion.standard,
+                curve: Motion.swapOut.flipped,
                 onEnd: () => _left(leaving),
                 builder: (context, t, child) =>
                     Opacity(opacity: t, child: child),
@@ -106,7 +106,7 @@ class _ViewSwapState extends State<ViewSwap> {
               // The first view of the screen is just there.
               tween: Tween(begin: _swaps == 0 || reduced ? 1 : 0, end: 1),
               duration: Motion.base,
-              curve: Motion.emphasized,
+              curve: Motion.swapInSurface,
               builder: (context, t, child) => Motion.viewEnter(t, child!),
               child: widget.child,
             ),

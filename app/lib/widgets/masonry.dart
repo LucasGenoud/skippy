@@ -403,7 +403,7 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     super.didChangeDependencies();
     final reduced = Motion.reduced(context);
     if (_entrance == null && _entranceRanks.isNotEmpty) {
-      final duration = Motion.fast + _entranceCap;
+      final duration = Motion.swapLead + _entranceCap + Motion.fast;
       _entrance = AnimationController(
         vsync: this,
         duration: duration,
@@ -1131,10 +1131,13 @@ class AnimatedMasonryState extends State<AnimatedMasonry>
     if (animation == null || rank == null) {
       return child;
     }
-    final delay = math.min(
-      rank * _entranceStep.inMilliseconds,
-      _entranceCap.inMilliseconds,
-    );
+    // The first card waits for the grid this one replaces to be gone.
+    final delay =
+        Motion.swapLead.inMilliseconds +
+        math.min(
+          rank * _entranceStep.inMilliseconds,
+          _entranceCap.inMilliseconds,
+        );
     return AnimatedBuilder(
       animation: animation,
       child: child,

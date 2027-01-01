@@ -93,6 +93,8 @@ class ChatReachButton extends StatelessWidget {
           children: [
             AnimatedSwitcher(
               duration: Motion.fast,
+              switchInCurve: Motion.swapIn,
+              switchOutCurve: Motion.swapOut,
               child: Icon(
                 _icon(reach),
                 key: ValueKey(reach),
