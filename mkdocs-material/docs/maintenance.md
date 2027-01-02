@@ -16,8 +16,7 @@ Do these commands in the folder that contains your Compose file.
     docker compose up -d
     ```
 
-Your notes, accounts and files do not change. Skippy makes a
-[backup](backups.md) each night, and you can restore it if there is a problem.
+If there is a problem after an update, restore a [backup](backups.md).
 
 ## Common commands
 

@@ -1,13 +1,7 @@
 # Install Skippy
 
-Skippy runs in one Docker container. The container includes the web app, the
-server and the database.
-
-## Before you start
-
-You need a machine with
+Skippy runs in one container. You need
 [Docker and Docker Compose](https://docs.docker.com/get-started/get-docker/).
-Skippy runs on 64-bit Intel, AMD and ARM processors, such as a Raspberry Pi 4.
 
 ## Start Skippy
 
@@ -40,7 +34,7 @@ Skippy runs on 64-bit Intel, AMD and ARM processors, such as a Raspberry Pi 4.
 4. Select **Create account**. To get examples of each feature, select **Fill
    with demo items**.
 
-Skippy is ready. Your notes and files are in the `app_data` volume. Each night,
+Your notes and files are in the `app_data` volume. Each night,
 Skippy saves a [backup](backups.md) in the `backups` folder.
 
 !!! warning "Each person who can open the page can create an account"
@@ -48,11 +42,9 @@ Skippy saves a [backup](backups.md) in the `backups` folder.
     Before you put Skippy on the internet, decide who can open it. To control
     the accounts, use [single sign-on](sso.md) and turn off passwords.
 
-## Select more options
+## Options
 
-The file above is sufficient for most people. Add an option only if you need it.
-
-| You want | Read |
+| Option | Read |
 | --- | --- |
 | A domain name and HTTPS | [Domain name and HTTPS](domain.md) |
 | AI from OpenAI, Ollama or another provider | [Set up AI services](services.md) |

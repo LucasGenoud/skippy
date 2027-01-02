@@ -11,7 +11,7 @@ your own machine.
 | **Text recognition (OCR)** | Search in the text of pictures | [Tesseract](whisper.md) |
 
 To run transcription and text recognition next to Skippy, use the
-[Whisper and Tesseract](whisper.md) file. It connects them for you.
+[Whisper and Tesseract](whisper.md) file.
 
 ## Connect a service
 
@@ -65,9 +65,8 @@ Only the owner can change these settings. They apply to all the members.
 
 ## Use a service on your network
 
-Skippy blocks private addresses that users enter. This protects the other
-machines on your network. To permit an address, add it to the `server` service
-in `docker-compose.yml`:
+Skippy blocks private addresses that users enter. To permit an address, add
+it to the `server` service in `docker-compose.yml`:
 
 ```yaml
 services:

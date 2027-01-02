@@ -3,13 +3,8 @@
 Use HTTPS when you open Skippy from outside your home network. Browsers also
 need HTTPS for voice recording and offline use.
 
-A reverse proxy receives the HTTPS traffic and sends it to Skippy.
-
-## Before you start
-
-- [Install Skippy](setup.md).
-- Point your domain name, such as `notes.example.com`, to your server.
-- Open ports 80 and 443 on your server.
+A reverse proxy receives the HTTPS traffic and sends it to Skippy. Your domain
+name must point to your server, and ports 80 and 443 must be open.
 
 ## Set the public address
 
@@ -42,7 +37,7 @@ After this change, use only the public address in the browser.
 
 === "Caddy"
 
-    Caddy gets the HTTPS certificate for you. Put this in your `Caddyfile`,
+    Caddy gets the HTTPS certificate automatically. Put this in your `Caddyfile`,
     then reload Caddy:
 
     ```text title="Caddyfile"

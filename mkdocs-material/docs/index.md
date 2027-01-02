@@ -21,20 +21,20 @@ offline and syncs between the browser and your phone.
     <div class="carousel">
       <div class="carousel__track" tabindex="0" role="region" aria-label="Desktop screenshots">
         <figure class="carousel__slide">
-          <a href="assets/screenshots/desktop-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-notes.webp" alt="Your notes at a glance" loading="lazy"></a>
-          <figcaption><strong>Your notes at a glance</strong>Checklists, Markdown, photos and trackers side by side, with pinned notes, labels and colours.</figcaption>
+          <a href="assets/screenshots/desktop-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-notes.webp" alt="Notes" loading="lazy"></a>
+          <figcaption><strong>Notes</strong>Checklists, Markdown, photos and trackers side by side, with pinned notes, labels and colours.</figcaption>
         </figure>
         <figure class="carousel__slide">
-          <a href="assets/screenshots/desktop-note-kinds.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-note-kinds.webp" alt="Every kind of note" loading="lazy"></a>
-          <figcaption><strong>Every kind of note</strong>Drawings, counters and habit streaks, link bookmarks, and reminders that repeat.</figcaption>
+          <a href="assets/screenshots/desktop-note-kinds.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-note-kinds.webp" alt="Note types" loading="lazy"></a>
+          <figcaption><strong>Note types</strong>Drawings, counters and habit streaks, link bookmarks, and reminders that repeat.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-board-dark.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-board-dark.webp" alt="Boards" loading="lazy"></a>
-          <figcaption><strong>Boards</strong>Drag notes between columns. Shown here in dark mode with a blue accent.</figcaption>
+          <figcaption><strong>Boards</strong>Kanban columns, in dark mode.</figcaption>
         </figure>
         <figure class="carousel__slide">
-          <a href="assets/screenshots/desktop-journal.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-journal.webp" alt="A calendar for journaling" loading="lazy"></a>
-          <figcaption><strong>A calendar for journaling</strong>Entries filed by day, a writing streak, and what you wrote on this day in earlier years.</figcaption>
+          <a href="assets/screenshots/desktop-journal.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-journal.webp" alt="Calendar" loading="lazy"></a>
+          <figcaption><strong>Calendar</strong>Notes by day, with a writing streak and the notes from the same day in previous years.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-markdown.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-markdown.webp" alt="Markdown and note links" loading="lazy"></a>
@@ -46,19 +46,19 @@ offline and syncs between the browser and your phone.
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-chat.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-chat.webp" alt="Chat with your notes" loading="lazy"></a>
-          <figcaption><strong>Chat with your notes</strong>Answers cite the notes they come from, and the assistant can create a note for you.</figcaption>
+          <figcaption><strong>Chat with your notes</strong>Answers show their source notes. Chat can also create notes.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-search.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-search.webp" alt="Semantic search" loading="lazy"></a>
-          <figcaption><strong>Semantic search</strong>“trip to Portugal” finds the Lisbon notes without sharing a word with them.</figcaption>
+          <figcaption><strong>Semantic search</strong>The search “trip to Portugal” finds the notes about Lisbon.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-reminders.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-reminders.webp" alt="Reminders" loading="lazy"></a>
-          <figcaption><strong>Reminders</strong>Everything that is due, by day, beside a month calendar.</figcaption>
+          <figcaption><strong>Reminders</strong>Reminders by day, with a month calendar.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-history.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-history.webp" alt="Version history" loading="lazy"></a>
-          <figcaption><strong>Version history</strong>Every earlier copy of a note, ready to restore.</figcaption>
+          <figcaption><strong>Version history</strong>Previous versions of a note, which you can restore.</figcaption>
         </figure>
       </div>
     </div>
@@ -69,7 +69,7 @@ offline and syncs between the browser and your phone.
       <div class="carousel__track" tabindex="0" role="region" aria-label="Phone screenshots">
         <figure class="carousel__slide">
           <a href="assets/screenshots/phone-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-notes.webp" alt="Notes" loading="lazy"></a>
-          <figcaption><strong>Notes</strong>The same notes, laid out for a phone.</figcaption>
+          <figcaption><strong>Notes</strong>The masonry view on a phone.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/phone-checklist.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-checklist.webp" alt="Checklists" loading="lazy"></a>
@@ -77,16 +77,16 @@ offline and syncs between the browser and your phone.
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/phone-board.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-board.webp" alt="Boards" loading="lazy"></a>
-          <figcaption><strong>Boards</strong>One column at a time; tap a column name to jump to it.</figcaption>
+          <figcaption><strong>Boards</strong>One column at a time. Tap a column name to open it.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/phone-chat.webp" target="_blank" rel="noopener"><img src="assets/screenshots/phone-chat.webp" alt="Chat" loading="lazy"></a>
-          <figcaption><strong>Chat</strong>Ask about your notes from anywhere.</figcaption>
+          <figcaption><strong>Chat</strong>Questions and answers about your notes.</figcaption>
         </figure>
       </div>
     </div>
 
-## What you can do
+## Features
 
 <div class="grid cards" markdown>
 
@@ -116,7 +116,7 @@ offline and syncs between the browser and your phone.
 
 </div>
 
-## Run your own server
+## Installation and management
 
 | To do this | Read |
 | --- | --- |

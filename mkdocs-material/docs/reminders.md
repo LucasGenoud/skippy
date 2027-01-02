@@ -10,8 +10,8 @@ or years. For a note, select when the next one starts:
 
 | Next one counts from | Result |
 | --- | --- |
-| **The date** | The reminder comes back on schedule, also if you did not finish. |
-| **When I'm done** | The reminder comes back after you mark it as done. |
+| **The date** | The reminder repeats on schedule. |
+| **When I'm done** | The reminder repeats after you mark it as done. |
 
 ## Use a place
 
