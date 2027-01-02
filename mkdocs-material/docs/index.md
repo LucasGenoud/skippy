@@ -21,8 +21,8 @@ offline and syncs between the browser and your phone.
     <div class="carousel">
       <div class="carousel__track" tabindex="0" role="region" aria-label="Desktop screenshots">
         <figure class="carousel__slide">
-          <a href="assets/screenshots/desktop-notes.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-notes.webp" alt="Notes" loading="lazy"></a>
-          <figcaption><strong>Notes</strong>Checklists, Markdown, photos and trackers side by side, with pinned notes, labels and colours.</figcaption>
+          <a href="assets/screenshots/desktop-light-dark.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-light-dark.webp" alt="Masonry view in the light theme and the dark theme" loading="lazy"></a>
+          <figcaption><strong>Masonry</strong>Cards of different heights, in the light theme and the dark theme.</figcaption>
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-note-kinds.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-note-kinds.webp" alt="Note types" loading="lazy"></a>
@@ -58,7 +58,7 @@ offline and syncs between the browser and your phone.
         </figure>
         <figure class="carousel__slide">
           <a href="assets/screenshots/desktop-history.webp" target="_blank" rel="noopener"><img src="assets/screenshots/desktop-history.webp" alt="Version history" loading="lazy"></a>
-          <figcaption><strong>Version history</strong>Previous versions of a note, which you can restore.</figcaption>
+          <figcaption><strong>Version history</strong>What changed in each version of a note. You can restore a version.</figcaption>
         </figure>
       </div>
     </div>
