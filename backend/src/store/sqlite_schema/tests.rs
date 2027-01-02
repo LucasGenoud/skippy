@@ -672,6 +672,57 @@
         let _ = std::fs::remove_file(path);
     }
 
+    /// An upgrade signs nobody out and silences nobody's reminders, and only
+    /// the addresses in use at that moment are taken as confirmed.
+    #[tokio::test]
+    async fn an_upgrade_keeps_sessions_and_mail_recipients() {
+        let path = std::env::temp_dir().join(format!("skippy-upgrade-{}.db", Uuid::new_v4()));
+        let path_text = path.to_str().unwrap();
+        let repo = SqliteRepository::connect(path_text).await.unwrap();
+        repo.create_user(&User {
+            id: "u1".to_string(),
+            name: "One".to_string(),
+            email: "one@example.test".to_string(),
+            password_hash: "hash".to_string(),
+            avatar: None,
+        })
+        .await
+        .unwrap();
+        repo.create_session("secret", "u1").await.unwrap();
+        drop(repo);
+
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(SqliteConnectOptions::new().filename(&path))
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            r#"ALTER TABLE sessions DROP COLUMN last_used_at;
+               DROP TABLE mail_recipients;
+               DELETE FROM app_meta WHERE key = 'mail_recipients_kept';
+               INSERT INTO user_settings (user_id, data) VALUES ('u1', '{"smtp_to":" a@b.test "}');"#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let repo = SqliteRepository::connect(path_text).await.unwrap();
+        let user = repo.user_id_for_token("secret").await.unwrap();
+        assert_eq!(user.as_deref(), Some("u1"));
+        assert!(repo.is_mail_recipient("u1", "a@b.test").await.unwrap());
+        drop(repo);
+
+        sqlx::query(r#"UPDATE user_settings SET data = '{"smtp_to":"new@b.test"}'"#)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let repo = SqliteRepository::connect(path_text).await.unwrap();
+        assert!(!repo.is_mail_recipient("u1", "new@b.test").await.unwrap());
+        pool.close().await;
+        drop(repo);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[tokio::test]
     async fn session_bearer_tokens_are_hashed_at_rest() {
         let path = std::env::temp_dir().join(format!("skippy-session-{}.db", Uuid::new_v4()));

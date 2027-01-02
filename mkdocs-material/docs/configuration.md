@@ -44,6 +44,7 @@ For the steps, read [Domain name and HTTPS](domain.md) and
 | --- | --- | --- | --- |
 | `PUBLIC_URL` | The address people use to reach Skippy, such as `https://notes.example.com`. Necessary for a reverse proxy, password reset and single sign-on. Browsers can then use Skippy only from this address. | Unset | Yes |
 | `PASSWORD_LOGIN` | `false` permits only single sign-on. It stops password sign-in, registration and password reset. Skippy does not start if it is `false` and there is no provider. | `true` | Yes |
+| `REGISTRATION` | `false` stops people from creating an account with a password. People who have an account can still sign in. Single sign-on can still create accounts. | `true` | Yes |
 | `OIDC_ISSUER` | Issuer URL of your OpenID Connect provider. | Unset | Yes |
 | `OIDC_CLIENT_ID` | Client ID from the provider. | Unset | Yes |
 | `OIDC_CLIENT_SECRET` | Client secret from the provider. | Unset | Yes |
@@ -130,6 +131,9 @@ user can enter their own mail server.
 | `SMTP_FROM` | Sender address. | `SMTP_USERNAME` | Yes |
 
 `SMTP_HOST` can be an address on your private network.
+
+Before this server sends reminders to an address, the user must confirm the
+address with a code. Skippy sends the code to the address.
 
 ## Attachment storage
 

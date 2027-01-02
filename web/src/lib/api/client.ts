@@ -249,6 +249,11 @@ export interface Api {
   testService(service: ServiceFeature, settings: Readonly<Record<string, string>>): Promise<ProbeResult>;
   /** Send a real test notification with unsaved connector keys. */
   testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult>;
+  /** The addresses this account may get reminders at through the server's own mail server. */
+  confirmedEmails(): Promise<string[]>;
+  /** Mail a code to [email], which [confirmEmail] then takes. */
+  sendEmailCode(email: string): Promise<void>;
+  confirmEmail(email: string, code: string): Promise<void>;
 
   /**
    * One notes-chat turn over its own WebSocket. [workspaceId] scopes retrieval

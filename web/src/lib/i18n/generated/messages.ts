@@ -782,6 +782,22 @@ export interface Messages {
   readonly smtpTo: string;
   /** Where your reminders arrive */
   readonly smtpToHint: string;
+  /** No reminder is sent here until you confirm this address. */
+  readonly emailConfirmNeeded: string;
+  /** Send code */
+  readonly emailSendCode: string;
+  /** Send a new code */
+  readonly emailResendCode: string;
+  /** Enter the code sent to {address}. */
+  readonly emailCodeSent: (address: string) => string;
+  /** Confirmation code */
+  readonly emailCode: string;
+  /** Confirm */
+  readonly emailConfirm: string;
+  /** Address confirmed */
+  readonly emailConfirmed: string;
+  /** This code is incorrect or has expired. */
+  readonly emailCodeWrong: string;
   /** Default */
   readonly colorDefault: string;
   /** Note color */

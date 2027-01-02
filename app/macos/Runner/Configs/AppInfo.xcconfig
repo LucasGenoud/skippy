@@ -11,4 +11,4 @@ PRODUCT_NAME = Skippy
 PRODUCT_BUNDLE_IDENTIFIER = com.lucasgenoud.skippy
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 Lucas Genoud. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 Lucas Genoud. Licensed under the GNU AGPL v3.

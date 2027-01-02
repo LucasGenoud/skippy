@@ -833,6 +833,21 @@
   "smtpFromHint": "Defaults to the username",
   "smtpTo": "Send to",
   "smtpToHint": "Where your reminders arrive",
+  "emailConfirmNeeded": "No reminder is sent here until you confirm this address.",
+  "emailSendCode": "Send code",
+  "emailResendCode": "Send a new code",
+  "emailCodeSent": "Enter the code sent to {address}.",
+  "@emailCodeSent": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "emailCode": "Confirmation code",
+  "emailConfirm": "Confirm",
+  "emailConfirmed": "Address confirmed",
+  "emailCodeWrong": "This code is incorrect or has expired.",
   "colorDefault": "Default",
   "noteColor": "Note color",
   "noteBackground": "Background",

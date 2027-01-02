@@ -6,7 +6,7 @@ use std::time::Duration;
 use chrono::Utc;
 
 use super::{
-    Notification, item_reminder_notification, notifications_enabled, reminder_notification,
+    Notification, hold_unconfirmed, item_reminder_notification, notifications_enabled, reminder_notification,
     send_configured,
 };
 use crate::AppState;
@@ -115,8 +115,12 @@ pub async fn deliver_to_user(state: &AppState, user_id: &str, notification: &Not
     // the environment (an SMTP server, say) has to reach delivery, or it
     // would apply everywhere in the app except where notifications are
     // actually sent.
-    let settings = state.managed.overlay(settings.as_deref());
+    let mut settings = state.managed.overlay(settings.as_deref());
     if !notifications_enabled(&settings) {
+        return;
+    }
+    if let Err(error) = hold_unconfirmed(state, user_id, &mut settings).await {
+        state.report_background_failure("notification_recipient", &format!("{error:?}"));
         return;
     }
     for error in send_configured(&state.notifiers, &settings, notification).await {

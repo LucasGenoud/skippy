@@ -87,5 +87,6 @@ To use one of them, read [Install Skippy](https://docs.skippy-notes.com/setup/#f
 ## Help and license
 
 To report a problem, [open an issue](https://github.com/LucasGenoud/skippy/issues).
+For a security problem, follow the [security policy](SECURITY.md) instead.
 
 Skippy is free software. Its license is the [GNU AGPL v3](LICENSE).

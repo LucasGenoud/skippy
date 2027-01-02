@@ -2438,6 +2438,54 @@ abstract class AppLocalizations {
   /// **'Where your reminders arrive'**
   String get smtpToHint;
 
+  /// No description provided for @emailConfirmNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'No reminder is sent here until you confirm this address.'**
+  String get emailConfirmNeeded;
+
+  /// No description provided for @emailSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get emailSendCode;
+
+  /// No description provided for @emailResendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a new code'**
+  String get emailResendCode;
+
+  /// No description provided for @emailCodeSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the code sent to {address}.'**
+  String emailCodeSent(String address);
+
+  /// No description provided for @emailCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmation code'**
+  String get emailCode;
+
+  /// No description provided for @emailConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get emailConfirm;
+
+  /// No description provided for @emailConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Address confirmed'**
+  String get emailConfirmed;
+
+  /// No description provided for @emailCodeWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'This code is incorrect or has expired.'**
+  String get emailCodeWrong;
+
   /// No description provided for @colorDefault.
   ///
   /// In en, this message translates to:

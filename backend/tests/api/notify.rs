@@ -676,6 +676,15 @@ async fn state_with_email() -> AppState {
         .with_notifiers(vec![Arc::new(SmtpConnector::new(true))])
 }
 
+/// Skip the emailed code, for tests about what happens after it.
+async fn confirm_address(state: &AppState, user_id: &str) {
+    state
+        .repo
+        .add_mail_recipient(user_id, "ada@example.test")
+        .await
+        .unwrap();
+}
+
 fn smtp_settings(port: u16) -> Value {
     json!({
         "smtp_host": "127.0.0.1",
@@ -762,7 +771,8 @@ async fn a_server_managed_mail_server_reaches_the_sweep() {
     });
     let state = state_with_email().await.with_managed(managed);
     let app = build_app(state.clone());
-    let (ada, _) = register(&app, "ada").await;
+    let (ada, ada_id) = register(&app, "ada").await;
+    confirm_address(&state, &ada_id).await;
     // The user configures nothing but their own address; everything else is
     // the deployment's.
     put_settings(&app, &ada, json!({"smtp_to": "ada@example.test"})).await;
@@ -807,7 +817,8 @@ async fn a_server_managed_private_mail_server_needs_no_opt_in() {
         .with_notifiers(notify::default_connectors(&managed()))
         .with_managed(managed());
     let app = build_app(state.clone());
-    let (ada, _) = register(&app, "ada").await;
+    let (ada, ada_id) = register(&app, "ada").await;
+    confirm_address(&state, &ada_id).await;
     put_settings(&app, &ada, json!({"smtp_to": "ada@example.test"})).await;
 
     create_note(
@@ -840,8 +851,10 @@ async fn the_probe_sends_through_the_managed_mail_server() {
         "SMTP_FROM" => Some("skippy@example.test".to_string()),
         _ => None,
     });
-    let app = build_app(state_with_email().await.with_managed(managed));
-    let (ada, _) = register(&app, "ada").await;
+    let state = state_with_email().await.with_managed(managed);
+    let app = build_app(state.clone());
+    let (ada, ada_id) = register(&app, "ada").await;
+    confirm_address(&state, &ada_id).await;
 
     // The client sends only what it holds: the locked fields are blank on its
     // side, so without the overlay this would be "configure a channel first".
@@ -903,4 +916,168 @@ async fn an_assignee_is_told_once_and_only_by_someone_else() {
             "Groceries".to_string()
         )]
     );
+}
+
+/// RUSTSEC-2026-0650: serde_json's own marker key used to slip past its depth
+/// limit and overflow the stack, which takes the whole server down.
+#[tokio::test]
+async fn deeply_nested_json_is_refused() {
+    const LAYERS: usize = 400;
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let mut nested = "1".to_string();
+    for _ in 0..LAYERS {
+        let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+            .replace('\\', "\\u005c")
+            .replace('"', "\\u0022");
+        nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+    }
+    let request = Request::builder()
+        .method("POST")
+        .uri("/api/notify/test")
+        .header(header::AUTHORIZATION, format!("Bearer {ada}"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(nested))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert!(response.status().is_client_error());
+}
+
+/// What an operator pins to lend everyone a mail server.
+fn lent_mail_server() -> ManagedSettings {
+    ManagedSettings::from_lookup(|key| match key {
+        "SMTP_HOST" => Some("mail.example.test".to_string()),
+        "SMTP_FROM" => Some("skippy@example.test".to_string()),
+        _ => None,
+    })
+}
+
+async fn state_with_lent_mail() -> (AppState, SentLog) {
+    let log: SentLog = Arc::default();
+    let email: Arc<dyn Connector> = Arc::new(FakeChannel {
+        name: "email",
+        key: "smtp_to",
+        log: log.clone(),
+        fail: false,
+    });
+    let state = state()
+        .await
+        .with_notifiers(vec![email])
+        .with_managed(lent_mail_server());
+    (state, log)
+}
+
+/// The operator's mail server must not carry a user's words to an address that
+/// never agreed to them.
+#[tokio::test]
+async fn the_servers_mail_goes_only_to_confirmed_addresses() {
+    let (state, log) = state_with_lent_mail().await;
+    let app = build_app(state.clone());
+    let (ada, _) = register(&app, "ada").await;
+    put_settings(&app, &ada, json!({"smtp_to": "stranger@example.test"})).await;
+    create_note(
+        &app,
+        &ada,
+        json!({"title": "Buy my pills", "reminder_at": "2020-01-05T10:00:00Z"}),
+    )
+    .await;
+
+    notify::sweep_due_reminders(&state).await;
+    let (_, body) = send(
+        &app,
+        "POST",
+        "/api/notify/test",
+        Some(&ada),
+        Some(json!({"smtp_to": "stranger@example.test"})),
+    )
+    .await;
+
+    assert_eq!(body["ok"], json!(false), "{body}");
+    assert!(log.lock().unwrap().is_empty(), "{:?}", log.lock().unwrap());
+}
+
+async fn post(app: &Router, token: &str, path: &str, body: Value) -> StatusCode {
+    send(app, "POST", path, Some(token), Some(body)).await.0
+}
+
+/// The six digits out of the last message sent.
+fn emailed_code(log: &SentLog) -> String {
+    let sent = log.lock().unwrap();
+    let (_, _, _, body) = sent.last().expect("a code was sent");
+    body.split_whitespace()
+        .find(|word| word.len() == 6 && word.bytes().all(|b| b.is_ascii_digit()))
+        .expect("the message carries a code")
+        .to_string()
+}
+
+#[tokio::test]
+async fn a_code_from_the_message_confirms_the_address() {
+    let (state, log) = state_with_lent_mail().await;
+    let app = build_app(state.clone());
+    let (ada, _) = register(&app, "ada").await;
+    let (bob, _) = register(&app, "bob").await;
+    let address = "Ada@Example.test";
+
+    let asked = post(&app, &ada, "/api/notify/email/code", json!({"email": address})).await;
+    assert_eq!(asked, StatusCode::NO_CONTENT);
+    let code = emailed_code(&log);
+
+    // Only for the account that asked, and only for the address it went to.
+    let confirm = "/api/notify/email/confirm";
+    let by_bob = post(&app, &bob, confirm, json!({"email": address, "code": code})).await;
+    assert_eq!(by_bob, StatusCode::FORBIDDEN);
+    let other = json!({"email": "stranger@example.test", "code": code});
+    assert_eq!(post(&app, &ada, confirm, other).await, StatusCode::FORBIDDEN);
+
+    let right = json!({"email": address, "code": code});
+    assert_eq!(post(&app, &ada, confirm, right.clone()).await, StatusCode::NO_CONTENT);
+    assert_eq!(post(&app, &ada, confirm, right).await, StatusCode::FORBIDDEN);
+    let (_, body) = send(&app, "GET", "/api/notify/email", Some(&ada), None).await;
+    assert_eq!(body, json!({"confirmed": ["ada@example.test"]}));
+
+    log.lock().unwrap().clear();
+    put_settings(&app, &ada, json!({"smtp_to": address})).await;
+    create_note(
+        &app,
+        &ada,
+        json!({"title": "Water plants", "reminder_at": "2020-01-05T10:00:00Z"}),
+    )
+    .await;
+    notify::sweep_due_reminders(&state).await;
+    assert_eq!(log.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn confirmation_codes_are_limited() {
+    let (state, _) = state_with_lent_mail().await;
+    let app = build_app(state);
+    let (ada, _) = register(&app, "ada").await;
+    let (bob, _) = register(&app, "bob").await;
+    let code = "/api/notify/email/code";
+    let to_victim = json!({"email": "victim@example.test"});
+
+    // Three to one address, whoever asks.
+    for token in [&ada, &ada, &bob] {
+        assert_eq!(post(&app, token, code, to_victim.clone()).await, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(post(&app, &bob, code, to_victim).await, StatusCode::TOO_MANY_REQUESTS);
+
+    // And five guesses at a code.
+    let guess = json!({"email": "victim@example.test", "code": "nope"});
+    for _ in 0..5 {
+        let status = post(&app, &ada, "/api/notify/email/confirm", guess.clone()).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+    }
+    let status = post(&app, &ada, "/api/notify/email/confirm", guess).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+}
+
+/// Someone's own mail server is theirs to answer for.
+#[tokio::test]
+async fn codes_need_a_mail_server_of_the_operators() {
+    let app = app().await;
+    let (ada, _) = register(&app, "ada").await;
+    let body = json!({"email": "ada@example.test"});
+    let status = post(&app, &ada, "/api/notify/email/code", body).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }

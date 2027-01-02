@@ -20,6 +20,7 @@ use serde_json::Value;
 use crate::models::NoteRecord;
 
 mod email;
+mod recipients;
 mod reminders;
 #[cfg(test)]
 mod tests;
@@ -28,6 +29,7 @@ pub use email::{
     SmtpConfig, SmtpConnector, SmtpSecurity, parse_smtp_settings, server_mail,
     server_mail_configured,
 };
+pub use recipients::hold_unconfirmed;
 pub use reminders::{
     deliver_to_user, spawn_reminder_scheduler, sweep_due_item_reminders, sweep_due_reminders,
 };

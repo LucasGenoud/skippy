@@ -133,19 +133,27 @@ pub struct ManagedSettings {
     values: HashMap<String, ManagedEntry>,
 }
 
-/// Parse an env string for a [`Kind::Bool`] key. Anything unrecognized (or
-/// empty) yields `None`, so a typo'd value doesn't silently manage the key.
 /// `PASSWORD_LOGIN`: on unless set to a false value.
 pub fn password_login_from_env() -> anyhow::Result<bool> {
-    let Ok(raw) = std::env::var("PASSWORD_LOGIN") else {
-        return Ok(true);
-    };
-    if raw.trim().is_empty() {
-        return Ok(true);
-    }
-    parse_bool(&raw).ok_or_else(|| anyhow::anyhow!("PASSWORD_LOGIN must be true or false"))
+    on_unless_disabled("PASSWORD_LOGIN", std::env::var("PASSWORD_LOGIN").ok())
 }
 
+/// `REGISTRATION`: whether anyone may create an account with a password. On
+/// unless set to a false value.
+pub fn registration_from_env() -> anyhow::Result<bool> {
+    on_unless_disabled("REGISTRATION", std::env::var("REGISTRATION").ok())
+}
+
+/// A typo stops the server rather than leaving open what was meant to close.
+fn on_unless_disabled(name: &str, raw: Option<String>) -> anyhow::Result<bool> {
+    let Some(raw) = raw.filter(|raw| !raw.trim().is_empty()) else {
+        return Ok(true);
+    };
+    parse_bool(&raw).ok_or_else(|| anyhow::anyhow!("{name} must be true or false"))
+}
+
+/// Parse an env string for a [`Kind::Bool`] key. Anything unrecognized (or
+/// empty) yields `None`, so a typo'd value doesn't silently manage the key.
 fn parse_bool(raw: &str) -> Option<bool> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "true" | "1" | "on" | "yes" => Some(true),
@@ -309,6 +317,15 @@ mod tests {
         ]);
         assert_eq!(paired.text("llm_api_key"), Some("sk"));
         assert_eq!(paired.text("smtp_password"), Some("pw"));
+    }
+
+    #[test]
+    fn a_switch_is_on_until_turned_off_and_refuses_a_typo() {
+        let read = |raw: &str| on_unless_disabled("REGISTRATION", Some(raw.to_string()));
+        assert!(on_unless_disabled("REGISTRATION", None).unwrap());
+        assert!(read(" ").unwrap());
+        assert!(!read("false").unwrap());
+        assert!(read("flase").is_err());
     }
 
     #[test]

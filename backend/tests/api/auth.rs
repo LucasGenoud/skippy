@@ -491,3 +491,44 @@ async fn endpoints_require_auth() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{method} {path}");
     }
 }
+
+/// The limiter keeps the address of every attempt, so a huge one must not get
+/// that far.
+#[tokio::test]
+async fn signed_out_requests_are_small() {
+    const TOO_LARGE: usize = 1024 * 1024;
+    let app = app().await;
+    let email = "a".repeat(TOO_LARGE);
+    for path in ["login", "register", "forgot-password", "reset-password"] {
+        let (status, _) = send(
+            &app,
+            "POST",
+            &format!("/api/auth/{path}"),
+            None,
+            Some(json!({"name": "ada", "email": email, "password": "hunter22", "token": "t"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE, "{path}");
+    }
+}
+
+#[tokio::test]
+async fn registration_can_be_closed() {
+    let state = state().await;
+    let open = build_app(state.clone());
+    register(&open, "ada").await;
+    let (_, caps) = send(&open, "GET", "/api/capabilities", None, None).await;
+    assert_eq!(caps["registration"], true);
+
+    let closed = build_app(state.with_registration(false));
+    let (_, caps) = send(&closed, "GET", "/api/capabilities", None, None).await;
+    assert_eq!(caps["registration"], false);
+    let bob = json!({"name": "bob", "email": test_email("bob"), "password": "hunter22"});
+    let (status, _) = send(&closed, "POST", "/api/auth/register", None, Some(bob)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Whoever has an account still signs in.
+    let ada = json!({"email": test_email("ada"), "password": "hunter22"});
+    let (status, _) = send(&closed, "POST", "/api/auth/login", None, Some(ada)).await;
+    assert_eq!(status, StatusCode::OK);
+}

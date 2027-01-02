@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../util/motion.dart';
 import '../util/network_error.dart';
 import '../util/server_address.dart';
+import '../widgets/animated_reveal.dart';
 import '../widgets/animated_swap.dart';
 import '../widgets/auth_page.dart';
 import '../widgets/form_dialog.dart';
@@ -75,6 +76,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// nothing on this screen but the provider's button.
   bool _passwordLogin = true;
 
+  /// False where the server takes no new accounts, which leaves signing in.
+  bool _registration = true;
+
   _Reachability _reachability = _Reachability.checking;
   _Pane _pane = _Pane.signIn;
 
@@ -96,6 +100,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _resetOffered = false;
     _ssoName = null;
     _passwordLogin = true;
+    _registration = true;
     _reachability = _Reachability.checking;
     _loadCapabilities(auth.api, url);
   }
@@ -108,6 +113,10 @@ class _LoginScreenState extends State<LoginScreen> {
         _resetOffered = capabilities.passwordReset;
         _ssoName = capabilities.ssoName;
         _passwordLogin = capabilities.passwordLogin;
+        _registration = capabilities.registration;
+        if (!_registration) {
+          _creating = false;
+        }
         _reachability = _Reachability.reachable;
       });
     } catch (_) {
@@ -251,28 +260,42 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 20),
           if (_passwordLogin) ...[
             // Mode switch, makes Sign in vs Create explicit.
-            SegmentedButton<bool>(
-              // No leading icons: on narrow phone widths the icon
-              // stole enough room that "Create account" wrapped to
-              // two lines. The labels alone read clearly.
-              segments: [
-                ButtonSegment(value: false, label: Text(context.l10n.signIn)),
-                ButtonSegment(
-                  value: true,
-                  label: Text(
-                    context.l10n.createAccount,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                  ),
-                ),
-              ],
-              selected: {creating},
-              onSelectionChanged: auth.busy ? null : (s) => _setMode(s.first),
-              showSelectedIcon: false,
-              style: ButtonStyle(visualDensity: VisualDensity.compact),
+            AnimatedReveal(
+              child: !_registration
+                  ? null
+                  : Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.only(bottom: 20),
+                      child: SegmentedButton<bool>(
+                        // No leading icons: on narrow phone widths the icon
+                        // stole enough room that "Create account" wrapped to
+                        // two lines. The labels alone read clearly.
+                        segments: [
+                          ButtonSegment(
+                            value: false,
+                            label: Text(context.l10n.signIn),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text(
+                              context.l10n.createAccount,
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.fade,
+                            ),
+                          ),
+                        ],
+                        selected: {creating},
+                        onSelectionChanged: auth.busy
+                            ? null
+                            : (s) => _setMode(s.first),
+                        showSelectedIcon: false,
+                        style: ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
             ),
-            const SizedBox(height: 20),
             AnimatedSize(
               duration: Motion.base,
               curve: Motion.emphasized,

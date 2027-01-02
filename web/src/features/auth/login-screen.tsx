@@ -37,6 +37,8 @@ interface ServerProbe {
   readonly ssoName: string | null;
   /** False where the server signs in with single sign-on only. */
   readonly passwordLogin: boolean;
+  /** False where the server takes no new accounts. */
+  readonly registration: boolean;
 }
 
 /** What the sign-in card shows: the form, or the server list. */
@@ -50,6 +52,7 @@ interface ServerOffer {
   readonly passwordReset: boolean;
   readonly ssoName: string | null;
   readonly passwordLogin: boolean;
+  readonly registration: boolean;
 }
 
 /** Asks the active server what it offers, once per server switch. */
@@ -68,9 +71,9 @@ function useServerProbe(): ServerOffer {
     let current = true;
     auth.api.fetchCapabilities().then(
       (caps) =>
-        current && setProbe({ url: activeUrl, reachable: true, passwordReset: caps.passwordReset, ssoName: caps.ssoName, passwordLogin: caps.passwordLogin }),
+        current && setProbe({ url: activeUrl, reachable: true, passwordReset: caps.passwordReset, ssoName: caps.ssoName, passwordLogin: caps.passwordLogin, registration: caps.registration }),
       // Unreachable, or too old to answer: no reset link. Signing in reports the failure itself.
-      () => current && setProbe({ url: activeUrl, reachable: false, passwordReset: false, ssoName: null, passwordLogin: true }),
+      () => current && setProbe({ url: activeUrl, reachable: false, passwordReset: false, ssoName: null, passwordLogin: true, registration: true }),
     );
     return () => {
       current = false;
@@ -78,7 +81,7 @@ function useServerProbe(): ServerOffer {
   }, [auth, activeUrl, attempt]);
 
   if (probe === null || probe.url !== activeUrl) {
-    return { retry, reachability: "checking", passwordReset: false, ssoName: null, passwordLogin: true };
+    return { retry, reachability: "checking", passwordReset: false, ssoName: null, passwordLogin: true, registration: true };
   }
   return {
     retry,
@@ -86,6 +89,7 @@ function useServerProbe(): ServerOffer {
     passwordReset: probe.passwordReset,
     ssoName: probe.ssoName,
     passwordLogin: probe.passwordLogin,
+    registration: probe.registration,
   };
 }
 
@@ -97,11 +101,12 @@ export function LoginScreen() {
   const errorStatus = useAuth((s) => s.errorStatus);
   const activeUrl = useAuth((s) => s.activeUrl);
   const savedUrls = useAuth((s) => s.savedUrls);
-  const { retry, reachability, passwordReset, ssoName, passwordLogin } = useServerProbe();
+  const { retry, reachability, passwordReset, ssoName, passwordLogin, registration } = useServerProbe();
   const [pane, setPane] = useState<Pane>("signIn");
   const fade = transitionFor(TRANSITION.fast, useReducedMotion());
 
-  const [mode, setMode] = useState<LoginMode>("signIn");
+  const [chosenMode, setMode] = useState<LoginMode>("signIn");
+  const mode: LoginMode = registration ? chosenMode : "signIn";
   // Someone back from the reset page only has the password left to type.
   const [prefill] = useState(() => auth.state.prefillEmail);
   const [name, setName] = useState("");
@@ -237,18 +242,24 @@ export function LoginScreen() {
                 </div>
                 {passwordLogin ? (
                   <form onSubmit={submit} noValidate aria-label={creating ? t.createAccount : t.signIn}>
-                    <Tabs value={mode} onValueChange={switchMode}>
-                      <TabsList className="w-full">
-                        <TabsTrigger value="signIn" disabled={busy}>
-                          {t.signIn}
-                        </TabsTrigger>
-                        <TabsTrigger value="create" disabled={busy}>
-                          {t.createAccount}
-                        </TabsTrigger>
-                      </TabsList>
-                    </Tabs>
+                    <Reveal>
+                      {registration ? (
+                        <div className="pb-5">
+                          <Tabs value={mode} onValueChange={switchMode}>
+                            <TabsList className="w-full">
+                              <TabsTrigger value="signIn" disabled={busy}>
+                                {t.signIn}
+                              </TabsTrigger>
+                              <TabsTrigger value="create" disabled={busy}>
+                                {t.createAccount}
+                              </TabsTrigger>
+                            </TabsList>
+                          </Tabs>
+                        </div>
+                      ) : null}
+                    </Reveal>
 
-                    <div className="mt-5">
+                    <div>
                       <Reveal>
                         {creating ? (
                           <div className="pb-4">

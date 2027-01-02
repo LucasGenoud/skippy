@@ -115,6 +115,8 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `README.md`: what Skippy is, its features and the smallest install; everything else is a link to the documentation.
 - `Dockerfile`: builds Flutter web and Next.js, compiles the Rust binary, and produces the full-stack runtime image. Next.js is the default web client. `FORCE_FLUTTER_WEB=true` selects Flutter.
 - `docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.all.yml`: three self-contained stacks, each run alone with `-f`: the app on disk storage; plus Whisper and Tesseract; plus Garage (its config inlined) for S3 storage. A change to the server service belongs in all three. None defines Watchtower.
+- `.github/workflows/test.yml`: clippy and every test suite, on pushes to `dev` and `main` and on pull requests. It does not hold back the image build.
+- `SECURITY.md`: how to report a vulnerability in private.
 - `.forgejo/workflows/build.yml`: full-stack image build and registry push on the `homeserver-runner` label.
 - `mkdocs-material/docs/`: documentation for people who use or host Skippy, in short sentences (Simplified Technical English); nothing about the code. `setup.md` stays short: the one Compose file most people need. Its menu follows the task: Use Skippy (`notes.md`, `organize.md`, `reminders.md`, `sharing.md`, `import-export.md`), Install (`setup.md`, `domain.md`, `devices.md`), AI (`services.md` for the services set up in the app, `assistants.md`, `whisper.md`, `cohere.md`), Manage (`maintenance.md`, `backups.md`, `sso.md`, `storage.md`, and `configuration.md`, the reference for every environment variable).
 
@@ -144,6 +146,7 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 - `backend/src/handlers/chat.rs`: streaming note-chat WebSocket: routing, retrieval and the answer. Its child module `chat/writes.rs` applies a planned create, append or update and confirms it.
 - `backend/src/handlers/events.rs`: ordinary change-event WebSocket.
 - `backend/src/handlers/unfurl.rs`: authenticated link-preview endpoint and cache integration.
+- `backend/src/handlers/mail_recipients.rs`: confirming an email address with a code; `mail_codes.rs` keeps the codes and `notify/recipients.rs` holds back mail to anyone unconfirmed.
 - `backend/src/handlers/probes.rs`: tests for unsaved LLM and notification configurations.
 - `backend/src/handlers/tokens.rs`: personal access tokens (list, create, revoke), managed only from a session.
 - `backend/src/handlers/avatars.rs`: profile pictures: upload, removal, and serving to people who share a workspace or note with their owner.
@@ -378,6 +381,18 @@ A markdown note places one of its own image attachments in its text as `![alt](a
 ### Coloured text
 
 A markdown note colours text as a link whose target names the colours: `[text](color:red)`, `[text](highlight:yellow)`, or both, comma separated. The tint names are stored in notes and never renamed; what each looks like is `tintedTextColor`/`tintedFillColor` in `theme.dart` and `--tint-*` in the web's `globals.css`, kept in step. Readable exports drop the syntax.
+
+### The operator's mail server
+
+Where `SMTP_HOST` is set, accounts write the message and the operator's server signs it, so it only goes to an address in `mail_recipients`: one this account proved it reads by entering a mailed code. An account's own email is not proof, since registration never checks it. `notify::hold_unconfirmed` enforces this; every path that sends a user's notification goes through it after the managed overlay. The code message and the password reset carry nothing a user wrote, and go out directly. A user's own SMTP server is not limited.
+
+### Sessions
+
+A session ends after 90 days without use (`sessions.last_used_at`, written at most once a day). `REGISTRATION=false` refuses password registration only; `/api/capabilities` carries it as `registration`. Signed-out routes take small bodies, because the rate limiter keeps what they send as keys.
+
+### Web page headers
+
+`web_client.rs` sends the content security policy for both web clients. Inline scripts run only by the hash it takes of the served page at startup, so restart the server after rebuilding a client. A new outside script, font or frame needs a source there.
 
 ### Single sign-on
 

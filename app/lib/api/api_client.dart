@@ -807,6 +807,7 @@ class ApiClient extends _ApiTransport implements Api {
       bool passwordReset,
       String? ssoName,
       bool passwordLogin,
+      bool registration,
       String? serverVersion,
     })
   >
@@ -830,6 +831,8 @@ class ApiClient extends _ApiTransport implements Api {
       },
       // Absent on servers older than the switch, which always allowed it.
       passwordLogin: map['password_login'] != false,
+      // Likewise: older servers let anyone create an account.
+      registration: map['registration'] != false,
       // Older servers do not advertise their version; leave it unavailable
       // rather than treating a missing field as a malformed response.
       serverVersion: map['server_version']?.toString(),
@@ -1010,6 +1013,22 @@ class ApiClient extends _ApiTransport implements Api {
     final data = await _post('/notify/test', config);
     final map = (data as Map?) ?? const {};
     return (ok: map['ok'] == true, error: map['error'] as String?);
+  }
+
+  @override
+  Future<List<String>> confirmedEmails() async {
+    final data = await _get('/notify/email');
+    return [for (final email in (data as Map)['confirmed'] as List) '$email'];
+  }
+
+  @override
+  Future<void> sendEmailCode(String email) async {
+    await _post('/notify/email/code', {'email': email});
+  }
+
+  @override
+  Future<void> confirmEmail(String email, String code) async {
+    await _post('/notify/email/confirm', {'email': email, 'code': code});
   }
 
   @override

@@ -456,6 +456,7 @@ void main() {
       passwordReset: false,
       ssoName: null,
       passwordLogin: true,
+      registration: true,
       serverVersion: 'test-server',
     );
     await pumpSettings(tester, api, page: SettingsPage.aiSearch);

@@ -8,6 +8,7 @@ pub mod files;
 pub mod handlers;
 pub mod inline_images;
 pub mod llm;
+pub mod mail_codes;
 pub mod models;
 pub mod note_links;
 pub mod notify;
@@ -137,6 +138,12 @@ pub struct AppState {
     /// Whether password sign-in, registration and reset are offered.
     /// `PASSWORD_LOGIN=false` turns them off where SSO is the only way in.
     pub password_login: bool,
+    /// Whether a password account can be created. `REGISTRATION=false` turns
+    /// it off; single sign-on still makes accounts, since its provider decides
+    /// who signs in.
+    pub registration: bool,
+    /// Codes sent to addresses that are to receive the server's mail.
+    pub mail_codes: Arc<mail_codes::MailCodes>,
     /// Bounded unauthenticated login/registration attempts.
     pub auth_attempts: Arc<rate_limit::AttemptLimiter>,
     /// Total failures observed in detached jobs since this process started.
@@ -172,6 +179,8 @@ impl AppState {
             cleanup_running: Arc::default(),
             oidc: None,
             password_login: true,
+            registration: true,
+            mail_codes: Arc::default(),
             auth_attempts: Arc::default(),
             background_failures: Arc::default(),
         }
@@ -233,6 +242,11 @@ impl AppState {
         self
     }
 
+    pub fn with_registration(mut self, enabled: bool) -> Self {
+        self.registration = enabled;
+        self
+    }
+
     /// Pin the deployment's public address. A blank value leaves it unset,
     /// which is the same as never having configured one.
     pub fn with_public_url(mut self, url: &str) -> Self {
@@ -241,6 +255,9 @@ impl AppState {
         self
     }
 }
+
+/// Largest body a signed-out request may send: a name, an address, a password.
+const SIGNED_OUT_BODY_BYTES: usize = 16 * 1024;
 
 /// The full API router. Tests build this against an in-memory repository.
 pub fn build_app(state: AppState) -> Router {
@@ -251,20 +268,36 @@ pub fn build_app(state: AppState) -> Router {
 /// production binary supplies the origin derived from `PUBLIC_URL`.
 /// Tests and local development without that setting retain permissive CORS.
 pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<HeaderValue>) -> Router {
+    let signed_out_limit = DefaultBodyLimit::max(SIGNED_OUT_BODY_BYTES);
     let api = Router::new()
         .route("/health", get(handlers::health))
         .route("/capabilities", get(handlers::capabilities))
         .route("/managed-settings", get(handlers::managed_settings))
-        .route("/auth/register", post(handlers::register))
-        .route("/auth/login", post(handlers::login))
+        .route(
+            "/auth/register",
+            post(handlers::register).layer(signed_out_limit),
+        )
+        .route(
+            "/auth/login",
+            post(handlers::login).layer(signed_out_limit),
+        )
         // Both deliberately unauthenticated: the point of a reset is that the
         // account holder cannot sign in. See `handlers::forgot_password`.
-        .route("/auth/forgot-password", post(handlers::forgot_password))
-        .route("/auth/reset-password", post(handlers::reset_password))
+        .route(
+            "/auth/forgot-password",
+            post(handlers::forgot_password).layer(signed_out_limit),
+        )
+        .route(
+            "/auth/reset-password",
+            post(handlers::reset_password).layer(signed_out_limit),
+        )
         // Unauthenticated: they are how a session is made. See `crate::oidc`.
         .route("/auth/sso/start", get(handlers::sso_start))
         .route("/auth/sso/callback", get(handlers::sso_callback))
-        .route("/auth/sso/exchange", post(handlers::sso_exchange))
+        .route(
+            "/auth/sso/exchange",
+            post(handlers::sso_exchange).layer(signed_out_limit),
+        )
         .route("/auth/logout", post(handlers::logout))
         .route(
             "/auth/me",
@@ -386,6 +419,9 @@ pub fn build_app_with_cors_origin(state: AppState, allowed_origin: Option<Header
         .route("/llm/test", post(handlers::llm_test))
         .route("/services/test", post(handlers::service_test))
         .route("/notify/test", post(handlers::notify_test))
+        .route("/notify/email", get(handlers::confirmed_emails))
+        .route("/notify/email/code", post(handlers::send_email_code))
+        .route("/notify/email/confirm", post(handlers::confirm_email))
         .route(
             "/tokens",
             get(handlers::list_api_tokens).post(handlers::create_api_token),

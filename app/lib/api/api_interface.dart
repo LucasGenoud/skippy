@@ -311,6 +311,7 @@ abstract class Api {
       bool passwordReset,
       String? ssoName,
       bool passwordLogin,
+      bool registration,
       String? serverVersion,
     })
   >
@@ -380,6 +381,15 @@ abstract class Api {
   /// telegram_bot_token, …), so new channels need no API changes. Resolves
   /// normally with `ok: false` and the reason on delivery failure.
   Future<({bool ok, String? error})> testNotify(Map<String, String> config);
+
+  /// The addresses this account may receive reminders at through the server's
+  /// own mail server.
+  Future<List<String>> confirmedEmails();
+
+  /// Mail a code to [email], which [confirmEmail] then takes.
+  Future<void> sendEmailCode(String email);
+
+  Future<void> confirmEmail(String email, String code);
 
   /// One notes-chat turn: sends [message] with prior [history] and emits the
   /// server's frames (sources, streamed deltas, then done/error). The stream

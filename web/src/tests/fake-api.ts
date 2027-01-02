@@ -105,6 +105,7 @@ export class FakeApi implements Api {
     passwordReset: false,
     ssoName: null,
     passwordLogin: true,
+    registration: true,
     serverVersion: "test-server",
   };
   managedSettings: Record<string, ManagedSetting> = {};
@@ -1033,6 +1034,27 @@ export class FakeApi implements Api {
     return this.run("testNotify", () => {
       this.lastNotifyTestConfig = { ...config };
       return { ok: this.notifyTestOk, error: this.notifyTestOk ? null : "ntfy: boom" };
+    });
+  }
+
+  /** Addresses [confirmEmail] accepted, and the code it accepts. */
+  readonly confirmedEmailList: string[] = [];
+  static readonly emailCode = "123456";
+
+  confirmedEmails(): Promise<string[]> {
+    return this.run("confirmedEmails", () => [...this.confirmedEmailList]);
+  }
+
+  sendEmailCode(email: string): Promise<void> {
+    return this.run(`sendEmailCode:${email}`, () => {});
+  }
+
+  confirmEmail(email: string, code: string): Promise<void> {
+    return this.run(`confirmEmail:${email}`, () => {
+      if (code !== FakeApi.emailCode) {
+        throw new ApiError(403, '{"error":"wrong"}');
+      }
+      this.confirmedEmailList.push(email);
     });
   }
 

@@ -214,6 +214,7 @@ class FakeApi implements Api {
     bool passwordReset,
     String? ssoName,
     bool passwordLogin,
+    bool registration,
     String? serverVersion,
   })
   capabilities = (
@@ -223,6 +224,7 @@ class FakeApi implements Api {
     passwordReset: false,
     ssoName: null,
     passwordLogin: true,
+    registration: true,
     serverVersion: 'test-server',
   );
 
@@ -1178,6 +1180,7 @@ class FakeApi implements Api {
       bool passwordReset,
       String? ssoName,
       bool passwordLogin,
+      bool registration,
       String? serverVersion,
     })
   >
@@ -1295,6 +1298,27 @@ class FakeApi implements Api {
       _run('testNotify', () {
         lastNotifyTestConfig = Map<String, String>.from(config);
         return (ok: notifyTestOk, error: notifyTestOk ? null : 'ntfy: boom');
+      });
+
+  /// Addresses [confirmEmail] accepted, and the code it accepts.
+  final List<String> confirmedEmailList = [];
+  static const String emailCode = '123456';
+
+  @override
+  Future<List<String>> confirmedEmails() =>
+      _run('confirmedEmails', () => [...confirmedEmailList]);
+
+  @override
+  Future<void> sendEmailCode(String email) =>
+      _run('sendEmailCode:$email', () {});
+
+  @override
+  Future<void> confirmEmail(String email, String code) =>
+      _run('confirmEmail:$email', () {
+        if (code != emailCode) {
+          throw ApiException(403, '{"error":"wrong"}');
+        }
+        confirmedEmailList.add(email);
       });
 
   /// Frames [chat] replays for a turn; tests override to script a chat.
