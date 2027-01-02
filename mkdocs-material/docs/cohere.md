@@ -4,15 +4,13 @@
 is a fast speech model that replaces Whisper. It has a size of approximately
 1 GB and knows 14 languages, which include French.
 
-## Before you start
-
 You need an NVIDIA GPU and the NVIDIA Container Toolkit. If you do not have
 them, use [Whisper](whisper.md).
 
 ## Start the services
 
 1. Save this file as `docker-compose.yml`. If you already have a file from this
-   documentation, replace it. Your notes do not change.
+   documentation, replace it.
 
     ```yaml title="docker-compose.yml"
     services:

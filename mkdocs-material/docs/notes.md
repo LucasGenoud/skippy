@@ -30,7 +30,7 @@ shows your note under **Linked from**.
 
 ## Templates
 
-A template is a note that you use again and again, such as a packing list.
+A template is a note that you can reuse, such as a packing list.
 
 1. Open a note and select **Save as template** in its menu.
 2. To use it, select **New from template**.

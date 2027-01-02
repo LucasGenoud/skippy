@@ -1,7 +1,6 @@
 # Whisper and Tesseract
 
-This setup runs two more services next to Skippy. Your recordings and pictures
-stay on your machine.
+This setup runs two more services next to Skippy:
 
 - **Whisper** changes voice notes into text.
 - **Tesseract** reads the text in pictures.
@@ -9,7 +8,7 @@ stay on your machine.
 ## Start the services
 
 1. Save this file as `docker-compose.yml`. If you already have the file from
-   [Install Skippy](setup.md), replace it. Your notes do not change.
+   [Install Skippy](setup.md), replace it.
 
     ```yaml title="docker-compose.yml"
     services:

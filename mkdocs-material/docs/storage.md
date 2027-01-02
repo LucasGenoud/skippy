@@ -1,10 +1,7 @@
 # S3 or Garage storage
 
-Skippy usually keeps attached files in the `app_data` volume. Most people do not
-need to change this.
-
-You can keep the files in S3 storage instead. Your notes stay in the database in
-`app_data`.
+By default, Skippy keeps attached files in the `app_data` volume. You can keep
+them in S3 storage instead. The database is always in `app_data`.
 
 !!! warning "Select the storage before you add files"
 

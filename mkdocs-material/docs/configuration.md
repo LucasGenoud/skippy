@@ -46,7 +46,7 @@ For the steps, read [Domain name and HTTPS](domain.md) and
 | `PASSWORD_LOGIN` | `false` permits only single sign-on. It stops password sign-in, registration and password reset. Skippy does not start if it is `false` and there is no provider. | `true` | Yes |
 | `OIDC_ISSUER` | Issuer URL of your OpenID Connect provider. | Unset | Yes |
 | `OIDC_CLIENT_ID` | Client ID from the provider. | Unset | Yes |
-| `OIDC_CLIENT_SECRET` | Client secret from the provider. It stays on the server. | Unset | Yes |
+| `OIDC_CLIENT_SECRET` | Client secret from the provider. | Unset | Yes |
 | `OIDC_NAME` | Name on the sign-in button, as in "Continue with Authentik". | `SSO` | Yes |
 | `OIDC_SCOPES` | Scopes requested from the provider. | `openid email profile` | Yes |
 
@@ -59,8 +59,7 @@ The AI provider runs chat, automatic labels and AI writing. If you do not set
 these variables, each user can connect a provider in
 [the app](services.md#connect-a-service).
 
-Each variable that you set applies to all users. They cannot change it, and they
-cannot see the key.
+Each variable that you set applies to all users. They cannot change it.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -127,7 +126,7 @@ user can enter their own mail server.
 | `SMTP_SECURITY` | `tls`, `starttls`, or `none`. | `tls` | Yes |
 | `SMTP_PORT` | Port, only when it is not the usual one. | 465 for `tls`, 587 for `starttls`, 25 for `none` | Yes |
 | `SMTP_USERNAME` | Sign-in name for the mail server. | Unset | Yes |
-| `SMTP_PASSWORD` | Password for the mail server. It stays on the server. Ignored unless `SMTP_HOST` is set. | Unset | Yes |
+| `SMTP_PASSWORD` | Password for the mail server. Ignored unless `SMTP_HOST` is set. | Unset | Yes |
 | `SMTP_FROM` | Sender address. | `SMTP_USERNAME` | Yes |
 
 `SMTP_HOST` can be an address on your private network.
@@ -172,8 +171,7 @@ For the steps, read [Backups](backups.md).
 ## Private network
 
 Skippy blocks private addresses that users enter, and links to private addresses
-in notes. This protects the other machines on your network. Skippy always
-permits the addresses that you set in the variables on this page.
+in notes. It permits the addresses that you set in the variables on this page.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -184,7 +182,7 @@ permits the addresses that you set in the variables on this page.
 
 ## Server
 
-Most people do not need to change these variables.
+The default values are correct for Docker.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |

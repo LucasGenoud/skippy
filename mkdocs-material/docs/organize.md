@@ -4,7 +4,7 @@
 
 | Level | What it is | Example |
 | --- | --- | --- |
-| **Workspace** | A separate space for one part of your life | Personal, Work |
+| **Workspace** | A separate space with its own collections and labels | Personal, Work |
 | **Collection** | A group of notes in a workspace | Recipes, Projects |
 | **Label** | A tag. A note can have more than one. | Urgent, To read |
 
