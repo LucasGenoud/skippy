@@ -34,7 +34,7 @@ Skippy runs in the browser, on iPhone, on iPad and on Android. It is available i
 
 <img src="mkdocs-material/docs/assets/screenshots/readme-tour.webp" alt="A tour of Skippy: types of note, boards, calendar, note links, checklists, chat, search, reminders, the phone app and version history">
 
-## Install
+## Minimal install
 
 You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker Compose.
 
@@ -64,6 +64,15 @@ You need [Docker](https://docs.docker.com/get-started/get-docker/) with Docker C
 3. Open <http://localhost:8787> and create an account.
 
 To see an example of each feature, select **Fill with demo items** when you create the account.
+
+There are other Docker Compose examples in this repository:
+
+| File | What it starts |
+| --- | --- |
+| [`docker-compose.simple.yml`](docker-compose.simple.yml) | Skippy, with voice transcription (Whisper) and image text recognition (Tesseract) |
+| [`docker-compose.all.yml`](docker-compose.all.yml) | The same services, and S3 file storage (Garage) |
+
+To use one of them, read [Install Skippy](https://docs.skippy-notes.com/setup/#files-in-the-repository).
 
 ## Next steps
 
