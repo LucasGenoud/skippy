@@ -15,7 +15,7 @@
   <a href="https://github.com/LucasGenoud/skippy/releases/latest">Android APK</a>
 </p>
 
-<img src="mkdocs-material/docs/assets/screenshots/readme-tour.webp" alt="A tour of Skippy: types of note, boards, calendar, note links, checklists, chat, search, reminders, the phone app and version history">
+<img src="mkdocs-material/docs/assets/screenshots/desktop-light-dark.webp" alt="The masonry view of Skippy, half in the light theme and half in the dark theme">
 
 ## Features
 
@@ -23,7 +23,7 @@
 | --- | --- |
 | **Write** | Text, Markdown, checklists, photos, voice notes, drawings, counters and habits |
 | **Organize** | Workspaces, collections, labels, note links and templates |
-| **View** | Masonry, Kanban board, list or calendar |
+| **View** | Masonry, Kanban board, list or calendar, in a light or dark theme |
 | **Remember** | Time-based or location-based reminders |
 | **Find** | Filters, saved searches and semantic search |
 | **Work offline** | Read and edit without a connection, and sync later |
@@ -31,6 +31,8 @@
 | **Share** | Share a note, a workspace or a public link |
 
 Skippy runs in the browser, on iPhone, on iPad and on Android. It is available in English and in French.
+
+<img src="mkdocs-material/docs/assets/screenshots/readme-tour.webp" alt="A tour of Skippy: types of note, boards, calendar, note links, checklists, chat, search, reminders, the phone app and version history">
 
 ## Install
 

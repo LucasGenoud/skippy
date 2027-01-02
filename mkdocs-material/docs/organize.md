@@ -24,6 +24,11 @@ Each collection has its own layout. Open **Collection settings** to change it.
 | **Board** | Columns, such as "To do" and "Done". Drag a note to change its column. |
 | **Calendar** | Notes by the day that you wrote them, for a journal |
 
+## Light and dark themes
+
+Open **Settings** > **Appearance** to select a light theme, a dark theme, or
+the theme of your device. You can also change the accent color.
+
 ## Search
 
 Type words in the search box. Skippy also shows the matches in the other
