@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { BellRing, Lock } from "@/lib/theme/material-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { NOTIFY_CHANNELS, channelConfiguredIn, isChoiceField, type NotifyField }
 import { useApi, useSettings, useSettingsController } from "@/lib/store";
 import { Field, FormDialog } from "@/components/common/form-dialog";
 import { ProbeRow, runSettingsProbe } from "../kit/probe-row";
+import { EmailConfirmation } from "./email-confirmation";
 import { notifyFormValues, trimmedValues } from "./notify-form";
 
 /**
@@ -77,13 +78,16 @@ export function NotifyDialog({ open, onOpenChange }: { open: boolean; onOpenChan
               <p className="text-xs text-on-surface-variant">{channel.blurb}</p>
             </div>
             {channel.fields.map((field) => (
-              <NotifyFieldControl
-                key={field.key}
-                field={field}
-                value={values[field.key] ?? ""}
-                locked={field.key in managed}
-                onChange={(v) => set(field.key, v)}
-              />
+              <Fragment key={field.key}>
+                <NotifyFieldControl
+                  field={field}
+                  value={values[field.key] ?? ""}
+                  locked={field.key in managed}
+                  onChange={(v) => set(field.key, v)}
+                />
+                {/* The server sends the mail then, and only to addresses that agreed to it. */}
+                {field.key === "smtp_to" && "smtp_host" in managed ? <EmailConfirmation address={values[field.key] ?? ""} /> : null}
+              </Fragment>
             ))}
           </section>
         ))}

@@ -6,6 +6,7 @@ import '../../models/notify_channels.dart';
 import '../../state/settings_store.dart';
 import '../../theme.dart';
 import '../form_dialog.dart';
+import 'email_confirmation.dart';
 import 'probe_row.dart';
 
 /// Summary row for the user's notification channels; taps into the config
@@ -116,6 +117,10 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
   bool get _anyConfigured =>
       kNotifyChannels.any((c) => c.configuredIn(_values));
 
+  /// The server sends the mail, and only to addresses that agreed to it.
+  bool get _lentMailServer =>
+      context.read<SettingsStore>().isManaged('smtp_host');
+
   Future<void> _test() async {
     setState(() {
       _testing = true;
@@ -223,6 +228,11 @@ class _NotifyConfigDialogState extends State<_NotifyConfigDialog> {
                     for (final field in channel.fields) ...[
                       const SizedBox(height: kSpaceMd),
                       _field(field),
+                      if (field.key == 'smtp_to' && _lentMailServer)
+                        EmailConfirmation(
+                          api: context.read<SettingsStore>().api,
+                          address: _fields[field.key]!.text,
+                        ),
                     ],
                   ],
                 ],

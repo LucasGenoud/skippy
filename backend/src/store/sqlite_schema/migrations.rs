@@ -114,6 +114,47 @@ pub(super) async fn migrate_note_templates(pool: &SqlitePool) -> anyhow::Result<
     Ok(())
 }
 
+/// Sessions gained a last use, which ends the ones nobody uses. Those already
+/// open count from the upgrade.
+pub(super) async fn migrate_session_use(pool: &SqlitePool) -> anyhow::Result<()> {
+    let mut tx = pool.begin().await?;
+    if !table_has_column(&mut tx, "sessions", "last_used_at").await? {
+        sqlx::query("ALTER TABLE sessions ADD COLUMN last_used_at TEXT NOT NULL DEFAULT ''")
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE sessions SET last_used_at = ?")
+            .bind(super::super::sqlite_rows::now())
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Addresses in use before they had to be confirmed stay in use, once, so an
+/// upgrade does not silence anyone's reminders.
+pub(super) async fn keep_mail_recipients(pool: &SqlitePool) -> anyhow::Result<()> {
+    const DONE: &str = "mail_recipients_kept";
+    let mut tx = pool.begin().await?;
+    let marked = sqlx::query("INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, '1')")
+        .bind(DONE)
+        .execute(&mut *tx)
+        .await?;
+    if marked.rows_affected() > 0 {
+        sqlx::query(
+            "INSERT OR IGNORE INTO mail_recipients (user_id, address, confirmed_at)
+             SELECT user_id, trim(json_extract(data, '$.smtp_to')), ? FROM user_settings
+             WHERE json_type(data, '$.smtp_to') = 'text'
+               AND trim(json_extract(data, '$.smtp_to')) <> ''",
+        )
+        .bind(super::super::sqlite_rows::now())
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
 /// AI switches moved from each user's settings onto their workspaces. An
 /// upgraded workspace starts from its owner's old choices: a feature they had
 /// turned off stays off, and everything else starts on.

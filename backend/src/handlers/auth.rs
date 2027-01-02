@@ -14,6 +14,8 @@ use crate::models::*;
 
 use super::{CHANGED_MSG, new_id, new_token};
 
+/// Longest address accepted, the most SMTP can carry.
+const MAX_EMAIL_BYTES: usize = 254;
 const LOGIN_ATTEMPTS: usize = 8;
 const LOGIN_WINDOW: Duration = Duration::from_secs(5 * 60);
 const REGISTRATION_ATTEMPTS: usize = 20;
@@ -57,7 +59,7 @@ fn validate_name(name: &str) -> ApiResult<String> {
     Ok(name.to_string())
 }
 
-fn validate_email(email: &str) -> ApiResult<String> {
+pub(super) fn validate_email(email: &str) -> ApiResult<String> {
     let email = email.trim().to_lowercase();
     let mut parts = email.split('@');
     let local = parts.next().unwrap_or_default();
@@ -66,7 +68,7 @@ fn validate_email(email: &str) -> ApiResult<String> {
         && !domain.is_empty()
         && parts.next().is_none()
         && !email.chars().any(char::is_whitespace)
-        && email.len() <= 254;
+        && email.len() <= MAX_EMAIL_BYTES;
     if !valid {
         return Err(ApiError::BadRequest(
             "enter a valid email address".to_string(),
@@ -100,6 +102,11 @@ pub async fn register(
     Json(request): Json<RegisterRequest>,
 ) -> ApiResult<(StatusCode, Json<AuthResponse>)> {
     require_password_login(&state)?;
+    if !state.registration {
+        return Err(ApiError::Forbidden(
+            "this server does not accept new accounts",
+        ));
+    }
     state
         .auth_attempts
         .check("registration", REGISTRATION_ATTEMPTS, REGISTRATION_WINDOW)
@@ -135,6 +142,10 @@ pub async fn login(
 ) -> ApiResult<Json<AuthResponse>> {
     require_password_login(&state)?;
     let email = request.email.trim().to_lowercase();
+    // No account has such an address, and the limiter would keep it.
+    if email.len() > MAX_EMAIL_BYTES {
+        return Err(ApiError::Unauthorized);
+    }
     let limit_key = format!("login:{email}");
     state
         .auth_attempts
@@ -320,6 +331,9 @@ pub async fn forgot_password(
         ));
     }
     let email = request.email.trim().to_lowercase();
+    if email.len() > MAX_EMAIL_BYTES {
+        return Ok(StatusCode::ACCEPTED);
+    }
     state
         .auth_attempts
         .check("password-reset", RESET_MAIL_ATTEMPTS, RESET_MAIL_WINDOW)

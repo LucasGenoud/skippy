@@ -36,4 +36,8 @@ Select how you get your reminders in **Settings**, then **Reminders**.
 
 Use **Send test** to make sure that a channel works.
 
+If the server has its own email setup, you must confirm your address. Enter the
+address, select **Send code**, then enter the code from the message. You get no
+reminders by email before you do this.
+
 On a phone, the notification has **Done** and **Snooze 1 hour** buttons.

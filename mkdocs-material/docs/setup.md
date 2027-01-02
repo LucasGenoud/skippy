@@ -39,8 +39,9 @@ Skippy saves a [backup](backups.md) in the `backups` folder.
 
 !!! warning "Each person who can open the page can create an account"
 
-    Before you put Skippy on the internet, decide who can open it. To control
-    the accounts, use [single sign-on](sso.md) and turn off passwords.
+    Before you put Skippy on the internet, create the accounts that you need.
+    Then set [`REGISTRATION`](configuration.md) to `false` and start Skippy
+    again. You can also use [single sign-on](sso.md) and turn off passwords.
 
 ## Options
 

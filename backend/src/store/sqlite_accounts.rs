@@ -1,5 +1,6 @@
 //! Users, sessions and password resets.
 
+use chrono::{TimeDelta, Utc};
 use sqlx::Row;
 
 use super::sqlite::{
@@ -8,6 +9,17 @@ use super::sqlite::{
 use super::sqlite_rows::user_from_row;
 use super::{CleanupKind, DeletedAccount, PasswordReset, PurgedNote, RepoError, RepoResult};
 use crate::models::*;
+
+/// A session unused for this long is over, so a token that leaks from an old
+/// backup or a lost device does not work forever.
+const SESSION_IDLE: TimeDelta = TimeDelta::days(90);
+/// How stale a session's last use may get before it is written again, which
+/// spares a write on every request.
+const SESSION_TOUCH: TimeDelta = TimeDelta::days(1);
+
+fn ago(age: TimeDelta) -> String {
+    (Utc::now() - age).to_rfc3339()
+}
 
 impl SqliteRepository {
     pub async fn create_user(&self, user: &User) -> RepoResult<()> {
@@ -270,24 +282,36 @@ impl SqliteRepository {
     }
 
     pub async fn create_session(&self, token: &str, user_id: &str) -> RepoResult<()> {
-        sqlx::query("INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)")
-            .bind(session_token_digest(token))
-            .bind(user_id)
-            .bind(now())
+        sqlx::query("DELETE FROM sessions WHERE last_used_at < ?")
+            .bind(ago(SESSION_IDLE))
             .execute(&self.pool)
             .await?;
+        let started = now();
+        sqlx::query(
+            "INSERT INTO sessions (token, user_id, created_at, last_used_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(session_token_digest(token))
+        .bind(user_id)
+        .bind(&started)
+        .bind(&started)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
     pub async fn user_id_for_token(&self, token: &str) -> RepoResult<Option<String>> {
         let digest = session_token_digest(token);
-        let row = sqlx::query("SELECT token, user_id FROM sessions WHERE token = ? OR token = ?")
-            .bind(&digest)
-            // Legacy clean-break development databases may still contain the
-            // bearer value. Accept it once and replace it with the digest.
-            .bind(token)
-            .fetch_optional(&self.pool)
-            .await?;
+        let row = sqlx::query(
+            "SELECT token, user_id, last_used_at FROM sessions
+             WHERE (token = ? OR token = ?) AND last_used_at >= ?",
+        )
+        .bind(&digest)
+        // Legacy clean-break development databases may still contain the
+        // bearer value. Accept it once and replace it with the digest.
+        .bind(token)
+        .bind(ago(SESSION_IDLE))
+        .fetch_optional(&self.pool)
+        .await?;
         let Some(row) = row else {
             return Ok(None);
         };
@@ -296,6 +320,13 @@ impl SqliteRepository {
             sqlx::query("UPDATE OR IGNORE sessions SET token = ? WHERE token = ?")
                 .bind(&digest)
                 .bind(token)
+                .execute(&self.pool)
+                .await?;
+        }
+        if row.get::<String, _>("last_used_at") < ago(SESSION_TOUCH) {
+            sqlx::query("UPDATE sessions SET last_used_at = ? WHERE token = ?")
+                .bind(now())
+                .bind(&digest)
                 .execute(&self.pool)
                 .await?;
         }
@@ -373,5 +404,92 @@ impl SqliteRepository {
             user_id: row.get("user_id"),
             expires_at: row.get("expires_at"),
         }))
+    }
+
+    // -- mail recipients ----------------------------------------------------
+
+    /// The addresses `user_id` confirmed they read.
+    pub async fn mail_recipients(&self, user_id: &str) -> RepoResult<Vec<String>> {
+        let addresses =
+            sqlx::query_scalar("SELECT address FROM mail_recipients WHERE user_id = ?")
+                .bind(user_id)
+                .fetch_all(&self.pool)
+                .await?;
+        Ok(addresses)
+    }
+
+    pub async fn is_mail_recipient(&self, user_id: &str, address: &str) -> RepoResult<bool> {
+        let found: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM mail_recipients WHERE user_id = ? AND address = ?",
+        )
+        .bind(user_id)
+        .bind(address)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(found.is_some())
+    }
+
+    pub async fn add_mail_recipient(&self, user_id: &str, address: &str) -> RepoResult<()> {
+        sqlx::query(
+            "INSERT OR IGNORE INTO mail_recipients (user_id, address, confirmed_at)
+             VALUES (?, ?, ?)",
+        )
+        .bind(user_id)
+        .bind(address)
+        .bind(now())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn repo_with_session(last_used: TimeDelta) -> SqliteRepository {
+        let repo = SqliteRepository::connect(":memory:").await.unwrap();
+        repo.create_user(&User {
+            id: "u1".to_string(),
+            name: "One".to_string(),
+            email: "one@example.test".to_string(),
+            password_hash: "hash".to_string(),
+            avatar: None,
+        })
+        .await
+        .unwrap();
+        repo.create_session("secret", "u1").await.unwrap();
+        sqlx::query("UPDATE sessions SET last_used_at = ?")
+            .bind(ago(last_used))
+            .execute(&repo.pool)
+            .await
+            .unwrap();
+        repo
+    }
+
+    #[tokio::test]
+    async fn an_unused_session_ends() {
+        let repo = repo_with_session(SESSION_IDLE + TimeDelta::hours(1)).await;
+        assert_eq!(repo.user_id_for_token("secret").await.unwrap(), None);
+
+        // The next sign-in clears it away.
+        repo.create_session("other", "u1").await.unwrap();
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+            .fetch_one(&repo.pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 1);
+    }
+
+    #[tokio::test]
+    async fn using_a_session_keeps_it() {
+        let repo = repo_with_session(SESSION_IDLE - TimeDelta::hours(1)).await;
+        let user = repo.user_id_for_token("secret").await.unwrap();
+        assert_eq!(user.as_deref(), Some("u1"));
+        let last_used: String = sqlx::query_scalar("SELECT last_used_at FROM sessions")
+            .fetch_one(&repo.pool)
+            .await
+            .unwrap();
+        assert!(last_used > ago(SESSION_TOUCH));
     }
 }

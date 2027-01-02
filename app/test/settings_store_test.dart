@@ -377,6 +377,7 @@ void main() {
         passwordReset: false,
         ssoName: null,
         passwordLogin: true,
+        registration: true,
         serverVersion: 'test-server',
       );
       await settings.load();
@@ -402,6 +403,7 @@ void main() {
         passwordReset: false,
         ssoName: null,
         passwordLogin: true,
+        registration: true,
         serverVersion: 'test-server',
       );
       final other = SettingsStore(api: api);
@@ -422,6 +424,7 @@ void main() {
       passwordReset: false,
       ssoName: null,
       passwordLogin: true,
+      registration: true,
       serverVersion: 'test-server',
     );
     await settings.load();
@@ -450,6 +453,7 @@ void main() {
         passwordReset: false,
         ssoName: null,
         passwordLogin: true,
+        registration: true,
         serverVersion: 'test-server',
       );
       await settings.load();
@@ -479,6 +483,7 @@ void main() {
       passwordReset: false,
       ssoName: null,
       passwordLogin: true,
+      registration: true,
       serverVersion: 'test-server',
     );
     await settings.load();

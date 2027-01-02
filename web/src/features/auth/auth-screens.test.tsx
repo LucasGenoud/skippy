@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api/errors";
 import { AuthStore } from "@/lib/store/auth-store";
@@ -132,6 +132,13 @@ describe("LoginScreen", () => {
     await renderLogin();
     expect(screen.getByRole("button", { name: "Continue with Authentik" })).toBeTruthy();
     expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
+  it("only signs in where the server takes no new accounts", async () => {
+    api.capabilities = { ...api.capabilities, registration: false };
+    await renderLogin();
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "Create account" })).toBeNull());
+    expect(screen.getByLabelText("Email")).toBeTruthy();
   });
 
   it("prefills the address a reset was for and focuses the password", async () => {

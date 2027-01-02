@@ -567,6 +567,8 @@ export class HttpApi implements Api {
       ssoName: asObject(map.sso)?.name == null ? null : String(asObject(map.sso)?.name),
       // Absent on servers older than the switch, which always allowed it.
       passwordLogin: map.password_login !== false,
+      // Likewise: older servers let anyone create an account.
+      registration: map.registration !== false,
       serverVersion: map.server_version == null ? null : String(map.server_version),
     };
   }
@@ -649,6 +651,22 @@ export class HttpApi implements Api {
   async testNotify(config: Readonly<Record<string, string>>): Promise<ProbeResult> {
     const map = asObject(await this.http.post("/notify/test", config)) ?? {};
     return { ok: map.ok === true, error: typeof map.error === "string" ? map.error : null };
+  }
+
+  async confirmedEmails(): Promise<string[]> {
+    const confirmed = asObject(await this.http.get("/notify/email"))?.confirmed;
+    if (!Array.isArray(confirmed)) {
+      throw new Error("unexpected answer");
+    }
+    return confirmed.map(String);
+  }
+
+  async sendEmailCode(email: string): Promise<void> {
+    await this.http.post("/notify/email/code", { email });
+  }
+
+  async confirmEmail(email: string, code: string): Promise<void> {
+    await this.http.post("/notify/email/confirm", { email, code });
   }
 
   chat(message: string, history: readonly ChatMessage[], options?: ChatTurnOptions): ChatStream {

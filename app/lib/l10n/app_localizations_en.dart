@@ -1449,6 +1449,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smtpToHint => 'Where your reminders arrive';
 
   @override
+  String get emailConfirmNeeded =>
+      'No reminder is sent here until you confirm this address.';
+
+  @override
+  String get emailSendCode => 'Send code';
+
+  @override
+  String get emailResendCode => 'Send a new code';
+
+  @override
+  String emailCodeSent(String address) {
+    return 'Enter the code sent to $address.';
+  }
+
+  @override
+  String get emailCode => 'Confirmation code';
+
+  @override
+  String get emailConfirm => 'Confirm';
+
+  @override
+  String get emailConfirmed => 'Address confirmed';
+
+  @override
+  String get emailCodeWrong => 'This code is incorrect or has expired.';
+
+  @override
   String get colorDefault => 'Default';
 
   @override

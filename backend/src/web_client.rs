@@ -6,11 +6,14 @@ use std::path::{Path, PathBuf};
 use axum::{
     Router,
     extract::OriginalUri,
-    http::HeaderValue,
+    http::{HeaderMap, HeaderValue},
     middleware,
     response::{Redirect, Response},
     routing::get,
 };
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD as BASE64;
+use sha2::{Digest, Sha256};
 use tower_http::services::{ServeDir, ServeFile};
 
 pub(super) fn web_client_dir<'a>(
@@ -46,26 +49,77 @@ pub(super) fn mount_web_client(app: Router, directory: &str, index: PathBuf) -> 
 }
 
 fn web_service(web_dir: &str, index: PathBuf) -> Router {
+    let headers = page_headers(&std::fs::read_to_string(&index).unwrap_or_default());
     Router::new()
         .fallback_service(
             ServeDir::new(web_dir)
                 .append_index_html_on_directories(false)
                 .fallback(ServeFile::new(index)),
         )
-        .layer(middleware::map_response(
-            |mut response: Response| async move {
-                // Flutter's Wasm renderer needs an isolated page to use worker threads.
-                response.headers_mut().insert(
-                    "cross-origin-opener-policy",
-                    HeaderValue::from_static("same-origin"),
-                );
-                response.headers_mut().insert(
-                    "cross-origin-embedder-policy",
-                    HeaderValue::from_static("credentialless"),
-                );
+        .layer(middleware::map_response(move |mut response: Response| {
+            let headers = headers.clone();
+            async move {
+                response.headers_mut().extend(headers);
                 response
-            },
-        ))
+            }
+        }))
+}
+
+fn page_headers(html: &str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    for (name, value) in [
+        // Flutter's Wasm renderer needs an isolated page to use worker threads.
+        ("cross-origin-opener-policy", "same-origin"),
+        ("cross-origin-embedder-policy", "credentialless"),
+        // For browsers that do not read `frame-ancestors`.
+        ("x-frame-options", "SAMEORIGIN"),
+        ("x-content-type-options", "nosniff"),
+        // An address may hold a share or reset token. Map tiles need the origin.
+        ("referrer-policy", "strict-origin-when-cross-origin"),
+    ] {
+        headers.insert(name, HeaderValue::from_static(value));
+    }
+
+    let policy = content_policy(html);
+    headers.insert(
+        "content-security-policy",
+        HeaderValue::from_str(&policy).expect("a policy is plain ASCII"),
+    );
+    headers
+}
+
+/// Only the client's own scripts run, so text that slips into a page as markup
+/// cannot. Data and pictures stay open to any address: the client can be
+/// pointed at another server, and notes hold pictures from anywhere.
+fn content_policy(html: &str) -> String {
+    let inline: String = inline_scripts(html)
+        .map(|script| format!(" 'sha256-{}'", BASE64.encode(Sha256::digest(script))))
+        .collect();
+    [
+        "default-src 'self'",
+        // Flutter loads its renderer from gstatic.
+        &format!("script-src 'self' 'wasm-unsafe-eval' blob: https://www.gstatic.com{inline}"),
+        "worker-src 'self' blob:",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src http: https: data: blob:",
+        "media-src http: https: data: blob:",
+        "connect-src http: https: ws: wss: data: blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'",
+    ]
+    .join("; ")
+}
+
+/// The text of each script written into the page itself.
+fn inline_scripts(html: &str) -> impl Iterator<Item = &str> {
+    html.split("<script").skip(1).filter_map(|rest| {
+        let (attributes, rest) = rest.split_once('>')?;
+        let (script, _) = rest.split_once("</script>")?;
+        (!attributes.contains("src=")).then_some(script)
+    })
 }
 
 /// Resolve the index.html to serve as the SPA fallback. `PUBLIC_URL`, when
@@ -200,6 +254,35 @@ mod tests {
             response.headers()["cross-origin-embedder-policy"],
             "credentialless"
         );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn pages_run_only_their_own_scripts_and_refuse_framing() {
+        let dir = std::env::temp_dir().join(format!("skippy-web-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir(&dir).unwrap();
+        let index = dir.join("index.html");
+        let html = r#"<script>alert(1)</script><script src="app.js"></script>"#;
+        std::fs::write(&index, html).unwrap();
+        let response = web_service(dir.to_str().unwrap(), index)
+            .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let header = |name: &str| {
+            let value = response.headers().get(name).expect(name);
+            value.to_str().unwrap().to_string()
+        };
+
+        let policy = header("content-security-policy");
+        // printf 'alert(1)' | openssl dgst -sha256 -binary | base64
+        let alert = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='";
+        assert!(policy.contains(alert), "{policy}");
+        assert_eq!(policy.matches("'sha256-").count(), 1, "{policy}");
+        assert!(policy.contains("frame-ancestors 'self'"), "{policy}");
+        let scripts = policy.split(';').find(|d| d.contains("script-src"));
+        assert!(!scripts.unwrap().contains("unsafe-inline"), "{policy}");
+        assert_eq!(header("x-frame-options"), "SAMEORIGIN");
+        assert_eq!(header("x-content-type-options"), "nosniff");
         std::fs::remove_dir_all(dir).unwrap();
     }
 

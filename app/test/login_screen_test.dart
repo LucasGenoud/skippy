@@ -20,6 +20,7 @@ http.Client capabilityServer({
   bool passwordReset = false,
   String? sso,
   bool passwordLogin = true,
+  bool registration = true,
 }) => MockClient((request) async {
   if (request.url.path.endsWith('/capabilities')) {
     return http.Response(
@@ -27,6 +28,7 @@ http.Client capabilityServer({
         'password_reset': passwordReset,
         'sso': sso == null ? null : {'name': sso},
         'password_login': passwordLogin,
+        'registration': registration,
       }),
       200,
     );
@@ -478,6 +480,28 @@ void main() {
     expect(find.text('Create account'), findsNothing);
     expect(find.text('Forgot password?'), findsNothing);
     expect(find.text('or'), findsNothing);
+  });
+
+  testWidgets('the mode switch is as wide as the fields', (tester) async {
+    await tester.pumpWidget(loginApp());
+    await tester.pumpAndSettle();
+    // Asked of the constraints: the test font's letters are wide enough to
+    // fill the card by themselves.
+    final box = tester.renderObject<RenderBox>(
+      find.byType(SegmentedButton<bool>),
+    );
+    expect(box.constraints.hasTightWidth, isTrue);
+  });
+
+  testWidgets('a server closed to new accounts only signs in', (tester) async {
+    await tester.pumpWidget(
+      loginApp(server: capabilityServer(registration: false)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create account'), findsNothing);
+    expect(find.text('Email'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
   });
 
   group('server choice', () {

@@ -36,7 +36,17 @@ CREATE INDEX IF NOT EXISTS user_identities_user ON user_identities(user_id);
 CREATE TABLE IF NOT EXISTS sessions (
     token TEXT PRIMARY KEY,
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    last_used_at TEXT NOT NULL DEFAULT ''
+) STRICT;
+
+-- Addresses whose reader agreed to get reminders through the operator's mail
+-- server, per account that asked.
+CREATE TABLE IF NOT EXISTS mail_recipients (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    address TEXT NOT NULL COLLATE NOCASE,
+    confirmed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, address)
 ) STRICT;
 
 -- Personal access tokens for the MCP endpoint. Like a session, a row holds a
@@ -355,6 +365,8 @@ pub(super) async fn initialize(pool: &SqlitePool) -> anyhow::Result<()> {
     migrations::migrate_label_collections(pool).await?;
     migrations::migrate_note_assignee(pool).await?;
     migrations::migrate_note_templates(pool).await?;
+    migrations::migrate_session_use(pool).await?;
+    migrations::keep_mail_recipients(pool).await?;
     sqlx::query("CREATE TABLE IF NOT EXISTS workspace_copies (workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id) ON DELETE CASCADE) STRICT").execute(pool).await?;
     migrations::import_personal_views(pool).await?;
     Ok(())

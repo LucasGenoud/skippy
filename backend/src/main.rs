@@ -178,7 +178,9 @@ async fn init_ocr() -> Option<Arc<dyn ImageOcr>> {
 /// could sign in to, or an SSO setup with no address to come back to.
 fn init_sign_in(mut state: AppState) -> anyhow::Result<AppState> {
     let password_login = sticky_notes_server::config::password_login_from_env()?;
-    state = state.with_password_login(password_login);
+    state = state
+        .with_password_login(password_login)
+        .with_registration(sticky_notes_server::config::registration_from_env()?);
     if let Some(config) = sticky_notes_server::oidc::OidcConfig::from_env()? {
         let Some(public_url) = state.public_url.clone() else {
             anyhow::bail!("single sign-on needs PUBLIC_URL to build its redirect URI");

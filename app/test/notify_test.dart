@@ -274,5 +274,50 @@ void main() {
       expect(tester.widget<TextField>(field('smtp_to')).enabled, isTrue);
       await tester.pump(const Duration(milliseconds: 700));
     });
+
+    testWidgets('an address confirms itself before the server mails it', (
+      tester,
+    ) async {
+      api.managedSettings = {
+        'smtp_host': const ManagedSetting(secret: false, value: 'mail.host'),
+      };
+      await settings.load();
+      await openDialog(tester);
+      await scrollDialogTo(tester, field('smtp_to'));
+      expect(find.text('Send code'), findsNothing);
+
+      await tester.enterText(field('smtp_to'), 'Ada@example.com');
+      await tester.pumpAndSettle(const Duration(milliseconds: 16));
+      // It opens below the last field, and comes into view by itself.
+      expect(find.text('Send code').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Send code'));
+      await tester.pumpAndSettle();
+      expect(api.log, contains('sendEmailCode:ada@example.com'));
+
+      final code = find.byKey(const ValueKey('email-code'));
+      await scrollDialogTo(tester, find.text('Confirm'));
+      await tester.enterText(code, '000000');
+      await tester.pump();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This code is incorrect or has expired.').hitTestable(),
+        findsOneWidget,
+      );
+
+      await tester.enterText(code, FakeApi.emailCode);
+      await tester.pump();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Address confirmed'), findsOneWidget);
+      expect(code, findsNothing);
+
+      // Another address starts over.
+      await scrollDialogTo(tester, field('smtp_to'));
+      await tester.enterText(field('smtp_to'), 'bob@example.com');
+      await tester.pumpAndSettle();
+      expect(find.text('Send code'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 700));
+    });
   });
 }

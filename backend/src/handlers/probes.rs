@@ -124,7 +124,7 @@ pub async fn service_test(
 /// so new connectors need no endpoint changes.
 pub async fn notify_test(
     State(state): State<AppState>,
-    AuthUser(_user_id): AuthUser,
+    AuthUser(user_id): AuthUser,
     Json(mut body): Json<serde_json::Value>,
 ) -> ApiResult<Json<serde_json::Value>> {
     if !body.is_object() {
@@ -138,11 +138,15 @@ pub async fn notify_test(
             "configure at least one notification channel".to_string(),
         ));
     }
+    let unconfirmed = crate::notify::hold_unconfirmed(&state, &user_id, &mut body).await?;
     let notification = crate::notify::Notification {
         title: "Sticky Notes".to_string(),
         body: "Test notification, reminders will arrive here.".to_string(),
     };
-    let errors = crate::notify::send_configured(&state.notifiers, &body, &notification).await;
+    let mut errors = crate::notify::send_configured(&state.notifiers, &body, &notification).await;
+    if let Some(address) = unconfirmed {
+        errors.push(format!("email: confirm {address} first"));
+    }
     let result = if errors.is_empty() {
         serde_json::json!({"ok": true})
     } else {

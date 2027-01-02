@@ -13,6 +13,7 @@ mod background;
 mod chat;
 mod events;
 mod labels;
+mod mail_recipients;
 mod mcp;
 mod mcp_tools;
 mod notes;
@@ -40,6 +41,7 @@ pub use avatars::{delete_avatar, get_avatar, put_avatar};
 pub use chat::chat_ws;
 pub use events::ws_handler;
 pub use labels::{create_label, delete_label, list_labels, update_label};
+pub use mail_recipients::{confirm_email, confirmed_emails, send_email_code};
 pub use mcp::{mcp_get, mcp_post};
 pub use notes::{
     apply_note_update, create_note, create_note_for_user, delete_note, get_note, list_notes,
@@ -222,6 +224,8 @@ pub async fn capabilities(State(state): State<AppState>) -> Json<serde_json::Val
         // deployment turned it off.
         "sso": state.oidc.as_ref().map(|oidc| serde_json::json!({ "name": oidc.display_name() })),
         "password_login": state.password_login,
+        // Whether the login screen should offer to create an account.
+        "registration": state.password_login && state.registration,
         "server_version": crate::SERVER_VERSION,
     }))
 }

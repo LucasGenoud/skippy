@@ -365,6 +365,8 @@ export interface Capabilities {
   readonly ssoName: string | null;
   /** Whether the password form is offered; false when only SSO signs in. */
   readonly passwordLogin: boolean;
+  /** Whether the server takes new accounts with a password. */
+  readonly registration: boolean;
   readonly serverVersion: string | null;
 }
 
