@@ -1,34 +1,68 @@
 # Single sign-on
 
-Skippy can sign people in through one OpenID Connect provider, such as
-Authentik, Authelia, Keycloak, Pocket ID, Google, or Microsoft Entra ID.
+With single sign-on, people use the account of another service to sign in to
+Skippy. Skippy works with one OpenID Connect provider, such as Authentik,
+Authelia, Keycloak, Pocket ID, Google or Microsoft Entra ID.
 
-1. Set `PUBLIC_URL`. Single sign-on needs it.
-2. At the provider, create a confidential client with this redirect URI:
-   `https://notes.example.com/api/auth/sso/callback`, using your `PUBLIC_URL`.
-3. Put the provider's issuer URL, the client ID, and the client secret in
-   `OIDC_ISSUER`, `OIDC_CLIENT_ID`, and `OIDC_CLIENT_SECRET`, then start Skippy
-   again.
+## Set up single sign-on
 
-The other variables are in
-[Configuration](configuration.md#address-and-sign-in).
+1. Set [`PUBLIC_URL`](domain.md#set-the-public-address).
 
-The sign-in screen then shows a "Continue with" button, in the web app and in
-the apps.
+2. At your provider, create a confidential client. Use this redirect URI, with
+   your own domain name:
 
-## How accounts are matched
+    ```text
+    https://notes.example.com/api/auth/sso/callback
+    ```
 
-- The first sign-in creates an account with the name and email the provider
-  shares.
-- If an account already uses that email, Skippy signs into it only when the
-  provider marks the email as verified. Linking them removes the account's
-  password and signs it out everywhere else, including access tokens.
-- After the first sign-in, the account follows the provider's user ID, so a
-  changed email at the provider keeps the same account.
-- An account created by single sign-on has no password. Its email is managed
-  at the provider.
+3. Add the data from the provider to the `server` service:
+
+    ```yaml
+    services:
+      server:
+        environment:
+          PUBLIC_URL: https://notes.example.com
+          OIDC_ISSUER: https://auth.example.com
+          OIDC_CLIENT_ID: skippy
+          OIDC_CLIENT_SECRET: your-client-secret
+          OIDC_NAME: Authentik
+    ```
+
+4. Apply the change:
+
+    ```sh
+    docker compose up -d
+    ```
+
+The sign-in page then shows a **Continue with Authentik** button. `OIDC_NAME`
+sets the name on the button.
 
 ## Turn off passwords
 
-Set `PASSWORD_LOGIN=false` to make single sign-on the only way in. Skippy
-refuses to start with password sign-in off and no provider set.
+First make sure that single sign-on works. Then add this variable to permit only
+single sign-on:
+
+```yaml
+      PASSWORD_LOGIN: "false"
+```
+
+This also stops registration with a password.
+
+## How Skippy finds the account
+
+| Situation | Result |
+| --- | --- |
+| No account uses the email address | Skippy creates an account. |
+| An account uses the address, and the provider verified it | Skippy connects the two accounts. |
+| An account uses the address, but the provider did not verify it | Skippy refuses the sign-in. |
+
+!!! note "When Skippy connects an account"
+
+    Skippy removes the password of the account. It also signs the account out
+    on all other devices and revokes its access tokens.
+
+After the first sign-in, Skippy uses the user ID from the provider. If the email
+address changes at the provider, the account stays the same.
+
+An account that single sign-on creates has no password. Change its email address
+at the provider.

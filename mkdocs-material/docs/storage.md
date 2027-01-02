@@ -1,18 +1,22 @@
-# Attachments in S3 or Garage
+# S3 or Garage storage
 
-By default, attachments are files in the `app_data` volume. This setup keeps
-them in Garage instead, an S3-compatible store that runs beside Skippy, along
-with Whisper and Tesseract. Notes stay in Skippy's database in `app_data`.
+Skippy usually keeps attached files in the `app_data` volume. Most people do not
+need to change this.
 
-For another S3 service, set `STORAGE` and `S3_*` as listed in
-[Configuration](configuration.md#attachment-storage).
+You can keep the files in S3 storage instead. Your notes stay in the database in
+`app_data`.
 
-!!! warning "Attachments do not move"
+!!! warning "Select the storage before you add files"
 
-    Skippy does not copy files between `app_data` and S3. After a switch, files
-    uploaded before it no longer open, so choose before you upload.
+    Skippy does not move files between `app_data` and S3. After a change, the
+    files that you added before do not open.
 
-1. Save this as `docker-compose.yml` in a new folder:
+## Use Garage
+
+Garage is S3-compatible storage that runs next to Skippy. This setup also
+includes [Whisper and Tesseract](whisper.md).
+
+1. Make a new folder. Save this file in it as `docker-compose.yml`:
 
     ```yaml title="docker-compose.yml"
     services:
@@ -101,15 +105,7 @@ For another S3 service, set `STORAGE` and `S3_*` as listed in
           api_bind_addr = "[::]:3903"
     ```
 
-    Or download the repository's file instead:
-
-    ```sh
-    mkdir skippy && cd skippy
-    curl -fsSLO https://raw.githubusercontent.com/LucasGenoud/skippy/main/docker-compose.all.yml
-    ```
-
-2. Create the Garage keys. Skippy and Garage must share the same access key
-   and secret key, so the script writes each one twice. Run it once:
+2. In the same folder, make the keys. Do this only one time:
 
     ```sh
     access_key="GK$(openssl rand -hex 12)"
@@ -123,19 +119,41 @@ For another S3 service, set `STORAGE` and `S3_*` as listed in
     EOF
     ```
 
-    Keep `.env` private. It holds the keys to your attachments.
+    Skippy and Garage use the same two keys. Thus, the command writes each of
+    them two times.
 
-3. Start the stack:
+3. Start the services:
 
     ```sh
     docker compose up -d
     ```
 
-    With the repository's file:
+Garage makes its storage bucket at the first start. Keep the `.env` file
+private, because it contains the keys to your files.
 
-    ```sh
-    docker compose -f docker-compose.all.yml up -d server whisper tesseract garage
+## Use another S3 service
+
+1. At your provider, make an access key. If this key cannot create buckets, also
+   make a bucket. Its name must end with `attachments`, such as
+   `my-notes-attachments`.
+2. Add these variables to the `server` service:
+
+    ```yaml
+    services:
+      server:
+        environment:
+          STORAGE: s3
+          S3_URL: https://s3.example.com
+          S3_REGION: us-east-1
+          S3_ACCESS_KEY: your-access-key
+          S3_SECRET_KEY: your-secret-key
+          S3_BUCKET_PREFIX: my-notes-
     ```
 
-Garage sets itself up on the first start, including the bucket Skippy stores
-attachments in.
+3. Apply the change:
+
+    ```sh
+    docker compose up -d
+    ```
+
+Skippy adds `attachments` to `S3_BUCKET_PREFIX` to get the name of the bucket.

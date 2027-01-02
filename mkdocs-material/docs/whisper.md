@@ -1,68 +1,77 @@
 # Whisper and Tesseract
 
-This setup runs two services beside Skippy, so voice notes and pictures stay
-on your own machine. **Whisper** turns voice notes into text and
-**Tesseract** reads the text in images. Both are already connected, for every
-account.
+This setup runs two more services next to Skippy. Your recordings and pictures
+stay on your machine.
 
-Save this as `docker-compose.yml`, in place of the one from
-[Set up Skippy](setup.md), and run `docker compose up -d`:
+- **Whisper** changes voice notes into text.
+- **Tesseract** reads the text in pictures.
 
-```yaml title="docker-compose.yml"
-services:
-  server:
-    image: ghcr.io/lucasgenoud/skippy:latest
-    ports:
-      - "8787:8787"
-    environment:
-      WHISPER_URL: http://whisper:9000
-      OCR_URL: http://tesseract:8884
-      OCR_LANGUAGES: eng
-    volumes:
-      - app_data:/data
-      - ./backups:/backups
-    depends_on:
+## Start the services
+
+1. Save this file as `docker-compose.yml`. If you already have the file from
+   [Install Skippy](setup.md), replace it. Your notes do not change.
+
+    ```yaml title="docker-compose.yml"
+    services:
+      server:
+        image: ghcr.io/lucasgenoud/skippy:latest
+        ports:
+          - "8787:8787"
+        environment:
+          WHISPER_URL: http://whisper:9000
+          OCR_URL: http://tesseract:8884
+          OCR_LANGUAGES: eng
+        volumes:
+          - app_data:/data
+          - ./backups:/backups
+        depends_on:
+          whisper:
+            condition: service_healthy
+          tesseract:
+            condition: service_started
+        restart: unless-stopped
+
       whisper:
-        condition: service_healthy
+        image: onerahmet/openai-whisper-asr-webservice:latest
+        environment:
+          ASR_MODEL: base
+          ASR_ENGINE: faster_whisper
+        volumes:
+          - whisper_cache:/root/.cache
+        restart: unless-stopped
+
       tesseract:
-        condition: service_started
-    restart: unless-stopped
+        image: hertzg/tesseract-server:latest
+        restart: unless-stopped
 
-  whisper:
-    image: onerahmet/openai-whisper-asr-webservice:latest
-    environment:
-      ASR_MODEL: base
-      ASR_ENGINE: faster_whisper
     volumes:
-      - whisper_cache:/root/.cache
-    restart: unless-stopped
+      app_data:
+      whisper_cache:
+    ```
 
-  tesseract:
-    image: hertzg/tesseract-server:latest
-    restart: unless-stopped
+2. If your pictures are not in English, change `OCR_LANGUAGES`. For example, use
+   `fra+eng` for French and English.
 
-volumes:
-  app_data:
-  whisper_cache:
-```
+3. Start the services:
 
-On the first start, Skippy waits for Whisper to be ready. This can take a
-minute or two. Tesseract reads English; for other languages, change
-`OCR_LANGUAGES`, for example to `fra+eng`.
+    ```sh
+    docker compose up -d
+    ```
 
-Both files use the same `app_data` volume, so switching from one to the other
-loses nothing.
+The first start can take some minutes, because Whisper downloads its model.
+Skippy starts when Whisper is ready. The two services then work for all the
+accounts.
 
-## Choose a speech model
+## Select a speech model
 
-The `whisper` service uses the `base` speech model, set by `ASR_MODEL`. A
-larger model such as `small` is more accurate but slower and uses more memory.
-Without a GPU, `large-v3` can take minutes per recording.
+`ASR_MODEL` sets the speech model. The default in this file is `base`. A larger
+model, such as `small`, is more accurate. But it is slower and uses more memory.
+Without a GPU, `large-v3` can take minutes for each recording.
 
 ## Use a GPU
 
-With an NVIDIA GPU and the NVIDIA Container Toolkit installed, use the GPU
-image and give it the GPU:
+You need an NVIDIA GPU and the NVIDIA Container Toolkit. Change the image of the
+`whisper` service and add the GPU:
 
 ```yaml
   whisper:
@@ -76,13 +85,12 @@ image and give it the GPU:
               capabilities: [gpu]
 ```
 
-For another speech model on a GPU, see [Cohere Transcribe](cohere.md).
+[Cohere Transcribe](cohere.md) is an alternative for a GPU.
 
-## Free memory when idle
+## Release memory
 
-When nobody records, Whisper can unload its model. To allow it, set
-`MODEL_IDLE_TIMEOUT` on the `whisper` service. The model is then unloaded
-after that many seconds without a request and loaded again for the next one:
+Whisper can remove its model from memory when there are no recordings. Set the
+number of seconds to wait:
 
 ```yaml
   whisper:
@@ -90,11 +98,12 @@ after that many seconds without a request and loaded again for the next one:
       MODEL_IDLE_TIMEOUT: 120
 ```
 
-## Allow a longer first start
+Whisper loads the model again for the next recording.
 
-The Whisper image checks its own health and allows five minutes to start.
-The first start downloads the model, which can take longer for a large one.
-To allow more time, add this to the `whisper` service:
+## Give more time to the first start
+
+Whisper has 5 minutes to start. The download of a large model can take longer.
+To give it more time, add this to the `whisper` service:
 
 ```yaml
     healthcheck:

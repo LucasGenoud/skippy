@@ -1,122 +1,130 @@
 # Cohere Transcribe on a GPU
 
 [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
-is a speech model that replaces Whisper when you have an NVIDIA GPU. It is
-small (about 1 GB), fast, and handles 14 languages, French among them.
-vLLM serves it with an OpenAI-compatible API, which Skippy reaches through
-`TRANSCRIBE_URL`. It needs a GPU and the NVIDIA Container Toolkit; without
-one, keep Whisper.
+is a fast speech model that replaces Whisper. It has a size of approximately
+1 GB and knows 14 languages, which include French.
 
-This is the [Whisper and Tesseract](whisper.md) setup with Cohere Transcribe
-in place of Whisper. Save it as `docker-compose.yml` in a new folder:
+## Before you start
 
-```yaml title="docker-compose.yml"
-services:
-  server:
-    image: ghcr.io/lucasgenoud/skippy:latest
-    ports:
-      - "8787:8787"
-    environment:
-      TRANSCRIBE_URL: http://transcribe:8000/v1
-      TRANSCRIBE_MODEL: cohere
-      TRANSCRIBE_IDLE_SLEEP: 120
-      OCR_URL: http://tesseract:8884
-      OCR_LANGUAGES: eng
-    volumes:
-      - app_data:/data
-      - ./backups:/backups
-    depends_on:
+You need an NVIDIA GPU and the NVIDIA Container Toolkit. If you do not have
+them, use [Whisper](whisper.md).
+
+## Start the services
+
+1. Save this file as `docker-compose.yml`. If you already have a file from this
+   documentation, replace it. Your notes do not change.
+
+    ```yaml title="docker-compose.yml"
+    services:
+      server:
+        image: ghcr.io/lucasgenoud/skippy:latest
+        ports:
+          - "8787:8787"
+        environment:
+          TRANSCRIBE_URL: http://transcribe:8000/v1
+          TRANSCRIBE_MODEL: cohere
+          TRANSCRIBE_IDLE_SLEEP: 120
+          OCR_URL: http://tesseract:8884
+          OCR_LANGUAGES: eng
+        volumes:
+          - app_data:/data
+          - ./backups:/backups
+        depends_on:
+          transcribe:
+            condition: service_healthy
+          tesseract:
+            condition: service_started
+        restart: unless-stopped
+
       transcribe:
-        condition: service_healthy
+        image: vllm/vllm-openai:cohere-asr-v2
+        command:
+          - CohereLabs/cohere-transcribe-2.0-nano-vllm
+          - --served-model-name=cohere
+          - --trust-remote-code
+          - --gpu-memory-utilization=0.3
+          - --enable-sleep-mode
+        environment:
+          VLLM_SERVER_DEV_MODE: "1"
+        ipc: host
+        volumes:
+          - transcribe_cache:/root/.cache/huggingface
+        healthcheck:
+          test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+          interval: 30s
+          start_period: 20m
+        deploy:
+          resources:
+            reservations:
+              devices:
+                - driver: nvidia
+                  count: all
+                  capabilities: [gpu]
+        restart: unless-stopped
+
       tesseract:
-        condition: service_started
-    restart: unless-stopped
+        image: hertzg/tesseract-server:latest
+        restart: unless-stopped
 
-  transcribe:
-    image: vllm/vllm-openai:cohere-asr-v2
-    command:
-      - CohereLabs/cohere-transcribe-2.0-nano-vllm
-      - --served-model-name=cohere
-      - --trust-remote-code
-      - --gpu-memory-utilization=0.3
-      - --enable-sleep-mode
-    environment:
-      VLLM_SERVER_DEV_MODE: "1"
-    ipc: host
     volumes:
-      - transcribe_cache:/root/.cache/huggingface
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 30s
-      start_period: 20m
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-    restart: unless-stopped
+      app_data:
+      transcribe_cache:
+    ```
 
-  tesseract:
-    image: hertzg/tesseract-server:latest
-    restart: unless-stopped
+2. Start the services:
 
-volumes:
-  app_data:
-  transcribe_cache:
-```
+    ```sh
+    docker compose up -d
+    ```
 
-Then start it:
+The first start takes some minutes, because vLLM downloads and prepares the
+model. Skippy starts when the model is ready.
 
-```sh
-docker compose up -d
-```
+!!! warning "Do not publish the port of the `transcribe` service"
 
-The first start downloads the model and prepares it for the GPU, which takes
-a few minutes. Skippy waits until it is ready.
+    `VLLM_SERVER_DEV_MODE` turns on control functions that have no password.
+    Keep this service inside the Compose network.
 
-## Free the GPU when idle
+## Set the GPU memory
 
-vLLM keeps the model in GPU memory for as long as it runs. With
-`TRANSCRIBE_IDLE_SLEEP: 120`, Skippy puts it to sleep after two minutes
-without a recording: the model moves to ordinary memory (about 1 GB for the
-nano model) and the GPU is almost free again. The next recording wakes it
-first, which delays that transcription a little. Remove the variable
-to keep the model loaded.
+`--gpu-memory-utilization` sets the part of the GPU memory that vLLM reserves.
+The value `0.3` keeps memory available for other programs, such as a local AI
+model. If vLLM stops because it does not have sufficient memory, increase the
+value.
 
-Sleep needs the two settings in the `transcribe` service above,
-`--enable-sleep-mode` and `VLLM_SERVER_DEV_MODE: "1"`. The second turns on
-vLLM's control endpoints, so do not publish the `transcribe` port outside
-the Compose network.
+## Release the GPU
 
-## GPU memory
+After 2 minutes without a recording, Skippy puts the model to sleep. The model
+then uses approximately 1 GB of the usual memory and almost no GPU memory. The
+next recording wakes the model and takes a little longer.
 
-`--gpu-memory-utilization` is the share of GPU memory vLLM reserves. The nano
-model needs little, so `0.3` leaves room for other services on the same GPU,
-such as a local LLM. If vLLM stops at startup saying there is not enough
-memory for the cache, raise it.
+`TRANSCRIBE_IDLE_SLEEP` sets this time in seconds. To keep the model on the GPU,
+remove the variable. Sleep also needs `--enable-sleep-mode` and
+`VLLM_SERVER_DEV_MODE: "1"`.
 
-## Larger model
+## Use the larger model
 
-For better accuracy on recordings that mix languages, use the larger model:
-replace `CohereLabs/cohere-transcribe-2.0-nano-vllm` with
-`CohereLabs/cohere-transcribe-2.0-vllm`. It needs more GPU memory, so raise
-`--gpu-memory-utilization` too.
+The larger model is more accurate when a recording has more than one language.
 
-## With a Compose file from the repository
+1. Replace `CohereLabs/cohere-transcribe-2.0-nano-vllm` with
+   `CohereLabs/cohere-transcribe-2.0-vllm`.
+2. Increase `--gpu-memory-utilization`.
 
-Copy the `transcribe` service and the `transcribe_cache` volume above into
-the file, and under the `server` service's `depends_on`, replace `whisper`
-with `transcribe`. Then point Skippy at it in `.env`, and start `transcribe`
-in place of `whisper`:
+## Use a Compose file from the repository
 
-```sh
-docker compose -f docker-compose.simple.yml up -d server transcribe tesseract
-```
+1. Copy the `transcribe` service and the `transcribe_cache` volume into the
+   file.
+2. In `depends_on` of the `server` service, replace `whisper` with `transcribe`.
+3. Add these lines to `.env`:
 
-```dotenv title=".env"
-TRANSCRIBE_URL=http://transcribe:8000/v1
-TRANSCRIBE_MODEL=cohere
-TRANSCRIBE_IDLE_SLEEP=120
-```
+    ```dotenv title=".env"
+    TRANSCRIBE_URL=http://transcribe:8000/v1
+    TRANSCRIBE_MODEL=cohere
+    TRANSCRIBE_IDLE_SLEEP=120
+    ```
+
+4. Start the services without Whisper:
+
+    ```sh
+    docker compose -f docker-compose.simple.yml up -d server transcribe tesseract
+    ```

@@ -1,72 +1,66 @@
 # Configuration
 
-Skippy needs none of these to run. They are environment variables on the
-`server` service, for what cannot be set in the app or to set something for
-every account at once.
+Skippy works without these settings. Use them for things that you cannot set in
+the app, or to set something for all accounts.
 
-| Category | Variables | Sets up |
-| --- | --- | --- |
-| [Address and sign-in](#address-and-sign-in) | `PUBLIC_URL`, `PASSWORD_LOGIN`, `OIDC_*` | Public address, password sign-in, single sign-on |
-| [AI provider](#ai-provider) | `LLM_*` | Labeling, notes chat, AI writing |
-| [Semantic search](#semantic-search) | `EMBED_*` | Search by meaning |
-| [Voice notes](#voice-notes-transcription) | `WHISPER_URL`, `TRANSCRIBE_*` | Transcription |
-| [Image text](#image-text-tesseract) | `OCR_URL`, `OCR_LANGUAGES` | Searchable text in pictures |
-| [Email](#email) | `SMTP_*` | Email reminders, password reset emails |
-| [Attachment storage](#attachment-storage) | `STORAGE`, `UPLOADS`, `S3_*`, `GARAGE_*` | Where files are kept |
-| [Backups](#backup-settings) | `BACKUP_*` | Nightly backups |
-| [Private network](#private-network) | `TRUSTED_SERVICE_HOSTS`, `ALLOW_PRIVATE_USER_ENDPOINTS`, `UNFURL_ALLOW_PRIVATE`, `TELEGRAM_API` | What Skippy may connect to |
-| [Server](#server) | `ADDR`, `DB`, `WEB` | Paths and listen address |
-| [Documentation site](#documentation-site-port) | `DOCS_PORT` | Port of the local docs |
+Each setting is an environment variable of the `server` service.
 
-## How to set them
+## How to set a variable
 
-**With a Compose file from the repository**, put the variables in a `.env`
-file next to it. The file reads only the variables marked **Yes** in the
-`.env` column below. The others are fixed in the Compose file; to change one,
-edit the `environment:` section of the service.
+=== "Compose file from this documentation"
 
-```dotenv title=".env"
-PUBLIC_URL=https://notes.example.com
-LLM_BASE_URL=https://api.openai.com/v1
-LLM_API_KEY=sk-...
-LLM_MODEL=gpt-5-mini
+    Add the variable below `environment:` in the `server` service:
+
+    ```yaml title="docker-compose.yml"
+    services:
+      server:
+        environment:
+          PUBLIC_URL: https://notes.example.com
+    ```
+
+=== "Compose file from the repository"
+
+    Add the variable to a `.env` file next to the Compose file:
+
+    ```dotenv title=".env"
+    PUBLIC_URL=https://notes.example.com
+    ```
+
+    This works for the variables that show **Yes** in the `.env` column. For the
+    others, change the `environment:` section of the Compose file.
+
+Then apply the change:
+
+```sh
+docker compose up -d
 ```
-
-**With a Compose file copied from these docs**, add the variables under
-`environment:` on the `server` service. The short files do not read `.env`.
-
-```yaml
-services:
-  server:
-    environment:
-      PUBLIC_URL: https://notes.example.com
-```
-
-After a change, run `docker compose up -d` again. A switch takes `true` or
-`false`.
 
 ## Address and sign-in
 
+For the steps, read [Domain name and HTTPS](domain.md) and
+[Single sign-on](sso.md).
+
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
-| `PUBLIC_URL` | The address people use to reach Skippy, such as `https://notes.example.com`. Needed behind a reverse proxy, for password reset links, and for single sign-on. Browsers may then call the API only from this address. | Unset | Yes |
-| `PASSWORD_LOGIN` | `false` turns off password sign-in, registration and password reset, so single sign-on is the only way in. Skippy does not start with it off and no provider set. | `true` | Yes |
+| `PUBLIC_URL` | The address people use to reach Skippy, such as `https://notes.example.com`. Necessary for a reverse proxy, password reset and single sign-on. Browsers can then use Skippy only from this address. | Unset | Yes |
+| `PASSWORD_LOGIN` | `false` permits only single sign-on. It stops password sign-in, registration and password reset. Skippy does not start if it is `false` and there is no provider. | `true` | Yes |
 | `OIDC_ISSUER` | Issuer URL of your OpenID Connect provider. | Unset | Yes |
 | `OIDC_CLIENT_ID` | Client ID from the provider. | Unset | Yes |
 | `OIDC_CLIENT_SECRET` | Client secret from the provider. It stays on the server. | Unset | Yes |
 | `OIDC_NAME` | Name on the sign-in button, as in "Continue with Authentik". | `SSO` | Yes |
 | `OIDC_SCOPES` | Scopes requested from the provider. | `openid email profile` | Yes |
 
-Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` together. With
-only some of them, Skippy does not start. See
-[Single sign-on](sso.md).
+Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` together. If one
+of them is missing, Skippy does not start.
 
 ## AI provider
 
-Runs automatic labeling, notes chat, and AI writing. Without these
-variables, each user sets up their own provider in Settings, AI & search.
-Each one you set applies to every user, who can no longer change it and
-never sees the key.
+The AI provider runs chat, automatic labels and AI writing. If you do not set
+these variables, each user can connect a provider in
+[the app](services.md#connect-a-service).
+
+Each variable that you set applies to all users. They cannot change it, and they
+cannot see the key.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -77,15 +71,12 @@ never sees the key.
 | `LLM_CHAT` | Notes chat on or off in every workspace. | Unset: each workspace owner decides | Yes |
 | `LLM_WRITING` | AI writing and rewrites on or off in every workspace. | Unset: each workspace owner decides | Yes |
 
-`LLM_BASE_URL` may be on your private network, such as an Ollama container
-or a machine on your LAN.
+`LLM_BASE_URL` can be an address on your private network.
 
 ## Semantic search
 
-Lets people search notes by meaning, not only by words. These set the
-server's default: an account that enters its own
-[embedding service](services.md) uses that one in the workspaces it owns.
-None of the setups includes one; Ollama with `bge-m3` works.
+These variables connect the service for semantic search. Users can replace it
+with [their own service](services.md#connect-a-service).
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -95,33 +86,27 @@ None of the setups includes one; Ollama with `bge-m3` works.
 
 ## Voice notes (transcription)
 
-These set the server's default, which an account can replace with its own
-[transcription service](services.md) in the workspaces it owns. Skippy talks to one
-of two kinds:
+These variables connect the transcription service. Users can replace it with
+[their own service](services.md#connect-a-service).
 
-- **Whisper** through `WHISPER_URL`, the Whisper web service in the simple and
-  all Compose files. It runs on a CPU or a GPU.
-- **Any OpenAI-compatible transcription API** through `TRANSCRIBE_URL`, such
-  as Cohere Transcribe served by vLLM, or a hosted service.
+- Use `WHISPER_URL` for [Whisper](whisper.md).
+- Use `TRANSCRIBE_URL` for an OpenAI-compatible API, such as
+  [Cohere Transcribe](cohere.md).
 
-When both are set, `TRANSCRIBE_URL` is used.
+If you set the two, Skippy uses `TRANSCRIBE_URL`.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
-| `WHISPER_URL` | Address of the Whisper service. Turns transcription on. Skippy keeps trying if Whisper is not ready at startup. | Unset; the simple and all files use `http://whisper:9000` | No |
+| `WHISPER_URL` | Address of the Whisper service. Turns transcription on. | Unset; the simple and all files use `http://whisper:9000` | No |
 | `TRANSCRIBE_URL` | Address of an OpenAI-compatible transcription API, including its version, such as `http://transcribe:8000/v1`. Turns transcription on and replaces Whisper. | Unset | Yes |
-| `TRANSCRIBE_MODEL` | Model name to request. Required with `TRANSCRIBE_URL`. | Unset | Yes |
+| `TRANSCRIBE_MODEL` | Model name. Necessary with `TRANSCRIBE_URL`. | Unset | Yes |
 | `TRANSCRIBE_API_KEY` | Key for that API, if it needs one. | Unset | Yes |
-| `TRANSCRIBE_IDLE_SLEEP` | Seconds without a recording before Skippy puts a vLLM server to sleep, freeing its GPU memory. The next recording wakes it. Needs vLLM's sleep mode; see [Cohere Transcribe on a GPU](cohere.md). | Unset: the model stays loaded | Yes |
-
-To pick a Whisper model or use a GPU, see
-[Whisper and Tesseract](whisper.md#choose-a-speech-model). To use Cohere
-Transcribe instead, see [Cohere Transcribe on a GPU](cohere.md).
+| `TRANSCRIBE_IDLE_SLEEP` | Seconds without a recording before Skippy puts a vLLM server to sleep. Read [Release the GPU](cohere.md#release-the-gpu). | Unset: the model stays loaded | Yes |
 
 ## Image text (Tesseract)
 
-These set the server's default, which an account can replace with its own
-[OCR service](services.md) in the workspaces it owns.
+These variables connect the service that reads the text in pictures. Users can
+replace it with [their own service](services.md#connect-a-service).
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -130,10 +115,11 @@ These set the server's default, which an account can replace with its own
 
 ## Email
 
-One mail server for the whole server, used for email reminders and password
-reset emails. Users then only enter their own address. Without it, password
-reset is off, and each user can enter a mail server of their own for
-reminders.
+These variables set one mail server for all users. Skippy uses it for email
+reminders and password reset. Users then enter only their own address.
+
+Without a mail server, users cannot reset their password. For reminders, each
+user can enter their own mail server.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -144,9 +130,11 @@ reminders.
 | `SMTP_PASSWORD` | Password for the mail server. It stays on the server. Ignored unless `SMTP_HOST` is set. | Unset | Yes |
 | `SMTP_FROM` | Sender address. | `SMTP_USERNAME` | Yes |
 
-`SMTP_HOST` may be on your private network.
+`SMTP_HOST` can be an address on your private network.
 
 ## Attachment storage
+
+For the steps, read [S3 or Garage storage](storage.md).
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -158,11 +146,10 @@ reminders.
 | `S3_REGION` | S3 region. | `garage` | No |
 | `S3_BUCKET_PREFIX` | Attachments go in the bucket `<prefix>attachments`. | `sticky-notes-` | No |
 
-With `s3`, Skippy does not start if `S3_URL`, `S3_ACCESS_KEY` or
-`S3_SECRET_KEY` is missing.
+If `STORAGE` is `s3` and one of the required variables is missing, Skippy does
+not start.
 
-With [Garage](storage.md), these are set on the `garage` service. Its setup
-writes the first three.
+These variables are for the `garage` service:
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -173,34 +160,31 @@ writes the first three.
 
 ## Backup settings
 
-See [Backups](backups.md).
+For the steps, read [Backups](backups.md).
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
-| `BACKUP_TIME` | When to back up each day, such as `03:00`, or `off`. On the server's clock, which is UTC in Docker. | `03:00` | Yes |
+| `BACKUP_TIME` | Time of the daily backup, such as `03:00`, or `off`. In Docker, the time is in UTC. | `03:00` | Yes |
 | `BACKUP_KEEP_DAILY` | How many daily backups to keep. | `7` | Yes |
 | `BACKUP_KEEP_WEEKLY` | How many weekly backups to keep. | `4` | Yes |
-| `BACKUP_DIR` | Backup folder. It must already exist. Outside Docker there is none until you set it, and backups are off. | `/backups` | No |
+| `BACKUP_DIR` | Backup folder. It must exist. | `/backups` | No |
 
 ## Private network
 
-By default, Skippy refuses to connect to addresses on your private network
-for an address a user entered or a link in a note, so nobody can use it to
-reach machines behind your firewall. Addresses you set yourself, in the
-variables on this page, are always allowed.
+Skippy blocks private addresses that users enter, and links to private addresses
+in notes. This protects the other machines on your network. Skippy always
+permits the addresses that you set in the variables on this page.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
 | `TRUSTED_SERVICE_HOSTS` | Private hosts that users may enter for their own services, AI provider, ntfy, or mail server, separated by commas, such as `ollama:11434, 192.168.1.20`. Without a port, every port of the host is allowed. | Unset | Yes |
-| `ALLOW_PRIVATE_USER_ENDPOINTS` | `true` lets users enter any host on your private network. Prefer the list above. | Off | Yes |
+| `ALLOW_PRIVATE_USER_ENDPOINTS` | `true` lets users enter any host on your private network. `TRUSTED_SERVICE_HOSTS` is safer. | Off | Yes |
 | `UNFURL_ALLOW_PRIVATE` | `true` allows link previews of hosts on your private network. | Off | No |
 | `TELEGRAM_API` | Telegram Bot API address, for a self-hosted Bot API server. | `https://api.telegram.org` | No |
 
 ## Server
 
-The server serves Next.js at the site root when its build is available. Set
-`FORCE_FLUTTER_WEB=true` to serve the Flutter web client at the same address.
-Existing `/web` links redirect to the site root or corresponding path.
+Most people do not need to change these variables.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |
@@ -208,9 +192,11 @@ Existing `/web` links redirect to the site root or corresponding path.
 | `DB` | Database file. | `/data/sticky_notes.db` | No |
 | `WEB` | Flutter web build folder. | `/app/web` | No |
 | `WEB_NEXT` | Next.js static export folder, built for the site root. | `/app/web-next` | No |
-| `FORCE_FLUTTER_WEB` | Use Flutter for the web app. | `false` | Yes |
+| `FORCE_FLUTTER_WEB` | `true` shows the Flutter web app in place of the usual one. | `false` | Yes |
 
-## Documentation site port
+## Local documentation
+
+This variable is for the `docs` service in the Compose files from the repository.
 
 | Variable | What it sets | Default | `.env` |
 | --- | --- | --- | --- |

@@ -13,14 +13,18 @@ theme:
   features:
     - navigation.tabs
     - navigation.top
+    - navigation.footer
+    - content.code.copy
     - search.suggest
 plugins:
   - search
 markdown_extensions:
+  - tables
   - admonition
   - attr_list
   - md_in_html
   - pymdownx.highlight
+  - pymdownx.keys
   - pymdownx.superfences
   - pymdownx.tabbed:
       alternate_style: true
@@ -29,19 +33,27 @@ extra_css:
 extra_javascript:
   - assets/carousel.js
 nav:
-  - Overview: index.md
+  - Home: index.md
+  - Use Skippy:
+      - Write notes: notes.md
+      - Organize and find notes: organize.md
+      - Set reminders: reminders.md
+      - Share notes: sharing.md
+      - Import and export: import-export.md
   - Install:
-      - Set up Skippy: setup.md
+      - Install Skippy: setup.md
+      - Domain name and HTTPS: domain.md
+      - Phone and desktop apps: devices.md
+  - AI:
+      - Set up AI services: services.md
+      - Connect an AI assistant: assistants.md
       - Whisper and Tesseract: whisper.md
       - Cohere Transcribe on a GPU: cohere.md
-      - Attachments in S3 or Garage: storage.md
-      - Mobile apps: devices.md
-  - Use:
-      - Voice, search and AI: services.md
-      - AI assistants: assistants.md
-  - Manage a server:
+  - Manage:
+      - Update and maintain: maintenance.md
       - Backups: backups.md
       - Single sign-on: sso.md
+      - S3 or Garage storage: storage.md
       - Configuration: configuration.md
   - Privacy: privacy.md
 extra:
