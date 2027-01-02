@@ -1,23 +1,28 @@
 # Backups
 
-Every night at 03:00, Skippy saves everything on the server, for every
-account, in the `backups` folder next to your Compose file:
+Skippy makes a backup each night at 03:00 UTC. The backup includes all
+the accounts, notes, settings and attached files.
 
-- one `skippy-<date>-<time>Z.db` file per night, with all the notes, accounts
-  and settings
-- an `attachments` folder, shared by every backup, so each file is stored once
+## Find your backups
 
-It keeps the last 7 days and the last 4 weeks. A backup missed while Skippy
-was off runs when it starts. Failures are in the server's logs.
+The backups are in the `backups` folder, next to your Compose file:
 
-!!! warning "Copy the folder somewhere else too"
+| Item | Contents |
+| --- | --- |
+| `skippy-<date>-<time>Z.db` | The notes, accounts and settings of one night |
+| `attachments` | The attached files of all the backups |
 
-    The folder is on the same machine as Skippy, so it does not survive a
-    dead disk. Sync it to another machine or a cloud drive. It is not
-    encrypted and holds your notes and any saved API keys, so keep it private.
+Skippy keeps one backup for each of the last 7 days and the last 4 weeks. If
+Skippy was off at 03:00, it makes the backup when it starts.
 
-If your Compose file is older than this feature, add the `./backups` line to
-the `server` service, then run `docker compose up -d`:
+!!! warning "Copy the backups to another machine"
+
+    If the disk fails, you lose Skippy and its backups together. Copy the full
+    `backups` folder to another machine or to cloud storage. Keep the copy
+    private. It is not encrypted, and it contains your notes and API keys.
+
+If you have no `backups` folder, add the last line of this example to the
+`server` service. Then run `docker compose up -d`.
 
 ```yaml
     volumes:
@@ -27,34 +32,51 @@ the `server` service, then run `docker compose up -d`:
 
 ## Restore a backup
 
+!!! warning "All the data goes back to the date of the backup"
+
+    Changes after that date are not in the restored data. Passwords and
+    sign-ins also go back.
+
 1. Stop Skippy:
 
     ```sh
     docker compose stop server
     ```
 
-2. List the backups:
+2. Show the list of backups:
 
     ```sh
     docker compose run --rm server /app/sticky-notes-server restore
     ```
 
-3. Restore one by its name, or `latest` for the newest:
+3. Restore the newest backup. For a different one, replace `latest` with its
+   name:
 
     ```sh
     docker compose run --rm server /app/sticky-notes-server restore latest
     ```
 
-4. Start Skippy again with `docker compose up -d`.
+4. Start Skippy:
 
-The database it replaces is kept beside the restored one in the `app_data`
-volume, named `sticky_notes.db.before-restore-...`. Everything goes back to
-how it was that night, passwords and sign-ins included.
+    ```sh
+    docker compose up -d
+    ```
 
-To move to a new machine, copy the `backups` folder and the Compose file
-there, with `.env` if you have one, then follow steps 3 and 4.
+Skippy keeps the replaced database in the `app_data` volume. Its name starts
+with `sticky_notes.db.before-restore-`.
 
-With a Compose file that is not named `docker-compose.yml`, add `-f <file>` after
-`docker compose` in every command.
+## Move to another machine
 
-The settings are in [Configuration](configuration.md#backup-settings).
+1. Stop Skippy on the old machine.
+2. Copy the Compose file, the `backups` folder, and the `.env` file if you have
+   one.
+3. On the new machine, do steps 3 and 4 of [Restore a backup](#restore-a-backup).
+
+The newest backup is from last night. To include the changes of today, first
+make a new backup. Set [`BACKUP_TIME`](configuration.md#backup-settings) to a
+time in the next few minutes, in UTC, and wait for the new file.
+
+## Change the schedule
+
+To change the time or the number of backups, read
+[Configuration](configuration.md#backup-settings).

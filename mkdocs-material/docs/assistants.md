@@ -1,50 +1,60 @@
 # Connect an AI assistant
 
-Skippy includes a Model Context Protocol (MCP) server, so an assistant such
-as Claude can search and read your notes and, if you allow it, change them.
-It signs in with a token you create.
+An assistant such as Claude can search and read your notes. If you permit it,
+the assistant can also create and change notes. Skippy uses the Model Context
+Protocol (MCP) for this.
 
 ## Create a token
 
-1. In Skippy, open **Settings**, **AI & search**, **Assistant access (MCP)**,
-   and choose **New token**.
-2. Name the token, then choose what it may do and which workspaces it
-   reaches.
-3. Copy the token. It is shown once.
+1. Open **Settings**, **AI & search**, **Assistant access (MCP)**.
+2. Select **New token** and enter a name.
+3. Select the permissions and the workspaces.
+4. Copy the token. Skippy shows it only one time.
+
+| Permission | What the assistant can do |
+| --- | --- |
+| **Read only** | Search, list and read notes |
+| **Read and write** | Also create notes, add text to them, and edit them |
+| **Full control** | Also archive, move, delete and restore notes |
+
+An assistant cannot share notes or empty the trash. A note that it deletes goes
+to the trash.
 
 ## Connect the assistant
 
-For Claude Code, the dialog shows a ready command:
+=== "Claude Code"
 
-```sh
-claude mcp add --transport http skippy https://notes.example.com/api/mcp --header "Authorization: Bearer skp_..."
-```
+    Skippy shows this command when you create the token. Run it in a terminal:
 
-Any other MCP client connects to `https://<your server>/api/mcp` over
-Streamable HTTP with the header `Authorization: Bearer <token>`.
+    ```sh
+    claude mcp add --transport http skippy https://notes.example.com/api/mcp --header "Authorization: Bearer skp_..."
+    ```
 
-## What a token allows
+=== "Other assistants"
 
-| Level | What the assistant may do |
-| --- | --- |
-| **Read only** | Search, list, and read notes |
-| **Read and write** | Also create notes, add to them, and edit them |
-| **Full control** | Also archive, move, delete, and restore notes |
+    Add an MCP server with these values:
 
-Deleting moves a note to the trash, as in the app. No level shares notes or
-empties the trash. Trashing, restoring, and moving a note to another
-workspace stay with the workspace's owner, as they do in the app.
+    | Setting | Value |
+    | --- | --- |
+    | Transport | Streamable HTTP |
+    | URL | `https://notes.example.com/api/mcp` |
+    | Header | `Authorization: Bearer <token>` |
 
-A token reaches every workspace you belong to, including ones you join later,
-or only those you tick under **Workspaces**, so an assistant for work never
-sees your personal notes. Either way it skips a workspace whose owner turned
-off **Assistant access (MCP)** in its settings.
+## Limit the access
+
+When you create a token, you can select the workspaces that it can use. If you
+select all workspaces, this includes the workspaces that you join later.
+
+The owner of a workspace can also block all assistants. To do this, turn off
+**Assistant access (MCP)** in **AI and services** in the workspace settings.
 
 ## Change or revoke a token
 
-The same page lists your tokens, and revokes them. **Change access** changes a
-token's level or workspaces (on a phone, tap the token); the assistant keeps
-the same token.
+The page that creates tokens also shows all of them.
 
-Resetting your password revokes every token. A token limited to some
-workspaces is revoked once the last of them is deleted.
+- To change the permissions or the workspaces, select **Change access**. On a
+  phone, tap the token. The assistant keeps the same token.
+- To stop the access immediately, revoke the token.
+
+Skippy revokes all your tokens when you reset your password. If a token is
+limited to some workspaces, Skippy revokes it when the last one is deleted.

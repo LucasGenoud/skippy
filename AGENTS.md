@@ -112,12 +112,11 @@ A turn reads one of three places, picked on the chat screen (`state/chat_reach.d
 
 ### Root and deployment
 
-- `README.md`: concise project entry point and documentation link.
-- `mkdocs-material/docs/`: product, setup, deployment, API, and design documentation.
+- `README.md`: what Skippy is, its features and the smallest install; everything else is a link to the documentation.
 - `Dockerfile`: builds Flutter web and Next.js, compiles the Rust binary, and produces the full-stack runtime image. Next.js is the default web client. `FORCE_FLUTTER_WEB=true` selects Flutter.
 - `docker-compose.yml`, `docker-compose.simple.yml`, `docker-compose.all.yml`: three self-contained stacks, each run alone with `-f`: the app on disk storage; plus Whisper and Tesseract; plus Garage (its config inlined) for S3 storage. A change to the server service belongs in all three. None defines Watchtower.
 - `.forgejo/workflows/build.yml`: full-stack image build and registry push on the `homeserver-runner` label.
-- `mkdocs-material/docs/`: public overview and self-hosting guides. `setup.md` stays short: the one Compose file most people need. Its menu follows the task: Install (`setup.md`, `whisper.md`, `cohere.md`, `storage.md`, `devices.md`), Use (`services.md` for the services set up in the app, `assistants.md`), Manage a server (`backups.md`, `sso.md`, and `configuration.md`, the reference for every environment variable).
+- `mkdocs-material/docs/`: documentation for people who use or host Skippy, in short sentences (Simplified Technical English); nothing about the code. `setup.md` stays short: the one Compose file most people need. Its menu follows the task: Use Skippy (`notes.md`, `organize.md`, `reminders.md`, `sharing.md`, `import-export.md`), Install (`setup.md`, `domain.md`, `devices.md`), AI (`services.md` for the services set up in the app, `assistants.md`, `whisper.md`, `cohere.md`), Manage (`maintenance.md`, `backups.md`, `sso.md`, `storage.md`, and `configuration.md`, the reference for every environment variable).
 
 ### Backend
 
@@ -446,7 +445,6 @@ Text recognized in an image is derived data cached in `attachment_ocr`, not atta
 4. Update the Flutter `Api` interface and `ApiClient` implementation.
 5. Update `app/test/fake_api.dart` so frontend tests still compile.
 6. Add real-router backend coverage and client coverage for the caller.
-7. Update the README API sketch if the endpoint is public and important.
 
 ### Add a workspace-scoped concept
 

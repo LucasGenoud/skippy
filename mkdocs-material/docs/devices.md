@@ -1,31 +1,25 @@
-# Mobile apps
+# Phone and desktop apps
 
-On iPhone or iPad, get Skippy from the
-[App Store](https://apps.apple.com/us/app/skippy-notes/id6829535007).
+The apps connect to your own server or to <https://skippy-notes.com>.
 
-The commands below install it directly from a development machine instead,
-with this repository and Flutter. They do not publish it to an app store.
+## Install the app
 
-## Android
+| Device | How to install |
+| --- | --- |
+| iPhone and iPad | Get Skippy from the [App Store](https://apps.apple.com/us/app/skippy-notes/id6829535007). |
+| Android | Download the APK file from the [latest release](https://github.com/LucasGenoud/skippy/releases/latest) and open it on the phone. Skippy is not on Google Play at this time. |
+| Mac, Windows and Linux | Open your server in a browser. |
 
-Enable USB debugging, connect the device, then run:
+On Android, the system asks you to permit the installation of apps from your
+browser. To update the app, install the APK file of the new release.
 
-```sh
-cd app
-flutter devices
-flutter run --release -d <android-device-id>
-```
+## Connect to your server
 
-## iPhone or iPad
+1. Open the app.
+2. On the sign-in page, select the server.
+3. Enter the address of your server, such as `https://notes.example.com`.
+4. Sign in with your account.
 
-Use macOS with Xcode, enable Developer Mode on the device, and select your
-Apple signing team in `app/ios/Runner.xcworkspace`. Then connect the device:
-
-```sh
-cd app
-flutter devices
-flutter run --release -d <ios-device-id>
-```
-
-An app installed with a free Apple developer account needs refreshing every
-seven days.
+`localhost` does not work on a phone. At home, use the network address of the
+server, such as `http://192.168.1.10:8787`. Outside your home, you need a
+[domain name](domain.md) or a VPN.

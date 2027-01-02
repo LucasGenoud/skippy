@@ -1,79 +1,100 @@
-# Voice, search and AI
+# Set up AI services
 
-Each of these runs on a service you choose. All are optional, and Skippy
-works without them.
+AI is optional. Connect only the services that you want, from a provider or on
+your own machine.
 
-| In Settings, AI & search | What it does | Works with |
+| Service | What you get | What you can connect |
 | --- | --- | --- |
-| **AI provider** | Labeling, notes chat, AI writing | Any OpenAI-compatible API, such as OpenAI or Ollama |
-| **Semantic search** | Search by meaning, and notes chat | Any OpenAI-compatible embeddings API; Ollama with `bge-m3` works |
-| **Voice transcription** | Transcribes voice notes | Any OpenAI-compatible transcription API, or a [Whisper web service](https://github.com/ahmetoner/whisper-asr-webservice) |
-| **Text recognition (OCR)** | Finds pictures by the text in them | A [Tesseract server](https://github.com/hertzg/tesseract-server) |
+| **AI provider** | Chat, automatic labels, and help to write | An OpenAI-compatible API, such as OpenAI or Ollama |
+| **Semantic search** | Finds notes by idea, not only by exact words. Chat also needs it. | An OpenAI-compatible embeddings API, such as Ollama with `bge-m3` |
+| **Voice transcription** | Text from voice notes | An OpenAI-compatible transcription API, or [Whisper](whisper.md) |
+| **Text recognition (OCR)** | Search in the text of pictures | [Tesseract](whisper.md) |
 
-Each row shows whether the feature is set up.
+To run transcription and text recognition next to Skippy, use the
+[Whisper and Tesseract](whisper.md) file. It connects them for you.
 
-## Set one up
+## Connect a service
 
-1. Open **Settings**, then **AI & search**, and select the feature.
-2. Select **Server and model** for the AI provider, or the row ending in
-   **service** for the others. Text recognition opens it directly.
-3. Enter the address, with the key and model if it needs them.
-4. Select **Test connection**, then **Save**.
+1. Open **Settings**, then **AI & search**.
+2. Select the service.
+3. Select **Server and model**, or the row that ends with **service**. Text
+   recognition does not have this step.
+4. Enter the address. If the service needs a key or a model, enter them too.
+5. Select **Test connection**.
+6. Select **Save**.
 
-The service then runs in every workspace you own, for everyone in it. Members
-never see the address or the key. Notes and pictures you already have are
-processed in the background; for an older recording, open its note and choose
-**Transcribe again**.
+The service works in all the workspaces that you own, for all their members.
+Members cannot see the address or the key.
 
-If the server already provides a service, the row says **Provided by the
-server** and there is nothing to do. Entering your own uses it instead, in your
-workspaces only.
+Skippy then processes your notes and pictures in the background. For an old
+recording, open the note and select **Transcribe again**.
 
-## Turn one off in a workspace
+If a row shows **Provided by the server**, the service is ready. You can enter
+your own service to replace it in your workspaces.
 
-Open the workspace's settings, listed under **Workspaces** in **Settings**,
-then **AI and services**. The switches apply to everyone in the workspace, and
-only its owner can change them.
+## Chat with your notes
+
+Chat answers questions from your notes and shows which notes it used. It can
+also create a note or add text to one.
+
+The line above the message box shows which notes chat reads. Select it to
+change to the open collection, the open workspace or all workspaces.
+
+!!! note "Notes from other owners"
+
+    With **All workspaces**, chat uses the AI provider of your default
+    workspace. Thus, this provider receives notes from workspaces that other
+    people share with you. Chat does not read a workspace if its owner turned
+    chat off.
 
 ## Voice notes
 
-Each new recording is transcribed on its own. The note shows "Transcribing"
-until the text arrives.
+Skippy transcribes each new recording. If this fails, select **Retry** in the
+note.
 
-- To stop this for your own recordings, open **Settings**, **AI & search**,
-  **Voice transcription**, and turn off **Automatic transcription**. Each
-  person chooses for themselves.
-- To transcribe a recording again, open the note, open its menu, and choose
-  **Transcribe again**. This replaces the transcript.
-- If a transcription fails, the note shows **Retry**.
+To stop this for your own recordings, turn off **Automatic transcription** in
+**Settings**, **AI & search**, **Voice transcription**.
 
-## What chat reads
+## Turn off AI in a workspace
 
-The line above the message field says which notes the next answer draws on.
-Select it to switch between the open collection, the open workspace, and all
-workspaces. Each answer also names the place it searched.
+1. Open **Settings** and select the workspace under **Workspaces**.
+2. Select **AI and services**.
+3. Turn off the features that you do not want.
 
-With **All workspaces**, chat runs on the AI provider of your own default
-workspace, so notes from workspaces shared with you are sent there. It skips
-any workspace whose owner turned off chat.
+Only the owner can change these settings. They apply to all the members.
 
-## Services on your private network
+## Use a service on your network
 
-Skippy refuses private addresses that a user enters, so nobody can use it to
-reach machines behind your firewall. To allow yours, list them on the
-`server` service:
+Skippy blocks private addresses that users enter. This protects the other
+machines on your network. To permit an address, add it to the `server` service
+in `docker-compose.yml`:
 
 ```yaml
+services:
+  server:
     environment:
       TRUSTED_SERVICE_HOSTS: ollama:11434, 192.168.1.20
 ```
 
-An entry with a port allows that port only. Everyone with an account on the
-server can then use those addresses.
+If an entry has a port, Skippy permits only that port. All the accounts on the
+server can use these addresses.
 
-## Set them up for everyone
+## Set up services for all accounts
 
-Whoever runs the server can provide the services to all accounts with
-environment variables instead: `EMBED_*`, `TRANSCRIBE_*` or `WHISPER_URL`, and
-`OCR_*` give every account a default that it can replace, and `LLM_*` sets the
-AI provider for good. See [Configuration](configuration.md#ai-provider).
+You can also set the services on the server, with environment variables. Then
+users have nothing to set up.
+
+```yaml
+services:
+  server:
+    environment:
+      LLM_BASE_URL: https://api.openai.com/v1
+      LLM_API_KEY: sk-...
+      LLM_MODEL: gpt-5-mini
+      EMBED_URL: http://ollama:11434/v1
+      EMBED_MODEL: bge-m3
+```
+
+Users can replace the search, transcription and text recognition services.
+They cannot replace an AI provider that the server sets. For all the variables,
+read [Configuration](configuration.md#ai-provider).
